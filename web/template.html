@@ -16648,7 +16648,8 @@ function titlePy(py) {
 					var nl = null;
 					if (s <= 0.15) nl = 1 - l;
 					else if (!isText && l > 0.845 && h >= 0.50 && h <= 0.62) nl = Math.max(1 - l, 0.13);
-					else if (l < 0.30) nl = 0.30 + l * 0.35;
+					else if (isText && l < 0.50) nl = 0.55 + l * 0.30; // dark saturated text （北京市轨道交通指挥中心 #2f3656, user 2026-12-12) must read on black
+						else if (l < 0.30) nl = 0.30 + l * 0.35;
 					if (nl !== null && Math.abs(nl - l) > 0.004) {
 						var c2 = (1 - Math.abs(2 * nl - 1)) * s;
 						var x = c2 * (1 - Math.abs(((h * 6) % 2) - 1));
@@ -16704,6 +16705,16 @@ function titlePy(py) {
 						applyProp(el, 'stroke', o.stroke, effStroke, isText);
 					}
 					if (tag === 'stop' && o.stopColor) applyProp(el, 'stop-color', o.stopColor, o.stopColor.v);
+					// Embedded raster logos (Beijing 北京市轨道交通
+					// 指挥中心 white-box logo, user 2026-12-12
+					// dark-mode screenshot): fill/stroke recolour
+					// cannot reach inside an <image>, so dark mode
+					// inverts it with hue restored — white ground
+					// goes black, the blue mark stays blue.
+					if (tag === 'image' && el.style) {
+						if (o.imgFilter === undefined) o.imgFilter = el.style.filter || '';
+						el.style.filter = dark ? 'invert(1) hue-rotate(180deg)' : o.imgFilter;
+					}
 					if (o.color) applyProp(el, 'color', o.color, o.color.v);
 					var kids = el.childNodes;
 					for (var i = 0; i < kids.length; i++) {
