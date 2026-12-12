@@ -2413,6 +2413,9 @@
 		.tt-count { font-size: 13px; color: #888; }
 		.tt-station { padding: 10px 0; border-bottom: 1px solid rgba(0,0,0,0.06); }
 		.tt-st-name { font-size: 17px; font-weight: 700; color: #111; margin-bottom: 4px; }
+		.deferred-dot { display: inline-block; width: 11px; height: 11px; border: 1.5px dashed #8a8a8e; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+		.deferred-tag { font-size: 13px; font-weight: 400; color: #8a8a8e; margin-left: 6px; }
+		.tt-branch-st { margin-left: 24px; }
 		html.dark .tt-st-name { color: #eee; }
 		html.dark .tt-count { color: #777; }
 		html.dark #timetablePanel { background: #000000; }
@@ -2682,7 +2685,7 @@
 						<template v-if="ttStationFiltered.length">
 							<div class="sp-count">{{ t('tt.stationSection') }}</div>
 							<div class="sp-row" v-for="st in ttStationFiltered" :key="'ttst-' + st.n" @click="pickTtStation(st)">
-								<div class="sp-name">{{ stName(st) }}</div>
+								<div class="sp-name"><span class="deferred-dot" v-if="isDeferred(st.n)"></span>{{ stName(st) }}<span class="deferred-tag" v-if="isDeferred(st.n)">{{ t(\'tt.deferred\') }}</span></div>
 								<div class="sp-py tt-st-badges"><span class="tt-badge ln-badge" v-for="ln in stationLines(st.n)" :key="ln.key" :class="{ named: badgeParts(ln).named }" :style="{ background: '#' + ln.color, color: ln.text }"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></div>
 							</div>
 						</template>
@@ -2696,7 +2699,7 @@
 					<div class="tt-countdown" v-if="ttNextLast">{{ t('tt.countdown') }} · {{ t('tt.countdownTo', {d: stNameStr(ttNextLast.dir), t: ttNextLast.text}) }}</div>
 					<div class="tt-lines">
 						<div class="tt-station" v-for="blk in ttStationLines" :key="blk.line.key">
-							<div class="tt-st-name"><span class="tt-badge ln-badge" :class="{ named: badgeParts(blk.line).named }" :style="{ background: '#' + blk.line.color, color: blk.line.text }"><span class="ln-num">{{ badgeParts(blk.line).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(blk.line).top }}</span><span class="ln-en">{{ badgeParts(blk.line).bottom }}</span></span></span></div>
+							<div class="tt-st-name"><span class="tt-badge ln-badge" :class="{ named: badgeParts(blk.line).named }" :style="{ background: '#' + blk.line.color, color: blk.line.text }"><span class="ln-num">{{ badgeParts(blk.line).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(blk.line).top }}</span><span class="ln-en">{{ badgeParts(blk.line).bottom }}</span></span></span><span class="deferred-dot" v-if="isDeferred(ttStation, blk.line.key)"></span><span class="deferred-tag" v-if="isDeferred(ttStation, blk.line.key)">{{ t('tt.deferred') }}</span></div>
 							<div v-if="blk.dirs.length">
 								<div class="tt-dir" v-for="d in blk.dirs" :key="d.dir">
 									<span class="tt-dir-name">{{ t('tt.to', {d: stNameStr(d.dir)}) }}</span>
@@ -2730,8 +2733,8 @@
 						<span class="tt-count">{{ t('tt.stations', {n: ttLineStationFiltered.length}) }}</span>
 					</div>
 					<div class="tt-lines">
-						<div class="tt-station" v-for="st in ttLineStationFiltered" :key="st.n">
-							<div class="tt-st-name">{{ stNameStr(st.n) }}</div>
+						<div class="tt-station" v-for="st in ttLineStationFiltered" :key="st.n" :class="{ 'tt-branch-st': st.branch }">
+							<div class="tt-st-name"><span class="deferred-dot" v-if="isDeferred(st.n, ttLine)"></span>{{ stNameStr(st.n) }}<span class="deferred-tag" v-if="isDeferred(st.n, ttLine)">{{ t('tt.deferred') }}</span><span class="deferred-tag" v-if="st.branch">{{ t('ld.branch') }}</span></div>
 							<div v-if="st.dirs.length">
 								<div class="tt-dir" v-for="d in st.dirs" :key="d.dir">
 									<span class="tt-dir-name">{{ t('tt.to', {d: stNameStr(d.dir)}) }}</span>
@@ -3619,6 +3622,7 @@ var I18N = {
   'tt.emptyOrigin': ['古城站始发空车', '古城站始發空車', 'Empty train from Gucheng'],
   'tt.emptyOriginShort': ['始发空车', '始發空車', 'empty-origin train'],
   'tt.nodata': ['暂无数据', '暫無數據', 'No data'],
+  'ld.branch': ['支线', '支線', 'Branch'],
   'tt.deferred': ['暂缓开通', '暫緩開通', 'Opening deferred'],
   'tt.note': ['周日–周四标准时刻表；周五、周六末班车可能延后。', '週日–週四標準時刻表；週五、週六末班車可能延後。', 'Sun–Thu standard timetable; Fri/Sat last trains may run later.'],
   'tt.note.sy': ['沈阳为冬季时刻表（2026-11-01 至 2027-03-31），2027-04-01 起执行夏季时刻表。3号线甘官以东车站开往李达方向末班为半程车，终点站甘官。', '瀋陽為冬季時刻表（2026-11-01 至 2027-03-31），2027-04-01 起執行夏季時刻表。3號線甘官以東車站開往李達方向末班為半程車，終點站甘官。', 'Shenyang winter timetable (2026-11-01 to 2027-03-31); summer timetable from 2027-04-01. Line 3 stations east of Gangua: last trains toward Lida are short-turn, ending at Gangua.'],
@@ -4023,6 +4027,7 @@ var I18N = {
   'siri.lineMap.p': ['打开线路图', '打開線路圖', 'Open the line map'],
   'siri.notif': ['末班车通知', '末班車通知', 'Last-train notifications'],
   'siri.notif.desc': ['查末班车后通知还剩几分钟，临近发车再提醒一次', '查末班車後通知還剩幾分鐘，臨近發車再提醒一次', 'After a last-train query, get the minutes remaining and a reminder before departure'],
+  'siri.notif.armed': ['已开启', '已開啟', 'On'],
   'siri.notif.current': ['开往{dir} · 末班 {time}', '開往{dir} · 末班 {time}', 'To {dir} · last train {time}'],
   'tt.countdown': ['末班车倒计时', '末班車倒計時', 'Last train countdown'],
   'tt.countdownTo': ['开往{d} · 还剩 {t}', '開往{d} · 還剩 {t}', 'To {d} · {t} left'],
@@ -6179,7 +6184,7 @@ function titlePy(py) {
 					if (lines['DAX']) {
 						lines['DAX'] = { name: '大兴机场线-京雄快线', color: lines['DAX'].color, stations: lines['DAX'].stations.concat(jx.slice(1)), loop: lines['DAX'].loop };
 					}
-					lines['JXB'] = { name: '大兴机场线-京雄快线支线', color: '004A9F', stations: jxb };
+					lines['JXB'] = { name: '大兴机场线-京雄快线', color: lines['DAX'] ? lines['DAX'].color : '004A9F', stations: jxb }; // 支线合二为一 (user 2026-12-12): same name/colour, spur topology 雄安—昝岗
 					var edges = (base.edges || []).map(function(e) { return [planRename(e[0]), planRename(e[1]), e[2]]; });
 					for (var i = 0; i + 1 < l22.length; i++) edges.push([l22[i], l22[i + 1], '22']);
 					for (var j = 0; j + 1 < jx.length; j++) edges.push([jx[j], jx[j + 1], 'DAX']);
@@ -8923,11 +8928,19 @@ function titlePy(py) {
 						for (var k in R.lines) {
 							var L = R.lines[k];
 							if (L.stations && L.stations.indexOf(name) >= 0) {
+								if (out.some(function(x) { return x.name === L.name; })) continue; // merged branch （昝岗 JXB) one badge
 								var hex = L.color;
 								out.push({ key: k, name: L.name, color: hex, text: this.lineTextColor(hex, k) });
 							}
 						}
 						return out;
+					},
+					isDeferred(name, lineKey) { // 暂缓开通 + 虚线圆形 (user 2026-12-12; native mirror)
+						if (this.city !== 'bj') return false;
+						var table = { '红庙': ['14'], '陶然桥': ['14'], '八角游乐园': ['1'], '九号村': ['T1'], '老观里': ['T1'], '台湖西': ['YZ'], '安贞门': ['8'], '经海路': ['T1'], '同济南路': ['T1'], '荣京东街': ['T1'], '龙泽西': ['18'] };
+						var keys = table[name];
+						if (!keys) return false;
+						return lineKey ? keys.indexOf(lineKey) >= 0 : true;
 					},
 					goStation(st) {
 						if (this.pickFor) {
@@ -15069,6 +15082,7 @@ function titlePy(py) {
 						if (R && R.lines) {
 							for (var k in R.lines) {
 								var L = R.lines[k];
+								if (k === 'JXB') continue; // 昝岗支线 merged into 大兴机场线-京雄快线
 								out.push({ key: k, name: L.name, color: L.color, text: this.lineTextColor(L.color, k), stations: L.stations, loop: !!L.loop });
 							}
 						}
@@ -15182,6 +15196,11 @@ function titlePy(py) {
 							var entry = tt[name];
 							var dirs = entry ? entry[ln.key] : null;
 							out.push({ n: name, dirs: dirs || [] });
+							// 昝岗 spur off 雄安 (支出去一个站；合二为一）.
+							if (ln.key === 'DAX' && name === '雄安' && this.routes && this.routes.lines && this.routes.lines['JXB']) {
+								var bEntry = tt['昝岗'];
+								out.push({ n: '昝岗', dirs: (bEntry && bEntry['JXB']) || [], branch: true });
+							}
 						}
 						return out;
 					},
