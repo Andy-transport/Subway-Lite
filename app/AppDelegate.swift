@@ -1252,7 +1252,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "more.glass.pickPhoto": ["从相册选择", "從相簿選擇", "Choose from Photos"],
         "more.glass.restorePhoto": ["恢复默认", "恢復預設", "Restore Default"],
         "more.glass.history": ["预览图历史", "預覽圖歷史", "Preview History"],
-        "more.glass.history.default": ["默认列车图", "預設列車圖", "Default Train Photo"],
+        "more.glass.history.default": ["默认图片", "預設圖片", "Default Image"],
         // 26A17: line-map / track-map station card 出入口 +
         // 服务设施 sections (same copy as the real-map card;
         // values mirror SettingsStrings / template I18N).

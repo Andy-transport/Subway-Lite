@@ -125,7 +125,7 @@ final class LiquidGlassSettingsViewController: UIViewController {
 
     /// 预览背景图，传入你自己的图片；为空则用渐变
     var previewImage: UIImage?
-    /// 长按预览图恢复的默认图（内置列车图）；为空则长按无动作
+    /// 长按预览图恢复的默认图片（内置图）；为空则长按无动作
     var bundledPreviewImage: UIImage?
     /// 本地化文案（宿主从现有 i18n 传入：more.glass / tr.search /
     /// more.glass.hint2），默认值与原文件一致。
@@ -136,7 +136,7 @@ final class LiquidGlassSettingsViewController: UIViewController {
     /// 宿主从 i18n 传入（more.glass.history /
     /// more.glass.history.default）。
     var historyTitle: String = "预览图历史"
-    var historyDefaultTitle: String = "默认列车图"
+    var historyDefaultTitle: String = "默认图片"
 
     private let slider = UISlider()
     private let previewImageView = UIImageView()
@@ -344,7 +344,7 @@ final class LiquidGlassSettingsViewController: UIViewController {
         applyBundledSelection()
     }
 
-    /// 长按 / 历史里选默认图：删自选图，回到内置列车图。
+    /// 长按 / 历史里选默认图片：删自选图，回到内置默认图片。
     private func applyBundledSelection() {
         if let url = customPreviewURL() {
             try? FileManager.default.removeItem(at: url)
@@ -443,7 +443,7 @@ final class LiquidGlassSettingsViewController: UIViewController {
     }
 }
 
-// 预览图历史列表：第一行是默认列车图，其余是换过的照片
+// 预览图历史列表：第一行是默认图片，其余是换过的照片
 // （缩略图 + 时间，当前选用的带勾）。点一张即设为当前预览图。
 final class GlassPreviewHistoryViewController: UITableViewController {
 

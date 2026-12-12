@@ -554,6 +554,9 @@ python3 -c "import pathlib,sys; app=pathlib.Path('build/Payload/Subway Tools.app
 python3 -c "import base64; open('build/Payload/Subway Tools.app/Splash.png','wb').write(base64.b64decode(open('app/splash.b64').read()))"
 # 26H06: Liquid Glass settings preview photo (user's train photo).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/GlassPreview.jpg','wb').write(base64.b64decode(open('app/glass-preview.b64').read()))"
+# Appearance picker light/dark preview posters (user 2026-12-12).
+python3 -c "import base64; open('build/Payload/Subway Tools.app/AppearanceLight.jpg','wb').write(base64.b64decode(open('app/appearance-light.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/AppearanceDark.jpg','wb').write(base64.b64decode(open('app/appearance-dark.b64').read()))"
 # 26H08: Liquid Glass slider end glyphs (user-supplied outline/solid
 # overlapping-shapes artwork, cut to alpha template images; @3x so
 # UIImage(named:) reports ~20pt).

@@ -4,7 +4,7 @@ import PhotosUI
 // Native Appearance picker (user 2026-11-19, 外观 → Apple UI SDK 27.2;
 // restructured 2026-11-29 per the user's iOS-Settings-style mockups):
 // main page = section header + card (Light/Dark preview cards with
-// radios — images unchanged — 自动 switch row, 选项 row) + caption +
+// radios — user posters since 2026-12-12 — 自动 switch row, 选项 row) + caption +
 // Liquid Glass entry card + caption. 选项 opens an inner page where
 // the automatic flavour is chosen （日落到日出 / 自定义时段 with
 // 浅色/深色 wheel time pickers; redesigned 2026-11-30 after iOS
@@ -859,65 +859,43 @@ final class AppearanceView: UIView {
     }
 }
 
-// One Light/Dark preview card: the universal splash poster for this
-// mode, shown in full (aspect-fit, 26D105 — aspect-fill cropped the
-// poster's bottom 'Subway Tools' text at the card's edge). The image
-// is the same bundle asset the launch splash shows (SplashST /
-// SplashSTDark since 26C105), so the card always matches what
-// starting the app in that mode looks like. The card's own
-// black/white background matches the poster's, so the fit
-// letterbox is invisible.
+// One Light/Dark preview card (user 2026-12-12: replace both
+// with the supplied posters — first image light, second dark —
+// auto-adapting to the screen size). The card's width follows
+// the screen (equal columns inside the capped card, height
+// 1.9x width); the poster fills it edge-to-edge with
+// scaleAspectFill, so it scales/crops to any screen size
+// (iPhone / iPad / Duo) with no letterbox bars. The source
+// posters are 852x1846 / 851x1849, close to the card aspect,
+// so the centre crop only trims a little sky/track.
 final class PreviewCardView: UIView {
-    private let dark: Bool
-    private let posterView = UIImageView()
-
     init(dark: Bool) {
-        self.dark = dark
         super.init(frame: .zero)
         backgroundColor = dark ? .black : .white
         applyAppleCorner(radius: 20)
         clipsToBounds = true
-
-        posterView.contentMode = .scaleAspectFit
-        posterView.clipsToBounds = true
-        posterView.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(posterView)
-        NSLayoutConstraint.activate([
-            posterView.topAnchor.constraint(equalTo: topAnchor),
-            posterView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            posterView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            posterView.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
-        refreshPoster()
-    }
-
-    // Load this card's poster, mirroring refreshSplashImage()'s
-    // naming: since 26C105 the splash is ONE universal pair
-    // (SplashST / SplashSTDark) for the whole app, so the city key
-    // callers still pass no longer selects anything. Dark prefers
-    // SplashSTDark and falls back to the light poster, then the
-    // original Beijing poster.
-    func refreshPoster(city: String = "bj") {
-        let base = "SplashST"
-        // Load chain (26D104, mirrors refreshSplashImage): named lookup
-        // first (the bundle now also carries .png-named copies of the
-        // ST pair, which named lookup resolves reliably here), then an
-        // explicit-path load of the .jpg, and only then the original
-        // Beijing 'Splash' poster. On 26D103 the .jpg-named pair was
-        // missed by named lookup on device, so previews fell back to
-        // the Beijing poster.
-        if dark, let img = UIImage(named: base + "Dark") {
-            posterView.image = img
-        } else if dark, let path = Bundle.main.path(forResource: base + "Dark", ofType: "jpg"), let img = UIImage(contentsOfFile: path) {
-            posterView.image = img
-        } else if let img = UIImage(named: base) {
-            posterView.image = img
-        } else if let path = Bundle.main.path(forResource: base, ofType: "jpg"), let img = UIImage(contentsOfFile: path) {
-            posterView.image = img
-        } else {
-            posterView.image = UIImage(named: "Splash")
+        isUserInteractionEnabled = false
+        let name = dark ? "AppearanceDark" : "AppearanceLight"
+        var image = UIImage(named: name)
+        if image == nil, let path = Bundle.main.path(forResource: name, ofType: "jpg") {
+            image = UIImage(contentsOfFile: path)
         }
+        let imageView = UIImageView(image: image)
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(imageView)
+        NSLayoutConstraint.activate([
+            imageView.topAnchor.constraint(equalTo: topAnchor),
+            imageView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            imageView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            imageView.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
     }
+
+    // Kept for the host's city-change call; the poster is
+    // city-independent.
+    func refreshPoster(city: String = "bj") {}
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
