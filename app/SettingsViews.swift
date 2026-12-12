@@ -451,10 +451,6 @@ struct GeneralView: View {
     // City engine for the armed alert's line badge (same
     // flowLineChip lookup as the Siri page card).
     @State private var engine: TransferEngine?
-    // In-app last-train picker sheet (2026-12-02, user: 不要
-    // 跳转快捷指令）: shown when the row is tapped
-    // (permission first).
-    @State private var showAlertPicker = false
 
     var body: some View {
         List {
@@ -584,11 +580,11 @@ struct GeneralView: View {
                 // shared state). The armed line + station
                 // show on the right of the row; turning off
                 // lives at the top of the picker.
-                Button(action: {
-                    store.requestNotifPermission { granted in
-                        if granted { showAlertPicker = true }
-                    }
-                }) {
+                // Pushes the picker as a secondary menu page
+                // (2026-12-12, user: 点击进入二级菜单不是卡片） —
+                // no sheet/card; permission is asked on the
+                // picker page itself.
+                NavigationLink(value: SettingsRoute.lastTrainAlert) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconLastTrain")
                         Text(store.t("siri.notif")).foregroundColor(.primary)
@@ -599,7 +595,6 @@ struct GeneralView: View {
                         } else if store.notifStatus == .denied {
                             Text(store.t("siri.notif.denied")).font(.subheadline).foregroundColor(.secondary)
                         }
-                        Image(systemName: "chevron.right").font(.footnote).foregroundColor(.secondary)
                     }
                 }
             }
@@ -631,10 +626,6 @@ struct GeneralView: View {
                 }
             }
         }
-        .sheet(isPresented: $showAlertPicker) {
-            LastTrainAlertPickerView(engine: engine)
-                .environmentObject(store)
-        }
     }
 
     /// Official-colour line badge for the armed alert's line
@@ -660,36 +651,40 @@ struct GeneralView: View {
 /// SubwayTimetable.lastTrainsToday). Picking a direction arms
 /// that exact departure through the same SubwayNotify
 /// scheduling as the Siri path (SettingsStore.armLastTrainAlert)
-/// and dismisses; cancelling leaves the armed state
-/// unchanged. Turning off lives at the top of the line
+/// in place. Turning off lives at the top of the line
 /// list (the General row has no switch since 2026-12-11).
 struct LastTrainAlertPickerView: View {
     @EnvironmentObject var store: SettingsStore
-    @Environment(\.dismiss) private var dismiss
     let engine: TransferEngine?
     @State private var loadedEngine: TransferEngine?
     @State private var arming = false
+    @State private var query = ""
+    @State private var stationQuery = ""
+    @State private var permissionGranted: Bool?
 
     private var eng: TransferEngine? { engine ?? loadedEngine }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let e = eng {
-                    lineList(e)
-                } else {
-                    ProgressView()
+        Group {
+            if permissionGranted == false {
+                List {
+                    Text(store.t("siri.notif.denied")).foregroundColor(.secondary)
                 }
-            }
-            .navigationTitle(store.t("siri.notif"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(store.t("search.cancel")) { dismiss() }
-                }
+            } else if let e = eng {
+                lineList(e)
+            } else {
+                ProgressView()
             }
         }
+        .navigationTitle(store.t("siri.notif"))
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
+            store.refreshLastTrainAlert()
+            if permissionGranted == nil {
+                store.requestNotifPermission { granted in
+                    permissionGranted = granted
+                }
+            }
             if eng == nil {
                 NativeCityDataCache.shared.load(store.city) { data in
                     if let data = data {
@@ -702,10 +697,19 @@ struct LastTrainAlertPickerView: View {
 
     /// Lines of the current city that actually have last-train
     /// data (SubwayTimetable.lineKeys), in engine display order.
+    /// Search (2026-12-12, user: 加搜索功能）: typing filters
+    /// lines by name and lists matching stations (name /
+    /// pinyin / initials, engine.filteredStations) across
+    /// lines, each row jumping straight to its directions.
     @ViewBuilder private func lineList(_ e: TransferEngine) -> some View {
         let ttKeys = Set(SubwayTimetable.lineKeys(city: store.city))
         let keys = e.data.lineOrder.filter {
             ttKeys.contains($0) && !(e.data.lines[$0]?.stations.isEmpty ?? true)
+        }
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shownKeys = q.isEmpty ? keys : keys.filter {
+            (e.data.lines[$0]?.name ?? $0).localizedCaseInsensitiveContains(q)
+                || $0.localizedCaseInsensitiveContains(q)
         }
         List {
             if let alert = store.lastTrainAlert {
@@ -722,13 +726,29 @@ struct LastTrainAlertPickerView: View {
                         Spacer()
                         Button(store.t("siri.notif.off")) {
                             store.cancelLastTrainAlert()
-                            dismiss()
                         }
                         .foregroundColor(.red)
                     }
                 }
             }
-            ForEach(keys, id: \.self) { key in
+            if !q.isEmpty {
+                Section {
+                    ForEach(stationResults(e, query: q, ttKeys: ttKeys), id: \.id) { r in
+                        NavigationLink(destination: directionList(e, lineKey: r.lineKey, line: r.line, station: r.station)) {
+                            HStack(spacing: 10) {
+                                LineBadgeView(parts: e.badgeParts(lineKey: r.lineKey, lineName: nil),
+                                              colorHex: r.line.color,
+                                              textHex: e.lineTextColor(r.line.color, r.lineKey))
+                                Text(r.station).foregroundColor(.primary)
+                                Spacer()
+                                Text(r.line.name.isEmpty ? r.lineKey : r.line.name)
+                                    .font(.subheadline).foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            ForEach(shownKeys, id: \.self) { key in
                 if let line = e.data.lines[key] {
                     NavigationLink(destination: stationList(e, lineKey: key, line: line)) {
                         HStack(spacing: 10) {
@@ -741,24 +761,55 @@ struct LastTrainAlertPickerView: View {
                 }
             }
         }
+        .searchable(text: $query, prompt: store.t("search.ph"))
+    }
+
+    private struct StationResult: Identifiable {
+        var id: String { lineKey + "|" + station }
+        var lineKey: String
+        var line: TransferLine
+        var station: String
+    }
+
+    /// Station search rows: one per (station, line with
+    /// last-train data), in engine station order.
+    private func stationResults(_ e: TransferEngine, query: String, ttKeys: Set<String>) -> [StationResult] {
+        var out: [StationResult] = []
+        for st in e.filteredStations(query: query) {
+            for info in e.stationLines(st.n) where ttKeys.contains(info.key) {
+                if let line = e.data.lines[info.key], line.stations.contains(st.n) {
+                    out.append(StationResult(lineKey: info.key, line: line, station: st.n))
+                }
+            }
+            if out.count >= 60 { break }
+        }
+        return out
     }
 
     @ViewBuilder private func stationList(_ e: TransferEngine, lineKey: String, line: TransferLine) -> some View {
+        let q = stationQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let stations = q.isEmpty ? line.stations : line.stations.filter { name in
+            e.filteredStations(query: q).contains { $0.n == name }
+        }
         List {
-            ForEach(line.stations, id: \.self) { station in
+            ForEach(stations, id: \.self) { station in
                 NavigationLink(destination: directionList(e, lineKey: lineKey, line: line, station: station)) {
                     Text(station).foregroundColor(.primary)
                 }
             }
         }
+        .searchable(text: $stationQuery, prompt: store.t("search.ph"))
         .navigationTitle(line.name.isEmpty ? lineKey : line.name)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { stationQuery = "" }
     }
 
     /// Directions of the picked line at the picked station,
     /// from the first/last timetable (current service day).
     /// Directions whose last train already left are shown
-    /// greyed with 末班车已过 and cannot be picked.
+    /// greyed with 末班车已过 and cannot be picked. Picking
+    /// arms in place (secondary-menu page, no card to
+    /// dismiss) and the row shows 已开启.
     @ViewBuilder private func directionList(_ e: TransferEngine, lineKey: String, line: TransferLine, station: String) -> some View {
         let dirs = SubwayTimetable.lastTrainsToday(city: store.city, station: station, lineKey: lineKey)
         List {
@@ -767,6 +818,9 @@ struct LastTrainAlertPickerView: View {
             } else {
                 ForEach(Array(dirs.enumerated()), id: \.offset) { _, d in
                     let passed = d.date <= Date()
+                    let armed = store.lastTrainAlert?.station == station
+                        && store.lastTrainAlert?.time == d.time
+                        && store.lastTrainAlert?.dir == d.dir
                     Button(action: { arm(station: station, lineKey: lineKey, dir: d.dir, time: d.time, date: d.date) }) {
                         HStack(spacing: 6) {
                             LineBadgeView(parts: e.badgeParts(lineKey: lineKey, lineName: nil),
@@ -775,7 +829,10 @@ struct LastTrainAlertPickerView: View {
                             Text(store.t("siri.notif.current", vars: ["dir": d.dir, "time": d.time]))
                                 .foregroundColor(passed ? .secondary : .primary)
                             Spacer()
-                            if passed {
+                            if armed {
+                                Image(systemName: "checkmark").foregroundColor(.blue)
+                                Text(store.t("siri.notif.armed")).font(.subheadline).foregroundColor(.secondary)
+                            } else if passed {
                                 Text(store.t("tr.op.over")).font(.subheadline).foregroundColor(.secondary)
                             }
                         }
@@ -796,7 +853,7 @@ struct LastTrainAlertPickerView: View {
         let lineName = SubwayTimetable.lineName(city: store.city, key: lineKey)
         store.armLastTrainAlert(station: station, line: lineName, dir: dir, time: time, date: date) { _ in
             arming = false
-            dismiss()
+            store.refreshLastTrainAlert()
         }
     }
 }

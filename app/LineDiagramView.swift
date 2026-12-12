@@ -922,6 +922,14 @@ struct LineDiagramContentView: View {
                     if isInterchange {
                         InterchangeIcon()
                             .frame(width: iconSize, height: iconSize)
+                    } else if store.engine?.isDeferred(station: name, lineKey: line.key) == true {
+                        // Deferred-opening station: dashed
+                        // circle (user 2026-12-12).
+                        Circle()
+                            .fill(Color.white)
+                            .overlay(Circle().stroke(Color.black,
+                                                     style: StrokeStyle(lineWidth: 2, dash: [4, 3])))
+                            .frame(width: dotSize, height: dotSize)
                     } else {
                         Circle()
                             .fill(Color.white)
@@ -969,6 +977,14 @@ struct LineDiagramContentView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
+                    // Deferred-opening label （暂缓开通， user
+                    // 2026-12-12) under the station name.
+                    if store.engine?.isDeferred(station: name, lineKey: line.key) == true {
+                        Text(store.t("tt.deferred"))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
                 }
                 .frame(width: 128, alignment: .trailing)
 
@@ -1010,7 +1026,8 @@ struct LineDiagramContentView: View {
                             .position(x: cx, y: tipY - 6)
                     }
                     stationDot(isTerminus: isDestination || isOrigin,
-                               isInterchange: !others.isEmpty)
+                               isInterchange: !others.isEmpty,
+                               isDeferred: store.engine?.isDeferred(station: name, lineKey: line.key) == true)
                 }
                 .frame(width: 34, height: 64)
                 .zIndex(1)
@@ -1141,7 +1158,8 @@ struct LineDiagramContentView: View {
     }
 
     @ViewBuilder
-    private func stationDot(isTerminus: Bool, isInterchange: Bool) -> some View {
+    private func stationDot(isTerminus: Bool, isInterchange: Bool,
+                            isDeferred: Bool = false) -> some View {
         if isInterchange {
             // Official interchange pictogram (user-supplied
             // artwork, 2026-12-01): thick black ring, white disc,
@@ -1153,10 +1171,20 @@ struct LineDiagramContentView: View {
                 .frame(width: 18, height: 18)
         } else {
             let size: CGFloat = isTerminus ? 22 : 18
-            Circle()
-                .fill(Color.white)
-                .overlay(Circle().stroke(Color.black, lineWidth: 2))
-                .frame(width: size, height: size)
+            if isDeferred {
+                // Deferred-opening station: dashed circle
+                // (user 2026-12-12).
+                Circle()
+                    .fill(Color.white)
+                    .overlay(Circle().stroke(Color.black,
+                                             style: StrokeStyle(lineWidth: 2, dash: [4, 3])))
+                    .frame(width: size, height: size)
+            } else {
+                Circle()
+                    .fill(Color.white)
+                    .overlay(Circle().stroke(Color.black, lineWidth: 2))
+                    .frame(width: size, height: size)
+            }
         }
     }
 }

@@ -140,10 +140,40 @@ final class TransferEngine {
         var out: [LineBadgeInfo] = []
         for k in data.lineOrder {
             guard let l = data.lines[k], l.stations.contains(name) else { continue }
+            // Merged branch lines share the main line's name
+            // (大兴机场线-京雄快线 + 昝岗支线 JXB, user
+            // 2026-12-12 合二为一）: one badge, not two.
+            if out.contains(where: { $0.name == l.name }) { continue }
             out.append(LineBadgeInfo(key: k, name: l.name, color: l.color,
                                      text: lineTextColor(l.color, k)))
         }
         return out
+    }
+
+    /// Deferred-opening stations （暂缓开通， user 2026-12-12:
+    /// 写暂缓开通 + 虚线圆形；supersedes the same-day
+    /// 不要显示暂缓开通 reversal): trains pass through but
+    /// the station is not open on that line. Beijing list:
+    /// operating-line deferred （安贞门8号线、亦庄T1经海路/
+    /// 同济南路/荣京东街、龙泽西18号线） plus construction-
+    /// inserted stations on operating lines （红庙/陶然桥
+    /// 14号线、八角游乐园1号线、九号村/老观里亦庄T1、
+    /// 台湖西亦庄线）. Line-specific: 经海路 on 亦庄线 is
+    /// open, 安贞门 on 10号线 is open.
+    static let deferredLineKeys: [String: [String: [String]]] = [
+        "bj": [
+            "红庙": ["14"], "陶然桥": ["14"], "八角游乐园": ["1"],
+            "九号村": ["T1"], "老观里": ["T1"], "台湖西": ["YZ"],
+            "安贞门": ["8"], "经海路": ["T1"], "同济南路": ["T1"],
+            "荣京东街": ["T1"], "龙泽西": ["18"],
+        ],
+    ]
+
+    func isDeferred(station: String, lineKey: String?) -> Bool {
+        guard let byStation = Self.deferredLineKeys[city],
+              let keys = byStation[station] else { return false }
+        if let lineKey = lineKey { return keys.contains(lineKey) }
+        return true
     }
 
     func lineNameByKey(_ key: String) -> String {

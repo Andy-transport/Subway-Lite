@@ -100,6 +100,7 @@ enum SettingsRoute: Hashable {
     case notice
     case fareTip
     case componentLibrary
+    case lastTrainAlert
 }
 
 struct SettingsRootView: View {
@@ -166,6 +167,7 @@ struct SettingsRootView: View {
                     case .fareTip: FareTipView()
                     case .componentLibrary:
                         ComponentLibraryView()
+                    case .lastTrainAlert: LastTrainAlertPickerView(engine: nil)
                     }
                 }
         }

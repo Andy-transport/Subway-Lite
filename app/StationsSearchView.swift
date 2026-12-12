@@ -634,6 +634,24 @@ struct StationsSearchHomeView: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(shownStations, id: \.n) { st in
                             stationRow(engine: e, st: st, lineKey: lineKey)
+                            // 昝岗 branch spur (user 2026-12-12:
+                            // 应该是支出去一个站；支线与主线合二
+                            // 为一）: shown indented right after
+                            // 雄安， never in the main sequence.
+                            if lineKey == "DAX", st.n == "雄安", !lineSearching,
+                               e.data.lines["JXB"] != nil,
+                               let branch = e.data.stationByName["昝岗"] {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "arrow.turn.down.right")
+                                        .font(.footnote).foregroundColor(.secondary)
+                                    Text(store.t("ld.branch"))
+                                        .font(.footnote).foregroundColor(.secondary)
+                                }
+                                .padding(.leading, 16)
+                                .padding(.top, 8)
+                                stationRow(engine: e, st: branch, lineKey: "JXB")
+                                    .padding(.leading, 24)
+                            }
                         }
                         if lineSearching && shownStations.isEmpty {
                             Text(store.t("search.empty"))
@@ -844,10 +862,25 @@ struct StationsSearchHomeView: View {
             store.pickStation(st)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(e.stName(st))
-                    .font(.body)
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    // Deferred-opening station （暂缓开通）:
+                    // dashed circle marker (user 2026-12-12).
+                    if e.isDeferred(station: st.n, lineKey: lineKey) {
+                        Circle()
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+                            .foregroundColor(.secondary)
+                            .frame(width: 12, height: 12)
+                    }
+                    Text(e.stName(st))
+                        .font(.body)
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                    if e.isDeferred(station: st.n, lineKey: lineKey) {
+                        Text(store.t("tt.deferred"))
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                    }
+                }
                 let sub = e.stSub(st)
                 if !sub.isEmpty {
                     Text(sub)
@@ -855,9 +888,9 @@ struct StationsSearchHomeView: View {
                         .foregroundColor(.secondary)
                         .lineLimit(1)
                 }
-                // No 暂缓开通 label (user 2026-12-12
-                // reversal): show the first/last data
-                // (estimated rows carry 预估）.
+                // First/last data (estimated rows carry 预估）;
+                // deferred stations are labelled 暂缓开通
+                // above (user 2026-12-12).
                 if let lineKey = lineKey {
                     let summary = firstLastSummary(engine: e, station: st.n, lineKey: lineKey)
                     if !summary.isEmpty {
@@ -1184,6 +1217,15 @@ struct StationsDirRow: View {
             HStack(spacing: 8) {
                 Text(store.t("tt.to", ["d": engine.stNameStr(dir.dir)]))
                     .font(.subheadline.weight(.semibold))
+                if engine.isDeferred(station: station, lineKey: lineKey) {
+                    Circle()
+                        .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+                        .foregroundColor(.secondary)
+                        .frame(width: 12, height: 12)
+                    Text(store.t("tt.deferred"))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
                 if effDir.first != nil || effDir.last != nil {
                     Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.stNameStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
                         .font(.subheadline)

@@ -1532,10 +1532,26 @@ struct RealMapStationCard: View {
             // extended last applied where one exists —
             // Shanghai lastExt, same as the station page).
             ForEach(lines, id: \.key) { line in
-                // No 暂缓开通 label (user 2026-12-12 reversal):
-                // every line shows its first/last data —
+                // Deferred-opening lines are labelled
+                // 暂缓开通 with a dashed circle (user
+                // 2026-12-12); first/last data still shows —
                 // estimated rows （红庙 14号线 from 大望路/
                 // 金台路， 安贞门 8号线 etc.) carry 预估.
+                if engine.isDeferred(station: name, lineKey: line.key) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+                            .foregroundColor(.secondary)
+                            .frame(width: 12, height: 12)
+                        Text(engine.lineName(line.name, line.key))
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(transferColor(fromHex: line.color))
+                        Text(store.t("tt.deferred"))
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                        Spacer()
+                    }
+                }
                 ForEach(engine.data.timetable[name]?[line.key] ?? [], id: \.dir) { dir0 in
                     let dir = engine.effectiveDir(dir0, line: line.key,
                                                   station: name, now: Date())

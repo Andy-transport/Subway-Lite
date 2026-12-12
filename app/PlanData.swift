@@ -491,14 +491,18 @@ enum BjPlanData {
                 d.edges.append((jingxiong[i], jingxiong[i + 1], "DAX"))
             }
         }
-        // 昝岗 branch （支线）: separate branch line off 雄安站,
-        // same colour/name family as the main line (the app's
-        // branch convention, e.g. 上海 10号线支线）. Through
-        // running at 雄安 is wired in TransferAnchored's
-        // through pairs, so routing counts no transfer there.
+        // 昝岗 branch merged into the main line (user
+        // 2026-12-12: 大兴机场线-京雄快线和支线合二为一；
+        // 雄安换乘支线显示错误，应该是支出去一个站）: same
+        // name and colour as DAX — one line everywhere it is
+        // displayed — while the topology stays a one-station
+        // spur 雄安—昝岗 off the main line (never in the main
+        // station sequence). Through running at 雄安 is wired
+        // in TransferAnchored's through pairs, so routing
+        // counts no transfer there; badges dedupe by name.
         if d.lines["JXB"] == nil {
-            d.lines["JXB"] = TransferLine(key: "JXB", name: "大兴机场线-京雄快线支线",
-                                          color: "004A9F",
+            d.lines["JXB"] = TransferLine(key: "JXB", name: "大兴机场线-京雄快线",
+                                          color: d.lines["DAX"]?.color ?? "004A9F",
                                           stations: jingxiongBranch,
                                           loop: false)
             d.lineOrder.append("JXB")

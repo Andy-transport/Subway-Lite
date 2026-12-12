@@ -85,6 +85,11 @@ extension TransferEngine {
     func ttLineList() -> [TtLineInfo] {
         var out: [TtLineInfo] = []
         for k in data.lineOrder {
+            // JXB （昝岗支线） is merged into 大兴机场线-京雄快线
+            // for display (user 2026-12-12 合二为一）: the line
+            // list shows one line; 昝岗 appears as the branch
+            // station off 雄安 in the DAX station list.
+            if k == "JXB" { continue }
             guard let l = data.lines[k] else { continue }
             out.append(TtLineInfo(key: k, name: l.name, color: l.color,
                                   text: lineTextColor(l.color, k),
