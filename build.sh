@@ -551,7 +551,7 @@ echo "PrivacyInfo.xcprivacy verified in app, both appex and Watch bundles"
 # Per-app language (iOS Settings > Subway tools > Language): the .lproj
 # folders make iOS offer the language choice; CFBundleLocalizations lists them.
 for _l in en zh-Hans zh-Hant es-MX ja de pt-BR; do cp -r "app/${_l}.lproj" "build/Payload/Subway Tools.app/"; done
-xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen.storyboardc" --sdk iphoneos app/LaunchScreen.storyboard
+xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26A56.storyboardc" --sdk iphoneos app/LaunchScreen26A56.storyboard
 cp web/offline/index.html "build/Payload/Subway Tools.app/web/index.html"
 cp web/offline/vue.global.prod.js web/offline/hammer.min.js web/offline/svg-pan-zoom.js "build/Payload/Subway Tools.app/web/"
 cp web/offline/MTR2.8.0.pdf "build/Payload/Subway Tools.app/web/MTR2.8.0.pdf"
@@ -564,6 +564,8 @@ mkdir -p "build/Payload/Subway Tools.app/web/mainsign" && cp -R web/mainsign/cgo
 test -f "build/Payload/Subway Tools.app/web/mainsign/cgoui/cgo-ui.classic.js" || { echo "ERROR: web/mainsign/cgoui/cgo-ui.classic.js missing" >&2; exit 1; }
 test -f "build/Payload/Subway Tools.app/web/mainsign/cgoui/LICENSE" || { echo "ERROR: web/mainsign/cgoui/LICENSE missing" >&2; exit 1; }
 test -f "build/Payload/Subway Tools.app/web/mainsign/cgoui/index.html" || { echo "ERROR: web/mainsign/cgoui/index.html missing" >&2; exit 1; }
+test -f "build/Payload/Subway Tools.app/web/mainsign/cgoui/cgo_clr.css" || { echo "ERROR: web/mainsign/cgoui/cgo_clr.css missing" >&2; exit 1; }
+test -f "build/Payload/Subway Tools.app/web/mainsign/cgoui/cgo_element.css" || { echo "ERROR: web/mainsign/cgoui/cgo_element.css missing" >&2; exit 1; }
 # App icons only: the 13 airline icons (air-*.png in app/icons.json)
 # are third-party artwork and must not enter the bundle, so decode
 # icons.json here with those entries filtered out.
@@ -1033,7 +1035,7 @@ ls -l "$APP_DIR/Assets.car"
 # silently dropped icon appearances before — #225 shipped light-only
 # renditions). assetutil prints one {...} block per rendition; a dark
 # app-icon rendition is a block naming an AppIcon* file with
-# Appearance = UIAppearanceDark. (LaunchSplash also has a dark
+# Appearance = UIAppearanceDark. (LaunchSplash26A56 also has a dark
 # rendition in the same .car, so a bare UIAppearanceDark grep would
 # pass even with the icon variant missing.) If assetutil itself is
 # unavailable, warn loudly but do not fail the build on the check.

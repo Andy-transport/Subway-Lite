@@ -71,12 +71,12 @@ for src, filename, appearances in VARIANTS:
 # per-city, so this does not revive the build-45 problem (a static
 # Beijing splash flashing for other cities). Light + dark variants
 # ride the luminosity appearance like the app icon.
-splashset = OUT / "LaunchSplash.imageset"
+splashset = OUT / "LaunchSplash26A56.imageset"
 splashset.mkdir(parents=True, exist_ok=True)
 splash_images = []
 for src, filename, appearances in (
-        ("splash-st.b64", "LaunchSplash.jpg", None),
-        ("splash-st-dark.b64", "LaunchSplash~dark.jpg",
+        ("splash-st.b64", "LaunchSplash26A56.jpg", None),
+        ("splash-st-dark.b64", "LaunchSplash26A56~dark.jpg",
          [{"appearance": "luminosity", "value": "dark"}])):
     raw = base64.b64decode((pathlib.Path(__file__).resolve().parent / src).read_text(encoding="utf-8").strip())
     if raw[:2] != b"\xff\xd8":
