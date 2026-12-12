@@ -1448,7 +1448,8 @@
 		.more-city-row:last-child { border-bottom: none; }
 		html.dark .more-city-row { color: #fff; border-bottom-color: rgba(84,84,88,0.36); }
 		.more-city-name { display: flex; align-items: center; gap: 10px; }
-		.more-city-logo { width: 26px; height: 26px; border-radius: 22%; background: #fff; object-fit: contain; flex: none; }
+		.more-city-logo { width: 26px; height: 26px; padding: 2px; box-sizing: border-box; object-fit: contain; flex: none; filter: drop-shadow(0 0 1px rgba(0,0,0,.45)); }
+		html.dark .more-city-logo { filter: drop-shadow(0 0 1.5px rgba(255,255,255,.65)); }
 		.city-text-badge { width: 26px; height: 26px; border-radius: 50%; background: rgba(120,120,128,0.18); color: inherit; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 		.city-text-badge.small { width: 23px; height: 23px; font-size: 11px; }
 		.more-city-row.soon { color: #8e8e93; cursor: default; }
