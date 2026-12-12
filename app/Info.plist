@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
-	<string>城轨通</string>
+	<string>轻地铁</string>
 	<key>CFBundleExecutable</key>
 	<string>Subway Tools</string>
 	<key>CFBundleIcons</key>
@@ -37,7 +37,7 @@
 		<string>pt-BR</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>城轨通</string>
+	<string>轻地铁</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -56,22 +56,22 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>26.1.52</string>
+	<string>26.1.53</string>
 	<!-- Train build for in-app display/whatsnew/version.json compare.
 	     CFBundleVersion must be digits and dots only, so it carries the
-	     numeric form of the train string: 26A52 -> 26.1.52
+	     numeric form of the train string: 26A53 -> 26.1.53
 	     (year.train-letter-index.number; A=1, future B=2, C=3, ...,
 	     e.g. 26B01 -> 26.2.1). Bump both keys together, and keep the
 	     Watch/extension CFBundleVersion values equal to this one. -->
 	<key>MetroTrainBuild</key>
-	<string>26A52</string>
+	<string>26A53</string>
 	<key>INAlternativeAppNames</key>
 	<array>
 		<dict>
 			<key>INAlternativeAppName</key>
-			<string>城轨通</string>
+			<string>轻地铁</string>
 			<key>INAlternativeAppNamePronunciationHint</key>
-			<string>cheng gui tong</string>
+			<string>qing di tie</string>
 		</dict>
 	</array>
 	<key>LSApplicationQueriesSchemes</key>

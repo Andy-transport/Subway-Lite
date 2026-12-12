@@ -143,27 +143,27 @@ enum SettingsData {
     /// updateLines = update notes, shown in that order.
     static let releaseNotes: [ReleaseNote] = [
         ReleaseNote(version: "1.0.0", date: "2026-12-09", lines: [
-            ["城轨通（Subway Pulse）——让城市出行更简单。", "城軌通（Subway Pulse）——讓城市出行更簡單。", "Subway Pulse — making city travel simpler."],
-            ["城轨通是一款面向城市轨道交通出行场景的综合查询工具，致力于为用户提供便捷、高效、全面的轨道交通信息服务。", "城軌通是一款面向城市軌道交通出行場景的綜合查詢工具，致力於為用戶提供便捷、高效、全面的軌道交通資訊服務。", "Subway Pulse is an all-in-one inquiry tool for urban rail transit, dedicated to providing convenient, efficient and comprehensive rail transit information."],
+            ["轻地铁（Subway Pulse）——让城市出行更简单。", "輕地鐵（Subway Pulse）——讓城市出行更簡單。", "Subway Pulse — making city travel simpler."],
+            ["轻地铁是一款面向城市轨道交通出行场景的综合查询工具，致力于为用户提供便捷、高效、全面的轨道交通信息服务。", "輕地鐵是一款面向城市軌道交通出行場景的綜合查詢工具，致力於為用戶提供便捷、高效、全面的軌道交通資訊服務。", "Subway Pulse is an all-in-one inquiry tool for urban rail transit, dedicated to providing convenient, efficient and comprehensive rail transit information."],
             ["应用覆盖多个城市的轨道交通网络，提供线路图查询、站点信息、换乘规划、票价计算、首末班车查询等实用功能，帮助用户快速了解城市轨道交通网络，合理规划出行路线。", "應用覆蓋多個城市的軌道交通網絡，提供路線圖查詢、站點資訊、換乘規劃、票價計算、首末班車查詢等實用功能，幫助用戶快速了解城市軌道交通網絡，合理規劃出行路線。", "Covering rail transit networks in many cities, the app offers line maps, station information, transfer planning, fare calculation, first and last train times and more, helping you understand the network and plan your journey with ease."],
-            ["同时，城轨通支持小组件、灵动岛及 Siri 快捷指令等 iOS 系统功能，并提供线路动态、交通资讯等信息，让出行信息获取更加直观、高效。", "同時，城軌通支援小組件、靈動島及 Siri 快捷指令等 iOS 系統功能，並提供路線動態、交通資訊等資訊，讓出行資訊獲取更加直觀、高效。", "Subway Pulse also supports iOS features such as widgets, Live Activities on the Dynamic Island and Siri shortcuts, and provides service updates and transit news, making travel information more intuitive and efficient to access."],
-            ["从线路查询到行程规划，从站点信息到运营动态，城轨通希望将分散的城市轨道交通信息整合起来，为每一次出行提供便利。", "從路線查詢到行程規劃，從站點資訊到營運動態，城軌通希望將分散的城市軌道交通資訊整合起來，為每一次出行提供便利。", "From line inquiries to trip planning, and from station information to service updates, Subway Pulse brings scattered urban rail transit information together to make every journey easier."],
-            ["城轨通，让每一段旅程都有迹可循。", "城軌通，讓每一段旅程都有跡可循。", "Subway Pulse — every journey, on track."],
+            ["同时，轻地铁支持小组件、灵动岛及 Siri 快捷指令等 iOS 系统功能，并提供线路动态、交通资讯等信息，让出行信息获取更加直观、高效。", "同時，輕地鐵支援小組件、靈動島及 Siri 快捷指令等 iOS 系統功能，並提供路線動態、交通資訊等資訊，讓出行資訊獲取更加直觀、高效。", "Subway Pulse also supports iOS features such as widgets, Live Activities on the Dynamic Island and Siri shortcuts, and provides service updates and transit news, making travel information more intuitive and efficient to access."],
+            ["从线路查询到行程规划，从站点信息到运营动态，轻地铁希望将分散的城市轨道交通信息整合起来，为每一次出行提供便利。", "從路線查詢到行程規劃，從站點資訊到營運動態，輕地鐵希望將分散的城市軌道交通資訊整合起來，為每一次出行提供便利。", "From line inquiries to trip planning, and from station information to service updates, Subway Pulse brings scattered urban rail transit information together to make every journey easier."],
+            ["轻地铁，让每一段旅程都有迹可循。", "輕地鐵，讓每一段旅程都有跡可循。", "Subway Pulse — every journey, on track."],
         ], updateLines: [
-            ["城轨通正式上线！", "城軌通正式上線！", "Subway Pulse is officially live!"],
-            ["欢迎使用城轨通（Subway Pulse）。", "歡迎使用城軌通（Subway Pulse）。", "Welcome to Subway Pulse."],
-            ["这是城轨通与大家的首次见面。我们致力于打造一款便捷、全面的城市轨道交通查询工具，让城市出行更加简单高效。", "這是城軌通與大家的首次見面。我們致力於打造一款便捷、全面的城市軌道交通查詢工具，讓城市出行更加簡單高效。", "This is Subway Pulse's first meeting with everyone. We are dedicated to building a convenient, comprehensive urban rail transit inquiry tool that makes city travel simpler and more efficient."],
+            ["轻地铁正式上线！", "輕地鐵正式上線！", "Subway Pulse is officially live!"],
+            ["欢迎使用轻地铁（Subway Pulse）。", "歡迎使用輕地鐵（Subway Pulse）。", "Welcome to Subway Pulse."],
+            ["这是轻地铁与大家的首次见面。我们致力于打造一款便捷、全面的城市轨道交通查询工具，让城市出行更加简单高效。", "這是輕地鐵與大家的首次見面。我們致力於打造一款便捷、全面的城市軌道交通查詢工具，讓城市出行更加簡單高效。", "This is Subway Pulse's first meeting with everyone. We are dedicated to building a convenient, comprehensive urban rail transit inquiry tool that makes city travel simpler and more efficient."],
             ["本次版本主要功能：", "本次版本主要功能：", "Key features in this release:"],
             ["• 城市轨道交通线路图查询\n• 站点信息及换乘路线规划\n• 票价计算与首末班车查询\n• 线路及站点相关信息查询\n• Siri 快捷指令与桌面小组件\n• 灵动岛及相关实时信息展示\n• 城市轨道交通资讯", "• 城市軌道交通路線圖查詢\n• 站點資訊及換乘路線規劃\n• 票價計算與首末班車查詢\n• 線路及站點相關資訊查詢\n• Siri 快捷指令與桌面小組件\n• 靈動島及相關即時資訊展示\n• 城市軌道交通資訊", "• Urban rail transit line maps\n• Station information and transfer route planning\n• Fare calculation and first/last train times\n• Line and station information\n• Siri shortcuts and Home Screen widgets\n• Dynamic Island and related live information\n• Urban rail transit news"],
             ["感谢你的使用与支持。", "感謝你的使用與支持。", "Thank you for using and supporting Subway Pulse."],
             ["未来，我们将持续完善产品功能，优化使用体验，拓展更多城市与线路。", "未來，我們將持續完善產品功能，優化使用體驗，拓展更多城市與線路。", "Going forward, we will continue to improve our features and experience, and expand to more cities and lines."],
-            ["城轨通，让每一段旅程都有迹可循。", "城軌通，讓每一段旅程都有跡可循。", "Subway Pulse — every journey, on track."],
+            ["轻地铁，让每一段旅程都有迹可循。", "輕地鐵，讓每一段旅程都有跡可循。", "Subway Pulse — every journey, on track."],
         ]),
     ]
     /// Fallbacks for the version display (the bundle values win at runtime).
     static let fallbackShortVersion = "1.0.0"
     /// Train string matching MetroTrainBuild in Info.plist
-    /// (CFBundleVersion is its numeric form: 26A52 -> 26.1.52,
+    /// (CFBundleVersion is its numeric form: 26A53 -> 26.1.53,
     /// A=1, future B=2, ...). Keep in step at each bump.
-    static let fallbackBuild = "26A52"
+    static let fallbackBuild = "26A53"
 }
