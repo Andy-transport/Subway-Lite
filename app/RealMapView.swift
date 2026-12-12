@@ -1502,6 +1502,8 @@ struct RealMapStationCard: View {
                 Text(engine.stNameStr(name))
                     .font(.title3.weight(.semibold))
                     .lineLimit(1)
+                    .truncationMode(.tail)
+                    .layoutPriority(1)
                 Spacer()
                 Button(action: onClose) {
                     Image(systemName: "xmark")
@@ -1546,31 +1548,38 @@ struct RealMapStationCard: View {
                         Text(engine.lineName(line.name, line.key))
                             .font(.caption.weight(.semibold))
                             .foregroundColor(transferColor(fromHex: line.color))
-                        Text(store.t("tt.deferred"))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(store.t(engine.isConstructionClosed(station: name, lineKey: line.key)
+                                     ? "tt.constructionClosed" : "tt.deferred"))
                             .font(.subheadline)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(engine.isConstructionClosed(station: name, lineKey: line.key)
+                                             ? .red : .secondary)
                         Spacer()
                     }
                 }
                 ForEach(engine.data.timetable[name]?[line.key] ?? [], id: \.dir) { dir0 in
                     let dir = engine.effectiveDir(dir0, line: line.key,
                                                   station: name, now: Date())
-                    HStack(spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(engine.lineName(line.name, line.key))
                             .font(.caption.weight(.semibold))
                             .foregroundColor(transferColor(fromHex: line.color))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .layoutPriority(1)
                         Text(store.t("tt.to", ["d": engine.stNameStr(dir.dir)]))
                             .font(.subheadline.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
                         if dir.first != nil || dir.last != nil {
                             Text("\(store.t("tt.first")) \(dir.first ?? "—")  \(store.t("tt.last")) \(dir.last ?? "—")\(dir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.stNameStr(dir.shortDir ?? "")])) \($0)）" } ?? "")\(dir.estimated ? "（\(store.t("tt.est"))）" : "")")
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         } else {
                             Text(store.t("tt.terminus"))
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                         }
-                        Spacer()
+                        Spacer(minLength: 0)
                     }
                 }
             }

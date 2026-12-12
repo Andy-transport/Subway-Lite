@@ -2994,6 +2994,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let dark = key == "dark" || (key == "system" && traitCollection.userInterfaceStyle == .dark)
         UserDefaults.standard.set(dark, forKey: "metro-dark")
         themeResolvedThisSession = true
+        // 2026-12-13: flip the native side NOW, not on the web's
+        // themeState round-trip — the Settings page behind the
+        // picker follows SettingsStore.theme, which otherwise
+        // stayed on the old mode until re-entered.
+        settingsStore?.reloadFromDefaults()
+        refreshSolidChrome()
         webView.evaluateJavaScript("window.metroApp && window.metroApp.setTheme('\(key)')", completionHandler: nil)
     }
 
@@ -3014,6 +3020,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let dark = l <= d ? (n >= d || n < l) : (n >= d && n < l)
         UserDefaults.standard.set(dark, forKey: "metro-dark")
         themeResolvedThisSession = true
+        settingsStore?.reloadFromDefaults()
+        refreshSolidChrome()
         webView.evaluateJavaScript("window.metroApp && window.metroApp.setThemeSchedule('\(lightAt)', '\(darkAt)')", completionHandler: nil)
     }
 
@@ -7739,6 +7747,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         rootTabBarController = tbc
         mapTabContainer = containers[tabKeys.firstIndex(of: "map") ?? 1]
         tabBar = tbc.tabBar
+        // 2026-12-13 (user: 「而且底栏也是浅色」): the system
+        // bar follows the SYSTEM trait by default, so App dark +
+        // system light left a light bar under dark pages (and
+        // vice versa). Pin the bar itself to the APP theme from
+        // the first frame; refreshSolidChrome keeps it live on
+        // every theme/trait change. This only picks the stock
+        // glass's light/dark variant — no tint/backgroundColor
+        // is set, so the 2026-11-23 「玻璃的不改了」 ruling
+        // (untouched system glass material) still holds. Only
+        // the bar is pinned, not the tab controller, so child
+        // pages keep their own trait handling.
+        tabBar.overrideUserInterfaceStyle = splashDarkResolved() ? .dark : .light
         tabBar.isHidden = true // splash gate
     }
 
@@ -7998,6 +8018,25 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Map pill cut-out logo halo is baked per appearance, so
         // re-render it with every theme refresh.
         if cityPill != nil { updateCityPill() }
+        // 2026-12-13: the sub-page chrome (back disc + header
+        // glass/title) sits above the Appearance picker; like
+        // the city pill it must follow the APP theme, not the
+        // system trait, or tapping 深色 in the picker leaves a
+        // light back button/title over the dark page.
+        let chromeStyle: UIUserInterfaceStyle = splashDarkResolved() ? .dark : .light
+        subViewBackButton?.overrideUserInterfaceStyle = chromeStyle
+        subHeaderGlass?.overrideUserInterfaceStyle = chromeStyle
+        // 2026-12-13: same for the system tab bar (bottom on
+        // iPhone, top on iPad, side on Duo) — pin its trait to
+        // the APP theme so tapping 深色 flips the bar dark
+        // immediately even while the system stays light, and
+        // App light + system dark no longer leaves a dark bar.
+        // Every entry point lands here: applyAppearanceTheme /
+        // applyAppearanceSchedule (immediate), the web's
+        // themeState report, and traitCollectionDidChange
+        // (system-mode flips). Stock glass material untouched —
+        // no tint, only the light/dark variant.
+        if tabBar != nil { tabBar.overrideUserInterfaceStyle = chromeStyle }
     }
 
     // System tab bar visibility (26A18 system containers —

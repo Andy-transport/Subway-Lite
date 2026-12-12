@@ -1516,34 +1516,45 @@ struct TransferBadgeRows: View {
     @State private var columnWidth: CGFloat =
         max(160, UIScreen.main.bounds.width - 150)
 
-    private func textWidth(_ s: String, size: CGFloat,
-                           weight: UIFont.Weight) -> CGFloat {
+    private static func textWidth(_ s: String, size: CGFloat,
+                                  weight: UIFont.Weight) -> CGFloat {
         (s as NSString).size(withAttributes: [
             .font: UIFont.systemFont(ofSize: size, weight: weight)
         ]).width
     }
 
-    // Estimated LineBadgeView width (field size): 7pt padding
-    // per side plus the text block, +2pt safety so a row
-    // never packs tighter than it renders.
-    private func badgeWidth(_ p: BadgeParts) -> CGFloat {
+    // Estimated LineBadgeView width: padding per side plus
+    // the text block, +2pt safety so a row never packs
+    // tighter than it renders. Shared with the suggestion
+    // list and route detail, which stack their secondary
+    // text under a wide badge (e.g. 大兴机场线-京雄快线）
+    // instead of letting the row overflow both screen edges
+    // (user 2026-12-13 screenshot).
+    static func estimatedWidth(_ p: BadgeParts,
+                               large: Bool = false) -> CGFloat {
+        let numSize: CGFloat = large ? 25 : 22
+        let gap: CGFloat = large ? 5 : 4
         let content: CGFloat
         if p.named && p.top.isEmpty {
-            content = max(textWidth(p.left, size: 16, weight: .bold),
-                          textWidth(p.bottom, size: 8.5, weight: .semibold))
+            content = max(textWidth(p.left, size: large ? 18 : 16, weight: .bold),
+                          textWidth(p.bottom, size: large ? 9.5 : 8.5, weight: .semibold))
         } else if p.top.isEmpty {
-            content = textWidth(p.left, size: 22, weight: .bold)
+            content = textWidth(p.left, size: numSize, weight: .bold)
                 + (p.bottom.isEmpty ? 0
-                   : 4 + textWidth(p.bottom, size: 6, weight: .semibold))
+                   : gap + textWidth(p.bottom, size: large ? 7 : 6, weight: .semibold))
         } else if p.named {
-            content = textWidth(p.left, size: 22, weight: .bold) + 4
-                + textWidth(p.top, size: 22, weight: .bold)
+            content = textWidth(p.left, size: numSize, weight: .bold) + gap
+                + textWidth(p.top, size: numSize, weight: .bold)
         } else {
-            content = textWidth(p.left, size: 22, weight: .bold) + 4
-                + max(textWidth(p.top, size: 9, weight: .bold),
-                      textWidth(p.bottom, size: 6, weight: .semibold))
+            content = textWidth(p.left, size: numSize, weight: .bold) + gap
+                + max(textWidth(p.top, size: large ? 11 : 9, weight: .bold),
+                      textWidth(p.bottom, size: large ? 7 : 6, weight: .semibold))
         }
-        return content + 16
+        return content + (large ? 18 : 16)
+    }
+
+    private func badgeWidth(_ p: BadgeParts) -> CGFloat {
+        Self.estimatedWidth(p)
     }
 
     private var rows: [[Item]] {
@@ -2022,6 +2033,98 @@ struct TransferHomeView: View {
         return query.isEmpty ? store.t("tr.typeHint") : store.t("tr.noStation")
     }
 
+    private func suggestionName(_ sug: TransferEngine.Suggestion,
+                                width: CGFloat) -> some View {
+        Text(store.engine?.stName(sug.st) ?? sug.st.n)
+            .font(.body)
+            .foregroundColor(.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(width: width, alignment: .leading)
+    }
+
+    private func suggestionSubtitle(_ sug: TransferEngine.Suggestion) -> some View {
+        Text(store.engine?.stSub(sug.st) ?? "")
+            .font(.caption)
+            .foregroundColor(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .minimumScaleFactor(0.7)
+            .multilineTextAlignment(.trailing)
+    }
+
+    @ViewBuilder
+    private func suggestionBadges(_ sug: TransferEngine.Suggestion) -> some View {
+        if let e = store.engine {
+            // Same self-packed badge rows as the fields card
+            // (2026-12-07): wraps to a second row inside the
+            // suggestion row instead of drawing outside it;
+            // height follows the packed row count.
+            TransferBadgeRows(
+                items: sug.lines.map { ln in
+                    TransferBadgeRows.Item(
+                        key: ln.key,
+                        parts: e.badgeParts(ln),
+                        colorHex: ln.color,
+                        textHex: ln.text,
+                        locked: store.sugLineLocked(sug, lineKey: ln.key))
+                },
+                minRows: 1
+            ) { key in
+                store.pickSuggest(sug, lineKey: key)
+                focused = nil
+            }
+        }
+    }
+
+    // One suggestion row. A wide badge group (merged
+    // 大兴机场线-京雄快线 ≈196pt) cannot share the row with
+    // the station name and English subtitle — the old single
+    // HStack overflowed both screen edges, clipping the name
+    // on the left and the subtitle on the right (user
+    // 2026-12-13 screenshot). Wide rows stack: name +
+    // subtitle on line 1, badges full-width on line 2.
+    // Ordinary rows keep the one-line layout, with the
+    // subtitle capped so it truncates instead of pushing
+    // the badges out.
+    private func suggestionRow(_ sug: TransferEngine.Suggestion,
+                               nameColWidth: CGFloat) -> some View {
+        let widths = store.engine.map { e in
+            sug.lines.map { TransferBadgeRows.estimatedWidth(e.badgeParts($0)) }
+        } ?? []
+        let widest = widths.max() ?? 0
+        let total = widths.reduce(0, +)
+            + CGFloat(max(0, widths.count - 1)) * 6
+        let stacked = widest > 150 || total > 190
+        return Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        suggestionName(sug, width: nameColWidth)
+                        Spacer(minLength: 4)
+                        suggestionSubtitle(sug)
+                    }
+                    suggestionBadges(sug)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    suggestionName(sug, width: nameColWidth)
+                    suggestionBadges(sug)
+                    Spacer(minLength: 4)
+                    suggestionSubtitle(sug)
+                        .frame(maxWidth: 120, alignment: .trailing)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            store.pickSuggest(sug, lineKey: nil)
+            focused = nil
+        }
+    }
+
     // Suggestion list (web .tr-suggest). Shown as an overlay below
     // the fields card (see fieldsCardWithSuggest); capped at 300pt
     // with internal scrolling so it stays reachable above the
@@ -2044,50 +2147,7 @@ struct TransferHomeView: View {
             ForEach(list, id: \.st.n) { sug in
                 // Tap gesture (not a Button) so the badge buttons
                 // inside keep their own taps (web @click.stop).
-                HStack(spacing: 8) {
-                        Text(store.engine?.stName(sug.st) ?? sug.st.n)
-                            .font(.body)
-                            .foregroundColor(.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(width: nameColWidth, alignment: .leading)
-                        if let e = store.engine {
-                            // Same self-packed badge rows as
-                            // the fields card (2026-12-07):
-                            // wraps to a second row inside the
-                            // suggestion row instead of drawing
-                            // outside it; height follows the
-                            // packed row count.
-                            TransferBadgeRows(
-                                items: sug.lines.map { ln in
-                                    TransferBadgeRows.Item(
-                                        key: ln.key,
-                                        parts: e.badgeParts(ln),
-                                        colorHex: ln.color,
-                                        textHex: ln.text,
-                                        locked: store.sugLineLocked(sug, lineKey: ln.key))
-                                },
-                                minRows: 1
-                            ) { key in
-                                store.pickSuggest(sug, lineKey: key)
-                                focused = nil
-                            }
-                        }
-                        Spacer()
-                        Text(store.engine?.stSub(sug.st) ?? "")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .multilineTextAlignment(.trailing)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        store.pickSuggest(sug, lineKey: nil)
-                        focused = nil
-                    }
+                suggestionRow(sug, nameColWidth: nameColWidth)
                 if sug.st.n != list.last?.st.n {
                     Divider().padding(.leading, 14)
                 }
@@ -2209,6 +2269,12 @@ struct TransferHomeView: View {
     // without overflow (long transit-app names / "Meeting
     // Point" shrink instead of truncating).
     private var actionsRow: some View {
+        // Equal widths enforced by measured row width: the
+        // label's maxWidth alone left the first button
+        // （一卡通） narrower than the other three on device
+        // (user 2026-12-13: 把按钮都修复成大小一样的）.
+        GeometryReader { geo in
+        let buttonWidth = max(0, (geo.size.width - 24) / 4)
         HStack(spacing: 8) {
             Button {
                 store.bridge?.transferOpenTransitApp()
@@ -2224,6 +2290,7 @@ struct TransferHomeView: View {
                 .frame(height: 36)
             }
             .modifier(TransferActionButtonStyle(clearGlass: true))
+            .frame(width: buttonWidth)
             Button {
                 store.requestNearby()
             } label: {
@@ -2243,6 +2310,7 @@ struct TransferHomeView: View {
                 .frame(height: 36)
             }
             .modifier(TransferActionButtonStyle(clearGlass: true))
+            .frame(width: buttonWidth)
             Button {
                 store.bridge?.transferOpenExternal(url: "wallet://", fallback: nil)
             } label: {
@@ -2254,6 +2322,7 @@ struct TransferHomeView: View {
                     .frame(height: 36)
             }
             .modifier(TransferActionButtonStyle(clearGlass: true))
+            .frame(width: buttonWidth)
             // 集结点 entry (user 2026-12-06), now beside
             // Apple Pay. Meeting destination stays on this
             // button's own view (same one-per-source-view
@@ -2273,10 +2342,13 @@ struct TransferHomeView: View {
                 .frame(height: 36)
             }
             .modifier(TransferActionButtonStyle(clearGlass: true))
+            .frame(width: buttonWidth)
             .navigationDestination(isPresented: $store.meetingOpen) {
                 MeetingPointView()
             }
         }
+        }
+        .frame(height: 50)
     }
 
     // Scroll content (web .tr-scroll).
@@ -3325,6 +3397,12 @@ struct RouteDetailView: View {
         let isNow = store.pageTripIdx != nil && e.tripSegIndex(route: r, pageTripIdx: store.pageTripIdx!) == i
         let isDone = store.pageTripIdx != nil && e.tripSegIndex(route: r, pageTripIdx: store.pageTripIdx!) > i
         let leg = store.anchoredLegsFor(r).first(where: { $0.segIndex == i })
+        let dir = e.segDirection(seg)
+        // Wide merged badge （大兴机场线-京雄快线）: direction
+        // and ride text move to their own line instead of
+        // being squeezed beside the badge (2026-12-13).
+        let wideBadge = TransferBadgeRows.estimatedWidth(
+            e.segBadgeParts(seg), large: true) > 170
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 2)
@@ -3332,12 +3410,6 @@ struct RouteDetailView: View {
                     .frame(width: 4, height: 30)
                 LineBadgeView(parts: e.segBadgeParts(seg),
                               colorHex: seg.color, textHex: seg.text, large: true)
-                let dir = e.segDirection(seg)
-                if !dir.isEmpty {
-                    Text(store.t("trd.toward", ["st": e.stNameStr(dir)]))
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                }
                 if seg.through {
                     Text(store.t("tr.throughTag"))
                         .font(.system(size: 11, weight: .bold))
@@ -3347,10 +3419,35 @@ struct RouteDetailView: View {
                         .background(Color(red: 0x17 / 255, green: 0x72 / 255, blue: 0x45 / 255).opacity(0.13),
                                     in: RoundedRectangle(cornerRadius: 4))
                 }
-                Spacer()
-                Text(store.t("trd.ride", ["n": String(seg.stops), "min": String(seg.stops * 2)]))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+                if !wideBadge {
+                    if !dir.isEmpty {
+                        Text(store.t("trd.toward", ["st": e.stNameStr(dir)]))
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    Spacer(minLength: 4)
+                    Text(store.t("trd.ride", ["n": String(seg.stops), "min": String(seg.stops * 2)]))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            if wideBadge {
+                HStack(spacing: 8) {
+                    if !dir.isEmpty {
+                        Text(store.t("trd.toward", ["st": e.stNameStr(dir)]))
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    Text(store.t("trd.ride", ["n": String(seg.stops), "min": String(seg.stops * 2)]))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+                .padding(.leading, 14)
             }
             anchoredTrainBlock(r, e, i: i, leg: leg)
         }
@@ -3689,7 +3786,7 @@ struct RouteDetailView: View {
             Text(store.t("tr.transferAt", ["st": e.stNameStr(seg.from)]))
                 .font(.subheadline.weight(.semibold))
             if !seg.virtual, i > 0, !r.segments[i - 1].virtual {
-                HStack(spacing: 6) {
+                MapBadgeFlowLayout(spacing: 6) {
                     let prev = r.segments[i - 1]
                     LineBadgeView(parts: e.segBadgeParts(prev),
                                   colorHex: prev.color, textHex: prev.text, large: true)
@@ -3697,6 +3794,7 @@ struct RouteDetailView: View {
                     LineBadgeView(parts: e.segBadgeParts(seg),
                                   colorHex: seg.color, textHex: seg.text, large: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text(detailWalkText(r, e, i: i))
                 .font(.subheadline)

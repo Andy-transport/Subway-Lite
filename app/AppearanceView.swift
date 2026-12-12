@@ -840,6 +840,22 @@ final class AppearanceView: UIView {
         styleRadio(lightRadio, selected: selectedKey == "light")
         styleRadio(darkRadio, selected: selectedKey == "dark")
         autoSwitch.isOn = autoMode
+        // 2026-12-13 fix (user: 点深色不能立即切换为深色模式):
+        // this picker is a native overlay whose colours are all
+        // system colours, but nothing pinned its trait to the
+        // APP theme — tapping 深色 flipped the web behind it
+        // while this page stayed on the SYSTEM appearance, so
+        // it looked like nothing switched. Pin the override to
+        // the effective choice (selectedKey is the effective
+        // appearance in manual/schedule/sunset modes); 自动 +
+        // 跟随系统 stays unspecified so the page follows the
+        // system live (traitCollectionDidChange keeps the
+        // checked card in sync there).
+        if autoMode && autoFlavor == "system" {
+            overrideUserInterfaceStyle = .unspecified
+        } else {
+            overrideUserInterfaceStyle = selectedKey == "dark" ? .dark : .light
+        }
     }
 
     private func styleRadio(_ radio: UIButton, selected: Bool) {

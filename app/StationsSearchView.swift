@@ -875,7 +875,11 @@ struct StationsSearchHomeView: View {
                         .font(.body)
                         .foregroundColor(.primary)
                         .lineLimit(1)
-                    if e.isDeferred(station: st.n, lineKey: lineKey) {
+                    if e.isConstructionClosed(station: st.n, lineKey: lineKey) {
+                        Text(store.t("tt.constructionClosed"))
+                            .font(.footnote)
+                            .foregroundColor(.red)
+                    } else if e.isDeferred(station: st.n, lineKey: lineKey) {
                         Text(store.t("tt.deferred"))
                             .font(.footnote)
                             .foregroundColor(.secondary)
@@ -1222,9 +1226,11 @@ struct StationsDirRow: View {
                         .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
                         .foregroundColor(.secondary)
                         .frame(width: 12, height: 12)
-                    Text(store.t("tt.deferred"))
+                    Text(store.t(engine.isConstructionClosed(station: station, lineKey: lineKey)
+                                 ? "tt.constructionClosed" : "tt.deferred"))
                         .font(.subheadline)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(engine.isConstructionClosed(station: station, lineKey: lineKey)
+                                         ? .red : .secondary)
                 }
                 if effDir.first != nil || effDir.last != nil {
                     Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.stNameStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")

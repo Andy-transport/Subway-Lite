@@ -159,18 +159,44 @@ final class TransferEngine {
     /// inserted stations on operating lines （红庙/陶然桥
     /// 14号线、八角游乐园1号线、九号村/老观里亦庄T1、
     /// 台湖西亦庄线）. Line-specific: 经海路 on 亦庄线 is
-    /// open, 安贞门 on 10号线 is open.
+    /// open, 安贞门 on 10号线 is open. Construction-map
+    /// deferred stations (user 2026-12-13: 车站要按建设图中
+    /// 暂缓开通标暂缓开通）: the 建设图 source
+    /// (RMP_1797072892226.json) marks exactly six stations
+    /// open=false — 陶然桥/老观里 (already above) plus
+    /// 昝岗/雄州/大学/金融岛 on 大兴机场线-京雄快线.
+    /// 昝岗 carries both keys: JXB in station detail / list,
+    /// DAX in the merged-line diagram / web list.
     static let deferredLineKeys: [String: [String: [String]]] = [
         "bj": [
             "红庙": ["14"], "陶然桥": ["14"], "八角游乐园": ["1"],
             "九号村": ["T1"], "老观里": ["T1"], "台湖西": ["YZ"],
             "安贞门": ["8"], "经海路": ["T1"], "同济南路": ["T1"],
             "荣京东街": ["T1"], "龙泽西": ["18"],
+            "昝岗": ["JXB", "DAX"], "雄州": ["DAX"],
+            "大学": ["DAX"], "金融岛": ["DAX"],
         ],
     ]
 
     func isDeferred(station: String, lineKey: String?) -> Bool {
         guard let byStation = Self.deferredLineKeys[city],
+              let keys = byStation[station] else { return false }
+        if let lineKey = lineKey { return keys.contains(lineKey) }
+        return true
+    }
+
+    /// Construction-closed stations （施工封闭， red label —
+    /// user 2026-12-13: 八角游乐园应该标施工封闭，标红色字）.
+    /// 八角游乐园 stays in deferredLineKeys so the dashed
+    /// circle marker keeps rendering everywhere; label
+    /// sites check this first and show red 施工封闭 instead
+    /// of grey 暂缓开通.
+    static let constructionClosedLineKeys: [String: [String: [String]]] = [
+        "bj": ["八角游乐园": ["1"]],
+    ]
+
+    func isConstructionClosed(station: String, lineKey: String?) -> Bool {
+        guard let byStation = Self.constructionClosedLineKeys[city],
               let keys = byStation[station] else { return false }
         if let lineKey = lineKey { return keys.contains(lineKey) }
         return true

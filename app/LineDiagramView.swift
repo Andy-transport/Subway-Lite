@@ -259,10 +259,26 @@ struct LineDiagramContentView: View {
         // the other end's origin/destination drawing.
         return VStack(spacing: 0) {
             ForEach(Array(display.enumerated()), id: \.offset) { idx, name in
-                stationRow(line: line, name: name,
-                           isDestination: idx == display.count - 1,
-                           isOrigin: idx == 0)
-                    .id("\(line.key)-\(store.reversed)-\(name)")
+                ZStack(alignment: .topLeading) {
+                    stationRow(line: line, name: name,
+                               isDestination: idx == display.count - 1,
+                               isOrigin: idx == 0)
+                    // 昝岗 branch drawn as the user sketched it
+                    // (2026-12-13): the spur leaves the main
+                    // line between 霸州开发区 and 雄安 and runs
+                    // diagonally down-right to the 昝岗 dot
+                    // beside/below 雄安 — not a main-line
+                    // station, never in the sequence. Flips
+                    // vertically with the direction picker so
+                    // the junction always sits in the
+                    // 霸州开发区–雄安 gap.
+                    if line.key == "DAX", name == "雄安",
+                       store.engine?.data.lines["JXB"] != nil,
+                       store.station("昝岗") != nil {
+                        zangangBranch(line: line)
+                    }
+                }
+                .id("\(line.key)-\(store.reversed)-\(name)")
             }
         }
         // First station hugs the banner; generous bottom
@@ -945,6 +961,69 @@ struct LineDiagramContentView: View {
         }
     }
 
+    /// 昝岗 spur on the 大兴机场线-京雄快线 diagram (user
+    /// sketch 2026-12-13): diagonal segment in the line
+    /// colour from the main line in the 霸州开发区–雄安 gap
+    /// (row edge nearest 霸州开发区） down-right to a dashed
+    /// deferred-opening dot （建设图 open=false, user
+    /// 2026-12-13) with 昝岗 / Zangang / 支线 · 暂缓开通
+    /// beside it. Geometry is fixed like stationRow's dot
+    /// column: main line x = 16 padding + 128 name + 10
+    /// spacing + 17 dot centre = 171; branch dot 56pt right
+    /// of it, 16pt past 雄安's dot centre away from
+    /// 霸州开发区. Tapping opens the 昝岗 station detail.
+    private func zangangBranch(line: TransferEngine.TtLineInfo) -> some View {
+        let labels = store.stationLabels("昝岗")
+        let lineColor = transferColor(fromHex: line.color)
+        let forward = !store.reversed
+        let mainX: CGFloat = 171
+        let dotX = mainX + 56
+        let junctionY: CGFloat = forward ? 0 : 64
+        let dotY: CGFloat = forward ? 48 : 16
+        return ZStack(alignment: .topLeading) {
+            Path { p in
+                p.move(to: CGPoint(x: mainX, y: junctionY))
+                p.addLine(to: CGPoint(x: dotX, y: dotY))
+            }
+            .stroke(lineColor,
+                    style: StrokeStyle(lineWidth: 8, lineCap: .round))
+            Button {
+                store.openStation("昝岗")
+            } label: {
+                ZStack(alignment: .topLeading) {
+                    stationDot(isTerminus: true, isInterchange: false,
+                               isDeferred: true)
+                        .offset(x: 0, y: 21)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(labels.primary)
+                            .font(.body.weight(.semibold))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        if !labels.secondary.isEmpty {
+                            Text(labels.secondary)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                        Text("\(store.t("ld.branch")) · \(store.t("tt.deferred"))")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                    .offset(x: 30, y: 4)
+                }
+                .frame(width: 170, height: 64, alignment: .topLeading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .offset(x: dotX - 11, y: dotY - 32)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: 64)
+    }
+
     private func stationRow(line: TransferEngine.TtLineInfo, name: String,
                             isDestination: Bool, isOrigin: Bool) -> some View {
         let labels = store.stationLabels(name)
@@ -979,7 +1058,13 @@ struct LineDiagramContentView: View {
                     }
                     // Deferred-opening label （暂缓开通， user
                     // 2026-12-12) under the station name.
-                    if store.engine?.isDeferred(station: name, lineKey: line.key) == true {
+                    if store.engine?.isConstructionClosed(station: name, lineKey: line.key) == true {
+                        // 施工封闭 in red (user 2026-12-13).
+                        Text(store.t("tt.constructionClosed"))
+                            .font(.caption)
+                            .foregroundColor(.red)
+                            .lineLimit(1)
+                    } else if store.engine?.isDeferred(station: name, lineKey: line.key) == true {
                         Text(store.t("tt.deferred"))
                             .font(.caption)
                             .foregroundColor(.secondary)

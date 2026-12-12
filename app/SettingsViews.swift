@@ -2251,28 +2251,10 @@ struct SiriView: View {
                 .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
             }
             Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(store.t("siri.ai.search")).font(.headline)
-                    Text(store.t("siri.ai.search.desc")).font(.body)
-                }
-                .padding(.vertical, 2)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(store.t("siri.ai.open")).font(.headline)
-                    Text(store.t("siri.ai.open.desc")).font(.body)
-                }
-                .padding(.vertical, 2)
-            } header: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(store.t("siri.ai.title"))
-                    Text(store.t("siri.ai.desc")).font(.footnote).textCase(nil)
-                }
-            }
-            Section {
                 // Old logic restored (user 2026-12-12): tapping a
                 // shortcut row enters the Shortcuts add page
                 // (store.addShortcut -> donate + shortcuts://
-                // create-shortcut). Siri AI rows above stay
-                // non-tappable.
+                // create-shortcut).
                 ForEach(featureIDs, id: \.self) { id in
                     Button(action: { store.addShortcut(id) }) {
                         HStack(spacing: 8) {
