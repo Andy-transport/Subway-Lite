@@ -2685,7 +2685,7 @@
 						<template v-if="ttStationFiltered.length">
 							<div class="sp-count">{{ t('tt.stationSection') }}</div>
 							<div class="sp-row" v-for="st in ttStationFiltered" :key="'ttst-' + st.n" @click="pickTtStation(st)">
-								<div class="sp-name"><span class="deferred-dot" v-if="isDeferred(st.n)"></span>{{ stName(st) }}<span class="deferred-tag" v-if="isDeferred(st.n)">{{ t(\'tt.deferred\') }}</span></div>
+								<div class="sp-name"><span class="deferred-dot" v-if="isDeferred(st.n)"></span>{{ stName(st) }}<span class="deferred-tag" v-if="isDeferred(st.n)">{{ t('tt.deferred') }}</span></div>
 								<div class="sp-py tt-st-badges"><span class="tt-badge ln-badge" v-for="ln in stationLines(st.n)" :key="ln.key" :class="{ named: badgeParts(ln).named }" :style="{ background: '#' + ln.color, color: ln.text }"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></div>
 							</div>
 						</template>

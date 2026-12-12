@@ -2008,6 +2008,18 @@ assert "</script" not in flow, "flow json must not contain </script"
 html = sub_once(r'/\*__FLOW_SEED__\*/\{\}', lambda _: flow, html, "flow seed json")
 
 
+# Guard (2026-12-12, user: 线路图/配线图/建设图都打不开): a
+# backslash-escaped quote inside the Vue template markup
+# ({{ t(\'tt.deferred\') }}) is invalid JS once Vue compiles
+# the in-DOM template, so the whole web app failed to mount
+# and every map tab was blank white with no loading/error
+# state. Escaped quotes are never valid in template markup
+# (only inside <script> strings) — fail the build instead
+# of shipping a blank app again.
+_tpl_start = html.index('<div id="app"')
+_tpl_end = html.index('<script type="text/plain" id="svgData">')
+assert "\\'" not in html[_tpl_start:_tpl_end], "escaped quote in Vue template markup (breaks Vue compile, blank app)"
+
 out = OUT / "index.html"
 out.write_text(html, encoding="utf-8")
 
