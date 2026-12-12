@@ -1,7 +1,7 @@
 import SwiftUI
 import CoreLocation
 
-// 城轨通 / Subway Pulse — watchOS companion (user 2026-12-09
+// 轻地铁 / Subway Pulse — watchOS companion (user 2026-12-09
 // 「加入」Watch 版). Single-target SwiftUI watch app embedded
 // by build.sh at Subway Tools.app/Watch/ (step 2e).
 //
@@ -279,7 +279,7 @@ struct WatchRootView: View {
                     }
                 }
             }
-            .navigationTitle("城轨通")
+            .navigationTitle("轻地铁")
         }
     }
 }
@@ -331,7 +331,7 @@ struct NearbyView: View {
     var body: some View {
         List {
             if location.denied {
-                Text("定位未开启，请在手表设置中允许城轨通定位。")
+                Text("定位未开启，请在手表设置中允许轻地铁定位。")
                     .font(.footnote).foregroundStyle(.secondary)
             } else if let fix = location.location {
                 let near = nearbyStations(city: store.city, from: fix)

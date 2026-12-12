@@ -6825,21 +6825,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             iv.image = img
         }
         // Background follows the poster ACTUALLY shown, not the
-        // appearance flag (26C101): the light posters are white
-        // edge-to-edge and the dark posters black edge-to-edge
-        // (verified in the bundle), so matching the background to the
-        // picked variant makes any letterbox area invisible. The old
-        // code keyed the background to splashDark even when the dark
-        // image was missing and the light poster was on screen.
-        iv.backgroundColor = useDark ? .black : .white
-        // Content mode by width class (26C101): phone widths fill —
-        // the poster's 1170x2532 aspect matches phone screens to
-        // within a fraction of a percent, so the crop is invisible
-        // and no bars can appear. Wide screens (iPad, unfolded Duo,
-        // landscape) fit, with the poster-matched background above
-        // blending the margins away.
-        let w = view.bounds.width
-        iv.contentMode = (w > 0 && w <= 500) ? .scaleAspectFill : .scaleAspectFit
+        // appearance flag (26C101): the current posters are blue
+        // (light) / deep navy (dark) edge-to-edge, so matching the
+        // background to the picked variant's top-edge colour makes
+        // any area outside the image invisible.
+        iv.backgroundColor = useDark
+            ? UIColor(red: 1/255, green: 15/255, blue: 42/255, alpha: 1)
+            : UIColor(red: 63/255, green: 134/255, blue: 248/255, alpha: 1)
+        // Always fill (user 2026-12-12, 自动适配屏幕大小): the poster
+        // covers the whole screen on every size (iPhone / iPad / Duo,
+        // portrait or landscape), centre-cropping the overflow — no
+        // letterbox bars anywhere.
+        iv.contentMode = .scaleAspectFill
         iv.clipsToBounds = true
     }
 

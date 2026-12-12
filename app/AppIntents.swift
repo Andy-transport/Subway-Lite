@@ -20,7 +20,7 @@ enum SiriGate {
 }
 struct SiriDisabledError: Error, CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource {
-        "Siri功能已关闭，请在城轨通设置中开启"
+        "Siri功能已关闭，请在轻地铁设置中开启"
     }
 }
 
@@ -116,7 +116,7 @@ enum SubwayShortcutID: String, CaseIterable {
     /// shortTitles in SubwayToolsShortcuts below.
     var displayTitle: String {
         switch self {
-        case .openApp: return "打开城轨通"
+        case .openApp: return "打开轻地铁"
         case .firstTrain: return "查询首班车"
         case .lastTrain: return "查询末班车"
         case .lastTrainAlert: return "末班车通知"
@@ -1308,7 +1308,7 @@ enum SubwayTimetable {
         for other in cityOrder where other != city {
             let otherList = cityStations[other] ?? []
             if candidates(name).contains(where: { otherList.contains($0) }) {
-                return "「\(name)」是\(cityName(other))的车站，当前城市是\(cityName(city))，请先在城轨通里切换城市再查。"
+                return "「\(name)」是\(cityName(other))的车站，当前城市是\(cityName(city))，请先在轻地铁里切换城市再查。"
             }
         }
         return "没有找到「\(name)」这个车站，请确认站名后再试一次。"
@@ -1501,7 +1501,7 @@ enum SubwayTimetable {
             }
         }
         guard let b = best else {
-            return "暂时查不到附近的车站，请打开城轨通查看附近车站。"
+            return "暂时查不到附近的车站，请打开轻地铁查看附近车站。"
         }
         // 26H08 (user): beyond 1.5 km the answer is just "no station
         // within 1.5 km" instead of naming a far-away station.
@@ -1588,7 +1588,7 @@ final class OneShotLocation: NSObject, CLLocationManagerDelegate {
 // MARK: - Intents
 
 // Station as an AppEntity (26H06, user direction): Siri can
-// then fill the station from speech — "城轨通查询东四十条末班车"
+// then fill the station from speech — "轻地铁查询东四十条末班车"
 // resolves 东四十条 through StationQuery. suggestedEntities
 // carries ALL of the current city's stations (no cap — device
 // evidence 2026-11-29: the Siri voice path never calls
@@ -1712,8 +1712,8 @@ enum SubwaySpotlightIndex {
 }
 
 struct OpenSubwayToolsIntent: AppIntent {
-    static var title: LocalizedStringResource = "打开城轨通"
-    static var description = IntentDescription("打开城轨通")
+    static var title: LocalizedStringResource = "打开轻地铁"
+    static var description = IntentDescription("打开轻地铁")
 
     // 如果需要打开App，设置为 .foreground
     @available(iOS 26.0, *)
@@ -1774,7 +1774,7 @@ struct LineQuery: EntityStringQuery {
 
 struct FirstTrainIntent: AppIntent {
     static var title: LocalizedStringResource = "查询首班车"
-    static var description = IntentDescription("用城轨通内置时刻表数据，直接报出所查车站各条线路、各方向的首班车时间")
+    static var description = IntentDescription("用轻地铁内置时刻表数据，直接报出所查车站各条线路、各方向的首班车时间")
 
     // 直接在 Siri 里回答，不打开 App。
     @available(iOS 26.0, *)
@@ -1905,7 +1905,7 @@ enum SubwayNotify {
 
 struct LastTrainIntent: AppIntent {
     static var title: LocalizedStringResource = "查询末班车"
-    static var description = IntentDescription("用城轨通内置时刻表数据，直接报出所查车站各条线路、各方向的末班车时间")
+    static var description = IntentDescription("用轻地铁内置时刻表数据，直接报出所查车站各条线路、各方向的末班车时间")
 
     @available(iOS 26.0, *)
     static let supportedModes: IntentModes = .background
@@ -1964,7 +1964,7 @@ struct LastTrainAlertIntent: AppIntent {
         defer { SubwayTimetable.clearLineSelection() }
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
-            return .result(dialog: IntentDialog("通知权限还没开，请先在城轨通的设置里开启末班车通知。"))
+            return .result(dialog: IntentDialog("通知权限还没开，请先在轻地铁的设置里开启末班车通知。"))
         }
         // If every last train of the current service day has
         // already left, say so (with the passing times) instead
@@ -2006,7 +2006,7 @@ struct LastTrainAlertIntent: AppIntent {
 // service window instead of an invented countdown.
 struct NextTrainArrivalIntent: AppIntent {
     static var title: LocalizedStringResource = "列车还有多久到站"
-    static var description = IntentDescription("用城轨通内置时刻表数据，报出所选线路在所选车站各方向的下一班到站情况")
+    static var description = IntentDescription("用轻地铁内置时刻表数据，报出所选线路在所选车站各方向的下一班到站情况")
 
     @available(iOS 26.0, *)
     static let supportedModes: IntentModes = .background
@@ -2178,7 +2178,7 @@ struct PlanViaRouteIntent: AppIntent {
 
 struct NearestStationIntent: AppIntent {
     static var title: LocalizedStringResource = "最近的车站"
-    static var description = IntentDescription("用定位和城轨通内置的车站坐标，直接报出离你最近的车站和距离")
+    static var description = IntentDescription("用定位和轻地铁内置的车站坐标，直接报出离你最近的车站和距离")
 
     @available(iOS 26.0, *)
     static let supportedModes: IntentModes = .background
@@ -2189,11 +2189,11 @@ struct NearestStationIntent: AppIntent {
         let text: String
         let status = OneShotLocation.authorizationStatus
         if status == .denied || status == .restricted {
-            text = "定位权限未开启，查不到最近的车站。请在系统设置里允许城轨通使用定位，或打开城轨通查看附近车站。"
+            text = "定位权限未开启，查不到最近的车站。请在系统设置里允许轻地铁使用定位，或打开轻地铁查看附近车站。"
         } else if let location = await OneShotLocation.fetch() {
             text = SubwayTimetable.nearestAnswer(location: location)
         } else {
-            text = "暂时取不到当前位置，查不到最近的车站。请打开城轨通查看附近车站。"
+            text = "暂时取不到当前位置，查不到最近的车站。请打开轻地铁查看附近车站。"
         }
         return .result(value: text, dialog: IntentDialog("\(text)"))
     }
@@ -2201,7 +2201,7 @@ struct NearestStationIntent: AppIntent {
 
 struct TimetableIntent: AppIntent {
     static var title: LocalizedStringResource = "查看时刻表"
-    static var description = IntentDescription("用城轨通内置时刻表数据，直接报出一条线路的首末班车，或一个车站各方向的首末班车")
+    static var description = IntentDescription("用轻地铁内置时刻表数据，直接报出一条线路的首末班车，或一个车站各方向的首末班车")
 
     @available(iOS 26.0, *)
     static let supportedModes: IntentModes = .background
@@ -2219,7 +2219,7 @@ struct TimetableIntent: AppIntent {
 
 struct OpenLineMapIntent: AppIntent {
     static var title: LocalizedStringResource = "打开线路图"
-    static var description = IntentDescription("打开城轨通的线路图页面")
+    static var description = IntentDescription("打开轻地铁的线路图页面")
 
     @available(iOS 26.0, *)
     static let supportedModes: IntentModes = .foreground
@@ -2240,26 +2240,26 @@ struct OpenLineMapIntent: AppIntent {
 // on device).
 struct SubwayToolsShortcuts: AppShortcutsProvider {
     // 26H08 (2026-11-29): CFBundleDisplayName used to be "Subway
-    // Tools", so every shortcut also carries literal 城轨通 phrases
+    // Tools", so every shortcut also carries literal 轻地铁 phrases
     // first. Since 1.1.1 (26A01) the display name itself is
-    // 「城轨通」, so \(.applicationName) resolves to the same name;
+    // 「轻地铁」, so \(.applicationName) resolves to the same name;
     // both phrase forms stay.
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: OpenSubwayToolsIntent(),
-            phrases: ["打开 \(.applicationName)", "打开城轨通", "打开地铁工具"],
-            shortTitle: "打开城轨通",
+            phrases: ["打开 \(.applicationName)", "打开轻地铁", "打开地铁工具"],
+            shortTitle: "打开轻地铁",
             systemImageName: "app"
         )
         AppShortcut(
             intent: FirstTrainIntent(),
-            phrases: ["用城轨通查询\(\.$station)首班车", "城轨通查询\(\.$station)首班车", "\(.applicationName)查询\(\.$station)首班车", "\(.applicationName)\(\.$station)首班车", "查询\(\.$station)首班车", "\(.applicationName)首班车几点", "首班车几点", "查询首班车"],
+            phrases: ["用轻地铁查询\(\.$station)首班车", "轻地铁查询\(\.$station)首班车", "\(.applicationName)查询\(\.$station)首班车", "\(.applicationName)\(\.$station)首班车", "查询\(\.$station)首班车", "\(.applicationName)首班车几点", "首班车几点", "查询首班车"],
             shortTitle: "查询首班车",
             systemImageName: "clock"
         )
         AppShortcut(
             intent: LastTrainIntent(),
-            phrases: ["用城轨通查询\(\.$station)末班车", "城轨通查询\(\.$station)末班车", "\(.applicationName)查询\(\.$station)末班车", "\(.applicationName)\(\.$station)末班车", "查询\(\.$station)末班车", "\(.applicationName)末班车几点", "末班车几点", "查询末班车"],
+            phrases: ["用轻地铁查询\(\.$station)末班车", "轻地铁查询\(\.$station)末班车", "\(.applicationName)查询\(\.$station)末班车", "\(.applicationName)\(\.$station)末班车", "查询\(\.$station)末班车", "\(.applicationName)末班车几点", "末班车几点", "查询末班车"],
             shortTitle: "查询末班车",
             systemImageName: "clock.fill"
         )
@@ -2271,7 +2271,7 @@ struct SubwayToolsShortcuts: AppShortcutsProvider {
         // hand in the Shortcuts app keep working.
         AppShortcut(
             intent: NextTrainArrivalIntent(),
-            phrases: ["城轨通列车还有多久到站", "用城轨通查列车还有多久到站", "\(.applicationName)列车还有多久到站", "列车还有多久到站"],
+            phrases: ["轻地铁列车还有多久到站", "用轻地铁查列车还有多久到站", "\(.applicationName)列车还有多久到站", "列车还有多久到站"],
             shortTitle: "列车还有多久到站",
             systemImageName: "timer"
         )
@@ -2284,7 +2284,7 @@ struct SubwayToolsShortcuts: AppShortcutsProvider {
             // station picker. The older 从…到… forms stay as
             // alternates; the no-parameter forms still fall back
             // to the requestValueDialog questions.
-            phrases: ["用城轨通从\(\.$from)出发到达\(\.$to)", "城轨通从\(\.$from)出发到达\(\.$to)", "\(.applicationName)从\(\.$from)出发到达\(\.$to)", "从\(\.$from)出发到达\(\.$to)", "\(.applicationName)从\(\.$from)到\(\.$to)", "从\(\.$from)到\(\.$to)怎么走", "用 \(.applicationName) 规划路线", "用城轨通规划路线", "规划路线"],
+            phrases: ["用轻地铁从\(\.$from)出发到达\(\.$to)", "轻地铁从\(\.$from)出发到达\(\.$to)", "\(.applicationName)从\(\.$from)出发到达\(\.$to)", "从\(\.$from)出发到达\(\.$to)", "\(.applicationName)从\(\.$from)到\(\.$to)", "从\(\.$from)到\(\.$to)怎么走", "用 \(.applicationName) 规划路线", "用轻地铁规划路线", "规划路线"],
             shortTitle: "规划路线",
             systemImageName: "arrow.triangle.2.circlepath"
         )
@@ -2299,25 +2299,25 @@ struct SubwayToolsShortcuts: AppShortcutsProvider {
             // (user 2026-12-06 "途径站一个一个问"), and 到达站
             // last; the route only shows once the destination is
             // named.
-            phrases: ["用城轨通从\(\.$from)途径\(\.$vias)到\(\.$to)", "城轨通从\(\.$from)途径\(\.$vias)到\(\.$to)", "\(.applicationName)从\(\.$from)途径\(\.$vias)到\(\.$to)", "从\(\.$from)途径\(\.$vias)到\(\.$to)怎么走", "用城轨通规划完整行程", "城轨通规划完整行程", "\(.applicationName)规划完整行程", "规划完整行程"],
+            phrases: ["用轻地铁从\(\.$from)途径\(\.$vias)到\(\.$to)", "轻地铁从\(\.$from)途径\(\.$vias)到\(\.$to)", "\(.applicationName)从\(\.$from)途径\(\.$vias)到\(\.$to)", "从\(\.$from)途径\(\.$vias)到\(\.$to)怎么走", "用轻地铁规划完整行程", "轻地铁规划完整行程", "\(.applicationName)规划完整行程", "规划完整行程"],
             shortTitle: "规划完整行程",
             systemImageName: "arrow.triangle.branch"
         )
         AppShortcut(
             intent: NearestStationIntent(),
-            phrases: ["用城轨通找最近的地铁站", "城轨通最近的地铁站", "\(.applicationName)最近的地铁站", "最近的地铁站", "离我最近的地铁站", "最近的车站"],
+            phrases: ["用轻地铁找最近的地铁站", "轻地铁最近的地铁站", "\(.applicationName)最近的地铁站", "最近的地铁站", "离我最近的地铁站", "最近的车站"],
             shortTitle: "最近的车站",
             systemImageName: "location"
         )
         AppShortcut(
             intent: OpenLineMapIntent(),
-            phrases: ["用城轨通打开线路图", "城轨通打开线路图", "\(.applicationName)打开线路图", "打开线路图", "看线路图"],
+            phrases: ["用轻地铁打开线路图", "轻地铁打开线路图", "\(.applicationName)打开线路图", "打开线路图", "看线路图"],
             shortTitle: "打开线路图",
             systemImageName: "map"
         )
         AppShortcut(
             intent: TimetableIntent(),
-            phrases: ["用城轨通查看时刻表", "城轨通查看时刻表", "\(.applicationName)查看时刻表", "查询车站首末班车时间", "查看时刻表", "时刻表"],
+            phrases: ["用轻地铁查看时刻表", "轻地铁查看时刻表", "\(.applicationName)查看时刻表", "查询车站首末班车时间", "查看时刻表", "时刻表"],
             shortTitle: "查看时刻表",
             systemImageName: "calendar"
         )
