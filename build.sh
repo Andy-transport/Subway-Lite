@@ -175,7 +175,26 @@ fi
 for t in OpenSubwayToolsIntent FirstTrainIntent LastTrainIntent LastTrainAlertIntent NextTrainArrivalIntent PlanRouteIntent PlanViaRouteIntent NearestStationIntent TimetableIntent OpenLineMapIntent SubwayToolsShortcuts; do
   grep -q "$t" "$META_DIR/extract.actionsdata" || { echo "ERROR: $t missing from extract.actionsdata" >&2; exit 1; }
 done
-echo "App Intents metadata verified at canonical path (10 intents + provider)"
+# The Shortcuts-app library lists the provider's autoShortcuts, not
+# every action: an intent can be present as an action yet missing
+# from the library (LastTrainAlertIntent was, 2026-12-06..12-12,
+# after the 10-entry cap forced it out). Parse the metadata and
+# FAIL if any of the 10 in-app Siri rows lacks a library entry.
+python3 - "$META_DIR/extract.actionsdata" <<'PYEOF' || { echo "ERROR: Shortcuts library (autoShortcuts) incomplete in extract.actionsdata" >&2; exit 1; }
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+have = [a.get("actionIdentifier") for a in d.get("autoShortcuts", [])]
+want = ["OpenSubwayToolsIntent", "FirstTrainIntent", "LastTrainIntent",
+        "LastTrainAlertIntent", "NextTrainArrivalIntent", "PlanRouteIntent",
+        "PlanViaRouteIntent", "NearestStationIntent", "TimetableIntent",
+        "OpenLineMapIntent"]
+missing = [w for w in want if w not in have]
+print("autoShortcuts in library:", have)
+if missing:
+    print("MISSING from Shortcuts library:", missing)
+    sys.exit(1)
+PYEOF
+echo "App Intents metadata verified at canonical path (10 intents + provider + 10 library shortcuts)"
 # The const-values file was build-time input for the extraction step
 # only; it is not part of the app bundle Xcode would ship.
 rm -f "build/Payload/Subway Tools.app"/*.swiftconstvalues

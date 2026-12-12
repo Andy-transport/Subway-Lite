@@ -2108,6 +2108,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // with the splash still up kept the stale variant.
         if previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle {
             refreshSplashImage()
+            // Map pill logo halo follows the appearance (cut-out).
+            if cityPill != nil { updateCityPill() }
         }
     }
 
@@ -3351,11 +3353,20 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         return cityLogoImage(for: currentCity)
     }
 
+    // Map-page city pill logo (user 2026-12-12: 深浅模式抠一下图):
+    // cut-out rendering — no white backing plate, the transparent
+    // logo sits directly on the glass capsule, with a soft halo
+    // in the opposite tone so white logo parts stay readable in
+    // light mode and dark parts in dark mode.
+    func cityPillLogoImage() -> UIImage? {
+        return cityLogoImage(for: currentCity, cutout: true)
+    }
+
     // City logo for a given city, used only by the second-level
     // city-selection popover and the map-page city pill (user
     // 2026-12-12: pill carries the city logo). CityLogoPolicy.useOriginalTextBadges swaps this for an
     // original text badge in one place.
-    func cityLogoImage(for city: String) -> UIImage? {
+    func cityLogoImage(for city: String, cutout: Bool = false) -> UIImage? {
         let name: String
         switch city {
         case "sy": name = "ShenyangLogo"
@@ -3425,20 +3436,44 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
         }
         guard let img = UIImage(named: name) else { return nil }
+        let dark = splashDarkResolved()
         let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { _ in
-            // No circular clip: redrawn logos are transparent and
-            // aspect-fit with padding (wide logos letterboxed); a
-            // circle cut them to a half-disc over a black block.
-            // White rounded backing matches CityLogoImage and keeps
-            // dark/white logo parts readable in both schemes.
-            let rect = CGRect(origin: .zero, size: size)
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: rect, cornerRadius: size.width * 0.22).fill()
-            let scale = min(size.width / img.size.width, size.height / img.size.height)
-            let w = img.size.width * scale, h = img.size.height * scale
-            let drawRect = CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
-            img.draw(in: drawRect)
+        return renderer.image { ctx in
+            // No circular clip: logos are transparent and aspect-fit
+            // with padding (wide logos letterboxed); a circle cut
+            // them to a half-disc over a black block.
+            if cutout {
+                // Cut-out (map pill): no backing plate — the logo
+                // floats on the glass. A soft opposite-tone halo
+                // (shadow of the logo's own alpha shape) keeps
+                // white parts readable on light glass and dark
+                // parts on dark glass. Inset leaves room so the
+                // halo is not clipped at the image edge.
+                let inset: CGFloat = 2
+                let avail = CGSize(width: size.width - inset * 2,
+                                   height: size.height - inset * 2)
+                let scale = min(avail.width / img.size.width, avail.height / img.size.height)
+                let w = img.size.width * scale, h = img.size.height * scale
+                let drawRect = CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
+                let halo = dark
+                    ? UIColor(white: 1, alpha: 0.55)
+                    : UIColor(white: 0, alpha: 0.35)
+                ctx.cgContext.setShadow(offset: .zero, blur: 1.5, color: halo.cgColor)
+                img.draw(in: drawRect)
+                ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+                img.draw(in: drawRect)
+            } else {
+                // White rounded backing matches CityLogoImage and
+                // keeps dark/white logo parts readable in both
+                // schemes (city-selection popover).
+                let rect = CGRect(origin: .zero, size: size)
+                UIColor.white.setFill()
+                UIBezierPath(roundedRect: rect, cornerRadius: size.width * 0.22).fill()
+                let scale = min(size.width / img.size.width, size.height / img.size.height)
+                let w = img.size.width * scale, h = img.size.height * scale
+                let drawRect = CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
+                img.draw(in: drawRect)
+            }
         }
     }
 
@@ -3448,7 +3483,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if #available(iOS 26.0, *) {
             var config = UIButton.Configuration.glass()
             config.title = name + "  ▾"
-            config.image = cityLogoImage()?.withRenderingMode(.alwaysOriginal)
+            config.image = cityPillLogoImage()?.withRenderingMode(.alwaysOriginal)
             config.imagePlacement = .leading
             config.imagePadding = 6
             config.baseForegroundColor = accentColor()
@@ -3457,7 +3492,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             cityPill.configuration = config
         } else {
             cityPill.setTitle(name + "  ▾", for: .normal)
-            cityPill.setImage(cityLogoImage()?.withRenderingMode(.alwaysOriginal), for: .normal)
+            cityPill.setImage(cityPillLogoImage()?.withRenderingMode(.alwaysOriginal), for: .normal)
             cityPill.imageEdgeInsets = UIEdgeInsets(top: 0, left: -6, bottom: 0, right: 6)
             cityPill.titleEdgeInsets = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: -6)
             cityPill.setTitleColor(accentColor(), for: .normal)
@@ -7928,6 +7963,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                 b.configuration = cfg
             }
         }
+        // Map pill cut-out logo halo is baked per appearance, so
+        // re-render it with every theme refresh.
+        if cityPill != nil { updateCityPill() }
     }
 
     // System tab bar visibility (26A18 system containers —

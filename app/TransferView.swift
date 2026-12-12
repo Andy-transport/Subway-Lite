@@ -2486,7 +2486,7 @@ struct TransferCityPickerView: View {
                         store.cityPickerOpen = false
                     }) {
                         HStack(spacing: 12) {
-                            CityLogoImage(imageName: city.logoImageName, size: 26, label: settings.effectiveLanguage.usesLatinNames ? city.nameEn : (settings.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
+                            CityLogoImage(imageName: city.logoImageName, size: 26, label: settings.effectiveLanguage.usesLatinNames ? city.nameEn : (settings.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans), adaptiveCutout: true)
                             Text(settings.effectiveLanguage.usesLatinNames ? city.nameEn :
                                  (settings.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
                                 .foregroundColor(.primary)
@@ -2510,10 +2510,6 @@ struct TransferCityPickerView: View {
                     }
                     downloadButton(for: city.key)
                 }
-            }
-            Section {
-                Text(settings.t("city.logoNote"))
-                    .font(.footnote).foregroundColor(.secondary)
             }
         }
         .navigationTitle(settings.t("more.switchCity"))

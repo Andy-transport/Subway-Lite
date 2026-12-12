@@ -70,6 +70,12 @@ struct CityLogoImage: View {
     /// directly on the capsule glass, so it adapts to light/dark
     /// mode by itself.
     var circularAdaptive: Bool = false
+    /// Switch-city lists (user 2026-12-12: 切换城市图标也适配
+    /// 深浅模式): cut-out with no backing plate, opposite-tone
+    /// halo shadow so white parts read in light mode and dark
+    /// parts in dark mode — same treatment as the map pill.
+    var adaptiveCutout: Bool = false
+    @Environment(\.colorScheme) private var scheme
 
     private var badgeText: String {
         let source = (label?.isEmpty == false ? label! : imageName)
@@ -79,7 +85,16 @@ struct CityLogoImage: View {
     var body: some View {
         if !forceTextBadge && !CityLogoPolicy.useOriginalTextBadges,
            let img = UIImage(named: imageName) {
-            if circularAdaptive {
+            if adaptiveCutout {
+                Image(uiImage: img)
+                    .resizable().scaledToFit()
+                    .frame(width: size - 4, height: size - 4)
+                    .shadow(color: scheme == .dark
+                                ? Color.white.opacity(0.55)
+                                : Color.black.opacity(0.35),
+                            radius: 1)
+                    .frame(width: size, height: size)
+            } else if circularAdaptive {
                 // No background: the logo asset is already cut out
                 // (near-white turned transparent), so clip it to a
                 // circle and let the capsule glass show through —
@@ -349,7 +364,7 @@ struct CityView: View {
                             store.setCity(city.key)
                         }) {
                             HStack(spacing: 12) {
-                                CityLogoImage(imageName: city.logoImageName, size: 26, label: store.effectiveLanguage.usesLatinNames ? city.nameEn : (store.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
+                                CityLogoImage(imageName: city.logoImageName, size: 26, label: store.effectiveLanguage.usesLatinNames ? city.nameEn : (store.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans), adaptiveCutout: true)
                                 Text(store.effectiveLanguage.usesLatinNames ? city.nameEn :
                                      (store.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
                                     .foregroundColor(.primary)
@@ -390,10 +405,6 @@ struct CityView: View {
                     Text(store.t("more.citiesSoonNote", vars: ["c": note]))
                         .font(.footnote).foregroundColor(.secondary)
                 }
-            }
-            Section {
-                Text(store.t("city.logoNote"))
-                    .font(.footnote).foregroundColor(.secondary)
             }
         }
         .navigationTitle(store.t("more.switchCity"))

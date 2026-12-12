@@ -2263,12 +2263,19 @@ struct SubwayToolsShortcuts: AppShortcutsProvider {
             shortTitle: "查询末班车",
             systemImageName: "clock.fill"
         )
-        // 末班车通知 (LastTrainAlertIntent) deliberately has NO
-        // AppShortcut entry: the system caps App Shortcuts at 10
-        // and the user picked this one to drop (2026-12-06,
-        // build #272 failed with 11). The intent itself stays —
-        // the in-app 末班车通知 switch and shortcuts built by
-        // hand in the Shortcuts app keep working.
+        // 末班车通知 restored to the Shortcuts library
+        // (2026-12-12, user: 快捷指令的库都删除了，补上): it was
+        // dropped 2026-12-06 when the system cap of 10 App
+        // Shortcuts was hit with 11 entries (incl. the since-
+        // cancelled StationDiagramIntent). With the diagram
+        // shortcut gone a slot is free again, so all 10 in-app
+        // Siri rows now have a library entry.
+        AppShortcut(
+            intent: LastTrainAlertIntent(),
+            phrases: ["用轻地铁末班车通知", "轻地铁末班车通知", "用 \\(.applicationName) 末班车通知", "\\(.applicationName)末班车通知", "末班车通知"],
+            shortTitle: "末班车通知",
+            systemImageName: "bell.badge"
+        )
         AppShortcut(
             intent: NextTrainArrivalIntent(),
             phrases: ["轻地铁列车还有多久到站", "用轻地铁查列车还有多久到站", "\(.applicationName)列车还有多久到站", "列车还有多久到站"],
