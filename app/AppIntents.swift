@@ -6,13 +6,12 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-// Siri switch (2026-12-11, user): Settings -> 通用 -> Siri
-// secondary-page toggle, default on. Off blocks every intent
-// below and clears the Spotlight station index.
+// Siri switch control removed (user 2026-12-12): Siri is
+// always on; only the China-mainland storefront gate below
+// disables the intents.
 enum SiriGate {
     static var enabled: Bool {
-        if UserDefaults.standard.bool(forKey: "metro-storefront-chn") { return false }
-        return UserDefaults.standard.object(forKey: "metro-siri-enabled") as? Bool ?? true
+        !UserDefaults.standard.bool(forKey: "metro-storefront-chn")
     }
     static func check() throws {
         if !enabled { throw SiriDisabledError() }
@@ -20,7 +19,7 @@ enum SiriGate {
 }
 struct SiriDisabledError: Error, CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource {
-        "Siri功能已关闭，请在轻地铁设置中开启"
+        "Siri功能当前不可用"
     }
 }
 

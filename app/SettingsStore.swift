@@ -227,10 +227,6 @@ final class SettingsStore: ObservableObject {
     // value in UserDefaults ('metro-plan-search'); web
     // mirrors it in localStorage under the same key.
     @Published var planSearch: Bool = true
-    // Siri switch (2026-12-11, user): secondary Siri page toggle;
-    // default on, native owns UserDefaults metro-siri-enabled,
-    // web mirrors localStorage. Off blocks every AppIntent.
-    @Published var siriEnabled: Bool = true
     /// China-mainland App Store storefront (CHN): Siri entry
     /// hidden and intents disabled outright (2026-12-11 user).
     /// Cached in UserDefaults so AppIntents can gate synchronously;
@@ -347,9 +343,6 @@ final class SettingsStore: ObservableObject {
         }
         if let v = d.object(forKey: "metro-plan-search") as? Bool {
             planSearch = v
-        }
-        if let v = d.object(forKey: "metro-siri-enabled") as? Bool {
-            siriEnabled = v
         }
         // Switch off = no 建设图 anywhere: a remembered plan
         // map type falls back to 配线图 (menu entry hidden too).
@@ -591,16 +584,6 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    func setSiriEnabled(_ on: Bool) {
-        siriEnabled = on
-        UserDefaults.standard.set(on, forKey: "metro-siri-enabled")
-        bridge?.settingsEvaluateJS(
-            "try{window.localStorage.setItem('metro-siri-enabled','\(on ? "1" : "0")}catch(e){};" +
-            "window.__setSiriEnabled && window.__setSiriEnabled(\(on))",
-            completion: nil)
-        if on { SubwaySpotlightIndex.indexCurrentCityStations() }
-        else { SubwaySpotlightIndex.clear() }
-    }
 
     // MARK: - Location / Siri / cache / links
 

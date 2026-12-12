@@ -2848,9 +2848,32 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // them in the Shortcuts app automatically. A tap donates
     // the intent (feeds Siri suggestions) and opens the
     // Shortcuts app's editor, where the user adds the action.
+    /// iCloud shortcut links supplied by the user (2026-12-12,
+    /// 按链接加入): tapping a Siri shortcut row with a link
+    /// opens that iCloud shortcut's add page directly, instead
+    /// of the blank Shortcuts editor. Rows without a link yet
+    /// keep the donate + editor flow below; add entries here
+    /// as the user supplies more links.
+    static let shortcutICloudLinks: [String: String] = [
+        "openApp": "https://www.icloud.com/shortcuts/7e9d6ce45d5b4c92975d44d444ca64cc", // 打开轻地铁
+        "firstTrain": "https://www.icloud.com/shortcuts/9579b387d8ea4654b58ebefec539269e", // 查询首班车
+        "lastTrain": "https://www.icloud.com/shortcuts/fde5524207fa49999863e82da784005f", // 查询末班车
+        "lastTrainAlert": "https://www.icloud.com/shortcuts/821492f6b2d948ac8049802166a2fc27", // 末班车通知
+        "nextTrainArrival": "https://www.icloud.com/shortcuts/82e9e4e3e16443a1be4ab8e54c5ea11f", // 列车还有多久到站
+        "planRoute": "https://www.icloud.com/shortcuts/aaaefcc73ba84988b5b95330112d654c", // 规划路线
+        "nearestStation": "https://www.icloud.com/shortcuts/bf37e544fca44b08b5b0ceda42d16e88", // 最近的车站
+        "lineMap": "https://www.icloud.com/shortcuts/3a2321c5920649f782cc2cf09cd7aa26", // 打开线路图
+    ]
+
     func presentShortcutSetup(for id: String) {
         guard let shortcut = SubwayShortcutID(rawValue: id) else { return }
         Task { try? await shortcut.makeIntent().donate() }
+        if let link = Self.shortcutICloudLinks[id], let url = URL(string: link) {
+            UIApplication.shared.open(url, options: [:]) { [weak self] success in
+                if !success { self?.openShortcutsAppForAdding() }
+            }
+            return
+        }
         openShortcutsAppForAdding()
     }
 
@@ -3500,6 +3523,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             cityPill.applyAppleCorner(radius: 18)
             cityPill.contentEdgeInsets = UIEdgeInsets(top: 6, left: 6, bottom: 6, right: 12)
         }
+        // The app theme is independent of the system appearance
+        // (every native colour resolves via splashDarkResolved),
+        // but a system UIMenu follows the source view's trait —
+        // app-light + system-dark showed a dark menu over the
+        // white map (user 2026-12-12). Pin the pill to the app
+        // theme so its glass and the menu match the page.
+        // updateCityPill runs on every theme refresh
+        // (refreshSolidChrome / trait change), so this stays live.
+        cityPill.overrideUserInterfaceStyle = splashDarkResolved() ? .dark : .light
         // UIMenu anchored to this pill (top-left): tapping the pill pops
         // the city menu up right under it, not in the middle of the screen.
         cityPill.menu = cityMenu()

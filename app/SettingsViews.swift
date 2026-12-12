@@ -2251,18 +2251,6 @@ struct SiriView: View {
                 .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
             }
             Section {
-                Toggle(isOn: Binding(
-                    get: { store.siriEnabled },
-                    set: { store.setSiriEnabled($0) }
-                )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(store.t("siri.enable")).font(.headline)
-                        Text(store.t("siri.enable.desc"))
-                            .font(.subheadline).foregroundColor(.secondary)
-                    }
-                }
-            }
-            Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(store.t("siri.ai.search")).font(.headline)
                     Text(store.t("siri.ai.search.desc")).font(.body)
@@ -2284,7 +2272,7 @@ struct SiriView: View {
                 // shortcut row enters the Shortcuts add page
                 // (store.addShortcut -> donate + shortcuts://
                 // create-shortcut). Siri AI rows above stay
-                // non-tappable; switch off disables adding.
+                // non-tappable.
                 ForEach(featureIDs, id: \.self) { id in
                     Button(action: { store.addShortcut(id) }) {
                         HStack(spacing: 8) {
@@ -2304,8 +2292,6 @@ struct SiriView: View {
                         .padding(.vertical, 2)
                         .contentShape(Rectangle())
                     }
-                    .disabled(!store.siriEnabled)
-                    .opacity(store.siriEnabled ? 1 : 0.45)
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 2) {
@@ -2552,9 +2538,6 @@ struct AboutView: View {
     private var footer: some View {
         VStack(spacing: 10) {
             Text(store.t("more.about.disclaimer"))
-                .font(.footnote).foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-            Text(store.t("more.about.rightsContact"))
                 .font(.footnote).foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
             HStack(spacing: 18) {
