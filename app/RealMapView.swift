@@ -481,6 +481,93 @@ final class RealMapStore: ObservableObject {
         return nil
     }
 
+    /// Track polyline for one inter-station segment, trimmed
+    /// / extended so it starts and ends exactly at the two
+    /// station pins (user 2026-12-13: 「这个线的端点一定要
+    /// 在这个站里面」). The OSM slice endpoints sit wherever
+    /// the relation was cut — median 17 m from the pin, and
+    /// a terminus slice can end metres short of the dot
+    /// （东四十条 3号线 ended 4.6 m south of the pin) — so
+    /// even a perfectly snapped pin had the line stopping
+    /// beside it at street zoom. Each end is clipped at
+    /// the pin's projection arc position and the pin itself
+    /// becomes the endpoint: the drawn line passes through
+    /// the dot centre by construction, for every station.
+    /// Guards per end, so bad data keeps the raw slice and
+    /// the transfer channel stays meaningful: the
+    /// pin must lie ≤25 m perpendicular from the nearest
+    /// track sub-segment's line (non-crossing complexes
+    /// like 南锣鼓巷 6号线 at 98 m and km-scale track
+    /// errors are not bent to the pin) and its projection
+    /// ≤300 m beyond the slice end (a longer reach means
+    /// the slice belongs to another alignment). Crossed
+    /// projections (16 segments offline) keep the raw
+    /// slice. Stations without a pin coord keep the raw
+    /// slice, as before.
+    private func trimmedTrackCoords(line: String, from: String, to: String)
+        -> [CLLocationCoordinate2D]? {
+        guard let seg = trackSegmentCoords(line: line,
+                                           from: from, to: to)
+        else { return nil }
+        guard let pinA = stationDisplayCoord(from),
+              let pinB = stationDisplayCoord(to),
+              let head = seg.first else { return seg }
+        // Local metres around the slice head.
+        let kx = 111_320 * cos(head.latitude * .pi / 180)
+        let ky = 111_320.0
+        func metres(_ c: CLLocationCoordinate2D) -> (x: Double, y: Double) {
+            ((c.longitude - head.longitude) * kx,
+             (c.latitude - head.latitude) * ky)
+        }
+        let pts = seg.map(metres)
+        var arc: [Double] = [0]
+        for i in 1..<pts.count {
+            arc.append(arc[i - 1] + hypot(pts[i].x - pts[i - 1].x,
+                                          pts[i].y - pts[i - 1].y))
+        }
+        guard let total = arc.last, total > 0 else { return seg }
+        // Projection of a pin onto the polyline: arc position
+        // (unclamped, so a pin past the slice end reports
+        // s < 0 / s > total) and perpendicular distance to
+        // the nearest sub-segment's line.
+        func projection(_ pin: CLLocationCoordinate2D)
+            -> (s: Double, perp: Double) {
+            let p = metres(pin)
+            var bestDist = Double.greatestFiniteMagnitude
+            var bestS = 0.0, bestPerp = Double.greatestFiniteMagnitude
+            for i in 0..<(pts.count - 1) {
+                let a = pts[i], b = pts[i + 1]
+                let dx = b.x - a.x, dy = b.y - a.y
+                let len = hypot(dx, dy)
+                if len == 0 { continue }
+                let along = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len
+                let t = max(0, min(1, along / len))
+                let qx = a.x + t * dx, qy = a.y + t * dy
+                let d = hypot(p.x - qx, p.y - qy)
+                if d < bestDist {
+                    bestDist = d
+                    bestS = arc[i] + along
+                    bestPerp = abs((p.x - a.x) * dy
+                                   - (p.y - a.y) * dx) / len
+                }
+            }
+            return (bestS, bestPerp)
+        }
+        let pa = projection(pinA), pb = projection(pinB)
+        let trimA = pa.perp <= 25 && pa.s >= -300
+        let trimB = pb.perp <= 25 && pb.s <= total + 300
+        if !trimA && !trimB { return seg }
+        let sA = trimA ? pa.s : 0
+        let sB = trimB ? pb.s : total
+        if sA >= sB { return seg }
+        var out: [CLLocationCoordinate2D] = [trimA ? pinA : head]
+        for i in pts.indices where arc[i] > sA && arc[i] < sB {
+            out.append(seg[i])
+        }
+        out.append(trimB ? pinB : seg[seg.count - 1])
+        return out
+    }
+
     private func loadCity(_ c: String) {
         loadTrackData(c)
         dataReady = false
@@ -547,7 +634,7 @@ final class RealMapStore: ObservableObject {
         var plan: Bool = false
     }
 
-    /// One dashed transfer-channel segment: the retained pin
+    /// One thin transfer-channel segment: the pin
     /// to one serving line's platform point (nearest point on
     /// that line's track), for interchanges whose station
     /// boxes never cross so the pin cannot snap onto every
@@ -634,49 +721,69 @@ final class RealMapStore: ObservableObject {
     // the bundled lat/lng — nearby-station / Siri / Watch
     // distances keep the original coordinate.
     //
-    // Candidate = fixed point of repeatedly averaging the
-    // projections onto each serving line's adjacent track
-    // segments: a single-line station lands perpendicularly
-    // on its track, an interchange lands on the lines'
-    // crossing. Accepted only when ALL of these hold, so a
-    // bad track slice can never drag a pin across town:
-    //   * original pin >15 m from some serving line
-    //     (closer pins are left exactly where they are);
+    // Candidate = the serving lines' crossing, solved
+    // exactly: each line's nearest track segment gives a
+    // line equation (normal · x = normal · projection),
+    // and the least-squares solution of those equations
+    // is the intersection (single-line stations fall back
+    // to the perpendicular projection; the old
+    // average-of-projections fixed point is the fallback
+    // when the exact solution is unacceptable, e.g.
+    // parallel boxes). Accepted only when ALL of these
+    // hold, so a bad track slice can never drag a pin
+    // across town:
+    //   * original pin >1 m from some serving line
+    //     (user 2026-12-13: at street zoom even the old
+    //     15 m trigger left 东四十条 visibly off both
+    //     lines — 7.4 m from 2号线, 4.6 m from 3号线 —
+    //     「所有车站放大就不行」, so the trigger is now
+    //     effectively zero);
     //   * every serving line has adjacent track segments
     //     (a fallback-curve line already draws through the
     //     pin — snapping would detach it from that line);
-    //   * the move is ≤250 m;
+    //   * the move is ≤250 m, and ≤30 m when the pin was
+    //     already within 15 m of every line (a shallow
+    //     crossing far away must not drag a nearly-right
+    //     pin across the complex: 西安路/侯家塘）;
     //   * the candidate ends ≤15 m from EVERY serving line
     //     (parallel station boxes that never cross, e.g.
     //     南锣鼓巷 6/8号线 ~98 m apart, and km-scale track
     //     data errors stay unsnapped rather than floating
     //     between lines).
-    // Offline audit with these thresholds: 1,401 of the
-    // 1,673 detached stations snap onto all their lines;
-    // the rest are non-crossing complexes / track gaps.
+    // Offline audit of all 48 cities with these rules:
+    // of 6,481 complete stations, 500 already sit ≤1 m
+    // from every line, 5,709 snap (5,569 of them ending
+    // ≤1 m from every line), and the same 272 as before
+    // stay unsnapped. The drawn line additionally trims
+    // to the pin (trimmedTrackCoords below), so the line
+    // passes exactly through the dot even where the
+    // candidate can only get within a few metres.
     // Computed once per modelVersion (engine or track
-    // change), only for stations past the 15 m trigger.
+    // change), only for stations past the 1 m trigger.
     //
     // Transfer channel (user 2026-12-13: 「换乘通道，用虚线
-    // 连接」): the 272 unsnapped stations keep their pin
-    // exactly where it is, and an interchange instead gets
-    // a dashed segment from the pin to each serving line's
-    // platform point (nearest point on that line's adjacent
-    // track), so the separate station boxes read as one
-    // connected complex （南锣鼓巷 6/8号线）. Guards, from
-    // the same offline audit of the 272 (94 single-line,
+    // 连接」, then the same evening 「第一张效果不要第二张」:
+    // thin solid line, pin on the crossing): an unsnapped
+    // interchange's pin moves onto the platform-point
+    // cluster serving the most lines （草桥 at the
+    // 19号线/大兴机场线 box), and a thin solid segment
+    // connects it to each far line's platform point
+    // (nearest point on that line's adjacent track), so
+    // the separate station boxes read as one connected
+    // complex （南锣鼓巷 6/8号线）. Guards, from the same
+    // offline audit of the 272 unsnapped (94 single-line,
     // 178 interchange): interchange only (a single-line
     // station has no transfer channel), every serving line
     // must have track (the `complete` gate above), and the
     // farthest platform point must be ≤500 m — 154 of the
     // 178 interchanges qualify; the other 24 are km-scale
     // track-data errors / borrowed coordinates （广州高增
-    // 21.6 km, 亦庄T1 经海路 1.7 km) where a dashed line
+    // 21.6 km, 亦庄T1 经海路 1.7 km) where a connector
     // would streak across the map to a wrong alignment.
-    // A line already passing within 15 m of the pin needs
-    // no segment (the pin is its platform point), and
-    // platform points within 15 m of an earlier one are
-    // deduped (shared-track lines, e.g. 上海火车站 3/4号线）.
+    // A line whose platform point is within 15 m of the
+    // pin needs no segment, and platform points within
+    // 15 m of an earlier one are deduped (shared-track
+    // lines, e.g. 上海火车站 3/4号线）.
     private var snappedCoords: [String: CLLocationCoordinate2D] = [:]
     private var transferLinkPaths: [TransferLinkPath] = []
     private var snappedModelVersion = -1
@@ -689,7 +796,7 @@ final class RealMapStore: ObservableObject {
         return snappedCoords[name]
     }
 
-    /// Dashed transfer-channel segments for unsnapped
+    /// Thin transfer-channel segments for unsnapped
     /// interchanges (computed with the snap table).
     func transferLinks() -> [TransferLinkPath] {
         if snappedModelVersion != modelVersion {
@@ -724,9 +831,11 @@ final class RealMapStore: ObservableObject {
             }
         }
         typealias Pt = (x: Double, y: Double)
-        func nearest(_ p: Pt, _ polylines: [[Pt]]) -> (dist: Double, pt: Pt) {
+        func nearest(_ p: Pt, _ polylines: [[Pt]])
+            -> (dist: Double, pt: Pt, segA: Pt, segB: Pt) {
             var bestDist = Double.greatestFiniteMagnitude
             var bestPt = p
+            var bestA = p, bestB = p
             for pts in polylines {
                 for i in 0..<(pts.count - 1) {
                     let a = pts[i], b = pts[i + 1]
@@ -737,10 +846,13 @@ final class RealMapStore: ObservableObject {
                                          + (p.y - a.y) * dy) / len2))
                     let q: Pt = (a.x + t * dx, a.y + t * dy)
                     let d = hypot(p.x - q.x, p.y - q.y)
-                    if d < bestDist { bestDist = d; bestPt = q }
+                    if d < bestDist {
+                        bestDist = d; bestPt = q
+                        bestA = a; bestB = b
+                    }
                 }
             }
-            return (bestDist, bestPt)
+            return (bestDist, bestPt, bestA, bestB)
         }
         for st in e.data.stations {
             guard let la = st.lat, let lo = st.lng,
@@ -792,46 +904,151 @@ final class RealMapStore: ObservableObject {
             }
             let origin: Pt = (0, 0)
             // Per-line platform point: nearest point on that
-            // line's adjacent track to the retained pin.
+            // line's adjacent track to the bundled pin.
             let platform = metreLines.map { nearest(origin, $0) }
             let origMax = platform.map { $0.dist }.max() ?? 0
-            guard origMax > 15 else { continue }
-            var cur = origin
-            for _ in 0..<80 {
-                var sx = 0.0, sy = 0.0
-                for pls in metreLines {
-                    let q = nearest(cur, pls).pt
-                    sx += q.x; sy += q.y
-                }
-                let nxt: Pt = (sx / Double(metreLines.count),
+            guard origMax > 1 else { continue }
+            // Exact crossing: least squares over the serving
+            // lines' equations, re-linearised at each step
+            // (the nearest segment can change as the point
+            // moves). Singular (single line / parallel
+            // lines) falls back to averaging projections.
+            func exactCandidate() -> Pt {
+                var cur = origin
+                for _ in 0..<10 {
+                    var axx = 0.0, axy = 0.0, ayy = 0.0
+                    var bx = 0.0, by = 0.0
+                    for pls in metreLines {
+                        let n = nearest(cur, pls)
+                        let dx = n.segB.x - n.segA.x
+                        let dy = n.segB.y - n.segA.y
+                        let len = hypot(dx, dy)
+                        if len == 0 { continue }
+                        let nx = -dy / len, ny = dx / len
+                        let rhs = nx * n.pt.x + ny * n.pt.y
+                        axx += nx * nx; axy += nx * ny
+                        ayy += ny * ny
+                        bx += nx * rhs; by += ny * rhs
+                    }
+                    let det = axx * ayy - axy * axy
+                    let nxt: Pt
+                    if abs(det) < 1e-9 {
+                        var sx = 0.0, sy = 0.0
+                        for pls in metreLines {
+                            let q = nearest(cur, pls).pt
+                            sx += q.x; sy += q.y
+                        }
+                        nxt = (sx / Double(metreLines.count),
                                sy / Double(metreLines.count))
-                let step = hypot(nxt.x - cur.x, nxt.y - cur.y)
-                cur = nxt
-                if step < 0.01 || hypot(cur.x, cur.y) > 500 { break }
+                    } else {
+                        nxt = ((bx * ayy - by * axy) / det,
+                               (axx * by - axy * bx) / det)
+                    }
+                    let step = hypot(nxt.x - cur.x, nxt.y - cur.y)
+                    cur = nxt
+                    if step < 0.001 || hypot(cur.x, cur.y) > 600 {
+                        break
+                    }
+                }
+                return cur
             }
-            let move = hypot(cur.x, cur.y)
-            let finalMax = metreLines.map { nearest(cur, $0).dist }
-                .max() ?? .greatestFiniteMagnitude
-            if move <= 250, finalMax <= 15 {
+            // Average-of-projections fixed point (the pre-
+            // 2026-12-13-evening candidate): kept as the
+            // fallback so no station that used to snap
+            // stops snapping.
+            func averageCandidate() -> Pt {
+                var cur = origin
+                for _ in 0..<80 {
+                    var sx = 0.0, sy = 0.0
+                    for pls in metreLines {
+                        let q = nearest(cur, pls).pt
+                        sx += q.x; sy += q.y
+                    }
+                    let nxt: Pt = (sx / Double(metreLines.count),
+                                   sy / Double(metreLines.count))
+                    let step = hypot(nxt.x - cur.x, nxt.y - cur.y)
+                    cur = nxt
+                    if step < 0.01 || hypot(cur.x, cur.y) > 500 {
+                        break
+                    }
+                }
+                return cur
+            }
+            func acceptable(_ c: Pt) -> Bool {
+                let move = hypot(c.x, c.y)
+                let finalMax = metreLines
+                    .map { nearest(c, $0).dist }.max()
+                    ?? .greatestFiniteMagnitude
+                return move <= 250 && finalMax <= 15
+                    && (origMax > 15 || move <= 30)
+            }
+            var cur = exactCandidate()
+            if !acceptable(cur) { cur = averageCandidate() }
+            if acceptable(cur) {
                 snappedCoords[st.n] = CLLocationCoordinate2D(
                     latitude: base.latitude + cur.y / ky,
                     longitude: base.longitude + cur.x / kx)
                 continue
             }
-            // Unsnapped interchange: pin stays, dashed
-            // transfer channel to each line's platform point
-            // (guards in the section comment above).
-            guard lines.count >= 2, origMax <= 500 else { continue }
+            // Unsnapped interchange (non-crossing station
+            // boxes): the pin moves onto the platform-point
+            // cluster serving the most lines — 草桥's pin
+            // belongs at the 19号线/大兴机场线 box, not on
+            // 10号线 250 m away (user 2026-12-13, first
+            // screenshot over the second) — and a thin
+            // solid transfer channel connects it to each
+            // far line's platform point. Clusters are
+            // platform points within 60 m of each other;
+            // ties go to the cluster nearest the bundled
+            // pin, so a plain two-box interchange （南锣鼓巷）
+            // keeps its pin on its own line. Offline audit:
+            // 154 such interchanges, 30 pins move >30 m,
+            // the largest 350 m （上海火车站 3/4号线 cluster).
+            guard lines.count >= 2, origMax > 15,
+                  origMax <= 500 else { continue }
+            var clusters: [[Int]] = []
+            for i in platform.indices {
+                let p = platform[i].pt
+                if let ci = clusters.firstIndex(where: { c in
+                    c.contains(where: {
+                        hypot(p.x - platform[$0].pt.x,
+                              p.y - platform[$0].pt.y) <= 60
+                    })
+                }) {
+                    clusters[ci].append(i)
+                } else {
+                    clusters.append([i])
+                }
+            }
+            func centroid(_ c: [Int]) -> Pt {
+                (c.reduce(0) { $0 + platform[$1].pt.x }
+                    / Double(c.count),
+                 c.reduce(0) { $0 + platform[$1].pt.y }
+                    / Double(c.count))
+            }
+            guard let target = clusters.min(by: { a, b in
+                if a.count != b.count { return a.count > b.count }
+                let ca = centroid(a), cb = centroid(b)
+                return hypot(ca.x, ca.y) < hypot(cb.x, cb.y)
+            }) else { continue }
+            let pinPt = centroid(target)
+            let pinCoord = CLLocationCoordinate2D(
+                latitude: base.latitude + pinPt.y / ky,
+                longitude: base.longitude + pinPt.x / kx)
+            if hypot(pinPt.x, pinPt.y) > 1 {
+                snappedCoords[st.n] = pinCoord
+            }
             var kept: [Pt] = []
             for (line, p) in zip(lines, platform) {
-                guard p.dist > 15,
+                let d = hypot(p.pt.x - pinPt.x, p.pt.y - pinPt.y)
+                guard d > 15, d <= 500,
                       !kept.contains(where: {
                           hypot($0.x - p.pt.x, $0.y - p.pt.y) <= 15
                       }) else { continue }
                 kept.append(p.pt)
                 transferLinkPaths.append(TransferLinkPath(
                     id: "\(st.n)|\(line)",
-                    coords: [base, CLLocationCoordinate2D(
+                    coords: [pinCoord, CLLocationCoordinate2D(
                         latitude: base.latitude + p.pt.y / ky,
                         longitude: base.longitude + p.pt.x / kx)]))
             }
@@ -980,7 +1197,7 @@ final class RealMapStore: ObservableObject {
             var prevName: String?
             var prevCoord: CLLocationCoordinate2D?
             for (a, b) in pairs {
-                if let seg = trackSegmentCoords(line: k, from: a, to: b) {
+                if let seg = trimmedTrackCoords(line: k, from: a, to: b) {
                     // Adjacent track segments share their joint
                     // point; drop the duplicate.
                     if let last = coords.last, let head = seg.first,
@@ -1153,7 +1370,7 @@ final class RealMapStore: ObservableObject {
                     // virtual-transfer walks stay straight
                     // dashed between the pins.
                     if !seg.virtual,
-                       let track = trackSegmentCoords(line: seg.line,
+                       let track = trimmedTrackCoords(line: seg.line,
                                                       from: prev, to: name) {
                         if let last = coords.last, let head = track.first,
                            abs(last.latitude - head.latitude) < 0.00002,
@@ -1380,6 +1597,19 @@ struct RealMap17View: View {
     /// the camera moves/zooms well past the padded area, not
     /// per frame.
     @State private var cullRegion: MKCoordinateRegion?
+    /// Tile-grid recovery (user 2026-12-13: left ~70% of
+    /// the map black placeholder grid, right side normal):
+    /// SwiftUI Map sometimes keeps the tiles rendered for
+    /// an intermediate frame when its size settles after
+    /// presentation. Recreating the Map once the size is
+    /// stable forces a full tile reload; `position` is
+    /// state, so the camera survives, and didInitialFit
+    /// stops the recreation's onAppear re-fitting the city
+    /// over wherever the user had panned to.
+    @State private var mapIdentity = 0
+    @State private var appliedSize: CGSize = .zero
+    @State private var didInitialFit = false
+    @State private var didTileReload = false
 
     var body: some View {
         // MapReader + tap-to-select (user 2026-12-06: 「配线图
@@ -1398,15 +1628,15 @@ struct RealMap17View: View {
                             style: StrokeStyle(lineWidth: 3, lineCap: .round,
                                                lineJoin: .round))
             }
-            // Transfer channels (user 2026-12-13): dashed
-            // grey from the retained pin to each line's
+            // Transfer channels (user 2026-12-13): thin
+            // solid grey from the pin to each far line's
             // platform point at non-crossing interchanges,
             // over the lines, under the route trace / pins.
             ForEach(store.transferLinks()) { link in
                 MapPolyline(coordinates: link.coords)
-                    .stroke(Color.primary.opacity(0.55),
-                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round,
-                                               dash: [6, 5]))
+                    .stroke(Color.primary.opacity(0.65),
+                            style: StrokeStyle(lineWidth: 1.25,
+                                               lineCap: .round))
             }
             // Route trace (same route the line-map page
             // marks): per-segment polylines in segment
@@ -1473,7 +1703,33 @@ struct RealMap17View: View {
         // categories (shops etc.) stay; road names are basemap
         // rendering and unaffected by the POI filter.
         .mapStyle(.standard(pointsOfInterest: .excluding([.publicTransport])))
-        .onAppear { fitCity() }
+        .id(mapIdentity)
+        .onAppear {
+            if !didInitialFit {
+                didInitialFit = true
+                fitCity()
+            }
+        }
+        // One tile reload shortly after presentation, plus
+        // one whenever the size settles at a new value
+        // (rotation / sidebar / split-view resize).
+        .task {
+            // Guarded: recreating the Map reruns this task,
+            // and an unguarded reload would loop forever.
+            if didTileReload { return }
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            if Task.isCancelled { return }
+            didTileReload = true
+            mapIdentity += 1
+        }
+        .task(id: "\(Int(geo.size.width))x\(Int(geo.size.height))") {
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            if Task.isCancelled { return }
+            if appliedSize != .zero, appliedSize != geo.size {
+                mapIdentity += 1
+            }
+            appliedSize = geo.size
+        }
         .onChange(of: store.dataVersion) { _, _ in fitCity() }
         .onChange(of: store.fitVersion) { _, _ in fitCity() }
         .onChange(of: store.centerVersion) { _, _ in
@@ -1643,21 +1899,19 @@ struct RealMap16View: UIViewRepresentable {
                 line.colorHex = path.colorHex
                 return line
             }
-            // Transfer channels: dashed grey pin -> platform
-            // point at non-crossing interchanges (same as
-            // the iOS 17 path; dynamic colour for dark mode).
+            // Transfer channels: thin solid grey pin ->
+            // platform point at non-crossing interchanges
+            // (same as the iOS 17 path; dynamic colour).
             let linkColor = UIColor { trait in
                 trait.userInterfaceStyle == .dark
-                    ? UIColor(white: 1, alpha: 0.55)
-                    : UIColor(white: 0, alpha: 0.45)
+                    ? UIColor(white: 1, alpha: 0.65)
+                    : UIColor(white: 0, alpha: 0.55)
             }
             for link in store.transferLinks() {
                 let line = RealMapPolyline(coordinates: link.coords,
                                            count: link.coords.count)
                 line.strokeUIColor = linkColor
-                line.lineWidth = 2.5
-                line.dashed = true
-                line.dashPattern = [6, 5]
+                line.lineWidth = 1.25
                 overlays.append(line)
             }
             // Route trace over the network lines: halo first

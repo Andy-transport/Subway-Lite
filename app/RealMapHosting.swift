@@ -15,7 +15,6 @@ final class RealMapHostingController: UIViewController {
     let store: RealMapStore
     let settingsStore: SettingsStore
     private var hosting: UIHostingController<AnyView>?
-    private var activeConstraints: [NSLayoutConstraint] = []
     private var cancellables = Set<AnyCancellable>()
 
     init(store: RealMapStore, settingsStore: SettingsStore) {
@@ -41,6 +40,7 @@ final class RealMapHostingController: UIViewController {
         view.addSubview(hc.view)
         hc.didMove(toParent: self)
         hosting = hc
+        installLayoutConstraints()
         applyThemeOverride()
         settingsStore.$theme
             .receive(on: DispatchQueue.main)
@@ -58,16 +58,6 @@ final class RealMapHostingController: UIViewController {
                 ? .black
                 : .white
         }
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        updateLayoutConstraints()
-    }
-
-    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-        super.traitCollectionDidChange(previousTraitCollection)
-        updateLayoutConstraints()
     }
 
     private func applyThemeOverride() {
@@ -88,24 +78,30 @@ final class RealMapHostingController: UIViewController {
         }
     }
 
-    private func updateLayoutConstraints() {
+    // Installed once. This used to deactivate + reactivate
+    // the same four constraints on every layout pass and
+    // trait change; each churn re-laid-out the SwiftUI map
+    // view, and MapKit sometimes kept the tile grid it had
+    // rendered for an intermediate frame — the left ~70%
+    // of the screen stayed black placeholder grid while
+    // the right side drew normally (user 2026-12-13).
+    // Safe-area anchors track inset changes by themselves,
+    // so nothing needs re-installing on layout.
+    private func installLayoutConstraints() {
         guard let hc = hosting else { return }
-        NSLayoutConstraint.deactivate(activeConstraints)
         // System containers (26A18): the page lives inside a
         // UINavigationController in the system tab controller,
         // so the safe area already accounts for the system tab
         // bar (bottom iPhone / top iPad / side Duo) — no manual
         // capsule clearance any more. Full-bleed to the view
         // edges; leading/trailing follow the safe area.
-        let constraints: [NSLayoutConstraint] = [
+        NSLayoutConstraint.activate([
             hc.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             hc.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             hc.view.topAnchor.constraint(equalTo: view.topAnchor),
             hc.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-        ]
+        ])
         hc.additionalSafeAreaInsets = .zero
-        activeConstraints = constraints
-        NSLayoutConstraint.activate(constraints)
     }
 }
 
