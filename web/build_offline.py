@@ -101,7 +101,12 @@ new_loader = '''\t\t\tfunction loadProd() {
 \t\t\t\tenv.prod.verName = "MTR2.8.0";
 \t\t\t\tenv.prod.verInfo = "{ MTR2.8.0.svg , 2026-07-14 , SierraQin , CC0 1.0 }";
 \t\t\t\tenv.prod.pdfUrl = "MTR2.8.0.pdf";
-\t\t\t\tenv.prod.svgDom = raw.slice(raw.indexOf("<svg"));
+\t\t\t\t// Strip operator logos (user 2026-12-13): the
+\t\t\t\t// inlined SVG is the raw upstream file, and this
+\t\t\t\t// local loader replaces the template loadProd
+\t\t\t\t// that strips on download — without this call the
+\t\t\t\t// bundled 配线图 kept every logo on device (26A58).
+\t\t\t\tenv.prod.svgDom = stripTrackLogos(raw.slice(raw.indexOf("<svg")));
 \t\t\t\tenv.prod.success = true;
 \t\t\t\tenv.curr = "PROD";
 \t\t\t\t// #36 (Android 2026-11-29, re-ported 2026-12-02): do not
@@ -121,6 +126,8 @@ html = sub_once(r'\n\t\t\tfunction loadProd\(u\) \{.*?\n\t\t\t// Dark-mode map r
                 '\n' + new_loader + '\n\t\t\t// Dark-mode map recolour',
                 html, "loadProd+loadDev", flags=re.DOTALL)
 assert "function metroRecolorMap" in html, "recolour block lost in loadProd replacement"
+assert "function stripTrackLogos" in html, "stripTrackLogos definition lost in loadProd replacement"
+assert "env.prod.svgDom = stripTrackLogos(raw.slice" in html, "offline loader must strip track logos"
 
 # F. drop the "查看开发版" side-menu item
 html = sub_once(r',\s*\{\s*text: "查看开发版",\s*icon: "",\s*onclick: "switchEnv\(\)"\s*\}',
@@ -144,7 +151,7 @@ stations = (BASE / "stations.json").read_text(encoding="utf-8")
 logo_b64 = (BASE / "beijing-logo.b64").read_text(encoding="utf-8").strip()
 # Settings row icons (user-supplied colored tiles, cut out
 # 2026-11-29): web/seticon-<name>.b64 -> /*__SETICON_<NAME>__*/
-for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "briefing", "trains", "about", "appearance", "language", "lasttrain", "clearcache", "cellular", "wifi", "test", "rmp", "moretools", "reserved", "reserved-dark", "siri", "siri-dark", "privacy", "structure"]:
+for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "briefing", "trains", "about", "appearance", "language", "lasttrain", "clearcache", "cellular", "wifi", "test", "rmp", "moretools", "reserved", "reserved-dark", "siri", "siri-dark", "privacy", "planmap", "notice", "faretip"]:
     _sb = (BASE / ("seticon-" + _sn + ".b64")).read_text(encoding="utf-8").strip()
     html = html.replace('/*__SETICON_' + _sn.upper() + '__*/', _sb)
 assert "</script" not in stations, "stations json must not contain </script"
@@ -167,29 +174,6 @@ for _gf in ("variables.css", "glass.css"):
 assert "</style" not in _glass_css, "glass CSS must not contain </style"
 html = sub_once(r"/\*__GLASS_CSS__\*/", lambda _: _glass_css, html, "glass CSS")
 
-# I2. inline the station structure index (TEST BUILD ONLY feature,
-# test/structure branch 2026-11-22). index.json is built by
-# gen_structure_index.py from the verified census files. Missing
-# index -> empty object, the panel shows "being prepared" everywhere.
-# 26E113: the diagram images are NO LONGER inlined — the index carries
-# a pinned jsDelivr CDN URL per image (see gen_structure_index.py) and
-# the page downloads on demand, caching each viewed image in
-# IndexedDB for offline use. STRUCTURE_IMGS stays as an empty object
-# (legacy placeholder in the template head, always {} now).
-import json as _jsonmod
-_struct_index_path = BASE / "structure" / "index.json"
-if _struct_index_path.exists():
-    _struct_index = _struct_index_path.read_text(encoding="utf-8")
-    _struct_data = _jsonmod.loads(_struct_index)
-else:
-    _struct_index = "{}"
-    _struct_data = {}
-_n_struct_imgs = sum(1 for _e in _struct_data.values() for _k in ("spatial", "plan") if _e.get(_k))
-print("structure index:", len(_struct_data), "stations,", _n_struct_imgs, "images (on-demand via CDN, not inlined)")
-assert "</script" not in _struct_index, "structure index must not contain </script"
-html = sub_once(r'/\*__STRUCTURE_INDEX__\*/\{\}', lambda _: _struct_index, html, "structure index")
-html = sub_once(r'/\*__STRUCTURE_IMGS__\*/\{\}', lambda _: "{}", html, "structure imgs (empty since 26E113)")
-
 # J. inline the route graph (routes.json, built by finalize_routes.py).
 routes = (BASE / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in routes, "routes json must not contain </script"
@@ -207,6 +191,9 @@ bj_line_stations = (BASE / "beijing" / "stations-line.json").read_text(encoding=
 assert "</script" not in bj_line_stations, "bj line stations json must not contain </script"
 html = sub_once(r'/\*__BJ_LINE_MAP__\*/""', lambda _: '""', html, "bj line map svg (26E126 J: on-demand, no longer bundled)")
 html = sub_once(r'/\*__BJ_LINE_STATIONS__\*/\[\]', lambda _: bj_line_stations, html, "bj line stations json")
+bj_plan_stations = (BASE / "beijing" / "stations-plan.json").read_text(encoding="utf-8")
+assert "</script" not in bj_plan_stations
+html = sub_once(r'/\*__BJ_PLAN_STATIONS__\*/\[\]', lambda _: bj_plan_stations, html, "bj plan stations json")
 
 # K. inline the Shenyang Metro data (6 operating lines, no Line 6).
 # stations/routes are precomputed from Wikipedia line tables (see
@@ -230,13 +217,13 @@ transfers = (BASE / "transfers.json").read_text(encoding="utf-8")
 walk_b64 = (BASE / "walk-icon.b64").read_text(encoding="utf-8").strip()
 assert "</script" not in transfers, "transfers json must not contain </script"
 html = sub_once(r'/\*__METRO_TRANSFERS__\*/\{\}', lambda _: transfers, html, "transfers json")
-# L1. inline the Beijing transfer-time estimates (metroman-derived,
-# labelled 预估 in the UI; see transfer-times-bj.json + the method
-# note in ~/workspace/metroman-research). Placeholder in template:
-# /*__BJ_TRANSFER_TIMES__*/{} beside the transfers data field.
-bj_tt = (BASE / "transfer-times-bj.json").read_text(encoding="utf-8")
-assert "</script" not in bj_tt, "bj transfer times json must not contain </script"
-html = sub_once(r'/\*__BJ_TRANSFER_TIMES__\*/\{\}', lambda _: bj_tt, html, "bj transfer times json")
+# L1. Beijing per-pair transfer-time estimates are no longer
+# inlined or distributed (2026-12-10). The template placeholder
+# /*__BJ_TRANSFER_TIMES__*/{} is replaced with an empty object;
+# the page then falls back to the generic transfer time /
+# transfers.json walkMin / measured transfer-dist, with no
+# fabricated per-pair figure.
+html = sub_once(r'/\*__BJ_TRANSFER_TIMES__\*/\{\}', lambda _: '{}', html, "bj transfer times json (removed, empty)")
 # L1b (26E123). inline the Beijing MEASURED transfer distances
 # (user's infographic parse, confirmed entries only; see
 # transfer-dist-bj.json) and the virtual-transfer entrance guidance
@@ -244,8 +231,17 @@ html = sub_once(r'/\*__BJ_TRANSFER_TIMES__\*/\{\}', lambda _: bj_tt, html, "bj t
 bj_dist = (BASE / "transfer-dist-bj.json").read_text(encoding="utf-8")
 assert "</script" not in bj_dist, "bj transfer dist json must not contain </script"
 html = sub_once(r'/\*__BJ_TRANSFER_DIST__\*/\{\}', lambda _: bj_dist, html, "bj transfer dist json")
+bj_form = (BASE / "transfer-form-bj.json").read_text(encoding="utf-8")
+assert "</script" not in bj_form, "bj transfer form json must not contain </script"
+html = sub_once(r'/\*__BJ_TRANSFER_FORM__\*/\{\}', lambda _: bj_form, html, "bj transfer form json")
 bj_vtx = (BASE / "vt-exits-bj.json").read_text(encoding="utf-8")
 assert "</script" not in bj_vtx, "bj vt exits json must not contain </script"
+sh_dist = (BASE / "transfer-dist-sh.json").read_text(encoding="utf-8")
+assert "</script" not in sh_dist, "sh transfer dist json must not contain </script"
+html = sub_once(r'/\*__SH_TRANSFER_DIST__\*/\{\}', lambda _: sh_dist, html, "sh transfer dist json")
+sh_form = (BASE / "transfer-form-sh.json").read_text(encoding="utf-8")
+assert "</script" not in sh_form, "sh transfer form json must not contain </script"
+html = sub_once(r'/\*__SH_TRANSFER_FORM__\*/\{\}', lambda _: sh_form, html, "sh transfer form json")
 html = sub_once(r'/\*__BJ_VT_EXITS__\*/\[\]', lambda _: bj_vtx, html, "bj vt exits json")
 # L1c (26E126). inline the Line 1 transfer-carriage tips (user's
 # verbatim 2026-11-24 data, 11 interchanges; see
@@ -409,12 +405,6 @@ html = sub_once(r'/\*__DEPART_ICON_DARK__\*/', lambda _: depart_icon_dark_b64, h
 # no alpha channel, so the CSS mask rendered a solid square.
 appearance_icon_b64 = (BASE.parent / "app" / "appearance-icon.b64").read_text(encoding="utf-8").strip()
 html = sub_once(r'/\*__APPEARANCE_ICON__\*/', lambda _: appearance_icon_b64, html, "appearance icon")
-
-# Route-detail 查看结构图 button icon (26F129 J): the user's cube
-# artwork as an alpha template (app/struct-cube-icon.b64); the
-# native shell tints it per appearance.
-struct_cube_icon_b64 = (BASE.parent / "app" / "struct-cube-icon.b64").read_text(encoding="utf-8").strip()
-html = sub_once(r'/\*__STRUCT_CUBE_ICON__\*/', lambda _: struct_cube_icon_b64, html, "struct cube icon")
 
 # N. inline the transit-app icons (App Store artwork, 120x120 PNG,
 # rounded corners, transparent background; see web/*-icon.b64).
@@ -829,8 +819,7 @@ else:
 # on-demand route: the repo file stays for jsDelivr, nothing is
 # inlined into the IPA. No splash file exists yet — the native
 # splash is universal (SplashST), so the splash placeholders stay
-# empty like Shenzhen's. No structure diagrams exist for Luoyang
-# yet — all 33 stations show 正在整理, not a launch blocker.
+# empty like Shenzhen's.
 ly_stations = (BASE / "luoyang" / "stations.json").read_text(encoding="utf-8")
 ly_routes = (BASE / "luoyang" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in ly_stations, "ly stations json must not contain </script"
@@ -866,8 +855,7 @@ else:
 # station dots sit on the routes.json x/y) stays for jsDelivr,
 # nothing is inlined into the IPA. No splash file — the native
 # splash is universal (SplashST), so no splash placeholders exist
-# for this city. No structure diagrams exist yet — all stations
-# show 正在整理, not a launch blocker.
+# for this city.
 dg_stations = (BASE / "dongguan" / "stations.json").read_text(encoding="utf-8")
 dg_routes = (BASE / "dongguan" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in dg_stations, "dg stations json must not contain </script"
@@ -891,8 +879,7 @@ else:
 # station dots sit on the routes.json x/y) stays for jsDelivr,
 # nothing is inlined into the IPA. No splash file — the native
 # splash is universal (SplashST), so no splash placeholders exist
-# for this city. No structure diagrams exist yet — all stations
-# show 正在整理, not a launch blocker.
+# for this city.
 ty_stations = (BASE / "taiyuan" / "stations.json").read_text(encoding="utf-8")
 ty_routes = (BASE / "taiyuan" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in ty_stations, "ty stations json must not contain </script"
@@ -916,8 +903,7 @@ else:
 # station dots sit on the routes.json x/y) stays for jsDelivr,
 # nothing is inlined into the IPA. No splash file — the native
 # splash is universal (SplashST), so no splash placeholders exist
-# for this city. No structure diagrams exist yet — all stations
-# show 正在整理, not a launch blocker.
+# for this city.
 nt_stations = (BASE / "nantong" / "stations.json").read_text(encoding="utf-8")
 nt_routes = (BASE / "nantong" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in nt_stations, "nt stations json must not contain </script"
@@ -941,8 +927,7 @@ else:
 # station dots sit on the routes.json x/y) stays for jsDelivr,
 # nothing is inlined into the IPA. No splash file — the native
 # splash is universal (SplashST), so no splash placeholders exist
-# for this city. No structure diagrams exist yet — all stations
-# show 正在整理, not a launch blocker.
+# for this city.
 lz_stations = (BASE / "lanzhou" / "stations.json").read_text(encoding="utf-8")
 lz_routes = (BASE / "lanzhou" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in lz_stations, "lz stations json must not contain </script"
@@ -966,8 +951,7 @@ else:
 # station dots sit on the routes.json x/y) stays for jsDelivr,
 # nothing is inlined into the IPA. No splash file — the native
 # splash is universal (SplashST), so no splash placeholders exist
-# for this city. No structure diagrams exist yet — all stations
-# show 正在整理, not a launch blocker.
+# for this city.
 hhht_stations = (BASE / "hohhot" / "stations.json").read_text(encoding="utf-8")
 hhht_routes = (BASE / "hohhot" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in hhht_stations, "hhht stations json must not contain </script"
@@ -991,8 +975,7 @@ else:
 # station dots sit on the routes.json x/y) stays for jsDelivr,
 # nothing is inlined into the IPA. No splash file — the native
 # splash is universal (SplashST), so no splash placeholders exist
-# for this city. No structure diagrams exist yet — all stations
-# show 正在整理, not a launch blocker.
+# for this city.
 tz_stations = (BASE / "taizhou" / "stations.json").read_text(encoding="utf-8")
 tz_routes = (BASE / "taizhou" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in tz_stations, "tz stations json must not contain </script"
@@ -1274,8 +1257,7 @@ else:
 # route: the repo file stays for jsDelivr, nothing is inlined into
 # the IPA. No splash file exists yet — the native splash is
 # universal (SplashST), so the splash placeholders stay empty like
-# Luoyang's. No structure diagrams exist for Guangzhou yet — all
-# 317 stations show 正在整理, not a launch blocker.
+# Luoyang's.
 gz_stations = (BASE / "guangzhou" / "stations.json").read_text(encoding="utf-8")
 gz_routes = (BASE / "guangzhou" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in gz_stations, "gz stations json must not contain </script"
@@ -1312,8 +1294,7 @@ else:
 # on-demand route: the repo file stays for jsDelivr, nothing is
 # inlined into the IPA. No splash file exists yet — the native splash
 # is universal (SplashST), so the splash placeholders stay empty like
-# Guangzhou's. No structure diagrams exist for Nanjing yet — all 263
-# stations show 正在整理, not a launch blocker.
+# Guangzhou's.
 nj_stations = (BASE / "nanjing" / "stations.json").read_text(encoding="utf-8")
 nj_routes = (BASE / "nanjing" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in nj_stations, "nj stations json must not contain </script"
@@ -1346,9 +1327,7 @@ else:
 # Map follows the 26E126 J on-demand route: the repo file stays for
 # jsDelivr, nothing is inlined into the IPA. No splash file exists
 # yet — the native splash is universal (SplashST), so the splash
-# placeholders stay empty like Nanjing's. No structure diagrams
-# exist for Wuhan yet — all 297 stations show 正在整理，
-# not a launch blocker.
+# placeholders stay empty like Nanjing's.
 wh_stations = (BASE / "wuhan" / "stations.json").read_text(encoding="utf-8")
 wh_routes = (BASE / "wuhan" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in wh_stations, "wh stations json must not contain </script"
@@ -1381,9 +1360,7 @@ else:
 # Map follows the 26E126 J on-demand route: the repo file stays for
 # jsDelivr, nothing is inlined into the IPA. No splash file exists
 # yet — the native splash is universal (SplashST), so the splash
-# placeholders stay empty like Nanjing's. No structure diagrams
-# exist for Hangzhou yet — all 259 stations show 正在整理，
-# not a launch blocker.
+# placeholders stay empty like Nanjing's.
 hz_stations = (BASE / "hangzhou" / "stations.json").read_text(encoding="utf-8")
 hz_routes = (BASE / "hangzhou" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in hz_stations, "hz stations json must not contain </script"
@@ -1416,9 +1393,7 @@ else:
 # Map follows the 26E126 J on-demand route: the repo file stays for
 # jsDelivr, nothing is inlined into the IPA. No splash file exists
 # yet — the native splash is universal (SplashST), so the splash
-# placeholders stay empty like Nanjing's. No structure diagrams
-# exist for Zhengzhou yet — all 233 stations show 正在整理，
-# not a launch blocker.
+# placeholders stay empty like Nanjing's.
 zz_stations = (BASE / "zhengzhou" / "stations.json").read_text(encoding="utf-8")
 zz_routes = (BASE / "zhengzhou" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in zz_stations, "zz stations json must not contain </script"
@@ -1450,8 +1425,7 @@ else:
 # Map follows the 26E126 J on-demand route: the repo file stays for
 # jsDelivr, nothing is inlined into the IPA. No splash file exists —
 # the native splash is universal (SplashST), so the splash
-# placeholders stay empty like Zhengzhou's. No structure diagrams
-# exist for Xi'an yet — all stations show 正在整理， not a launch blocker.
+# placeholders stay empty like Zhengzhou's.
 xa_stations = (BASE / "xian" / "stations.json").read_text(encoding="utf-8")
 xa_routes = (BASE / "xian" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in xa_stations, "xa stations json must not contain </script"
@@ -1483,8 +1457,7 @@ else:
 # Map follows the 26E126 J on-demand route: the repo file stays for
 # jsDelivr, nothing is inlined into the IPA. No splash file exists —
 # the native splash is universal (SplashST), so the splash
-# placeholders stay empty like Zhengzhou's. No structure diagrams
-# exist for Suzhou yet — all stations show 正在整理， not a launch blocker.
+# placeholders stay empty like Zhengzhou's.
 su_stations = (BASE / "suzhou" / "stations.json").read_text(encoding="utf-8")
 su_routes = (BASE / "suzhou" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in su_stations, "su stations json must not contain </script"
@@ -1516,8 +1489,7 @@ else:
 # Map follows the 26E126 J on-demand route: the repo file stays for
 # jsDelivr, nothing is inlined into the IPA. No splash file exists —
 # the native splash is universal (SplashST), so the splash
-# placeholders stay empty like Zhengzhou's. No structure diagrams
-# exist for Hefei yet — all stations show 正在整理， not a launch blocker.
+# placeholders stay empty like Zhengzhou's.
 hf_stations = (BASE / "hefei" / "stations.json").read_text(encoding="utf-8")
 hf_routes = (BASE / "hefei" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in hf_stations, "hf stations json must not contain </script"
@@ -1549,8 +1521,7 @@ else:
 # Map follows the 26E126 J on-demand route: the repo file stays for
 # jsDelivr, nothing is inlined into the IPA. No splash file exists —
 # the native splash is universal (SplashST), so the splash
-# placeholders stay empty like Zhengzhou's. No structure diagrams
-# exist for Jinan yet — all stations show 正在整理， not a launch blocker.
+# placeholders stay empty like Zhengzhou's.
 jn_stations = (BASE / "jinan" / "stations.json").read_text(encoding="utf-8")
 jn_routes = (BASE / "jinan" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in jn_stations, "jn stations json must not contain </script"
@@ -1582,8 +1553,7 @@ else:
 # Map follows the 26E126 J on-demand route: the repo file stays for
 # jsDelivr, nothing is inlined into the IPA. No splash file exists —
 # the native splash is universal (SplashST), so the splash
-# placeholders stay empty like Zhengzhou's. No structure diagrams
-# exist for Changsha yet — all stations show 正在整理， not a launch blocker.
+# placeholders stay empty like Zhengzhou's.
 cs_stations = (BASE / "changsha" / "stations.json").read_text(encoding="utf-8")
 cs_routes = (BASE / "changsha" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in cs_stations, "cs stations json must not contain </script"
@@ -1615,8 +1585,7 @@ else:
 # Map follows the 26E126 J on-demand route: the repo file stays for
 # jsDelivr, nothing is inlined into the IPA. No splash file exists —
 # the native splash is universal (SplashST), so the splash
-# placeholders stay empty like Zhengzhou's. No structure diagrams
-# exist for Fuzhou yet — all stations show 正在整理， not a launch blocker.
+# placeholders stay empty like Zhengzhou's.
 fz_stations = (BASE / "fuzhou" / "stations.json").read_text(encoding="utf-8")
 fz_routes = (BASE / "fuzhou" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in fz_stations, "fz stations json must not contain </script"
@@ -1648,8 +1617,7 @@ else:
 # Map follows the 26E126 J on-demand route: the repo file stays for
 # jsDelivr, nothing is inlined into the IPA. No splash file exists —
 # the native splash is universal (SplashST), so the splash
-# placeholders stay empty like Zhengzhou's. No structure diagrams
-# exist for Kunming yet — all stations show 正在整理， not a launch blocker.
+# placeholders stay empty like Zhengzhou's.
 km_stations = (BASE / "kunming" / "stations.json").read_text(encoding="utf-8")
 km_routes = (BASE / "kunming" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in km_stations, "km stations json must not contain </script"
@@ -1681,8 +1649,7 @@ else:
 # Map follows the 26E126 J on-demand route: the repo file stays for
 # jsDelivr, nothing is inlined into the IPA. No splash file exists —
 # the native splash is universal (SplashST), so the splash
-# placeholders stay empty like Zhengzhou's. No structure diagrams
-# exist for Nanchang yet — all stations show 正在整理， not a launch blocker.
+# placeholders stay empty like Zhengzhou's.
 nc_stations = (BASE / "nanchang" / "stations.json").read_text(encoding="utf-8")
 nc_routes = (BASE / "nanchang" / "routes.json").read_text(encoding="utf-8")
 assert "</script" not in nc_stations, "nc stations json must not contain </script"
@@ -2071,37 +2038,8 @@ html = sub_once(r'/\*__FZ_LATLNG__\*/\{\}', lambda _: fz_ll, html, "fz latlng js
 html = sub_once(r'/\*__KM_LATLNG__\*/\{\}', lambda _: km_ll, html, "km latlng json")
 html = sub_once(r'/\*__NC_LATLNG__\*/\{\}', lambda _: nc_ll, html, "nc latlng json")
 
-# S8. inline the verified official metro logos for the not-yet-
-# supported cities (web/upcoming-logos/, see its MANIFEST.md): the
-# Settings "即将支持" rows show the real logo instead of the generic
-# grey M icon. Only visually verified files are listed. Cities
-# without a verified logo keep the M icon. 26E109: 18 more cities
-# cut from the user's own logo-collage photo (same method as the
-# main line's collage pass: per-cell crop, white background
-# flood-filled to transparency, artwork untouched, no city-name
-# text) — including Tianjin, whose collage glyph is the same red
-# roundel as the previously held-back Wikimedia file.
-_SOON_LOGO_FILES = {
-    "广州": "guangzhou.b64", "南京": "nanjing.b64", "西安": "xian.b64",
-    "杭州": "hangzhou.b64", "长沙": "changsha.b64", "无锡": "wuxi.b64",
-    "南昌": "nanchang.b64", "福州": "fuzhou.b64", "南宁": "nanning.b64",
-    "温州": "wenzhou.b64", "济南": "jinan.b64", "徐州": "xuzhou.b64",
-    "天津": "tianjin.b64", "太原": "taiyuan.b64", "呼和浩特": "huhehaote.b64",
-    "苏州": "suzhou.b64", "南通": "nantong.b64", "宁波": "ningbo.b64",
-    "绍兴": "shaoxing.b64", "合肥": "hefei.b64", "厦门": "xiamen.b64",
-    "郑州": "zhengzhou.b64", "洛阳": "luoyang.b64", "武汉": "wuhan.b64",
-    "佛山": "foshan.b64", "东莞": "dongguan.b64", "贵阳": "guiyang.b64",
-    "昆明": "kunming.b64", "兰州": "lanzhou.b64", "乌鲁木齐": "wulumuqi.b64",
-    "雄安": "xiongan.b64",
-}
-_soon_logos = {}
-for _name, _fn in _SOON_LOGO_FILES.items():
-    _lp = BASE / "upcoming-logos" / _fn
-    if _lp.exists():
-        _soon_logos[_name] = "data:image/png;base64," + _lp.read_text(encoding="utf-8").strip()
-    else:
-        print("WARNING: web/upcoming-logos/" + _fn + " missing; " + _name + " keeps the generic icon")
-html = sub_once(r'/\*__SOON_LOGOS__\*/\{\}', lambda _: _json.dumps(_soon_logos, ensure_ascii=False), html, "soon logos")
+# S8. Unsupported-city operator logos are no longer inlined or shown;
+# those rows use original text badges. Template keeps SOON_LOGOS = {}.
 
 # T. inline the transit briefing seed (web/briefing.json): the 10 upcoming
 # lines + the Dalian Line 4 delay. The page renders from this seed when
@@ -2124,6 +2062,19 @@ html = sub_once(r'/\*__TRAINS_SEED__\*/\{\}', lambda _: trains, html, "trains se
 flow = (BASE / "flow.json").read_text(encoding="utf-8")
 assert "</script" not in flow, "flow json must not contain </script"
 html = sub_once(r'/\*__FLOW_SEED__\*/\{\}', lambda _: flow, html, "flow seed json")
+
+
+# Guard (2026-12-12, user: 线路图/配线图/建设图都打不开): a
+# backslash-escaped quote inside the Vue template markup
+# ({{ t(\'tt.deferred\') }}) is invalid JS once Vue compiles
+# the in-DOM template, so the whole web app failed to mount
+# and every map tab was blank white with no loading/error
+# state. Escaped quotes are never valid in template markup
+# (only inside <script> strings) — fail the build instead
+# of shipping a blank app again.
+_tpl_start = html.index('<div id="app"')
+_tpl_end = html.index('<script type="text/plain" id="svgData">')
+assert "\\'" not in html[_tpl_start:_tpl_end], "escaped quote in Vue template markup (breaks Vue compile, blank app)"
 
 out = OUT / "index.html"
 out.write_text(html, encoding="utf-8")
