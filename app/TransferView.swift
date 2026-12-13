@@ -1826,6 +1826,19 @@ struct TransferSolidCard: ViewModifier {
     }
 }
 
+/// Route-card keyboard focus (B10): .focusable() is iOS 17+;
+/// on iOS 16 the card keeps its VoiceOver button semantics and
+/// accessibility action, only keyboard focus is unavailable.
+private struct RouteCardFocusable: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.focusable()
+        } else {
+            content
+        }
+    }
+}
+
 /// Native system button (glass on iOS 26+, bordered below) — the
 /// 26F131 action-row / depart-button treatment. Kept ONLY on
 /// the user-listed glass elements.
@@ -3115,7 +3128,7 @@ struct RouteCardView: View {
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             .accessibilityLabel("\(timeText), \(metaText)")
             .accessibilityAction { store.pickSortedRoute(route) }
-            .focusable()
+            .modifier(RouteCardFocusable())
         .modifier(TransferSolidCard())
         // 「避开出站换乘」 demoted routes stay visible but grey.
         .opacity(store.avoidOut && route.hasVirtual ? 0.55 : 1)
