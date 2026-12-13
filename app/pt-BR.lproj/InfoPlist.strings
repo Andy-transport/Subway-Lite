@@ -1,1 +1,2 @@
 "CFBundleDisplayName" = "Subway Pulse";
+"NSLocationWhenInUseUsageDescription" = "Usado para encontrar estações próximas e definir uma como origem, mostrar sua localização no mapa, recomendar sua cidade habitual, alternar a aparência no nascer e pôr do sol locais e medir sua velocidade em tempo real. Sua localização é processada apenas neste dispositivo.";

@@ -2874,8 +2874,7 @@ struct WechatGroupQRView: View {
     @State private var showShare = false
     @State private var downloadProgress: DownloadProgressState? = nil
 
-    private static let qrURLString =
-        "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Tools@test/structure/web/wechat-group-qr.png"
+    private static let qrPath = "web/wechat-group-qr.png"
 
     var body: some View {
         ScrollView {
@@ -2937,24 +2936,18 @@ struct WechatGroupQRView: View {
     private func load() {
         failed = false
         downloadProgress = DownloadProgressState()
-        // Cache-busting: jsDelivr edge cache + local cache both
-        // bypassed so a weekly QR swap shows up on next open.
-        let bust = Int(Date().timeIntervalSince1970)
-        guard let url = URL(string: "\(Self.qrURLString)?t=\(bust)") else {
-            failed = true
-            return
-        }
-        var req = URLRequest(url: url)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
-        req.timeoutInterval = 20
+        // Cache-busting via RemoteData forceRefresh so a weekly QR
+        // swap shows up on next open; primary + backup sources, and
+        // the last good image is the offline fallback (note: a cached
+        // QR may be past its 7-day validity — fresh fetch is tried
+        // first on every open).
         Task {
-            let fetched = try? await ProgressDownloader.data(for: req) { prog in
+            let data = await RemoteData.fetch(path: Self.qrPath,
+                                              forceRefresh: true, timeout: 20,
+                                              progress: { prog in
                 DispatchQueue.main.async { downloadProgress = prog }
-            }
-            let data = fetched?.0
-            let response = fetched?.1
-            let ok = (response as? HTTPURLResponse).map { (200..<300).contains($0.statusCode) } ?? false
-            let img = (ok ? data : nil).flatMap { UIImage(data: $0) }
+            }, validate: { UIImage(data: $0) != nil })
+            let img = data.flatMap { UIImage(data: $0) }
             DispatchQueue.main.async {
                 downloadProgress = nil
                 if let img { image = img } else { failed = true }
@@ -3040,43 +3033,20 @@ private struct FlowLongActivityView: UIViewControllerRepresentable {
 
 // MARK: - 信息通知 / 票价提示 (2026-12-06, user)
 
-/// Fetch a small JSON file from the test/structure branch.
-/// First load uses the usual jsDelivr host. A manual refresh
-/// cannot rely on a timestamp query alone: jsDelivr's main
-/// host was verified to ignore it for branch files and keep
-/// serving the cached copy. Refresh therefore tries the
-/// alternate jsDelivr hosts and GitHub raw (all timestamped)
-/// before falling back to the main host.
+/// Fetch a small JSON data file (service-alerts / fare-info)
+/// through RemoteData's central source configuration.
 func fetchBranchJSON<T: Decodable>(_ type: T.Type, path: String,
                                            forceRefresh: Bool,
                                            progress: @escaping (DownloadProgressState) -> Void = { _ in }) async -> T? {
-    let repoPath = "Andy-transport/Subway-Tools"
-    let stamp = Int(Date().timeIntervalSince1970 * 1000)
-    let urls: [String]
-    if forceRefresh {
-        urls = [
-            "https://fastly.jsdelivr.net/gh/\(repoPath)@test/structure/\(path)?t=\(stamp)",
-            "https://gcore.jsdelivr.net/gh/\(repoPath)@test/structure/\(path)?t=\(stamp)",
-            "https://raw.githubusercontent.com/\(repoPath)/test/structure/\(path)?t=\(stamp)",
-            "https://cdn.jsdelivr.net/gh/\(repoPath)@test/structure/\(path)?t=\(stamp)"
-        ]
-    } else {
-        urls = ["https://cdn.jsdelivr.net/gh/\(repoPath)@test/structure/\(path)"]
-    }
-    for string in urls {
-        guard let url = URL(string: string) else { continue }
-        var req = URLRequest(url: url)
-        req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        req.timeoutInterval = 8
-        req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-        guard let (data, response) = try? await ProgressDownloader.data(for: req, progress: progress),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              let decoded = try? JSONDecoder().decode(T.self, from: data) else {
-            continue
-        }
-        return decoded
-    }
-    return nil
+    // RemoteData: primary jsDelivr + alternate hosts + GitHub raw
+    // (same ref/path), JSON-decode validation before a copy is
+    // accepted or cached, last-good cache on total network failure.
+    let data = await RemoteData.fetch(path: path,
+                                      forceRefresh: forceRefresh, timeout: 8,
+                                      progress: progress,
+                                      validate: { (try? JSONDecoder().decode(T.self, from: $0)) != nil })
+    guard let data = data else { return nil }
+    return try? JSONDecoder().decode(T.self, from: data)
 }
 
 /// One service-alert entry (web/service-alerts.json schema —

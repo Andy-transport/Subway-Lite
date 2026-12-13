@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Subway Pulse";
+"CFBundleName" = "Subway Pulse";
+"NSLocationWhenInUseUsageDescription" = "Used to find the nearest metro station.";

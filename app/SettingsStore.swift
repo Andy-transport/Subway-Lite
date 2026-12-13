@@ -4,6 +4,7 @@ import UIKit
 import CoreLocation
 import UserNotifications
 import StoreKit
+import CryptoKit
 
 // MARK: - Native Settings state (Settings tab, SDK 27.2 Apple UI)
 //
@@ -190,6 +191,101 @@ enum ProgressDownloader {
             }
             continuation = nil
         }
+    }
+}
+
+
+// MARK: - Remote data sources (2026-12-13 user: 正式版不要依赖测试分支、
+// 固定正式数据版本、主源备用源、重要数据 SHA-256 校验、网络失败用本地缓存)
+//
+// Single configuration point for every remote data file the app pulls.
+// TODAY the live data still sits on the test/structure branch (flow /
+// alerts / fare / version / QR / line maps, pushed by the daily jobs)
+// and briefing.json on main; switching the formal release to a fixed
+// data branch/version is a one-line change to dataRef/briefingRef here
+// (and METRO_REMOTE in web/template.html) once that branch exists —
+// creating it needs the maintainer's push approval, so it is NOT done
+// in code. Primary source is jsDelivr; backups are the alternate
+// jsDelivr hosts and GitHub raw, same repo/ref/path (same version).
+enum RemoteData {
+    static let repo = "Andy-transport/Subway-Tools"
+    /// Ref carrying flow/alerts/fare/version/QR/maps. TODO(正式版):
+    /// point at the fixed formal data branch/tag once created.
+    static let dataRef = "test/structure"
+    /// briefing.json lives on main (daily briefing job).
+    static let briefingRef = "main"
+    /// Expected SHA-256 (hex) per path, from a future signed/pinned
+    /// manifest. Empty today: no manifest exists yet, so no hash is
+    /// invented — downloads are checked for HTTP 200, non-empty,
+    /// sane size and caller validation (JSON decode / image decode /
+    /// SVG shape) instead. Fill this from the manifest when it lands
+    /// and mismatches will be rejected automatically.
+    static let expectedSHA256: [String: String] = [:]
+    /// Hard size ceiling for small data files (maps use their own
+    /// web path); anything larger is treated as a bad response.
+    static let maxBytes = 20 * 1024 * 1024
+
+    static func urls(path: String, ref: String, forceRefresh: Bool) -> [URL] {
+        let stamp = Int(Date().timeIntervalSince1970 * 1000)
+        let q = forceRefresh ? "?t=\(stamp)" : ""
+        // Manual refresh cannot rely on the main jsDelivr host alone:
+        // it was verified to ignore the timestamp query for branch
+        // files and keep serving the cached copy, so refresh tries
+        // the alternate hosts + raw first (previous behaviour).
+        let hosts = forceRefresh
+            ? ["https://fastly.jsdelivr.net/gh/\(repo)@\(ref)/\(path)\(q)",
+               "https://gcore.jsdelivr.net/gh/\(repo)@\(ref)/\(path)\(q)",
+               "https://raw.githubusercontent.com/\(repo)/\(ref)/\(path)\(q)",
+               "https://cdn.jsdelivr.net/gh/\(repo)@\(ref)/\(path)\(q)"]
+            : ["https://cdn.jsdelivr.net/gh/\(repo)@\(ref)/\(path)",
+               "https://fastly.jsdelivr.net/gh/\(repo)@\(ref)/\(path)",
+               "https://gcore.jsdelivr.net/gh/\(repo)@\(ref)/\(path)",
+               "https://raw.githubusercontent.com/\(repo)/\(ref)/\(path)"]
+        return hosts.compactMap { URL(string: $0) }
+    }
+
+    static func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func cacheKey(_ path: String) -> String { "metro-remote-cache:" + path }
+    static func cached(_ path: String) -> Data? {
+        UserDefaults.standard.data(forKey: cacheKey(path))
+    }
+    private static func storeCache(_ data: Data, path: String) {
+        UserDefaults.standard.set(data, forKey: cacheKey(path))
+    }
+
+    /// Fetch one data file: primary + backups in order, each response
+    /// must be HTTP 200, non-empty, within size ceiling, pass the
+    /// caller's validation and (when a manifest hash is configured)
+    /// the SHA-256 check. First good copy wins and becomes the local
+    /// cache; if every source fails, the last good cached copy is
+    /// returned (re-validated), else nil.
+    static func fetch(path: String, ref: String = dataRef,
+                      forceRefresh: Bool = false, timeout: TimeInterval = 15,
+                      progress: @escaping (DownloadProgressState) -> Void = { _ in },
+                      validate: (Data) -> Bool = { _ in true }) async -> Data? {
+        func acceptable(_ data: Data) -> Bool {
+            guard !data.isEmpty, data.count <= maxBytes, validate(data) else { return false }
+            if let expected = expectedSHA256[path] {
+                return sha256Hex(data) == expected.lowercased()
+            }
+            return true
+        }
+        for url in urls(path: path, ref: ref, forceRefresh: forceRefresh) {
+            var req = URLRequest(url: url)
+            req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+            req.timeoutInterval = timeout
+            req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+            guard let (data, response) = try? await ProgressDownloader.data(for: req, progress: progress),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  acceptable(data) else { continue }
+            storeCache(data, path: path)
+            return data
+        }
+        if let data = cached(path), acceptable(data) { return data }
+        return nil
     }
 }
 
@@ -831,7 +927,7 @@ final class SettingsStore: ObservableObject {
     /// "notes":"..."} on test/structure, updated by the maintainer
     /// at each release. Fetched cache-bypassed, like the briefing
     /// and flow-daily refreshes.
-    static let versionCheckURL = URL(string: "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Tools@test/structure/web/version.json")!
+    static let versionCheckPath = "web/version.json"
 
     /// Outcome of one update check, published for AboutView.
     enum UpdateCheckResult: Equatable {
@@ -856,17 +952,14 @@ final class SettingsStore: ObservableObject {
         updateCheckResult = nil
         let localVersion = shortVersion
         let localBuild = buildVersion
-        var req = URLRequest(url: Self.versionCheckURL)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
-        req.timeoutInterval = 20
         Task { [weak self] in
-            let fetched = try? await ProgressDownloader.data(for: req) { prog in
+            let data = await RemoteData.fetch(path: Self.versionCheckPath,
+                                              forceRefresh: true, timeout: 20,
+                                              progress: { prog in
                 DispatchQueue.main.async { self?.updateDownloadProgress = prog }
-            }
-            let data = fetched?.0
-            let response = fetched?.1
+            }, validate: { (try? JSONDecoder().decode(CloudVersion.self, from: $0)) != nil })
             let result: UpdateCheckResult
-            if let data = data, (response as? HTTPURLResponse)?.statusCode == 200,
+            if let data = data,
                let cloud = try? JSONDecoder().decode(CloudVersion.self, from: data),
                !cloud.version.isEmpty {
                 result = Self.isNewer(cloudVersion: cloud.version, cloudBuild: cloud.build ?? "",
@@ -998,7 +1091,7 @@ final class SettingsStore: ObservableObject {
 // Seeds are the verbatim JSON embedded in SettingsSeedData.swift (the
 // JSON files themselves are not bundle resources — build.sh copies only
 // web/offline/index.html). Online refresh uses the same URLs as the web
-// (briefing via cdn.jsdelivr.net/gh/Andy-transport/Subway-Tools@main/web/briefing.json)
+// (briefing via RemoteData, briefingRef branch)
 // and caches under the same key names the web uses in localStorage,
 // but in UserDefaults (the native store).
 
@@ -1026,7 +1119,6 @@ final class BriefingStore: ObservableObject {
     @Published var updated: String = ""
     @Published var refreshing: Bool = false
     @Published var downloadProgress: DownloadProgressState? = nil
-    private let refreshURL = URL(string: "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Tools@main/web/briefing.json")!
 
     init() {
         loadSeed()
@@ -1059,16 +1151,19 @@ final class BriefingStore: ObservableObject {
         guard !refreshing else { return }
         refreshing = true
         downloadProgress = DownloadProgressState()
-        var req = URLRequest(url: refreshURL)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
         Task { [weak self] in
-            let fetched = try? await ProgressDownloader.data(for: req) { prog in
+            let data = await RemoteData.fetch(path: "web/briefing.json",
+                                              ref: RemoteData.briefingRef,
+                                              forceRefresh: true,
+                                              progress: { prog in
                 DispatchQueue.main.async { self?.downloadProgress = prog }
-            }
-            let data = fetched?.0
-            let response = fetched?.1
+            }, validate: {
+                guard let seed = try? JSONDecoder().decode(BriefingSeed.self, from: $0)
+                else { return false }
+                return !seed.items.isEmpty
+            })
             DispatchQueue.main.async { self?.refreshing = false; self?.downloadProgress = nil }
-            guard let data = data, (response as? HTTPURLResponse)?.statusCode == 200,
+            guard let data = data,
                   let seed = try? JSONDecoder().decode(BriefingSeed.self, from: data), !seed.items.isEmpty else { return }
             DispatchQueue.main.async {
                 self?.items = seed.items
@@ -1191,7 +1286,6 @@ final class FlowStore: ObservableObject {
     @Published var daily: [String: FlowDailyEntry] = [:]
     @Published var refreshing: Bool = false
     @Published var downloadProgress: DownloadProgressState? = nil
-    private let dailyURL = URL(string: "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Tools@test/structure/web/flow-daily.json")!
 
     init() {
         if let data = SettingsSeedData.flowJSON.data(using: .utf8),
@@ -1222,16 +1316,18 @@ final class FlowStore: ObservableObject {
         guard !refreshing else { return }
         refreshing = true
         downloadProgress = DownloadProgressState()
-        var req = URLRequest(url: dailyURL)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
         Task { [weak self] in
-            let fetched = try? await ProgressDownloader.data(for: req) { prog in
+            let data = await RemoteData.fetch(path: "web/flow-daily.json",
+                                              forceRefresh: true,
+                                              progress: { prog in
                 DispatchQueue.main.async { self?.downloadProgress = prog }
-            }
-            let data = fetched?.0
-            let response = fetched?.1
+            }, validate: {
+                guard let seed = try? JSONDecoder().decode(FlowDailySeed.self, from: $0)
+                else { return false }
+                return !seed.cities.isEmpty
+            })
             DispatchQueue.main.async { self?.refreshing = false; self?.downloadProgress = nil }
-            guard let data = data, (response as? HTTPURLResponse)?.statusCode == 200,
+            guard let data = data,
                   let seed = try? JSONDecoder().decode(FlowDailySeed.self, from: data), !seed.cities.isEmpty else { return }
             DispatchQueue.main.async {
                 self?.daily = seed.cities

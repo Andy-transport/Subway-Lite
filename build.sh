@@ -515,7 +515,7 @@ xcrun lipo -create "build/obj-watch/Subway Pulse Watch-arm64_32" \
 chmod +x "$WATCH_DIR/Subway Pulse Watch"
 cp app/Watch/Watch-Info.plist "$WATCH_DIR/Info.plist"
 cp app/Watch/PrivacyInfo.xcprivacy "$WATCH_DIR/PrivacyInfo.xcprivacy"
-cp -r app/Watch/zh-Hans.lproj app/Watch/zh-Hant.lproj "$WATCH_DIR/"
+cp -r app/Watch/zh-Hans.lproj app/Watch/zh-Hant.lproj app/Watch/en.lproj "$WATCH_DIR/"
 test -f "$WATCH_DIR/Subway Pulse Watch" || { echo "ERROR: Watch app binary missing" >&2; exit 1; }
 test -f "$WATCH_DIR/Info.plist" || { echo "ERROR: Watch app Info.plist missing" >&2; exit 1; }
 xcrun lipo -info "$WATCH_DIR/Subway Pulse Watch"
