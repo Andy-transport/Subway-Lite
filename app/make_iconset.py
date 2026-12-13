@@ -71,18 +71,27 @@ for src, filename, appearances in VARIANTS:
 # per-city, so this does not revive the build-45 problem (a static
 # Beijing splash flashing for other cities). Light + dark variants
 # ride the luminosity appearance like the app icon.
-splashset = OUT / "LaunchSplash26A73.imageset"
+# 26A78: renamed to bust the launch snapshot cache again; iPad gets
+# its own landscape poster pair (splash-ipad / splash-ipad-dark,
+# user-supplied, light edited 城轨通->轻地铁 + nose logo->A) via
+# idiom entries — the launch storyboard's scaleAspectFill covers
+# both orientations (iPad portrait = same image enlarged, centre
+# crop, no letterbox, no stretch). iPhone keeps the splash-st pair.
+splashset = OUT / "LaunchSplash26A78.imageset"
 splashset.mkdir(parents=True, exist_ok=True)
 splash_images = []
-for src, filename, appearances in (
-        ("splash-st.b64", "LaunchSplash26A73.jpg", None),
-        ("splash-st-dark.b64", "LaunchSplash26A73~dark.jpg",
+for src, filename, idiom, appearances in (
+        ("splash-st.b64", "LaunchSplash26A78.jpg", "iphone", None),
+        ("splash-st-dark.b64", "LaunchSplash26A78-dark.jpg", "iphone",
+         [{"appearance": "luminosity", "value": "dark"}]),
+        ("splash-ipad.b64", "LaunchSplash26A78-ipad.jpg", "ipad", None),
+        ("splash-ipad-dark.b64", "LaunchSplash26A78-ipad-dark.jpg", "ipad",
          [{"appearance": "luminosity", "value": "dark"}])):
     raw = base64.b64decode((pathlib.Path(__file__).resolve().parent / src).read_text(encoding="utf-8").strip())
     if raw[:2] != b"\xff\xd8":
         sys.exit("ERROR: %s is not a JPEG" % src)
     (splashset / filename).write_bytes(raw)
-    entry = {"filename": filename, "idiom": "universal"}
+    entry = {"filename": filename, "idiom": idiom}
     if appearances:
         entry["appearances"] = appearances
     splash_images.append(entry)

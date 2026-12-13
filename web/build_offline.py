@@ -369,6 +369,10 @@ st_splash_b64 = (BASE.parent / "app" / "splash-st.b64").read_text(encoding="utf-
 st_splash_dark_b64 = (BASE.parent / "app" / "splash-st-dark.b64").read_text(encoding="utf-8").strip()
 html = sub_once(r'/\*__ST_SPLASH__\*/', lambda _: st_splash_b64, html, "st splash")
 html = sub_once(r'/\*__ST_SPLASH_DARK__\*/', lambda _: st_splash_dark_b64, html, "st splash dark")
+ipad_splash_b64 = (BASE.parent / "app" / "splash-ipad.b64").read_text(encoding="utf-8").strip()
+ipad_splash_dark_b64 = (BASE.parent / "app" / "splash-ipad-dark.b64").read_text(encoding="utf-8").strip()
+html = sub_once(r'/\*__IPAD_SPLASH__\*/', lambda _: ipad_splash_b64, html, "ipad splash")
+html = sub_once(r'/\*__IPAD_SPLASH_DARK__\*/', lambda _: ipad_splash_dark_b64, html, "ipad splash dark")
 
 # 26F128: the Siri settings-row icon inline is gone with the Siri
 # Shortcuts feature (the placeholders left the template too).

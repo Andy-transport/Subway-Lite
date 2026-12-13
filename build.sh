@@ -564,7 +564,7 @@ echo "PrivacyInfo.xcprivacy verified in app, both appex and Watch bundles"
 # Per-app language (iOS Settings > Subway tools > Language): the .lproj
 # folders make iOS offer the language choice; CFBundleLocalizations lists them.
 for _l in en zh-Hans zh-Hant es-MX ja de pt-BR; do cp -r "app/${_l}.lproj" "build/Payload/Subway Tools.app/"; done
-xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26A73.storyboardc" --sdk iphoneos app/LaunchScreen26A73.storyboard
+xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26A78.storyboardc" --sdk iphoneos app/LaunchScreen26A78.storyboard
 cp web/offline/index.html "build/Payload/Subway Tools.app/web/index.html"
 cp web/offline/vue.global.prod.js web/offline/hammer.min.js web/offline/svg-pan-zoom.js "build/Payload/Subway Tools.app/web/"
 # Full MIT/BSD licence texts for the three bundled JS libs
@@ -612,6 +612,11 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDark.jpg',
 # possible later re-enable.
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashST.jpg','wb').write(base64.b64decode(open('app/splash-st.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSTDark.jpg','wb').write(base64.b64decode(open('app/splash-st-dark.b64').read()))"
+# iPad launch posters (26A78, user-supplied landscape pair; light
+# edited 城轨通->轻地铁 + nose logo->A): native splash on iPad,
+# aspect-fill both orientations (portrait = same image enlarged).
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPad.jpg','wb').write(base64.b64decode(open('app/splash-ipad.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPadDark.jpg','wb').write(base64.b64decode(open('app/splash-ipad-dark.b64').read()))"
 # BUG04 dedup: the former SplashST.png/SplashSTDark.png copies held the
 # same JPEG bytes under .png names and are gone. UIImage(named:) missed
 # the .jpg pair on device (26D104), but both loaders (AppDelegate splash,
@@ -1072,7 +1077,7 @@ ls -l "$APP_DIR/Assets.car"
 # silently dropped icon appearances before — #225 shipped light-only
 # renditions). assetutil prints one {...} block per rendition; a dark
 # app-icon rendition is a block naming an AppIcon* file with
-# Appearance = UIAppearanceDark. (LaunchSplash26A73 also has a dark
+# Appearance = UIAppearanceDark. (LaunchSplash26A78 also has a dark
 # rendition in the same .car, so a bare UIAppearanceDark grep would
 # pass even with the icon variant missing.) If assetutil itself is
 # unavailable, warn loudly but do not fail the build on the check.
