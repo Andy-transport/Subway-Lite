@@ -806,7 +806,7 @@ enum SettingsStrings {
         "tt.noLines": ["没有找到相关线路", "沒有找到相關線路", "No matching lines"],
         "tt.nodata": ["暂无数据", "暫無數據", "No data"],
         "ld.branch": ["支线", "支線", "Branch"],
-        "tt.deferred": ["暂缓开通", "暫緩開通", "Opening deferred"],
+        "tt.deferred": ["暂缓开通 To Be opened", "暫緩開通 To Be opened", "To Be opened"],
         "tt.constructionClosed": ["施工封闭", "施工封閉", "Closed for construction"],
         "tt.note": ["周日–周四标准时刻表；周五、周六末班车可能延后。", "週日–週四標準時刻表；週五、週六末班車可能延後。", "Sun–Thu standard timetable; Fri/Sat last trains may run later."],
         "tt.note.cc": ["2、5号线为官方逐站时刻表；其余线路为估算值（首末班时间按官方公布，站间约 2 分钟推算；冬季时刻），请以车站公布为准。", "2、5號線為官方逐站時刻表；其餘線路為估算值（首末班時間按官方公佈，站間約 2 分鐘推算；冬季時刻），請以車站公佈為準。", "Lines 2 and 5 use the official per-station timetable; other lines are estimated (official first/last times, ~2 min per stop; winter timetable). Please follow station notices."],
