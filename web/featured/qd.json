@@ -1,0 +1,47 @@
+{
+  "city": "qd",
+  "stations": [
+    {
+      "station": "五四广场",
+      "lines": [
+        "2号线",
+        "3号线",
+        "8号线"
+      ],
+      "feature": "站内浮雕利用圆形立柱特点，采用 GRC 新型环保材料，将五四时期青岛的场景、人物、建筑浮雕化，再现历史情景、表达五四爱国精神。花岗岩柱纪念青岛为五四运动发源地，天花帆船造型寓意扬帆远航。",
+      "source": "信网 http://www.qdxin.cn/qingdao/2016/92691_2.html"
+    },
+    {
+      "station": "朝阳山",
+      "lines": [
+        "西海岸快线"
+      ],
+      "feature": "",
+      "source": "弱线索：维基百科青岛地铁西海岸快线条目称本站设置有公共艺术品，作品内容未查到可靠介绍 https://zh.wikipedia.org/wiki/%E9%9D%92%E5%B2%9B%E5%9C%B0%E9%93%81%E8%A5%BF%E6%B5%B7%E5%B2%B8%E5%BF%AB%E7%BA%BF"
+    },
+    {
+      "station": "扒山（滨海学院）",
+      "lines": [
+        "6号线"
+      ],
+      "feature": "6号线一期以「幸福时光」为主题、一站一主题，本站以「翱翔的海鸥、马濠运河」为设计关键词。站厅蔚蓝顶板配合墙边光带，犹如海鸥嬉戏于运河两岸。",
+      "source": "青岛日报电子报 https://epaper.qingdaonews.com/qdzb/resfile/2024-04-19/A02/A02.pdf"
+    },
+    {
+      "station": "薛家泊子",
+      "lines": [
+        "6号线"
+      ],
+      "feature": "以「黄岛剪纸、金色的沙滩」为设计关键词。借传统剪纸艺术，将红瓦绿树、地标建筑与自然风光融入红、黄、蓝色彩区块，塑造时尚城市剪影。",
+      "source": "青岛日报电子报 https://epaper.qingdaonews.com/qdzb/resfile/2024-04-19/A02/A02.pdf"
+    },
+    {
+      "station": "大珠山",
+      "lines": [
+        "西海岸快线"
+      ],
+      "feature": "",
+      "source": "弱线索：维基百科青岛地铁西海岸快线条目称本站设置有公共艺术品；半岛都市报报道（转载）称车站以船帆为设计元素、站厅以杜鹃花点缀，未找到原文 https://zh.wikipedia.org/wiki/%E9%9D%92%E5%B2%9B%E5%9C%B0%E9%93%81%E8%A5%BF%E6%B5%B7%E5%B2%B8%E5%BF%AB%E7%BA%BF https://www.quchangdao.com/article-2542.html"
+    }
+  ]
+}

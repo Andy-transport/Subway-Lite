@@ -1,0 +1,45 @@
+{
+  "city": "tz",
+  "stations": [
+    {
+      "station": "国博中心",
+      "lines": [
+        "S1线"
+      ],
+      "feature": "",
+      "source": ""
+    },
+    {
+      "station": "恩泽医院",
+      "lines": [
+        "S1线"
+      ],
+      "feature": "",
+      "source": ""
+    },
+    {
+      "station": "台州火车站",
+      "lines": [
+        "S1线"
+      ],
+      "feature": "",
+      "source": "弱线索：论坛转载称台州中心站（现台州火车站）艺术墙以“海”为主题，但未找到运营方、政府、权威媒体或维基百科的可靠来源 https://gaoloumi.cc/forum.php?mod=viewthread&tid=3102579&extra=page%3D1%26filter%3Ddateline%26orderby%3Dheats&ordertype=1&page=5"
+    },
+    {
+      "station": "汇丰路",
+      "lines": [
+        "S1线"
+      ],
+      "feature": "",
+      "source": ""
+    },
+    {
+      "station": "锦泰",
+      "lines": [
+        "S1线"
+      ],
+      "feature": "",
+      "source": ""
+    }
+  ]
+}

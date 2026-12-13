@@ -1,0 +1,46 @@
+{
+  "city": "wuhu",
+  "stations": [
+    {
+      "station": "神山公园",
+      "lines": [
+        "2号线"
+      ],
+      "feature": "车站轨道下的单轨墩柱绘有「红色印记」主题彩绘，从渡江第一船到王稼祥纪念园，一幅幅彩绘再现当地革命遗址。彩绘让红色文化「亮」了起来，成为城市一道新风景。",
+      "source": "市场星报电子版 http://epaper.scxb.com.cn/page/1/2022-08/15/04/2022081504_pdf.pdf"
+    },
+    {
+      "station": "神山口",
+      "lines": [
+        "2号线"
+      ],
+      "feature": "",
+      "source": ""
+    },
+    {
+      "station": "鸠兹广场",
+      "lines": [
+        "1号线",
+        "2号线"
+      ],
+      "feature": "",
+      "source": "弱线索：仅见360百科称站前墩柱有「芜湖四季」彩绘，未找到可靠来源 https://baike.so.com/doc/7892393.html"
+    },
+    {
+      "station": "政务中心",
+      "lines": [
+        "2号线"
+      ],
+      "feature": "「红色初心」特色车站。2024年11月3日起，「单轨您我」服务品牌在本站打造红色主题车站，站厅结合党史、国家发展历程与革命先烈事迹举办红色元素主题展览。",
+      "source": "中国青年报客户端 http://news.cyol.com/gb/articles/2025-04/23/content_qbpGLgUpem.html"
+    },
+    {
+      "station": "文化路",
+      "lines": [
+        "2号线"
+      ],
+      "feature": "「红色记忆」特色车站。2024年11月3日起，「单轨您我」服务品牌在本站打造红色主题车站，站厅结合党史、国家发展历程与革命先烈事迹举办红色元素主题展览。",
+      "source": "中国青年报客户端 http://news.cyol.com/gb/articles/2025-04/23/content_qbpGLgUpem.html"
+    }
+  ]
+}

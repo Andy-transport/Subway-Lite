@@ -1,0 +1,29 @@
+{
+  "city": "wx",
+  "stations": [
+    {
+      "station": "大剧院",
+      "lines": [
+        "4号线"
+      ],
+      "feature": "大剧院站1号口位于无锡大剧院前广场，造型取意「太湖水石」，以灵动的曲线轮廓与镂空通透的包裹形态，兼具太湖水之柔与太湖石之形。出口整体采用镜面不锈钢材质，曲面由平台上空向后下降扭转落地。",
+      "source": "维基百科「大剧院站（无锡市）」 https://zh.wikipedia.org/wiki/%E5%A4%A7%E5%89%A7%E9%99%A2%E7%AB%99_(%E6%97%A0%E9%94%A1%E5%B8%82)"
+    },
+    {
+      "station": "惠山古镇",
+      "lines": [
+        "4号线"
+      ],
+      "feature": "",
+      "source": "弱线索：设计方2017年概念设计 https://a-agency.mx/2018/03/02/wuxi-metro-stations-gonghu-dadao-station-huishan-guzhen-station-grand-theatre-station/"
+    },
+    {
+      "station": "江阴外滩",
+      "lines": [
+        "S1线"
+      ],
+      "feature": "江阴外滩站是「长江生态保护」主题车站，站厅采用流线型顶面设计，柔和灯带沿波状结构延伸，与周边长江文化环境相呼应。站内壁画与视觉元素融合城市景观、流域生态多样性及水域形态，讲述长江文化与环境保护的故事。",
+      "source": "维基百科「江阴外滩站」 https://zh.wikipedia.org/wiki/%E6%B1%9F%E9%98%B4%E5%A4%96%E6%BB%A9%E7%AB%99"
+    }
+  ]
+}

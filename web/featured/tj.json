@@ -1,0 +1,14 @@
+{
+  "city": "tj",
+  "stations": [
+    {
+      "feature": "",
+      "lines": [
+        "6号线",
+        "8号线"
+      ],
+      "source": "",
+      "station": "鞍山西道"
+    }
+  ]
+}

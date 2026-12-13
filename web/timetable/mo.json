@@ -1,0 +1,86 @@
+{
+ "媽閣": {
+  "TPL": [
+   {
+    "dir": "媽閣",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "氹仔碼頭",
+    "first": "06:30",
+    "last": "23:15"
+   }
+  ]
+ },
+ "氹仔碼頭": {
+  "TPL": [
+   {
+    "dir": "氹仔碼頭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "媽閣",
+    "first": "06:30",
+    "last": "23:15"
+   }
+  ]
+ },
+ "協和醫院": {
+  "SPV": [
+   {
+    "dir": "協和醫院",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "石排灣",
+    "first": "06:30",
+    "last": "23:15"
+   }
+  ]
+ },
+ "石排灣": {
+  "SPV": [
+   {
+    "dir": "石排灣",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "協和醫院",
+    "first": "06:30",
+    "last": "23:15"
+   }
+  ]
+ },
+ "蓮花": {
+  "HQL": [
+   {
+    "dir": "蓮花",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "橫琴",
+    "first": "06:30",
+    "last": "23:15"
+   }
+  ]
+ },
+ "橫琴": {
+  "HQL": [
+   {
+    "dir": "橫琴",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蓮花",
+    "first": "06:30",
+    "last": "23:15"
+   }
+  ]
+ }
+}

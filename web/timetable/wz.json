@@ -1,0 +1,530 @@
+{
+ "桐岭": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": "06:30",
+    "last": "21:00"
+   }
+  ]
+ },
+ "潘桥": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "动车南": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": "22:07"
+   }
+  ]
+ },
+ "新桥": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "德政": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "龙霞路": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "惠民路": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "三垟湿地": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "龙腾路": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "科技城": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "瑶溪": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "奥体中心": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "永中": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "机场": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ],
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "灵昆": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ],
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "瓯江口": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "瓯华": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "双瓯大道": {
+  "S1": [
+   {
+    "dir": "桐岭",
+    "first": "06:25",
+    "last": "21:30"
+   },
+   {
+    "dir": "双瓯大道",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "东山": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": "06:26",
+    "last": null
+   }
+  ]
+ },
+ "上东路": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "上望": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "莘塍": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "汀田": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "大典下": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "鲍田": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "海城": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "天河": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "沙城": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "永兴": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "柳市东": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "翁垟": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "新望": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "盐盆": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "万岙": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "旭阳路": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "清东路": {
+  "S2": [
+   {
+    "dir": "东山",
+    "first": "06:24",
+    "last": null
+   },
+   {
+    "dir": "清东路",
+    "first": null,
+    "last": null
+   }
+  ]
+ }
+}

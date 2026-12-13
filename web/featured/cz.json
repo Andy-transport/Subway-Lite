@@ -1,0 +1,37 @@
+{
+  "city": "cz",
+  "stations": [
+    {
+      "station": "市民广场",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "",
+      "source": "弱线索：高楼迷论坛 https://gaoloumi.cc/forum.php?mod=viewthread&action=printable&tid=3246911"
+    },
+    {
+      "station": "同济桥",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "",
+      "source": "弱线索：高楼迷论坛 https://gaoloumi.cc/forum.php?mod=viewthread&action=printable&tid=3246911"
+    },
+    {
+      "station": "红梅公园",
+      "lines": [
+        "2号线"
+      ],
+      "feature": "常州地铁2号线以运河文化指引全线设计，用方通变化形成弧形图案，表达运河水的灵动与蜿蜒曲折。红梅公园站提取红梅公园内特色建筑符号为设计元素，体现红梅公园的文化底蕴。",
+      "source": "扬子晚报电子报（2021-05-26） https://epaper.yzwb.net/pc/att/202105/26/d8447f01-63b7-47f9-a003-5bdf2b0ead23.pdf"
+    },
+    {
+      "station": "勤业",
+      "lines": [
+        "2号线"
+      ],
+      "feature": "勤业站由市应急管理局与常州地铁联合打造，是全市首个「安全应急文化」主题车站。车站将安全应急知识融入站内空间，是2号线把文化基因注入地下空间的主题车站之一。",
+      "source": "扬子晚报电子报（2026-06-23） https://epaper.yzwb.net/pc/att/202606/23/b2d23bf2-640b-4ff8-be19-4c92f5ef35e4.pdf"
+    }
+  ]
+}

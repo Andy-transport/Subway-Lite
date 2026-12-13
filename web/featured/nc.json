@@ -1,0 +1,30 @@
+{
+  "city": "nc",
+  "stations": [
+    {
+      "station": "安丰",
+      "lines": [
+        "4号线"
+      ],
+      "feature": "南昌地铁目前唯一的中庭式车站，站厅与站台空间共享。结合中庭镂空，以江西非遗文化符号青花瓷为切入点，展示江西的自然生态与非遗文化，中庭两块大型显示屏将传统文化与科技新城结合。",
+      "source": "维基百科 https://zh.wikipedia.org/wiki/%E5%AE%89%E4%B8%B0%E7%AB%99"
+    },
+    {
+      "station": "鱼尾洲",
+      "lines": [
+        "4号线"
+      ],
+      "feature": "",
+      "source": ""
+    },
+    {
+      "station": "上沙沟",
+      "lines": [
+        "3号线",
+        "4号线"
+      ],
+      "feature": "",
+      "source": ""
+    }
+  ]
+}

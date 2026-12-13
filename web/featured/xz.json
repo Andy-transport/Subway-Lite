@@ -1,0 +1,47 @@
+{
+  "city": "xz",
+  "stations": [
+    {
+      "station": "蟠桃",
+      "lines": [
+        "3号线"
+      ],
+      "feature": "本站为徐工工业主题站，3号线「一站一策」中定为《锐意·国之重器》。3号线装修主题为「锐意新城」，吊顶采用穿孔铝板与线条灯，营造简洁、现代的科技空间。",
+      "source": "徐州地铁集团官网 https://www.xzdtjt.com/article/0/NOTICE/6449.html"
+    },
+    {
+      "station": "淮塔",
+      "lines": [
+        "2号线",
+        "3号线"
+      ],
+      "feature": "本站为红色文化主题站。换乘通道内以巨幅海报、墙面与立柱呈现淮海战役与王杰精神，让乘客在换乘途中感受红色文化。",
+      "source": "徐州地铁集团官网 https://www.xzdtjt.com/article/0/NOTICE/8312.html"
+    },
+    {
+      "station": "庆丰路",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "本站建成光影美陈空间，打造沉浸式主题场景。所在1号线以「光耀彭城」为主题，柱头雕刻「车马图」纹案。",
+      "source": "徐州地铁集团官网 https://www.xzdtjt.com/article/0/NOTICE/9022.html"
+    },
+    {
+      "station": "彭城广场",
+      "lines": [
+        "1号线",
+        "2号线"
+      ],
+      "feature": "本站结合施工中发现的明代民居遗址与汉代古井，打造「城下城遗址博物馆」。遗迹分层展示不同时期地层与文物，一眼千年，呈现徐州2600年建城史；5号口另建成城市之心艺术微展厅。",
+      "source": "徐州地铁集团官网 https://www.xzdtjt.com/article/0/NOTICE/8312.html"
+    },
+    {
+      "station": "一中南",
+      "lines": [
+        "6号线"
+      ],
+      "feature": "本站以紫薇花为主题的顶部装饰为特色，配合明亮灯光，典雅大气又具未来科技感。所在6号线采用典雅的「紫薇蓝」，是徐州首条全自动运行线路。",
+      "source": "中国江苏网（交汇点新闻） https://jsnews.jschina.com.cn/jsyw/202505/t20250529_s6838379de4b003719eaf6a19.shtml"
+    }
+  ]
+}

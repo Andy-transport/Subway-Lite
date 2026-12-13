@@ -1,0 +1,45 @@
+{
+  "city": "jh",
+  "stations": [
+    {
+      "station": "双溪西路",
+      "lines": [
+        "金义线"
+      ],
+      "feature": "",
+      "source": ""
+    },
+    {
+      "station": "木雕城",
+      "lines": [
+        "义东线"
+      ],
+      "feature": "",
+      "source": ""
+    },
+    {
+      "station": "轨道大厦",
+      "lines": [
+        "金义线"
+      ],
+      "feature": "轨道大厦站为高架三层路中侧式车站，站台层艺术墙悬挂了金华市轨道交通集团有限公司的标识，以及金义东线各站正线及折返线位置图。",
+      "source": "维基百科「轨道大厦站」 https://zh.wikipedia.org/wiki/%E8%BD%A8%E9%81%93%E5%A4%A7%E5%8E%A6%E7%AB%99"
+    },
+    {
+      "station": "明清宫",
+      "lines": [
+        "义东线"
+      ],
+      "feature": "明清宫站位于横店影视城片区，是金义东线重点打造的文旅融合特色站，以影视作为站点空间主题。站内《流光溢彩的光影记忆》主题艺术墙重构影视拍摄现场，乘客走到明清宫虚影前可倒映出自己的影像，仿佛置身于恢弘的明清宫内。",
+      "source": "浙江在线 https://zjnews.zjol.com.cn/zjnews/202304/t20230408_25610670.shtml"
+    },
+    {
+      "station": "绣湖",
+      "lines": [
+        "金义线"
+      ],
+      "feature": "",
+      "source": "弱线索：《都市快轨交通》2025年装配式车站外立面论文 https://castjournals.cast.org.cn/joweb/dskgjt/EN/PDF/10.3969/j.issn.1672-6073.2025.04.009"
+    }
+  ]
+}

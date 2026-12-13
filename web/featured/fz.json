@@ -1,0 +1,13 @@
+{
+  "city": "fz",
+  "stations": [
+    {
+      "station": "滨海中央商务区",
+      "lines": [
+        "滨海快线"
+      ],
+      "feature": "6号线东调段延续「海洋文化」设计，本站与十八孔闸同为重点特色主题站。以「科帆蓝海」为主题，天花以 LED 星空灯、海浪造型搭配规整方通与海浪曲线，呼应滨海新区核心商务区的科技现代气质。",
+      "source": "维基百科 https://zh.wikipedia.org/wiki/%E6%BB%A8%E6%B5%B7%E4%B8%AD%E5%A4%AE%E5%95%86%E5%8A%A1%E5%8C%BA%E7%AB%99 ；手机新浪网 https://finance.sina.cn/2026-12-01/detail-inkaqvsk3096701.d.html"
+    }
+  ]
+}

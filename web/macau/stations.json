@@ -1,0 +1,122 @@
+[
+ {
+  "n": "媽閣",
+  "py": "mage",
+  "ini": "mg",
+  "x": 180,
+  "y": 80,
+  "en": "Barra"
+ },
+ {
+  "n": "海洋",
+  "py": "haiyang",
+  "ini": "hy",
+  "x": 220,
+  "y": 200,
+  "en": "Ocean"
+ },
+ {
+  "n": "馬會",
+  "py": "mahui",
+  "ini": "mh",
+  "x": 260,
+  "y": 280,
+  "en": "Jockey Club"
+ },
+ {
+  "n": "運動場",
+  "py": "yundongchang",
+  "ini": "ydc",
+  "x": 320,
+  "y": 340,
+  "en": "Stadium"
+ },
+ {
+  "n": "排角",
+  "py": "paijiao",
+  "ini": "pj",
+  "x": 390,
+  "y": 380,
+  "en": "Pai Kok"
+ },
+ {
+  "n": "路氹西",
+  "py": "ludangxi",
+  "ini": "ldx",
+  "x": 460,
+  "y": 430,
+  "en": "Cotai West"
+ },
+ {
+  "n": "蓮花",
+  "py": "lianhua",
+  "ini": "lh",
+  "x": 540,
+  "y": 470,
+  "en": "Lotus"
+ },
+ {
+  "n": "協和醫院",
+  "py": "xieheyiyuan",
+  "ini": "xhyy",
+  "x": 620,
+  "y": 500,
+  "en": "Union Hospital"
+ },
+ {
+  "n": "東亞運",
+  "py": "dongyayun",
+  "ini": "dyy",
+  "x": 700,
+  "y": 470,
+  "en": "East Asian Games"
+ },
+ {
+  "n": "路氹東",
+  "py": "ludangdong",
+  "ini": "ldd",
+  "x": 770,
+  "y": 430,
+  "en": "Cotai East"
+ },
+ {
+  "n": "科大",
+  "py": "keda",
+  "ini": "kd",
+  "x": 830,
+  "y": 380,
+  "en": "MUST"
+ },
+ {
+  "n": "機場",
+  "py": "jichang",
+  "ini": "jc",
+  "x": 880,
+  "y": 320,
+  "en": "Airport"
+ },
+ {
+  "n": "氹仔碼頭",
+  "py": "dangzaimatou",
+  "ini": "dzmt",
+  "x": 920,
+  "y": 240,
+  "en": "Taipa Ferry Terminal"
+ },
+ {
+  "n": "石排灣",
+  "py": "shipaiwan",
+  "ini": "spw",
+  "x": 560,
+  "y": 620,
+  "en": "Seac Pai Van"
+ },
+ {
+  "n": "橫琴",
+  "py": "hengqin",
+  "ini": "hq",
+  "x": 400,
+  "y": 560,
+  "en": "Hengqin"
+ }
+]

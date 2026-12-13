@@ -1,0 +1,38 @@
+{
+  "city": "gy",
+  "stations": [
+    {
+      "station": "阳明祠",
+      "lines": [
+        "2号线"
+      ],
+      "feature": "车站设站点文化主题《龙场悟道》，呼应站名来源阳明祠。主题围绕王阳明「知行合一」展开，将车站作为传播阳明文化与中华传统文化智慧的站点文化科普空间。",
+      "source": "贵阳地铁 https://m.weibo.cn/2/detail/5360903341474183"
+    },
+    {
+      "station": "泉湖公园",
+      "lines": [
+        "2号线"
+      ],
+      "feature": "",
+      "source": "弱线索：高楼迷论坛转述贵阳轨道集团2号线五站文化景观介绍（泉湖公园站马赛克壁画《生态之城》） https://gaoloumi.cc/forum.php?mod=viewthread&tid=3280885&extra=page%3D8%26filter%3Dreply%26orderby%3Dreplies&ordertype=1&page=3"
+    },
+    {
+      "station": "观山湖公园",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "",
+      "source": ""
+    },
+    {
+      "station": "延安西路",
+      "lines": [
+        "2号线",
+        "3号线"
+      ],
+      "feature": "车站设站点文化主题《交通筑梦》。主题以第一辆汽车入黔为起点，在云雾缭绕的贵州山地之间，勾勒贵州逢山开路、遇水架桥的发展史诗，展现贵州交通建设成就。",
+      "source": "贵阳地铁 https://m.weibo.cn/2/detail/5360903341474183"
+    }
+  ]
+}

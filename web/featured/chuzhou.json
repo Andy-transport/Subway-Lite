@@ -1,0 +1,21 @@
+{
+  "city": "chuzhou",
+  "stations": [
+    {
+      "station": "琅琊山",
+      "lines": [
+        "宁滁线"
+      ],
+      "feature": "",
+      "source": "弱线索：仅见360百科称室内设计以生态、水、植物为文化要素，未找到可靠来源 https://baike.so.com/doc/25432658-32330081.html"
+    },
+    {
+      "station": "滁州政务中心",
+      "lines": [
+        "宁滁线"
+      ],
+      "feature": "",
+      "source": ""
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "city": "nn",
+  "stations": [
+    {
+      "station": "动物园",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "",
+      "source": "弱线索：高楼迷转新浪广西、广西电台私家车930微博称本站为动物园主题车站，狮子、长颈鹿、熊猫等动物形象环绕车站（2016-12-27）；未找到运营方/政府/权威媒体/维基百科的可靠介绍 https://gaoloumi.cc/forum.php?mod=viewthread&action=printable&tid=2784437"
+    },
+    {
+      "station": "民族广场",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "",
+      "source": ""
+    }
+  ]
+}

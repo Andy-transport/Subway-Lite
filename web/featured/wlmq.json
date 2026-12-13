@@ -1,0 +1,111 @@
+{
+  "city": "wlmq",
+  "stations": [
+    {
+      "feature": "",
+      "lines": [
+        "1号线"
+      ],
+      "source": "弱线索：乌鲁木齐晚报确认本站为1号线6座特色站之一、全线采用一站一景设计，但未检索到本站具体装修主题的权威介绍 https://news.sina.cn/2017-12-23/detail-ifypxmsq9743010.d.html?vt=4",
+      "station": "二道桥"
+    },
+    {
+      "feature": "",
+      "lines": [
+        "1号线"
+      ],
+      "source": "弱线索：乌鲁木齐晚报确认本站为1号线6座特色站之一；360百科称本站以沙漠为设计基础色、形成沙丘起伏空间形态，未检索到运营方、政府、权威媒体或维基百科的对应介绍 https://baike.so.com/doc/6983331-7206070.html",
+      "station": "八楼"
+    },
+    {
+      "feature": "车站以星空下的胡杨为主题设计。本站为1号线6座特色站之一，全线采用一站一景的设计思路。",
+      "lines": [
+        "1号线"
+      ],
+      "source": "维基百科《乌鲁木齐地铁》 https://vrgxq.vodoley03.ru/wikipedia/wiki/%E4%B9%8C%E9%B2%81%E6%9C%A8%E9%BD%90%E5%9C%B0%E9%93%81",
+      "station": "铁路局"
+    },
+    {
+      "feature": "车站装修以绿色为主旋律，引入植物元素，墙面采用米白色石材和提取植物植被纹样图案组合而成，映衬出一片生机勃勃、春意盎然的感觉。本站为1号线标准站，2017年10月率先完成样板区域精装修，为全线首个完成样板装修的车站。",
+      "lines": [
+        "1号线"
+      ],
+      "source": "乌鲁木齐晚报（新浪转载） https://news.sina.cn/2017-12-23/detail-ifypxmsq9743010.d.html?vt=4；维基百科《乌鲁木齐地铁1号线》 https://zh.wikipedia.org/wiki/%E4%B9%8C%E9%B2%81%E6%9C%A8%E9%BD%90%E5%9C%B0%E9%93%811%E5%8F%B7%E7%BA%BF",
+      "station": "植物园"
+    },
+    {
+      "feature": "车站装修加入了运动健身、奥运五环等元素。本站为1号线标准站，与全线车站一同采用一站一景的设计思路。",
+      "lines": [
+        "1号线"
+      ],
+      "source": "维基百科《乌鲁木齐地铁》 https://vrgxq.vodoley03.ru/wikipedia/wiki/%E4%B9%8C%E9%B2%81%E6%9C%A8%E9%BD%90%E5%9C%B0%E9%93%81",
+      "station": "体育中心"
+    },
+    {
+      "feature": "车站以天山雪莲为设计元素，站厅中庭5根雪莲柱以标准化花瓣造型向上延展，柱身整体装饰高度达11米，车站顶部做成星空意境背景，烘托雪莲迎宾的氛围。本站是1号线6座特色站中唯一一座平行换乘站，公共区装修量约为普通标准站的两倍。",
+      "lines": [
+        "1号线",
+        "机场捷运"
+      ],
+      "source": "乌鲁木齐晚报（新浪转载） https://news.sina.cn/2017-12-23/detail-ifypxmsq9743010.d.html?vt=4",
+      "station": "国际机场"
+    },
+    {
+      "feature": "",
+      "lines": [
+        "1号线",
+        "2号线"
+      ],
+      "source": "弱线索：乌鲁木齐晚报确认本站为1号线6座特色站之一、全线采用一站一景设计，但未检索到本站具体装修主题的权威介绍 https://news.sina.cn/2017-12-23/detail-ifypxmsq9743010.d.html?vt=4",
+      "station": "南门"
+    },
+    {
+      "feature": "",
+      "lines": [
+        "1号线"
+      ],
+      "source": "弱线索：乌鲁木齐晚报确认本站为1号线6座特色站之一、全线采用一站一景设计，但未检索到本站具体装修主题的权威介绍 https://news.sina.cn/2017-12-23/detail-ifypxmsq9743010.d.html?vt=4",
+      "station": "南湖广场"
+    },
+    {
+      "feature": "",
+      "lines": [
+        "1号线"
+      ],
+      "source": "",
+      "station": "迎宾路口"
+    },
+    {
+      "feature": "",
+      "lines": [
+        "1号线"
+      ],
+      "source": "",
+      "station": "小西沟"
+    },
+    {
+      "feature": "",
+      "lines": [
+        "1号线"
+      ],
+      "source": "",
+      "station": "王家梁"
+    },
+    {
+      "feature": "",
+      "lines": [
+        "1号线"
+      ],
+      "source": "",
+      "station": "新兴街"
+    },
+    {
+      "feature": "",
+      "lines": [
+        "1号线"
+      ],
+      "source": "",
+      "station": "北门"
+    }
+  ]
+}

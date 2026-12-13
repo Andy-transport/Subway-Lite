@@ -1,0 +1,54 @@
+{
+  "city": "lz",
+  "stations": [
+    {
+      "station": "文化宫",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "",
+      "source": ""
+    },
+    {
+      "station": "西关",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "车站为1号线6座重点车站之一，设计突出「一站一景」。设计围绕「家乡·黄河」及「快速轨道」为题，将家乡特色与现代快速轨道发展相结合，以简洁明快的设计风格为主调，体现魅力兰州、精彩西关。",
+      "source": "每日甘肃（经兰州本地宝转载） http://lz.bendibao.com/traffic/2017822/39946.shtm"
+    },
+    {
+      "station": "兰州大学",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "",
+      "source": "弱线索：高楼迷转兰州轨道交通官网（站厅以「羲皇故里，人文天水」为主题的文化墙） https://gaoloumi.cc/forum.php/E:/forum.php?mod=viewthread&tid=3176540&archiveid=1&extra=page%3D1"
+    },
+    {
+      "station": "东方红广场",
+      "lines": [
+        "1号线",
+        "2号线"
+      ],
+      "feature": "车站为1号线6座重点车站之一，设计突出「一站一景」。整体设计以白色和淡蓝色为主，素雅的白色与艺术的蓝色赋予车站稳重、雅致，又不失灵动发展的装修特色。",
+      "source": "每日甘肃（经兰州本地宝转载） http://lz.bendibao.com/traffic/2017822/39946.shtm"
+    },
+    {
+      "station": "雁白大桥",
+      "lines": [
+        "2号线"
+      ],
+      "feature": "车站以兰州市市花玫瑰花、兰州市非物质文化遗产太平鼓为设计创作主题。设计利用车站主体结构承重柱、顶部照灯为展示平台，通过抽象的玫瑰花瓣造型与吊顶的太平鼓照灯造型相呼应，重点展示兰州本土特色文化。",
+      "source": "维基百科「雁白大桥站」 https://zh.wikipedia.org/wiki/%E9%9B%81%E7%99%BD%E5%A4%A7%E6%A1%A5%E7%AB%99"
+    },
+    {
+      "station": "均家滩",
+      "lines": [
+        "2号线"
+      ],
+      "feature": "",
+      "source": ""
+    }
+  ]
+}

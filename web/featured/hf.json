@@ -1,0 +1,21 @@
+{
+  "city": "hf",
+  "stations": [
+    {
+      "station": "开福寺",
+      "lines": [
+        "6号线"
+      ],
+      "feature": "",
+      "source": "维基百科仅载车站结构与历史，未见装修主题介绍 https://zh.wikipedia.org/wiki/%E5%BC%80%E7%A6%8F%E5%AF%BA%E7%AB%99_(%E5%90%88%E8%82%A5%E5%B8%82)"
+    },
+    {
+      "station": "明珠广场",
+      "lines": [
+        "7号线"
+      ],
+      "feature": "合肥轨道交通7号线一期以「一站一景」打造特色站点，明珠广场站是其中之一。车站以「霓虹飞架」为意象，光影流转，尽显都市浪漫，成为城市地下新地标。",
+      "source": "合肥日报（经中国徽商网转载） https://www.zghuishang.com/list_9/4036.html"
+    }
+  ]
+}

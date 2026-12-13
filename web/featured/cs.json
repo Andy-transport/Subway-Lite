@@ -1,0 +1,13 @@
+{
+  "city": "cs",
+  "stations": [
+    {
+      "station": "橘子洲",
+      "lines": [
+        "2号线"
+      ],
+      "feature": "本站为廉政主题车站，又称「橘子洲·青莲」（青莲谐音清廉）。站内布置诸多清廉文化陈设，将廉政文化融入乘车空间。",
+      "source": "维基百科 https://zh.wikipedia.org/wiki/%E6%A9%98%E5%AD%90%E6%B4%B2%E7%AB%99"
+    }
+  ]
+}

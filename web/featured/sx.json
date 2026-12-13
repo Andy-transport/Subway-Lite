@@ -1,0 +1,37 @@
+{
+  "city": "sx",
+  "stations": [
+    {
+      "station": "火车站",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "主题车站“拾光车站”，灵感来源于附近的绍兴老火车站，站厅至站台还原绿皮车厢、信号灯、老式候车椅等老火车站经典场景，行李架上放置老式皮箱。站台墙面站牌为深褐色铁质牌，“火车站”三字采用烫金工艺，边框经做旧呈现岁月感。",
+      "source": "绍兴日报 https://cors-anywhere.homely8896.workers.dev/http://epaper.shaoxing.com.cn/sxrb/pc/attachment/202601/09/4d5ec4f8-7928-4ba5-8dbe-c83b56464539.pdf"
+    },
+    {
+      "station": "鲁迅故里",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "绍兴地铁1号线主题车站之一，B出入口处设有一面“印象绍兴”主题打卡墙。两幅卷轴以飞檐翘角勾勒绍兴古城轮廓，并嵌入“从百草园到三味书屋”的字句，将名人文化、历史建筑以书画形式展现。",
+      "source": "绍兴日报 https://cors-anywhere.homely8896.workers.dev/http://epaper.shaoxing.com.cn/sxrb/pc/attachment/202601/09/4d5ec4f8-7928-4ba5-8dbe-c83b56464539.pdf"
+    },
+    {
+      "station": "奥体中心",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "",
+      "source": "弱线索：转载绍兴地铁文化报道的练习材料称奥体中心站装修主题为“赤心筑梦·未来画卷”，但未找到运营方、政府、权威媒体或维基百科的可靠来源 https://ydschool-online.nosdn.127.net/op/4hQudj7sS6lnwT0tu5jybZVlHNCuf0L5TIHROlPHNqg=/D0FA439C986B6E6E102B99C4ACCA3139.pdf"
+    },
+    {
+      "station": "绍兴北站",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "绍兴北站地铁站为地下二层岛式车站，站厅处处可见绍兴元素，吊顶上交错的造型展现出具有视觉美感的纹理，仿佛置身于一座造型优美的乌篷船内。车站与绍兴北站TOD综合换乘大厅相连，换乘大厅屋顶采用兰花造型，体现“风骨江南”的绍兴气质。",
+      "source": "杭州日报 https://mdaily.hangzhou.com.cn/hzrb/2025/06/30/article_detail_1_20250630A065.html"
+    }
+  ]
+}

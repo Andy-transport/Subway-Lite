@@ -1,0 +1,46 @@
+{
+  "city": "ly",
+  "stations": [
+    {
+      "station": "丽景门",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "1号线特色站，主题「唐风典词」。站厅拱形屋顶取自丽景门廊顶造型并绘古典纹饰，十几根立柱带牡丹花元素，米白主色、青铜点缀，墙柱诗词暗纹连成诗廊。",
+      "source": "新浪新闻 https://news.sina.cn/gn/2021-03-28/detail-ikkntiam9531533.d.html?vt=4 ；洛阳网 https://k.sina.cn/article_5577711763_p14c75209302700k5g3.html"
+    },
+    {
+      "station": "洛邑古城",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "",
+      "source": "弱线索：原名青年宫，2024年3月4日更名为洛邑古城；洛阳网称其为1号线特色站之一、主题「明清韵味」，具体设计细节未查到可靠介绍 https://zh.wikipedia.org/wiki/%E6%B4%9B%E9%82%91%E5%8F%A4%E5%9F%8E%E7%AB%99 https://k.sina.cn/article_5577711763_p14c75209302700k5g3.html"
+    },
+    {
+      "station": "应天门",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "1号线特色站，主题「盛唐雄风」。站厅公共艺术墙《盛世隋唐洛阳城》由汪海、刘一丁创作，采用三彩工艺，画面左为西域客商入洛阳、中为宫廷侍女、右为贵族游猎归来，背景还原应天门、天堂、明堂、天津桥等中轴建筑。",
+      "source": "维基百科 https://zh.wikipedia.org/wiki/%E5%BA%94%E5%A4%A9%E9%97%A8%E7%AB%99"
+    },
+    {
+      "station": "牡丹广场",
+      "lines": [
+        "1号线"
+      ],
+      "feature": "1号线特色站，主题「花满洛城」。站顶跨顶采光天窗上装有巨幅玻璃牡丹画，长69米、宽9米，由32块玻璃拼合，采用超白彩釉钢化玻璃，两侧铜卷轴刻有牡丹、祥云图案。",
+      "source": "洛阳网 https://k.sina.cn/article_5577711763_p14c75209302700k5g3.html ；洛阳牡丹文化节官网 http://www.luoyangmudan.cn/t/455"
+    },
+    {
+      "station": "解放路",
+      "lines": [
+        "1号线",
+        "2号线"
+      ],
+      "feature": "",
+      "source": "弱线索：洛阳网称其为1号线特色站之一、主题「古都花城」，具体设计细节未查到可靠介绍 https://k.sina.cn/article_5577711763_p14c75209302700k5g3.html"
+    }
+  ]
+}
