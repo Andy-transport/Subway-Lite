@@ -1200,8 +1200,12 @@
 			position: fixed;
 			inset: 0;
 			z-index: 99925;
-			/* Solid (build 63): was rgba(255,255,255,0.7) + blur, so the track map showed through. */
-			background: #ffffff;
+			/* Solid (build 63): was rgba(255,255,255,0.7) + blur, so the track map showed through.
+			   2026-12-13: iOS Settings two-level colours — grouped
+			   page background (#f2f2f7 = systemGroupedBackground
+			   light; dark rule below keeps #000) under white
+			   secondarySystemGroupedBackground cards. */
+			background: #f2f2f7;
 			display: flex;
 			flex-direction: column;
 			padding-top: max(10px, env(safe-area-inset-top));
@@ -1896,8 +1900,12 @@
 			position: fixed;
 			inset: 0;
 			z-index: 99925;
-			/* Solid (build 63): was rgba(255,255,255,0.7) + blur, so the track map showed through. */
-			background: #ffffff;
+			/* Solid (build 63): was rgba(255,255,255,0.7) + blur, so the track map showed through.
+			   2026-12-13: iOS Settings two-level colours — grouped
+			   page background (#f2f2f7 = systemGroupedBackground
+			   light; dark rule below keeps #000) under white
+			   secondarySystemGroupedBackground cards. */
+			background: #f2f2f7;
 			display: flex;
 			flex-direction: column;
 			padding-top: max(10px, env(safe-area-inset-top));
@@ -2258,8 +2266,8 @@
 		.tr-noop { margin: 16px 16px 0; font-size: 14px; color: #888; text-align: center; }
 		html.dark .tr-noop { color: #aaa; }
 		/* 搜索记录 (build 63). */
-		.tr-history { margin: 16px 16px 0; border-radius: 14px; overflow: hidden; background: rgba(255,255,255,0.65); }
-		html.dark .tr-history { background: rgba(255,255,255,0.08); }
+		.tr-history { margin: 16px 16px 0; border-radius: 14px; overflow: hidden; background: #ffffff; }
+		html.dark .tr-history { background: #1c1c1e; }
 		.tr-history-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px 6px; font-size: 13px; font-weight: 700; color: #888; }
 		html.dark .tr-history-head { color: #aaa; }
 		.tr-history-head button { border: none; background: none; font-size: 13px; color: #000; cursor: pointer; padding: 0; }
