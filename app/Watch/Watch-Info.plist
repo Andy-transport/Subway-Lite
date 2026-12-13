@@ -23,7 +23,7 @@
 		<string>WatchOS</string>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>26.1.71</string>
+	<string>26.1.72</string>
 	<key>MinimumOSVersion</key>
 	<string>10.0</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
