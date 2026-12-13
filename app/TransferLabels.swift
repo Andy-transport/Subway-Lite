@@ -678,8 +678,8 @@ extension TransferEngine {
     func carriageLines(_ r: RouteOption, _ i: Int) -> [String] {
         if city != "bj" { return [] }
         guard let n = transferNodeSegs(r, i) else { return [] }
-        guard let data = data.bjCarriage?[n.station] else { return [] }
-        guard let entry = data[n.next.line] else { return [] }
+        guard let carriage = data.bjCarriage?[n.station] else { return [] }
+        guard let entry = carriage[n.next.line] else { return [] }
         var d: TransferJSON?
         if let dir = lineDirection(n.prev.line, n.prev.from, n.station) {
             d = entry[dir]
