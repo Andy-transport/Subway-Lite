@@ -330,14 +330,15 @@ struct LanguagePickerView: View {
     }
 }
 
-struct CityView: View {
-    @EnvironmentObject var store: SettingsStore
-    @State private var cityQuery = ""
-    @State private var soonNote: String? = nil
-
+/// Shared city search (user 2026-12-13): Settings CityView and
+/// the transfer-page city capsule picker both filter with this.
+/// The capsule path (TransferCityPickerView) originally never got
+/// the search field — only Settings did — so entering from the
+/// city pill showed no search box at all.
+enum CitySearch {
     /// City search (user 2026-12-13): Chinese name, pinyin,
     /// pinyin initials, English name or city key.
-    private static let cityPinyin: [String: String] = [
+    static let cityPinyin: [String: String] = [
         "bj": "beijing", "sy": "shenyang", "sh": "shanghai", "hb": "haerbin",
         "dl": "dalian", "jh": "jinhua", "cz": "changzhou", "cq": "chongqing",
         "cc": "changchun", "sz": "shenzhen", "cd": "chengdu", "qd": "qingdao",
@@ -351,9 +352,9 @@ struct CityView: View {
         "wlmq": "wulumuqi", "sx": "shaoxing", "nb": "ningbo", "nn": "nanning",
         "gy": "guiyang", "fs": "foshan", "chuzhou": "chuzhou", "mo": "aomen",
     ]
-    private func cityMatches(_ city: SettingsData.City, _ q: String) -> Bool {
+    static func matches(_ city: SettingsData.City, _ q: String) -> Bool {
         if q.isEmpty { return true }
-        let py = Self.cityPinyin[city.key] ?? ""
+        let py = cityPinyin[city.key] ?? ""
         // initials: first letter of each pinyin syllable is not
         // stored; the city key serves as the common initials
         // (bj/sh/gz...) and full pinyin covers the rest.
@@ -362,10 +363,17 @@ struct CityView: View {
                    py, city.key]
         return hay.contains { $0.contains(q) }
     }
-    private var filteredCities: [SettingsData.City] {
-        let q = cityQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return SettingsData.cities.filter { cityMatches($0, q) }
+    static func filtered(_ query: String) -> [SettingsData.City] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return SettingsData.cities.filter { matches($0, q) }
     }
+}
+
+struct CityView: View {
+    @EnvironmentObject var store: SettingsStore
+    @State private var cityQuery = ""
+    @State private var soonNote: String? = nil
+
     @State private var confirmDeleteAllMaps = false
     @State private var pollTimer: Timer? = nil
 
@@ -399,10 +407,10 @@ struct CityView: View {
                     .font(.footnote).foregroundColor(.secondary)
             }
             Section(store.t("more.switchCity")) {
-                if filteredCities.isEmpty {
+                if CitySearch.filtered(cityQuery).isEmpty {
                     Text(store.t("city.noResult")).foregroundColor(.secondary)
                 }
-                ForEach(filteredCities, id: \.key) { city in
+                ForEach(CitySearch.filtered(cityQuery), id: \.key) { city in
                     HStack(spacing: 12) {
                         Button(action: {
                             // Every row switches at once (Beijing included;
@@ -455,7 +463,7 @@ struct CityView: View {
         }
         .navigationTitle(store.t("more.switchCity"))
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $cityQuery, prompt: store.t("city.searchPh"))
+        .searchable(text: $cityQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: store.t("city.searchPh"))
         .confirmationDialog(store.t("map.deleteAllConfirm"), isPresented: $confirmDeleteAllMaps, titleVisibility: .visible) {
             Button(store.t("map.deleteAll"), role: .destructive) { store.deleteAllMaps() }
             Button(store.t("native.cancel"), role: .cancel) {}

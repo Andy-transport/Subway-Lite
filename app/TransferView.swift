@@ -2550,11 +2550,15 @@ struct TransferHomeView: View {
 struct TransferCityPickerView: View {
     @EnvironmentObject var store: TransferStore
     @EnvironmentObject var settings: SettingsStore
+    @State private var cityQuery = ""
     @State private var pollTimer: Timer? = nil
 
     var body: some View {
         List {
-            ForEach(SettingsData.cities, id: \.key) { city in
+            if CitySearch.filtered(cityQuery).isEmpty {
+                Text(settings.t("city.noResult")).foregroundColor(.secondary)
+            }
+            ForEach(CitySearch.filtered(cityQuery), id: \.key) { city in
                 HStack(spacing: 12) {
                     Button(action: {
                         store.bridge?.transferPickCity(city.key)
@@ -2597,6 +2601,11 @@ struct TransferCityPickerView: View {
         }
         .navigationTitle(settings.t("more.switchCity"))
         .navigationBarTitleDisplayMode(.inline)
+        // Always-visible search (user 2026-12-13 "搜索城市呢"):
+        // this capsule path never had the field Settings got in
+        // 26A60; .always keeps the drawer open under the inline
+        // title instead of hiding until pull-down.
+        .searchable(text: $cityQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: settings.t("city.searchPh"))
         .onAppear {
             settings.fetchMapState()
             // Keep download states fresh while this page is up
