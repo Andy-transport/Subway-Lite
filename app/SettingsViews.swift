@@ -2698,8 +2698,8 @@ struct AboutView: View {
     }
 
     /// Legal documents that are not bottom links. The contact
-    /// channels （QQ交流群/小红书/抖音/抖音交流群/微信公众号/
-    /// 微信交流群） moved to the 联系我们 page (user 2026-12-06
+    /// channels （QQ交流群/小红书/抖音/抖音交流群/微信公众号）
+    /// moved to the 联系我们 page (user 2026-12-06
     /// 「都放到这个里面」) — About keeps only these three rows.
     private var secondaryRows: some View {
         VStack(spacing: 0) {
@@ -2839,7 +2839,7 @@ struct TeamView: View {
 /// 里面」): moved out of About's second group, same rows, same
 /// store actions (joinQQGroup / openXiaohongshu / openDouyin /
 /// joinDouyinGroup / openWeChatOfficial), same copy-fallback
-/// alerts. 微信交流群 pushes the cloud-QR page.
+/// alerts. （微信交流群入口已取消，user 2026-12-13.)
 struct ContactView: View {
     @EnvironmentObject var store: SettingsStore
     @State private var showQQCopied = false
@@ -2864,7 +2864,6 @@ struct ContactView: View {
                 actionRow(store.t("more.about.wechat"), value: "Subway-tools-2026") {
                     if !store.openWeChatOfficial() { showWechatCopied = true }
                 }
-                navRow(store.t("more.about.wechatGroup"), route: .wechatGroup)
             }
             .padding(.top, 28)
             .padding(.bottom, 36)
@@ -2930,129 +2929,8 @@ struct ContactView: View {
             hairline
         }
     }
-
-    private func navRow(_ title: String, route: SettingsRoute) -> some View {
-        VStack(spacing: 0) {
-            NavigationLink(value: route) { rowLabel(title) }
-                .buttonStyle(.plain)
-            hairline
-        }
-    }
 }
 
-// MARK: - 微信交流群 (cloud QR, user 2026-12-06)
-
-/// 微信群只能扫码进群、二码 7 天过期（当前码 2026-12-13 前有效），
-/// 所以二维码图不打包进 App：固定从 jsDelivr 拉取
-/// (web/wechat-group-qr.png on test/structure)，每次打开都绕缓存
-/// 拉最新图；维护方每周换图后需对该 URL 做 jsDelivr purge。
-/// 加载失败显示占位文案 + 重试，不白屏。
-struct WechatGroupQRView: View {
-    @EnvironmentObject var store: SettingsStore
-    @State private var image: UIImage?
-    @State private var failed = false
-    @State private var showShare = false
-    @State private var downloadProgress: DownloadProgressState? = nil
-
-    private static let qrPath = "web/wechat-group-qr.png"
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: 320)
-                        .contextMenu {
-                            Button { showShare = true } label: {
-                                Label(store.t("more.about.wechatGroup.save"),
-                                      systemImage: "square.and.arrow.down")
-                            }
-                        }
-                    Button(store.t("more.about.wechatGroup.save")) { showShare = true }
-                        .buttonStyle(.borderedProminent)
-                } else if failed {
-                    VStack(spacing: 12) {
-                        Image(systemName: "qrcode")
-                            .font(.system(size: 44))
-                            .foregroundColor(.secondary)
-                        Text(store.t("more.about.wechatGroup.failed"))
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                        Button(store.t("map.retry")) { load() }
-                            .buttonStyle(.bordered)
-                    }
-                    .frame(minHeight: 320)
-                } else {
-                    VStack(spacing: 10) {
-                        ProgressView()
-                        if let prog = downloadProgress, !prog.text.isEmpty {
-                            Text(prog.text).font(.subheadline).foregroundColor(.secondary)
-                        }
-                    }
-                    .frame(minHeight: 320)
-                }
-                Text(store.t("more.about.wechatGroup.hint"))
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 32)
-            .padding(.bottom, 36)
-        }
-        .navigationTitle(store.t("more.about.wechatGroup"))
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if image == nil && !failed { load() } }
-        .sheet(isPresented: $showShare) {
-            if let image {
-                WechatGroupShareSheet(image: image)
-            }
-        }
-    }
-
-    private func load() {
-        failed = false
-        downloadProgress = DownloadProgressState()
-        // Cache-busting via RemoteData forceRefresh so a weekly QR
-        // swap shows up on next open; primary + backup sources, and
-        // the last good image is the offline fallback (note: a cached
-        // QR may be past its 7-day validity — fresh fetch is tried
-        // first on every open).
-        Task {
-            let data = await RemoteData.fetch(path: Self.qrPath,
-                                              forceRefresh: true, timeout: 20,
-                                              progress: { prog in
-                DispatchQueue.main.async { downloadProgress = prog }
-            }, validate: { UIImage(data: $0) != nil })
-            let img = data.flatMap { UIImage(data: $0) }
-            DispatchQueue.main.async {
-                downloadProgress = nil
-                if let img { image = img } else { failed = true }
-            }
-        }
-    }
-}
-
-/// Share sheet for the QR image: sharing as UIImage offers
-/// 「保存图像」 (Save Image) straight to Photos — same mechanism
-/// as the Notes result share (NSPhotoLibraryAddUsageDescription
-/// already in Info.plist).
-struct WechatGroupShareSheet: UIViewControllerRepresentable {
-    let image: UIImage
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        let vc = UIActivityViewController(activityItems: [image], applicationActivities: nil)
-        if let pop = vc.popoverPresentationController {
-            pop.permittedArrowDirections = []
-        }
-        return vc
-    }
-
-    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
-}
 /// 截长图 share payload (客流 page, 2026-12-06) — mirrors
 /// NotesView's NotesSharePayload/NotesImageItemSource (those
 /// are private to NotesView.swift): the image rides as an

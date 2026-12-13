@@ -88,7 +88,6 @@ enum SettingsRoute: Hashable {
     case contact
     case team
     case about
-    case wechatGroup
     case language
     case siri
     case siriHelp
@@ -151,7 +150,6 @@ struct SettingsRootView: View {
                     case .contact: ContactView()
                     case .team: TeamView()
                     case .about: AboutView()
-                    case .wechatGroup: WechatGroupQRView()
                     case .language: LanguagePickerView()
                     case .siri: SiriView()
                     case .siriHelp: SiriHelpView()
