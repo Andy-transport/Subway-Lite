@@ -980,8 +980,11 @@ struct LineDiagramContentView: View {
         let forward = !store.reversed
         let mainX: CGFloat = 171
         let dotX = mainX + 56
-        let junctionY: CGFloat = forward ? 0 : 64
-        let dotY: CGFloat = forward ? 48 : 16
+        // Spur runs upward (user 2026-12-13: 改为向上):
+        // junction at the row edge away from 霸州开发区,
+        // diagonal up-right to the dot beside 雄安.
+        let junctionY: CGFloat = forward ? 64 : 0
+        let dotY: CGFloat = forward ? 16 : 48
         return ZStack(alignment: .topLeading) {
             Path { p in
                 p.move(to: CGPoint(x: mainX, y: junctionY))
