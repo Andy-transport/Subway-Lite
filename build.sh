@@ -543,6 +543,19 @@ cp app/Info.plist "build/Payload/Subway Tools.app/Info.plist"
 # data types. Each bundle (app / both appex / Watch) carries its
 # own PrivacyInfo.xcprivacy; fail the build if any is missing.
 cp app/PrivacyInfo.xcprivacy "build/Payload/Subway Tools.app/PrivacyInfo.xcprivacy"
+# 车站通长 diagram fonts (user 2026-12-13): 思源黑体 subset
+# (Noto Sans CJK SC, SIL OFL 1.1, renamed QingMetroSansSC)
+# for Chinese; Arial is a system font called by name, never
+# bundled. Stored as .b64 (push connector cannot push
+# binaries), decoded here like the icon files; OFL.txt ships
+# in the bundle as the licence requires.
+python3 -c "import base64; open('build/Payload/Subway Tools.app/DiagramSans-Regular.otf','wb').write(base64.b64decode(open('app/diagram-font-regular.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/DiagramSans-Bold.otf','wb').write(base64.b64decode(open('app/diagram-font-bold.b64').read()))"
+cp app/fonts/OFL.txt "build/Payload/Subway Tools.app/DiagramSans-OFL.txt"
+test -s "build/Payload/Subway Tools.app/DiagramSans-Regular.otf" || { echo "ERROR: DiagramSans-Regular.otf missing/empty" >&2; exit 1; }
+test -s "build/Payload/Subway Tools.app/DiagramSans-Bold.otf" || { echo "ERROR: DiagramSans-Bold.otf missing/empty" >&2; exit 1; }
+test -f "build/Payload/Subway Tools.app/DiagramSans-OFL.txt" || { echo "ERROR: DiagramSans-OFL.txt missing" >&2; exit 1; }
+echo "diagram fonts verified in app bundle"
 for _pm in "build/Payload/Subway Tools.app/PrivacyInfo.xcprivacy" "$APPEX_DIR/PrivacyInfo.xcprivacy" "$INTENTS_APPEX_DIR/PrivacyInfo.xcprivacy" "$WATCH_DIR/PrivacyInfo.xcprivacy"; do
   test -f "$_pm" || { echo "ERROR: PrivacyInfo.xcprivacy missing at $_pm" >&2; exit 1; }
   plutil -lint "$_pm"

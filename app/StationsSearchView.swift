@@ -718,22 +718,22 @@ struct StationsSearchHomeView: View {
             .cornerRadius(3)
             VStack(alignment: .leading, spacing: 2) {
                 if line.loop {
-                    Text(lineDiagramStore.t(lineDiagramStore.reversed ? "ld.outer" : "ld.inner"))
-                        .font(.title2.weight(.bold))
+                    DiagramText(lineDiagramStore.t(lineDiagramStore.reversed ? "ld.outer" : "ld.inner"),
+                                size: 22, bold: true, relativeTo: .title2)
                         .foregroundColor(fg)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 } else {
                     HStack(spacing: 8) {
-                        Text(lineDiagramStore.t("ld.to", ["name": destLabels.primary]))
-                            .font(.title2.weight(.bold))
+                        DiagramText(lineDiagramStore.t("ld.to", ["name": destLabels.primary]),
+                                    size: 22, bold: true, relativeTo: .title2)
                             .foregroundColor(fg)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
                     if !destLabels.secondary.isEmpty {
-                        Text("To \(destLabels.secondary)")
-                            .font(.subheadline.weight(.semibold))
+                        DiagramText("To \(destLabels.secondary)",
+                                    size: 15, bold: true, relativeTo: .subheadline)
                             .foregroundColor(fg.opacity(0.85))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)

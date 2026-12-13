@@ -20,6 +20,108 @@ import Combine
 // tab any more. Tapping a station opens its detail inside
 // the Search stack (LineDiagramStore.onOpenStation).
 
+// MARK: - Diagram fonts （通长字体， user 2026-12-13)
+//
+// 车站通长 text is set in 思源黑体 for Chinese and Arial for
+// Latin/digits (user: 「把通长字体统一换成这两种 思源黑（中）
+// 和Arival（英）」 — Arival read as Arial). The Chinese face
+// is a subset of Noto Sans CJK SC (the Source Han Sans family)
+// bundled as QingMetroSansSC-Regular/Bold (SIL OFL 1.1, renamed
+// per the reserved-name rule; see app/fonts/make_diagram_font.py
+// and app/fonts/OFL.txt, registered via UIAppFonts). Arial is
+// commercial and must not be bundled — iOS ships ArialMT /
+// Arial-BoldMT, called by name. Mixed strings （换乘10号线，
+// 暂缓开通 To Be opened) are split into per-script runs so
+// digits/Latin really render in Arial and Chinese in 思源黑.
+// Characters outside the subset (future station names) fall
+// back to PingFang through the descriptor cascade list.
+// Line badges are NOT diagram text and keep their own font
+// (badge style rule).
+
+enum DiagramFont {
+    static func uiFont(size: CGFloat, bold: Bool, cjk: Bool) -> UIFont {
+        let primary = cjk
+            ? (bold ? "QingMetroSansSC-Bold" : "QingMetroSansSC-Regular")
+            : (bold ? "Arial-BoldMT" : "ArialMT")
+        let fallbacks = cjk
+            ? [bold ? "PingFangSC-Semibold" : "PingFangSC-Regular",
+               bold ? "Arial-BoldMT" : "ArialMT"]
+            : [bold ? "PingFangSC-Semibold" : "PingFangSC-Regular"]
+        let descriptor = UIFontDescriptor(name: primary, size: size)
+            .addingAttributes([.cascadeList: fallbacks.map {
+                UIFontDescriptor(name: $0, size: size)
+            }])
+        return UIFont(descriptor: descriptor, size: size)
+    }
+
+    static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x3400...0x9FFF,   // CJK unified + extension A
+             0xF900...0xFAFF,   // compatibility ideographs
+             0x3040...0x30FF,   // hiragana / katakana
+             0xAC00...0xD7AF,   // hangul
+             0x3000...0x303F,   // CJK punctuation
+             0xFF00...0xFFEF:   // fullwidth forms
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Per-script runs: CJK in 思源黑， everything else in Arial.
+    static func attributed(_ text: String, size: CGFloat, bold: Bool) -> AttributedString {
+        var result = AttributedString()
+        var run = ""
+        var runCJK: Bool? = nil
+        func flush() {
+            guard let cjk = runCJK, !run.isEmpty else { return }
+            var part = AttributedString(run)
+            part.font = Font(uiFont(size: size, bold: bold, cjk: cjk))
+            result += part
+            run = ""
+        }
+        for ch in text {
+            let cjk = ch.unicodeScalars.first.map(isCJK) ?? false
+            if runCJK == nil || runCJK == cjk {
+                runCJK = cjk
+                run.append(ch)
+            } else {
+                flush()
+                runCJK = cjk
+                run.append(ch)
+            }
+        }
+        flush()
+        return result
+    }
+}
+
+/// Diagram text in 思源黑/Arial. `size` is the point size at
+/// the default Dynamic Type setting; with `dynamic` it scales
+/// like the system text style it replaces (.body/.caption/…),
+/// otherwise it stays fixed (ring labels, which were fixed
+/// .system(size:) before).
+struct DiagramText: View {
+    let text: String
+    let bold: Bool
+    @ScaledMetric private var scaledSize: CGFloat
+    private let fixedSize: CGFloat?
+    private let baseSize: CGFloat
+
+    init(_ text: String, size: CGFloat, bold: Bool = false,
+         relativeTo style: Font.TextStyle = .body, dynamic: Bool = true) {
+        self.text = text
+        self.bold = bold
+        self.baseSize = size
+        self.fixedSize = dynamic ? nil : size
+        _scaledSize = ScaledMetric(wrappedValue: size, relativeTo: style)
+    }
+
+    var body: some View {
+        Text(DiagramFont.attributed(text, size: fixedSize ?? scaledSize, bold: bold))
+    }
+}
+
 protocol LineDiagramBridge: AnyObject {
     var lineDiagramCurrentCity: String { get }
     var lineDiagramSettingsStore: SettingsStore? { get }
@@ -655,12 +757,10 @@ struct LineDiagramContentView: View {
                     // below the bottom-centre one. The labels
                     // stay fixed; the arrowheads flip with the
                     // picker.
-                    Text(store.t("ld.inner"))
-                        .font(.system(size: 12, weight: .semibold))
+                    DiagramText(store.t("ld.inner"), size: 12, bold: true, dynamic: false)
                         .foregroundColor(.primary)
                         .position(CGPoint(x: c.x, y: 12))
-                    Text(store.t("ld.outer"))
-                        .font(.system(size: 12, weight: .semibold))
+                    DiagramText(store.t("ld.outer"), size: 12, bold: true, dynamic: false)
                         .foregroundColor(.primary)
                         .position(CGPoint(x: c.x, y: canvasH - 12))
                     // Transfer bars (under the interchange icons),
@@ -901,26 +1001,22 @@ struct LineDiagramContentView: View {
             Button {
                 store.openStation(name)
             } label: {
-                // Semibold name, grey secondary, semibold
-                // transfer line — the vertical diagram's font
-                // set, scaled to ring sizes (font rule kept,
-                // user 2026-12-02).
+                // Bold name, grey secondary, bold transfer
+                // line — the vertical diagram's 思源黑/Arial
+                // set, scaled to ring sizes (user 2026-12-13).
                 VStack(alignment: stackAlignment, spacing: 0) {
-                    Text(labels.primary)
-                        .font(.system(size: fontSize, weight: .semibold))
+                    DiagramText(labels.primary, size: fontSize, bold: true, dynamic: false)
                         .foregroundColor(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.55)
                     if !labels.secondary.isEmpty {
-                        Text(labels.secondary)
-                            .font(.system(size: subSize))
+                        DiagramText(labels.secondary, size: subSize, dynamic: false)
                             .foregroundColor(.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                     }
                     if let transferText {
-                        Text(transferText)
-                            .font(.system(size: trSize, weight: .semibold))
+                        DiagramText(transferText, size: trSize, bold: true, dynamic: false)
                             .foregroundColor(.primary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
@@ -1000,20 +1096,17 @@ struct LineDiagramContentView: View {
                                isDeferred: true)
                         .offset(x: 0, y: 23)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(labels.primary)
-                            .font(.body.weight(.semibold))
+                        DiagramText(labels.primary, size: 17, bold: true)
                             .foregroundColor(.primary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                         if !labels.secondary.isEmpty {
-                            Text(labels.secondary)
-                                .font(.caption)
+                            DiagramText(labels.secondary, size: 12, relativeTo: .caption)
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                         }
-                        Text(store.t("tt.deferred"))
-                            .font(.caption)
+                        DiagramText(store.t("tt.deferred"), size: 12, relativeTo: .caption)
                             .foregroundColor(.red)
                             .lineLimit(1)
                     }
@@ -1046,17 +1139,15 @@ struct LineDiagramContentView: View {
         } label: {
             HStack(alignment: .center, spacing: 10) {
                 // Station names (left, right-aligned like signage).
-                // Semibold name, grey English below (font revert,
-                // user 2026-12-02: do not change the fonts).
+                // Bold 思源黑 name, grey Arial English below
+                // (diagram fonts, user 2026-12-13).
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(labels.primary)
-                        .font(.body.weight(.semibold))
+                    DiagramText(labels.primary, size: 17, bold: true)
                         .foregroundColor(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     if !labels.secondary.isEmpty {
-                        Text(labels.secondary)
-                            .font(.caption)
+                        DiagramText(labels.secondary, size: 12, relativeTo: .caption)
                             .foregroundColor(.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
@@ -1065,14 +1156,12 @@ struct LineDiagramContentView: View {
                     // 2026-12-12) under the station name.
                     if store.engine?.isConstructionClosed(station: name, lineKey: line.key) == true {
                         // 施工封闭 in red (user 2026-12-13).
-                        Text(store.t("tt.constructionClosed"))
-                            .font(.caption)
+                        DiagramText(store.t("tt.constructionClosed"), size: 12, relativeTo: .caption)
                             .foregroundColor(.red)
                             .lineLimit(1)
                     } else if store.engine?.isDeferred(station: name, lineKey: line.key) == true {
                         // 暂缓开通 in red (user 2026-12-13).
-                        Text(store.t("tt.deferred"))
-                            .font(.caption)
+                        DiagramText(store.t("tt.deferred"), size: 12, relativeTo: .caption)
                             .foregroundColor(.red)
                             .lineLimit(1)
                     }
@@ -1142,16 +1231,16 @@ struct LineDiagramContentView: View {
                         // lines no longer widen the bar.
                         SegmentedArrowBar(colors: others.map { transferColor(fromHex: $0.color) })
                             .frame(width: 48, height: 18)
-                        // Semibold Chinese, grey English below
-                        // (font revert, user 2026-12-02).
+                        // Bold 思源黑 Chinese, grey Arial English
+                        // below (diagram fonts, user 2026-12-13).
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(store.t("ld.transferTo", ["name": mergedLineNames(others, station: name)]))
-                                .font(.subheadline.weight(.semibold))
+                            DiagramText(store.t("ld.transferTo", ["name": mergedLineNames(others, station: name)]),
+                                        size: 15, bold: true, relativeTo: .subheadline)
                                 .foregroundColor(.primary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
-                            Text("Transfer to \(mergedLineNamesEn(others, station: name))")
-                                .font(.caption2)
+                            DiagramText("Transfer to \(mergedLineNamesEn(others, station: name))",
+                                        size: 11, relativeTo: .caption2)
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
