@@ -8244,7 +8244,7 @@ function titlePy(py) {
 							B.forEach(function(c) { goalPt[c.node] = c.pt; });
 							var dist = {}, prev = {}, queue = [];
 							A.forEach(function(c) {
-								var dc = Math.hypot(stA.x - c.pt[0], stA.y - c.pt[1]);
+								var dc = Math.hypot(stA.x - c.pt[0], stA.y - c.pt[1]) * 8; // x8: attach beside the station, not at a far track point (2026-12-13)
 								dist[c.node] = dc;
 								queue.push([dc, c.node]);
 							});
@@ -8256,7 +8256,7 @@ function titlePy(py) {
 								if (dist[u] !== undefined && d > dist[u]) continue;
 								if (d >= goalTotal) break;
 								if (goalPt[u]) {
-									var tot = d + Math.hypot(stB.x - goalPt[u][0], stB.y - goalPt[u][1]);
+									var tot = d + Math.hypot(stB.x - goalPt[u][0], stB.y - goalPt[u][1]) * 8;
 									if (tot < goalTotal) { goalTotal = tot; goalNode = u; }
 									continue;
 								}
@@ -8288,7 +8288,7 @@ function titlePy(py) {
 							var chainEdges = [];
 							var node = goalNode;
 							while (prev[node]) { chainEdges.unshift(prev[node]); node = prev[node].from; }
-							var pts = [[stA.x, stA.y]];
+							var pts = []; // track points only: station x/y sits beside the track, joining it drew slanted/dipped chords (2026-12-13)
 							var total = 0;
 							chainEdges.forEach(function(pe) {
 								var tag = pe.tag, segPts;
@@ -8300,17 +8300,15 @@ function titlePy(py) {
 								}
 								segPts.forEach(function(p) {
 									var last = pts[pts.length - 1];
-									total += Math.hypot(p[0] - last[0], p[1] - last[1]);
+									if (last) { var step = Math.hypot(p[0] - last[0], p[1] - last[1]); if (step < 0.05) return; total += step; }
 									pts.push(p);
 								});
 							});
-							var lastB = pts[pts.length - 1];
-							total += Math.hypot(stB.x - lastB[0], stB.y - lastB[1]);
-							pts.push([stB.x, stB.y]);
+							if (pts.length < 2) return null;
 							var chord = Math.hypot(stB.x - stA.x, stB.y - stA.y);
 							if (chord > 0 && total / chord > 2.2) return null;
 							var s = pts.map(function(p) { return Math.round(p[0] * 10) / 10 + ',' + Math.round(p[1] * 10) / 10; }).join(' ');
-							return [{ line: s }];
+							return [{ line: s, aPt: pts[0], bPt: pts[pts.length - 1] }]; // aPt/bPt: dot anchors on the track
 						} catch (e) { return null; }
 					},
 					// Route trace for the detail→map jump (user
@@ -8415,6 +8413,16 @@ function titlePy(py) {
 							var names = R.stations;
 							var idx = 0;
 							var dots = [];
+							// Track-map dot anchors (2026-12-13): average of
+							// the attach points where a station's edges meet
+							// the track, so the dot sits on the drawn line
+							// instead of beside it.
+							var dotAnchor = {};
+							var addAnchor = function(nm, pt) {
+								if (!nm || !pt) return;
+								var a = dotAnchor[nm] || (dotAnchor[nm] = [0, 0, 0]);
+								a[0] += pt[0]; a[1] += pt[1]; a[2]++;
+							};
 							for (var si = 0; si < R.segments.length; si++) {
 								var seg = R.segments[si];
 								var pts = [];
@@ -8434,7 +8442,11 @@ function titlePy(py) {
 									} else {
 										for (var pi2 = 0; pi2 + 1 < pts.length; pi2++) {
 											var found = tl ? this._trackLayoutPathFor(tl, seg.line, pts[pi2].n, pts[pi2 + 1].n) : this._trackPathFor(tg, pts[pi2].n, pts[pi2 + 1].n);
-											if (found) { for (var fi = 0; fi < found.length; fi++) edges.push(found[fi]); }
+											if (found) {
+											for (var fi = 0; fi < found.length; fi++) edges.push(found[fi]);
+											addAnchor(pts[pi2].n, found[0].aPt);
+											addAnchor(pts[pi2 + 1].n, found[found.length - 1].bPt);
+										}
 											else edges.push({ line: pts[pi2].x + ',' + pts[pi2].y + ' ' + pts[pi2 + 1].x + ',' + pts[pi2 + 1].y });
 										}
 									}
@@ -8485,8 +8497,9 @@ function titlePy(py) {
 									if (need > dr + dsw / 2) dr = need - dsw / 2;
 								}
 								var c = document.createElementNS(NS, 'circle');
-								c.setAttribute('cx', uniq[ui].st.x);
-								c.setAttribute('cy', uniq[ui].st.y);
+								var anch = dotAnchor[uniq[ui].st.n];
+							c.setAttribute('cx', anch ? anch[0] / anch[2] : uniq[ui].st.x);
+								c.setAttribute('cy', anch ? anch[1] / anch[2] : uniq[ui].st.y);
 								c.setAttribute('r', dr);
 								c.setAttribute('fill', dotFill);
 								c.setAttribute('stroke', dotRing);
@@ -13825,7 +13838,29 @@ function titlePy(py) {
 					// rows no longer jump. The jump still enters
 					// jump mode so the native exit button returns
 					// to this still-open detail page.
-					goStationOnMap(name, route) {
+					goStationOnMap(name, route, forceLineMap) {
+						// 线路图 button (user 2026-12-13): land on the
+						// line map even when Beijing's remembered type
+						// is 配线图. Lightweight flip only —
+						// pickBjMapType/switchCity would clear the
+						// route + detail state this jump is showing.
+						// 建设图 routes keep the construction map
+						// (type 'plan' / planSearchActive skip this).
+						if (forceLineMap && this.city === 'bj' && this.bjMapType === 'track' && !this.planSearchActive()) {
+							this.bjMapType = 'line';
+							try { window.localStorage.setItem('metro-bj-maptype', 'line'); } catch (e) {}
+							if (this.bjLineStations.length) this.stations = this.bjLineStations;
+							this.routes = (window.METRO_ROUTES || null);
+							this.transfers = (window.METRO_TRANSFERS || {});
+							this.curr = { svgUrl: "", svgDom: this.bjLineMap, pdfUrl: "", success: true, json: null, verName: "BJ-LINE", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.bj'), d: '2026-07', l: 27, s: 417}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
+							var _fl = this;
+							this.loadCachedMap('bj').then(function(svg) {
+								if (!svg || _fl.city !== 'bj' || _fl.bjMapType !== 'line') return;
+								if (_fl.curr) _fl.curr.svgDom = svg;
+								_fl.reportTransferFrame();
+							});
+							try { this.applyLatLng(); } catch (e) {}
+						}
 						var st = null;
 						for (var i = 0; i < this.stations.length; i++) {
 							if (this.stations[i].n === name) { st = this.stations[i]; break; }
@@ -16510,6 +16545,44 @@ function titlePy(py) {
 			};
 
 
+			// Operator logos in the Beijing track diagram
+			// (user 2026-12-13: 「能不能把这些Logo全部去掉？」,
+			// screenshot of the title-bar mark + legend operator
+			// marks). The SVG is SierraQin's, fetched live from
+			// Tencent COS, so the logos are stripped at load time
+			// instead of forking the file — upstream updates keep
+			// flowing. Every logo is a <g> carrying an
+			// inkscape:label naming the operator (title bar
+			// 京地 - 细; legend 北京地铁 - 细 x5 incl. the four
+			// branch companies, 京城地铁, 京港地铁, 建管运管,
+			// 公交集团 - 新 x3 incl. the two tram companies);
+			// the remaining marks are embedded raster <image>s
+			// （北京市轨道交通指挥中心 and the two vehicle-plant
+			// labels). Company-name text and line-colour legend
+			// stay. Any parse failure returns the SVG untouched
+			// so the map never breaks over this.
+			function stripTrackLogos(svgText) {
+				try {
+					var labels = { '北京地铁 - 细': 1, '京地 - 细': 1, '京城地铁': 1, '建管运管': 1, '京港地铁': 1, '公交集团 - 新': 1 };
+					var doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+					if (!doc || doc.getElementsByTagName('parsererror').length) return svgText;
+					var all = doc.getElementsByTagName('*'), kill = [];
+					for (var i = 0; i < all.length; i++) {
+						var el = all[i], tag = (el.tagName || '').toLowerCase();
+						if (labels[el.getAttribute('inkscape:label')]) { kill.push(el); continue; }
+						if (tag === 'image') {
+							// Keep mask/defs internals; drop every
+							// rendered raster logo.
+							var p = el.parentNode, inDefs = false;
+							while (p) { var pt = (p.tagName || '').toLowerCase(); if (pt === 'defs' || pt === 'mask') { inDefs = true; break; } p = p.parentNode; }
+							if (!inDefs) kill.push(el);
+						}
+					}
+					for (var j = 0; j < kill.length; j++) { if (kill[j].parentNode) kill[j].parentNode.removeChild(kill[j]); }
+					return new XMLSerializer().serializeToString(doc);
+				} catch (e) { return svgText; }
+			}
+
 			function loadProd(u) {
 				if (!env.prod.success) {
 					var xhr = new XMLHttpRequest();
@@ -16539,7 +16612,7 @@ function titlePy(py) {
 							x.onreadystatechange = function() {
 								if (this.readyState == 4 && this.status == 200) {
 									//env.prod.svgDom = this.responseText.slice(this.responseText.indexOf("<title"), -6);
-									env.prod.svgDom = this.responseText.slice(this.responseText.indexOf("<svg"));
+									env.prod.svgDom = stripTrackLogos(this.responseText.slice(this.responseText.indexOf("<svg")));
 									env.prod.success = true;
 									// Relaunch fix (build 78): only make the Beijing map
 									// current when Beijing is the active city. Without
@@ -16597,7 +16670,7 @@ function titlePy(py) {
 							x.onreadystatechange = function() {
 								if (this.readyState == 4 && this.status == 200) {
 									//env.dev.svgDom = this.responseText.slice(this.responseText.indexOf("<title"), -6);
-									env.dev.svgDom = this.responseText.slice(this.responseText.indexOf("<svg"));
+									env.dev.svgDom = stripTrackLogos(this.responseText.slice(this.responseText.indexOf("<svg")));
 									env.dev.success = true;
 									vm.curr = env.dev;
 									//setPanZoom();
