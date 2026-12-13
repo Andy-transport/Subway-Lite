@@ -189,7 +189,7 @@ extension MapViewController: NotesBridge {
     /// Transfer hosting helper).
     private func notesRouteTraceJSON(_ r: RouteOption) -> String? {
         let segs: [[String: Any]] = r.segments.map {
-            ["color": $0.color, "from": $0.from, "to": $0.to, "virtual": $0.virtual]
+            ["color": $0.color, "from": $0.from, "to": $0.to, "virtual": $0.virtual, "line": $0.line]
         }
         let payload: [String: Any] = ["stations": r.stations, "segments": segs]
         guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return nil }

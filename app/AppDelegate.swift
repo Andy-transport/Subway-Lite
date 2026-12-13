@@ -6831,13 +6831,52 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     @objc func mapExitTapped() {
+        // Geo 地图 jump (entered from the route detail's 地图
+        // button, user 2026-12-13): the web never entered jump
+        // mode, so exit natively — drop the real map, clear
+        // the jump flag and land back on the 乘车 detail.
+        if realMapActive {
+            exitRealMapJumpToDetail()
+            return
+        }
         webView.evaluateJavaScript("window.metroApp && window.metroApp.exitMapJump()", completionHandler: nil)
+    }
+
+    // Shared exit for the geo 地图 jump: the shell's top-left
+    // X and the real map's own top-right 取消 both land here
+    // (user 2026-12-13: 「点击地图点取消回不到原页面」 —
+    // 取消 only cleared the traced route and stayed on the
+    // map). The detail state itself is untouched:
+    // routeDetailOpenNative stayed true through the jump
+    // (setRouteDetailOpenNative ignores `false` while
+    // mapJumpMode is on) and presentNativeTransfer restores
+    // store.detailOpen, so this returns to the route detail,
+    // not the 乘车 home/list. Clearing mapJumpMode BEFORE
+    // setWebTab keeps its jump-mode backstop from re-entering
+    // setMapJumpMode(false) mid-switch.
+    func exitRealMapJumpToDetail() {
+        mapJumpMode = false
+        dismissNativeRealMap()
+        if let idx = tabKeys.firstIndex(of: "transfer") {
+            syncTabSelection(idx)
+            setWebTab(index: idx)
+        }
+        refreshMapTopChrome()
+        refreshTripCancelButton()
+        updateSideBarLayout()
     }
     // Styled like the neighbouring city pill (glass capsule on
     // iOS 26+, solid capsule below); refreshed with the rest of
     // the map chrome so the tint follows the city accent.
     func updateMapExitButton() {
         guard let btn = mapExitButton else { return }
+        // Same app-theme pin as the city pill (see
+        // refreshSolidChrome): this runs at show time, so the
+        // glass variant is right even if no theme refresh has
+        // landed since the last appearance flip. One button
+        // serves both jumps (line map / real map), so the two
+        // exits render identically by construction.
+        btn.overrideUserInterfaceStyle = effectiveDarkResolved() ? .dark : .light
         let img = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
         if #available(iOS 26.0, *) {
             var config = UIButton.Configuration.glass()
@@ -8105,7 +8144,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // forces the glass configuration's dynamic foreground
         // (.label) to re-resolve under the new trait.
         let chromeStyle: UIUserInterfaceStyle = effectiveDarkResolved() ? .dark : .light
-        for b in [subViewBackButton, backButton, flowRefreshButton] {
+        // 2026-12-13 (user: 「把第一张图的退出按钮改成和第二张图
+        // 一样」— real-map jump vs line-map jump): the map exit X
+        // is the same button in both jumps, but unlike the city
+        // pill beside it (pinned in updateCityPill) its glass
+        // still followed the SYSTEM trait, so app-dark +
+        // system-light (or the reverse) rendered the X in the
+        // opposite variant from the pill. Pin it with the rest
+        // of the hand-built chrome.
+        for b in [subViewBackButton, backButton, flowRefreshButton, mapExitButton] {
             guard let b = b else { continue }
             b.overrideUserInterfaceStyle = chromeStyle
             b.setNeedsUpdateConfiguration()

@@ -41,6 +41,7 @@ protocol TransferBridge: AnyObject {
     func transferOpenTransitApp()
     func transferOpenExternal(url: String, fallback: String?)
     func transferGoStationOnMap(_ name: String)
+    func transferGoRouteOnLineMap(_ name: String)
     func transferGoRouteOnRealMap()
     func transferOpenPick(_ which: String)
     func transferEvaluateJS(_ js: String, completion: ((Any?) -> Void)?)
@@ -229,7 +230,7 @@ extension MapViewController: TransferBridge {
     /// same shape as the web routeResult).
     private func routeTraceJSON(_ r: RouteOption) -> String? {
         let segs: [[String: Any]] = r.segments.map {
-            ["color": $0.color, "from": $0.from, "to": $0.to, "virtual": $0.virtual]
+            ["color": $0.color, "from": $0.from, "to": $0.to, "virtual": $0.virtual, "line": $0.line]
         }
         let payload: [String: Any] = ["stations": r.stations, "segments": segs]
         guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return nil }
@@ -245,6 +246,37 @@ extension MapViewController: TransferBridge {
     }
 
     func transferGoStationOnMap(_ name: String) {
+        goStationOnMap(name, forceLineMap: false)
+    }
+
+    /// 线路图 button on the route detail (user 2026-12-13:
+    /// "线路图应该进线路图，不应该进配线图"): force the line
+    /// map even when Beijing's remembered type is 配线图 (or the
+    /// geo 地图 is up). 建设图 / 建设地图 routes keep their
+    /// construction map — their stations are not on the line
+    /// map at all. The type flip itself is lightweight in the
+    /// web (goStationOnMap forceLineMap): pickBjMapType would
+    /// run switchCity and clear the route/detail state.
+    func transferGoRouteOnLineMap(_ name: String) {
+        let type = currentMapType()
+        if type != "plan" && type != "planmap" {
+            if mapGeoMode {
+                mapGeoMode = false
+                mapPlanGeoMode = false
+                UserDefaults.standard.set(false, forKey: "metro-map-geo")
+                syncMapGeoModeToWeb()
+                dismissNativeRealMap()
+            }
+            if currentCity == "bj" {
+                settingsStore?.bjMapType = "line"
+                UserDefaults.standard.set("line", forKey: "metro-bj-maptype")
+            }
+            cityPill.menu = cityMenu()
+        }
+        goStationOnMap(name, forceLineMap: true)
+    }
+
+    private func goStationOnMap(_ name: String, forceLineMap: Bool) {
         // The web method switches to the map tab (tabChanged
         // dismisses this hosting), enters jump mode and locates
         // the station; the native exit button returns here.
@@ -252,11 +284,11 @@ extension MapViewController: TransferBridge {
         // segments, same shape as the web routeResult) so the
         // web can trace it on the line map while in jump mode.
         let esc = name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
-        var routeArg = ""
+        var routeArg = "null"
         if let r = transferStore?.routeResult, let json = routeTraceJSON(r) {
-            routeArg = ", \(json)"
+            routeArg = json
         }
-        webView.evaluateJavaScript("window.metroApp && window.metroApp.goStationOnMap('\(esc)'\(routeArg))", completionHandler: nil)
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.goStationOnMap('\(esc)', \(routeArg), \(forceLineMap))", completionHandler: nil)
     }
 
     /// 地图 button on the route detail (user 2026-12-04):
@@ -275,6 +307,19 @@ extension MapViewController: TransferBridge {
             setWebTab(index: idx)
         }
         cityPill.menu = cityMenu()
+        // Exit button (user 2026-12-13: "地图没有退出按钮"):
+        // entering 地图 from the route detail is a jump like
+        // the line-map one, so raise the same top-left X (and
+        // hide the tab bar) until it is tapped. Set the flag
+        // directly — setMapJumpMode(true) dismisses the real
+        // map, which is exactly what must stay up here. A
+        // manual map-tab entry never sets this, so plain 地图
+        // keeps no X (2026-11-29 rule).
+        mapJumpMode = true
+        setRouteDetailOpenNative(true)
+        refreshMapTopChrome()
+        refreshTripCancelButton()
+        updateSideBarLayout()
     }
 
     func transferOpenPick(_ which: String) {

@@ -3055,7 +3055,7 @@ struct RouteDetailView: View {
                         // corners, so no rounded-rect clip.
                         Button {
                             if let first = r.stations.first {
-                                store.bridge?.transferGoStationOnMap(first)
+                                store.bridge?.transferGoRouteOnLineMap(first)
                             }
                         } label: {
                             detailActionLabel(store.t("trd.viewRoute")) {

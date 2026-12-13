@@ -118,9 +118,18 @@ protocol RealMapBridge: AnyObject {
     var realMapSettingsStore: SettingsStore? { get }
     /// The route currently marked on the line-map page
     /// (active trip first, then the picked/selected route —
-    /// the same state the web trace draws; jump mode never
-    /// shows the real map, so it needs no entry here).
+    /// the same state the web trace draws).
     var realMapRoute: RouteOption? { get }
+    /// This map was entered by jumping from the route detail
+    /// （地图 button, mapJumpMode on) rather than manually via
+    /// the map tab. In that state the top-right 取消 button
+    /// is a way BACK to the detail page, not a route/trip
+    /// cancel (user 2026-12-13: 「点击地图点取消回不到原
+    /// 页面」 — it only cleared the trace and stayed here).
+    var realMapJumpFromDetail: Bool { get }
+    /// Leave the jump and land back on the route detail
+    /// (same exit as the shell's top-left X).
+    func realMapExitJumpToDetail()
     /// Set one transfer endpoint (web state, like the map card)
     /// and switch to the transfer tab.
     func realMapSetEndpoint(isFrom: Bool, stationName: String)
@@ -171,11 +180,19 @@ final class RealMapStore: ObservableObject {
     /// same button ends the trip instead (user 2026-12-08:
     /// 退出行程，取消灵动岛) — the shell's own trip-cancel
     /// button is hidden on this page, so this was the one
-    /// 取消 that left the Live Activity up.
+    /// 取消 that left the Live Activity up. Exception: when
+    /// the map was jumped to from the route detail, 取消
+    /// returns to that detail page and neither dismisses the
+    /// route nor ends the trip (user 2026-12-13: 「点击地图
+    /// 点取消回不到原页面」).
     private var dismissedRoute: RouteOption?
 
     func cancelRoute() {
         guard let r = route else { return }
+        if bridge?.realMapJumpFromDetail == true {
+            bridge?.realMapExitJumpToDetail()
+            return
+        }
         if bridge?.realMapTripActive == true {
             bridge?.realMapEndTrip()
             route = nil
@@ -787,7 +804,10 @@ struct RealMapHomeView: View {
         // Route cancel button (user 2026-12-05: 「地图规划
         // 路线之后，右上角加取消按钮」): shown only while a
         // route is traced; tapping clears the trace on this
-        // map (store.cancelRoute). Top-trailing inside the
+        // map (store.cancelRoute) — except in jump mode
+        // (entered from the route detail), where it returns
+        // to that detail page instead (user 2026-12-13).
+        // Top-trailing inside the
         // hosting view, whose trailing edge is pinned to the
         // safe area (RealMapHosting) — on Duo the safe area
         // already stops before the system sidebar, the same

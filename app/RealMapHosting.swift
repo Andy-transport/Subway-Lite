@@ -116,8 +116,7 @@ extension MapViewController: RealMapBridge {
     var realMapSettingsStore: SettingsStore? { settingsStore }
 
     /// Same route the line-map page marks (web trace
-    /// priority trip > selected; jump mode never shows the
-    /// real map). The Notes merged route rides the web's
+    /// priority trip > selected). The Notes merged route rides the web's
     /// selected channel, so it is the last fallback.
     var realMapRoute: RouteOption? {
         if let r = transferStore?.activeTripRoute { return r }
@@ -138,6 +137,20 @@ extension MapViewController: RealMapBridge {
     /// tapped / trip ended) the shell button comes back.
     func realMapRouteDidChange() {
         refreshTripCancelButton()
+    }
+
+    /// Jumped here from the route detail's 地图 button
+    /// (transferGoRouteOnRealMap sets mapJumpMode directly).
+    /// A manual map-tab entry never sets it, so plain 地图
+    /// keeps the old 取消 semantics (clear trace / end trip,
+    /// stay on the map) and shows no X (2026-11-29 rule).
+    var realMapJumpFromDetail: Bool { mapJumpMode && realMapActive }
+
+    /// Top-right 取消 in jump mode = back to the route
+    /// detail, same exit as the shell's top-left X (user
+    /// 2026-12-13: 「点击地图点取消回不到原页面」).
+    func realMapExitJumpToDetail() {
+        exitRealMapJumpToDetail()
     }
 
     var realMapTripActive: Bool { transferStore?.tripActive == true }
