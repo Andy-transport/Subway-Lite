@@ -1,0 +1,1410 @@
+{
+ "镇海路": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "岩内",
+    "first": "06:30",
+    "last": "23:00"
+   }
+  ]
+ },
+ "中山公园": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "岩内",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "将军祠": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:41",
+    "last": "23:19"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:33",
+    "last": "22:34"
+   }
+  ]
+ },
+ "文灶": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "岩内",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "湖滨东路": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:37",
+    "last": "23:15"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:30",
+    "last": "22:38"
+   }
+  ],
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": "06:36",
+    "last": "23:21"
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "莲坂": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "岩内",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "莲花路口": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:33",
+    "last": "23:11"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:33",
+    "last": "22:42"
+   }
+  ]
+ },
+ "吕厝": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:31",
+    "last": "23:09"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:35",
+    "last": "22:44"
+   }
+  ],
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": "06:30",
+    "last": "22:59"
+   },
+   {
+    "dir": "五缘湾",
+    "first": "06:30",
+    "last": "23:13"
+   }
+  ]
+ },
+ "乌石浦": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "岩内",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "塘边": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "岩内",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "火炬园": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:32",
+    "last": "23:31"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:33",
+    "last": "23:20"
+   }
+  ],
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": "06:30",
+    "last": "23:25"
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "殿前": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:00",
+    "last": "23:28"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:06",
+    "last": "23:22"
+   }
+  ]
+ },
+ "高崎": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "岩内",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "集美学村": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:03",
+    "last": "23:22"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:04",
+    "last": "23:29"
+   }
+  ]
+ },
+ "园博苑": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "岩内",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "杏林村": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "岩内",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "杏锦路": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "岩内",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "官任": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:00",
+    "last": "23:13"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:02",
+    "last": "23:38"
+   }
+  ],
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:05",
+    "last": "23:05"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:04",
+    "last": "23:34"
+   }
+  ]
+ },
+ "诚毅广场": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "岩内",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "集美软件园": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:01",
+    "last": "23:08"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:06",
+    "last": "23:42"
+   }
+  ]
+ },
+ "集美大道": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:00",
+    "last": "23:06"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:08",
+    "last": "23:44"
+   }
+  ]
+ },
+ "天水路": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:04",
+    "last": "23:04"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:01",
+    "last": "23:47"
+   }
+  ]
+ },
+ "厦门北站": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:01",
+    "last": "23:01"
+   },
+   {
+    "dir": "岩内",
+    "first": "06:13",
+    "last": "23:49"
+   }
+  ],
+  "4": [
+   {
+    "dir": "集美软件园北",
+    "first": "08:22",
+    "last": "20:22"
+   },
+   {
+    "dir": "前浯",
+    "first": "08:05",
+    "last": "20:05"
+   }
+  ]
+ },
+ "岩内": {
+  "1": [
+   {
+    "dir": "镇海路",
+    "first": "06:30",
+    "last": "23:00"
+   },
+   {
+    "dir": "岩内",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "天竺山": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": "06:30",
+    "last": "22:30"
+   }
+  ]
+ },
+ "东孚": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "东瑶": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "鼎美": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": "06:07",
+    "last": "00:02"
+   },
+   {
+    "dir": "五缘湾",
+    "first": "06:08",
+    "last": "23:08"
+   }
+  ],
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:24",
+    "last": "23:23"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:00",
+    "last": "23:16"
+   }
+  ]
+ },
+ "马銮中心": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ],
+  "6": [
+   {
+    "dir": "角江路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "华侨大学",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "新阳大道": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "新垵": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "翁角路": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "马青路": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "海沧行政中心": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "海沧商务中心": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "海沧湾公园": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "邮轮中心": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "建业路": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "湖滨中路": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "体育中心": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ],
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "育秀东路": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "江头": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "后埔": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "蔡塘": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "古地石": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "岭兜": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "软件园二期": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "何厝": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "观音山": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "东宅": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "两岸金融中心": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "五通": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "湿地公园": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "钟宅": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": "06:32",
+    "last": "22:32"
+   },
+   {
+    "dir": "五缘湾",
+    "first": "06:41",
+    "last": "23:40"
+   }
+  ]
+ },
+ "五缘湾": {
+  "2": [
+   {
+    "dir": "天竺山",
+    "first": "06:30",
+    "last": "22:30"
+   },
+   {
+    "dir": "五缘湾",
+    "first": null,
+    "last": null
+   }
+  ],
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "厦门火车站": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": "06:30",
+    "last": "22:30"
+   }
+  ]
+ },
+ "人才中心": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "湖里公园": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "华荣路": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "小东山": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "安兜": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "坂尚": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "湖里创新园": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "国际博览中心": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "东界": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "洪坑": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ],
+  "4": [
+   {
+    "dir": "集美软件园北",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "前浯",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "林前": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "鼓锣": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "翔安市民公园": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "浦边": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "后村": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "蔡厝": {
+  "3": [
+   {
+    "dir": "厦门火车站",
+    "first": "06:30",
+    "last": "22:30"
+   },
+   {
+    "dir": "蔡厝",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "集美软件园北": {
+  "4": [
+   {
+    "dir": "集美软件园北",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "前浯",
+    "first": "08:00",
+    "last": "20:00"
+   }
+  ]
+ },
+ "后溪": {
+  "4": [
+   {
+    "dir": "集美软件园北",
+    "first": "08:25",
+    "last": "20:25"
+   },
+   {
+    "dir": "前浯",
+    "first": "08:02",
+    "last": "20:02"
+   }
+  ]
+ },
+ "官浔": {
+  "4": [
+   {
+    "dir": "集美软件园北",
+    "first": "08:16",
+    "last": "20:16"
+   },
+   {
+    "dir": "前浯",
+    "first": "08:11",
+    "last": "20:11"
+   }
+  ]
+ },
+ "丙洲": {
+  "4": [
+   {
+    "dir": "集美软件园北",
+    "first": "08:13",
+    "last": "20:13"
+   },
+   {
+    "dir": "前浯",
+    "first": "08:14",
+    "last": "20:14"
+   }
+  ]
+ },
+ "城场": {
+  "4": [
+   {
+    "dir": "集美软件园北",
+    "first": "08:09",
+    "last": "20:09"
+   },
+   {
+    "dir": "前浯",
+    "first": "08:00",
+    "last": "20:18"
+   }
+  ]
+ },
+ "前浯": {
+  "4": [
+   {
+    "dir": "集美软件园北",
+    "first": "08:00",
+    "last": "20:00"
+   },
+   {
+    "dir": "前浯",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "角江路": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:00",
+    "last": "23:00"
+   }
+  ]
+ },
+ "角美中心": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:04",
+    "last": "23:38"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:02",
+    "last": "23:01"
+   }
+  ]
+ },
+ "文圃路": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:01",
+    "last": "23:36"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:00",
+    "last": "23:04"
+   }
+  ]
+ },
+ "角海路": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:00",
+    "last": "23:00"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:01",
+    "last": "23:06"
+   }
+  ]
+ },
+ "角美东": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:33",
+    "last": "23:32"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:04",
+    "last": "23:08"
+   }
+  ]
+ },
+ "一农": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:29",
+    "last": null
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:08",
+    "last": null
+   }
+  ]
+ },
+ "林埭": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:27",
+    "last": "23:26"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:10",
+    "last": "23:13"
+   }
+  ]
+ },
+ "西滨": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:16",
+    "last": "23:15"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:00",
+    "last": "23:24"
+   }
+  ]
+ },
+ "碑头": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:14",
+    "last": "23:13"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:01",
+    "last": "23:26"
+   }
+  ]
+ },
+ "杏滨": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:11",
+    "last": "23:11"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:04",
+    "last": "23:28"
+   }
+  ]
+ },
+ "内茂": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "华侨大学",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "董任": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:08",
+    "last": "23:07"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:01",
+    "last": "23:31"
+   }
+  ]
+ },
+ "杏林湾": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:02",
+    "last": "23:02"
+   },
+   {
+    "dir": "华侨大学",
+    "first": "06:07",
+    "last": "23:37"
+   }
+  ]
+ },
+ "华侨大学": {
+  "6": [
+   {
+    "dir": "角江路",
+    "first": "06:00",
+    "last": "23:00"
+   },
+   {
+    "dir": "华侨大学",
+    "first": null,
+    "last": null
+   }
+  ]
+ }
+}

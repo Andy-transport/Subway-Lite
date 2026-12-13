@@ -1,0 +1,1100 @@
+{
+ "新城东": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": "06:00",
+    "last": "22:30"
+   }
+  ]
+ },
+ "东平": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ],
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "世纪莲": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "澜石": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "魁奇路": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ],
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "季华园": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "同济路": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "祖庙": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "普君北路": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "朝安": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "桂城": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ],
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "南桂路": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "礌岗": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "千灯湖": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "金融高新区": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "龙溪": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "菊树": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "西塱": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "鹤洞": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "沙涌": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "沙园": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "燕岗": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "石溪": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "南洲": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "沥滘": {
+  "1": [
+   {
+    "dir": "新城东",
+    "first": "06:00",
+    "last": "23:00"
+   },
+   {
+    "dir": "沥滘",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "南庄": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": "06:00",
+    "last": "23:00"
+   }
+  ]
+ },
+ "湖涌": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "绿岛湖": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "智慧新城": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "张槎": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "石湾": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "沙岗": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "石梁": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "湾华": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ],
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "登洲": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "花卉世界": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "仙涌": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "石洲": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "林岳西": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "林岳东": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "广州南站": {
+  "2": [
+   {
+    "dir": "南庄",
+    "first": "06:00",
+    "last": "23:30"
+   },
+   {
+    "dir": "广州南站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "佛山大学": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": "06:00",
+    "last": "22:50"
+   }
+  ]
+ },
+ "南海大学城": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "博爱中路": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "科盛路": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "兴业东路": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "佛山西站": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "罗村": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "孝德东": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "联和": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "佛山站": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": "06:04",
+    "last": "23:54"
+   },
+   {
+    "dir": "顺德学院站",
+    "first": "06:05",
+    "last": "23:15"
+   }
+  ]
+ },
+ "敦厚": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "中山公园": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "叠滘": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "西约": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "镇安": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "季华六路": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "亚艺公园": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "大墩": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "岳步": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "潭洲会展": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "北滘西站": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "高村": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "北滘公园": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "广教": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "伦教": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "荔村": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "顺德人民医院": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "环市北": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "大良钟楼": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "东乐路": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "驹荣北路": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "顺德一中": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "顺德欢乐海岸": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": null,
+    "last": null
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ },
+ "顺德学院站": {
+  "3": [
+   {
+    "dir": "佛山大学",
+    "first": "06:05",
+    "last": "22:42"
+   },
+   {
+    "dir": "顺德学院站",
+    "first": null,
+    "last": null
+   }
+  ]
+ }
+}

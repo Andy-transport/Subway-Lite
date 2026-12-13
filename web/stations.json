@@ -2549,7 +2549,15 @@
   "ini": "tzbg",
   "x": 2962,
   "y": 2393,
-  "en": "Tongzhou Beiguan"
+  "en": "Tongzhou Beiguan",
+  "aliases": [
+   {
+    "n": "运河商务区",
+    "py": "yunheshangwuqu",
+    "ini": "yhswq",
+    "en": "Canal Business District"
+   }
+  ]
  },
  {
   "n": "通州北苑",
@@ -3366,5 +3374,13 @@
   "x": 1535,
   "y": 1670,
   "en": "Dongbeiwang"
+ },
+ {
+  "n": "模式口",
+  "py": "moshikou",
+  "ini": "msk",
+  "x": 938,
+  "y": 2330,
+  "en": "Moshikou"
  }
 ]
