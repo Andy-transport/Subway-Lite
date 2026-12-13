@@ -2788,8 +2788,8 @@ struct AboutView: View {
 
 /// Credits page (user 2026-12-13「创做团队」+ grey
 /// three-people tile icon, cut out not redrawn): 开发团队
-/// 技术/测试/运营名单 (names verbatim, not translated) +
-/// 特别鸣谢 卡布叻葳蕤（技术顾问）.
+/// 技术/测试/运营名单 (names verbatim, not translated);
+/// 卡布叻葳蕤在技术组，右侧标注技术顾问（无特别鸣谢分组）.
 struct TeamView: View {
     @EnvironmentObject var store: SettingsStore
 
@@ -2807,6 +2807,12 @@ struct TeamView: View {
                 Text(store.t("more.team.tech")).font(.headline)
                 memberRow("寒", "SetIconTeamTech")
                 memberRow("Kevin", "SetIconTeamTech")
+                HStack(spacing: 12) {
+                    SetIcon(name: "SetIconTeamTech")
+                    Text("卡布叻葳蕤").foregroundColor(.primary)
+                    Spacer()
+                    Text(store.t("more.team.advisor")).foregroundColor(.secondary)
+                }
                 Text(store.t("more.team.test")).font(.headline)
                 memberRow("麻条条Matt", "SetIconTeamTest")
                 memberRow("飞鱼-Dophin", "SetIconTeamTest")
@@ -2815,14 +2821,6 @@ struct TeamView: View {
                 memberRow("闫总", "SetIconTeamOps")
                 memberRow("CRの瑞雪迎春", "SetIconTeamOps")
                 memberRow("兔糖-栖燕影", "SetIconTeamOps")
-            }
-            Section(store.t("more.team.thanks")) {
-                HStack(spacing: 12) {
-                    SetIcon(name: "SetIconTeam")
-                    Text("卡布叻葳蕤").foregroundColor(.primary)
-                    Spacer()
-                    Text(store.t("more.team.advisor")).foregroundColor(.secondary)
-                }
             }
         }
         .navigationTitle(store.t("more.team"))

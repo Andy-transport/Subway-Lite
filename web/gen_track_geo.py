@@ -135,6 +135,12 @@ def norm_stop(name):
     if not name:
         return ""
     name = STOP_ALIASES.get(name, name)
+    # Bilingual stop names (Macau/HK: 「媽閣 Barra」) — keep the
+    # CJK part the app uses.
+    if " " in name:
+        head = name.split(" ", 1)[0]
+        if any("\u4e00" <= ch <= "\u9fff" for ch in head):
+            name = head
     return name
 
 
@@ -192,7 +198,7 @@ class Extract:
 
     def rel_ways(self, rel):
         return [self.ways[ref] for typ, ref, role in rel["members"]
-                if typ == "w" and role in ("", "forward", "backward")
+                if typ == "w" and role in ("", "forward", "backward", "route")
                 and ref in self.ways]
 
 
@@ -377,40 +383,70 @@ def simplify(pts, tol_m=2.5):
     return [p for p, k in zip(pts, keep) if k]
 
 
-def build_city(code, pbf, routes_path, latlng_path, line_map):
+def build_city(code, pbf, routes_path, latlng_path, line_map, ex=None):
     routes = json.load(open(os.path.join(ROOT, routes_path)))
     latlng = json.load(open(os.path.join(ROOT, latlng_path)))
-    ex = Extract(pbf)
+    if ex is None:
+        ex = Extract(pbf)
     out_lines = {}
     report = []
+    stop_cache = {}
     for key, line in routes["lines"].items():
         stations = line["stations"]
-        pred = line_map.get(key)
-        cands = [r for r in ex.rels if pred and pred(r["tags"])]
+        if line_map is None:
+            # Auto mode (all cities, user 2026-12-13 「全部更换」):
+            # every route relation in the province extract is a
+            # candidate; stop-name overlap + median pin offset
+            # pick the match. No hand map per city.
+            cands = ex.rels
+        else:
+            pred = line_map.get(key)
+            cands = [r for r in ex.rels if pred and pred(r["tags"])]
         scored = []
         for r in cands:
-            stop_names = set()
-            for name, _c in ex.rel_stops(r):
-                stop_names.add(name)
-                if name.endswith("站"):
-                    stop_names.add(name[:-1])
-            overlap = len(stop_names & set(stations))
-            ways = ex.rel_ways(r)
-            # Median station-to-track offset as tie-break.
-            offs = []
-            for s in stations:
-                if s in latlng:
-                    p = tuple(latlng[s])
-                    offs.append(min(
-                        proj_on_seg(p, w[i], w[i + 1])[0]
-                        for w in ways for i in range(len(w) - 1)))
-            med = statistics.median(offs) if offs else 9999
-            scored.append((overlap, -med, r))
+            if r["id"] not in stop_cache:
+                names = set()
+                for name, _c in ex.rel_stops(r):
+                    names.add(name)
+                    if name.endswith("站"):
+                        names.add(name[:-1])
+                stop_cache[r["id"]] = names
+            overlap = len(stop_cache[r["id"]] & set(stations))
+            if line_map is None and overlap < 2:
+                continue
+            scored.append((overlap, 0, r))
+        # Median pin offset only as tie-break among the best
+        # overlaps (computing it for every candidate in a big
+        # province extract dominated the runtime).
+        if scored:
+            best_ov = max(s[0] for s in scored)
+            scored = [s for s in scored if s[0] >= best_ov - 1]
+            refined = []
+            for overlap, _z, r in scored:
+                ways = ex.rel_ways(r)
+                if not ways:
+                    continue
+                offs = []
+                for s in stations:
+                    if s in latlng:
+                        p = tuple(latlng[s])
+                        offs.append(min(
+                            proj_on_seg(p, w[i], w[i + 1])[0]
+                            for w in ways for i in range(len(w) - 1)))
+                med = statistics.median(offs) if offs else 9999
+                refined.append((overlap, -med, r))
+            scored = refined
         if not scored:
             report.append(f"{key} {line['name']}: NO OSM RELATION")
             continue
         scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
         overlap, _negmed, rel = scored[0]
+        if line_map is None and overlap < max(2, 0.3 * len(stations)) \
+                and -_negmed > 500:
+            report.append(f"{key} {line['name']}: NO OSM RELATION "
+                          f"(best overlap {overlap}/{len(stations)}, "
+                          f"medOff {-_negmed:.0f}m)")
+            continue
         stops = dict(ex.rel_stops(rel))
         graph = TrackGraph(ex.rel_ways(rel))
         # Anchor per station for slicing: bundled latlng coord or
@@ -451,6 +487,18 @@ def build_city(code, pbf, routes_path, latlng_path, line_map):
         missing_anchor = [s for s in stations if s not in anchors]
         loop = bool(line.get("loop")) or (code, key) in EXTRA_LOOPS
         first, last = stations[0], stations[-1]
+        if not loop and first in anchors and last in anchors \
+                and len(stations) > 15:
+            # Ring lines without a loop flag （哈尔滨3/西安8/重庆
+            # 环线/武汉12/郑州5): first and last stations are
+            # neighbours on the ring, far along the station list.
+            straight = sum(
+                hav(anchors[a], anchors[b])
+                for a, b in zip(stations, stations[1:])
+                if a in anchors and b in anchors)
+            if straight > 20000 and \
+                    hav(anchors[first], anchors[last]) < 3000:
+                loop = True
         if first not in anchors or last not in anchors:
             report.append(f"{key} {line['name']}: terminus anchor missing "
                           f"{missing_anchor}")
@@ -484,6 +532,22 @@ def build_city(code, pbf, routes_path, latlng_path, line_map):
         for i in range(len(pts) - 1):
             cum.append(cum[-1] + hav(pts[i], pts[i + 1]))
         total = cum[-1]
+        straight = sum(
+            hav(anchors[a], anchors[b])
+            for a, b in zip(stations, stations[1:])
+            if a in anchors and b in anchors)
+        med_off = (statistics.median(pin_off.values())
+                   if pin_off else 0)
+        if straight > 5000 and total < 0.5 * straight \
+                and med_off > 300:
+            # Wrong relation (e.g. Guangzhou 12, pins km away):
+            # a falsified alignment is worse than smoothing.
+            # Branch-appended station lists (Guangzhou 3/14)
+            # inflate `straight` but pins sit on the track.
+            report.append(f"{key} {line['name']}: REJECTED path "
+                          f"{total / 1000:.1f}km vs straight "
+                          f"{straight / 1000:.1f}km rel={rel['id']}")
+            continue
         s_of = {}
         off_of = {}
         flags = []
@@ -562,8 +626,8 @@ def build_city(code, pbf, routes_path, latlng_path, line_map):
             f"{key:4} {line['name']:8} rel={rel['id']} "
             f"stops {overlap}/{len(stations)} segs {len(segs)}/{len(pairs)} "
             f"pts={npts} len={total / 1000:.1f}km "
-            f"pinOff med={statistics.median(pin_off.values()):.0f}m "
-            f"max={offs[0][1]:.0f}m({offs[0][0]})"
+            f"pinOff med={(statistics.median(pin_off.values()) if pin_off else 0):.0f}m "
+            f"max={(offs[0][1] if offs else 0):.0f}m({offs[0][0] if offs else '-'})"
             + (f" noAnchor={missing_anchor}" if missing_anchor else "")
             + "".join(f"\n     FLAG {f}" for f in flags)
             + "".join(f"\n     PIN>150m {s} {o:.0f}m"
