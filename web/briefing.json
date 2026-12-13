@@ -131,6 +131,19 @@
       "title_en": "Tianjin Line Z2 expected to open in 2027"
     },
     {
+      "city": "wx",
+      "color": "#888888",
+      "date": "2026年12月14日",
+      "date_en": "14 December 2026",
+      "id": "wx4p2",
+      "source": "无锡地铁运营有限公司 / 无锡日报",
+      "source_en": "Wuxi Metro Operation Co., Ltd. / Wuxi Daily",
+      "summary": "12月14日，无锡地铁4号线二期正式开通运营。二期西接既有博览中心站、东至锡士路站，全长约8.3公里，共设瑞景道、华庄、交响音乐厅、新安、无锡新区站、锡士路6座地下车站，其中无锡新区站可换乘3号线及沪宁城际铁路；开通前已于12月8日起开展为期5天的免费试乘。开通后4号线全长约33.7公里、共24座车站，呈“U形”串联1、2、3号线，太湖新城与新吴区、无锡新区站之间的联系进一步加强。运营方面，二期首末班车时间与试乘期间保持一致，行车间隔与一期一致（每日20:00前约7分钟、20:00后约10分钟），博览中心站、锡士路站开行多点始发列车；票价沿用现行里程分段计价（5公里以内2元），且因线网新增更短路径，116条出行路径票价同步下调、最高降幅4元。",
+      "summary_en": "On 14 December, Phase 2 of Wuxi Metro Line 4 officially opened. The extension runs east from the existing Expo Center station to Xishi Road, about 8.3 km with six underground stations — Ruijingdao, Huazhuang, Symphony Hall, Xin'an, Wuxi New District Railway Station and Xishi Road — with interchange to Line 3 and the Shanghai–Nanjing Intercity Railway at Wuxi New District Railway Station; a five-day free trial-ride period ran from 8 December before the opening. Line 4 now totals about 33.7 km with 24 stations in a U-shape linking Lines 1, 2 and 3, strengthening connections between Taihu New City, Xinwu District and Wuxi New District Railway Station. First and last train times are unchanged from the trial-ride period, headways match Phase 1 (about every 7 minutes before 20:00 and every 10 minutes after), and multi-point originating trains run from Expo Center and Xishi Road; fares keep the existing distance-based structure (¥2 within 5 km), and shorter network paths have cut fares on 116 journeys by up to ¥4.",
+      "title": "无锡地铁4号线二期12月14日开通，博览中心至锡士路8.3公里6站",
+      "title_en": "Wuxi Metro Line 4 Phase 2 opens on 14 December: 8.3 km, six stations from Expo Center to Xishi Road"
+    },
+    {
       "city": "hb",
       "color": "#888888",
       "date": "2026年12月4日",
@@ -313,5 +326,5 @@
       "title_en": "Changchun Line 1 south extension enters trial operation; first section expected by year-end"
     }
   ],
-  "updated": "2026-12-13"
+  "updated": "2026-12-14"
 }
