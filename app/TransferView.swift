@@ -1659,27 +1659,43 @@ private struct CircleButtonShape: ViewModifier {
 }
 
 struct TransferActionButtonStyle: ViewModifier {
-    // 2026-12-06: 乘车页动作行四钮（一卡通/附近车站/Apple
-    // Pay/集结点）用户反馈玻璃「不太透明」——白底上 .regular
-    // 玻璃 + 白染色偏实。clearGlass 时染色强度 ×0.35、滑杆
-    // 过 60% 才切 .regular（仍跟随液态玻璃滑杆）；其余调用点
-    // （路线详情/行程按钮）保持原样。
-    var clearGlass: Bool = false
+    // 2026-12-13 用户定案：乘车页动作行四钮（一卡通/附近
+    // 车站/Apple Pay/集结点）、交换钮、步行钮、路线详情
+    // 地图/线路图/一卡通/中国铁路/航空公司钮改用系统原生
+    // 玻璃按钮（nativeGlass: true，iOS 26 .glass + capsule
+    // 边框，圆形钮 nativeCircle: true 用 .circle 边框，
+    // 与 NativeGlassCapsule/CircleButtonStyle 同款）。系统
+    // 玻璃不跟随 App 的 Liquid Glass 滑杆染色——滑杆只调
+    // 手搭 AdjustableGlass。行程按钮（确认上车/结束行程）
+    // 用户未定案，保持手搭玻璃原样。低版本回退现有
+    // .bordered 样式。
+    var nativeGlass: Bool = false
+    var nativeCircle: Bool = false
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            // AdjustableGlass (user file 2026-12-04): plain
-            // style + interactive .clear glass with the slider
-            // tint; 7pt padding replaces the .glass style's
-            // own insets (~7pt per side, see call-site notes).
-            content
-                .buttonStyle(.plain)
-                .padding(7)
-                .adjustableGlass(in: Capsule(), interactive: true,
-                                 tintScale: clearGlass ? 0.35 : 1,
-                                 clearUntil: clearGlass ? 0.6 : 0.001,
-                                 backing: true)
-                .contentShape(Capsule())
+            if nativeGlass {
+                if nativeCircle {
+                    content
+                        .buttonStyle(.glass)
+                        .buttonBorderShape(.circle)
+                } else {
+                    content
+                        .buttonStyle(.glass)
+                        .buttonBorderShape(.capsule)
+                }
+            } else {
+                // AdjustableGlass (user file 2026-12-04): plain
+                // style + interactive glass with the slider
+                // tint; 7pt padding replaces the .glass style's
+                // own insets (~7pt per side, see call-site notes).
+                content
+                    .buttonStyle(.plain)
+                    .padding(7)
+                    .adjustableGlass(in: Capsule(), interactive: true,
+                                     backing: true)
+                    .contentShape(Capsule())
+            }
         } else {
             content.buttonStyle(.bordered)
         }
@@ -1687,16 +1703,25 @@ struct TransferActionButtonStyle: ViewModifier {
 }
 
 /// Header pill glass (user 2026-12-08 "上面如果改成液态玻璃"
-/// → "加"): city pill + switch-city button get the same system
-/// Liquid Glass as the walk circle beside them (adjustableGlass
-/// = glassEffect interactive + slider tint on iOS 26+); older
-/// systems keep the previous grey capsule.
+/// → "加"; 2026-12-13 定案换系统原生玻璃): city pill uses
+/// the system's own .glass button style with a capsule border
+/// on iOS 26+ (same as NativeGlassCapsuleButtonStyle; system
+/// glass does not follow the App's Liquid Glass slider tint).
+/// Older systems fall back to the bordered capsule style.
 private struct TransferHeaderGlassCapsule: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.adjustableGlass(in: Capsule(), interactive: true, backing: true)
+            content
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+        } else if #available(iOS 17.0, *) {
+            content
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
         } else {
-            content.background(Color.secondary.opacity(0.12), in: Capsule())
+            content
+                .buttonStyle(.bordered)
+                .clipShape(Capsule())
         }
     }
 }
@@ -1861,11 +1886,12 @@ struct TransferHomeView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.secondary)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                // Native .glass style brings its own insets;
+                // label padding trimmed so the capsule keeps
+                // roughly its previous size.
+                .padding(.horizontal, 4)
                 .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
             .modifier(TransferHeaderGlassCapsule())
             Spacer()
             if let dt = store.departTime {
@@ -1887,7 +1913,7 @@ struct TransferHomeView: View {
                     .font(.body.weight(.semibold))
                     .frame(width: 26, height: 26)
             }
-            .modifier(TransferActionButtonStyle())
+            .modifier(TransferActionButtonStyle(nativeGlass: true, nativeCircle: true))
             .modifier(CircleButtonShape())
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
@@ -1912,7 +1938,7 @@ struct TransferHomeView: View {
                     .font(.footnote.weight(.semibold))
                     .frame(width: 22, height: 22)
             }
-            .modifier(TransferActionButtonStyle())
+            .modifier(TransferActionButtonStyle(nativeGlass: true, nativeCircle: true))
             .modifier(CircleButtonShape())
             .frame(width: 40, height: 40)
             .contentShape(Rectangle())
@@ -2287,8 +2313,8 @@ struct TransferHomeView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 36)
             }
-            .modifier(TransferActionButtonStyle(clearGlass: true))
-            .frame(width: buttonWidth)
+            .modifier(TransferActionButtonStyle(nativeGlass: true))
+            .frame(width: buttonWidth, height: 50)
             Button {
                 store.requestNearby()
             } label: {
@@ -2307,8 +2333,8 @@ struct TransferHomeView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 36)
             }
-            .modifier(TransferActionButtonStyle(clearGlass: true))
-            .frame(width: buttonWidth)
+            .modifier(TransferActionButtonStyle(nativeGlass: true))
+            .frame(width: buttonWidth, height: 50)
             Button {
                 store.bridge?.transferOpenExternal(url: "wallet://", fallback: nil)
             } label: {
@@ -2319,8 +2345,8 @@ struct TransferHomeView: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 36)
             }
-            .modifier(TransferActionButtonStyle(clearGlass: true))
-            .frame(width: buttonWidth)
+            .modifier(TransferActionButtonStyle(nativeGlass: true))
+            .frame(width: buttonWidth, height: 50)
             // 集结点 entry (user 2026-12-06), now beside
             // Apple Pay. Meeting destination stays on this
             // button's own view (same one-per-source-view
@@ -2339,8 +2365,8 @@ struct TransferHomeView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 36)
             }
-            .modifier(TransferActionButtonStyle(clearGlass: true))
-            .frame(width: buttonWidth)
+            .modifier(TransferActionButtonStyle(nativeGlass: true))
+            .frame(width: buttonWidth, height: 50)
             .navigationDestination(isPresented: $store.meetingOpen) {
                 MeetingPointView()
             }
@@ -3045,8 +3071,8 @@ struct RouteDetailView: View {
                                 }
                             }
                         }
-                        .modifier(TransferActionButtonStyle())
-                        .frame(width: buttonWidth)
+                        .modifier(TransferActionButtonStyle(nativeGlass: true))
+                        .frame(width: buttonWidth, height: 50)
                         // 线路图 (user 2026-12-04): jump to the
                         // line map with the whole planned route
                         // traced. Icon = user-supplied grey
@@ -3071,8 +3097,8 @@ struct RouteDetailView: View {
                                 }
                             }
                         }
-                        .modifier(TransferActionButtonStyle())
-                        .frame(width: buttonWidth)
+                        .modifier(TransferActionButtonStyle(nativeGlass: true))
+                        .frame(width: buttonWidth, height: 50)
                         Button {
                             store.bridge?.transferOpenTransitApp()
                         } label: {
@@ -3080,8 +3106,8 @@ struct RouteDetailView: View {
                                 TransitAppIcon(city: store.city, size: 18)
                             }
                         }
-                        .modifier(TransferActionButtonStyle())
-                        .frame(width: buttonWidth)
+                        .modifier(TransferActionButtonStyle(nativeGlass: true))
+                        .frame(width: buttonWidth, height: 50)
                     }
                     .frame(height: 50)
                     if extCount > 0 {
@@ -3099,8 +3125,8 @@ struct RouteDetailView: View {
                                         .frame(height: 18)
                                 }
                             }
-                            .modifier(TransferActionButtonStyle())
-                            .frame(width: extWidth)
+                            .modifier(TransferActionButtonStyle(nativeGlass: true))
+                            .frame(width: extWidth, height: 50)
                         }
                         if e.destIsAirport(r) {
                             Menu {
@@ -3121,8 +3147,8 @@ struct RouteDetailView: View {
                                         .frame(height: 18)
                                 }
                             }
-                            .modifier(TransferActionButtonStyle())
-                            .frame(width: extWidth)
+                            .modifier(TransferActionButtonStyle(nativeGlass: true))
+                            .frame(width: extWidth, height: 50)
                         }
                     }
                     .frame(height: 50)
