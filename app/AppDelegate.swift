@@ -469,6 +469,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // 26H06: the 预留检索 sub-page search field (same bridge,
     // id 'reserved'; user 2026-11-29 改成 Apple UI SDK 27.2).
     var reservedSearchField: UISearchTextField!
+    // 2026-12-13 (user: 搜索框有时候不是液态玻璃): glass
+    // backing under each overlay search field. The fields
+    // themselves are transparent now; the capsule glass
+    // (GlassBackgroundView, slider-tinted) + hairline border
+    // behind them is the visible material, so they read as
+    // Liquid Glass on solid page backgrounds instead of the
+    // system search field's flat grey fill.
+    var searchFieldGlass: [UISearchTextField: GlassBackgroundView] = [:]
     // 26H03: transient toast pill (note bridge).
     var toastPill: UILabel?
     var toastTimer: Timer?
@@ -4819,11 +4827,23 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         trainsSearchField = makeSearchField()
         suggestSearchField = makeSearchField()
         reservedSearchField = makeSearchField()
-        view.addSubview(stationsSearchField)
-        view.addSubview(timetableSearchField)
-        view.addSubview(trainsSearchField)
-        view.addSubview(suggestSearchField)
-        view.addSubview(reservedSearchField)
+        for f in [stationsSearchField, timetableSearchField, trainsSearchField,
+                  suggestSearchField, reservedSearchField] {
+            guard let f = f else { continue }
+            let glass = GlassBackgroundView(interactive: true)
+            glass.isUserInteractionEnabled = false
+            glass.isHidden = true
+            glass.translatesAutoresizingMaskIntoConstraints = true
+            glass.layer.borderWidth = 1
+            glass.layer.shadowColor = UIColor.black.cgColor
+            glass.layer.shadowOpacity = 0.08
+            glass.layer.shadowRadius = 8
+            glass.layer.shadowOffset = CGSize(width: 0, height: 2)
+            searchFieldGlass[f] = glass
+            view.addSubview(glass)
+            view.addSubview(f)
+        }
+        refreshSearchFieldGlassChrome()
     }
 
     // 26H03: transient toast — a centred pill that fades out on
@@ -4861,8 +4881,35 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
     }
 
+    // Pin overlay search fields + their glass backings to the
+    // APP theme (same stale-trait issue as the hand-built
+    // chrome in refreshSolidChrome) and re-resolve the
+    // hairline border colour for the pinned appearance.
+    func refreshSearchFieldGlassChrome() {
+        let style: UIUserInterfaceStyle = effectiveDarkResolved() ? .dark : .light
+        for (f, glass) in searchFieldGlass {
+            f.overrideUserInterfaceStyle = style
+            glass.overrideUserInterfaceStyle = style
+            glass.layer.borderColor = (style == .dark
+                ? UIColor.white.withAlphaComponent(0.16)
+                : UIColor.black.withAlphaComponent(0.10)).cgColor
+            // White card-layer backing under the glass (same
+            // secondarySystemGroupedBackground level as the
+            // transfer cards) so the capsule stays visible
+            // even at glass-slider 0 (.clear glass).
+            glass.backgroundColor = style == .dark
+                ? UIColor(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 30.0 / 255.0, alpha: 0.75)
+                : UIColor.white.withAlphaComponent(0.85)
+        }
+    }
+
     func makeSearchField() -> UISearchTextField {
         let f = UISearchTextField()
+        // Transparent: the glass backing behind is the
+        // material (see searchFieldGlass). Without this the
+        // system grey fill covers the glass completely.
+        f.backgroundColor = .clear
+        f.borderStyle = .none
         f.delegate = self
         f.returnKeyType = .search
         f.autocorrectionType = .no
@@ -4892,6 +4939,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if (id == "stations" && stationsSearchActive) || (id == "timetable" && timetableActive) {
             if f.isFirstResponder { f.resignFirstResponder() }
             f.isHidden = true
+            searchFieldGlass[f]?.isHidden = true
             return
         }
         // 26F131 D: placement only — never becomeFirstResponder
@@ -4907,6 +4955,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let h = (dict["height"] as? Double) ?? 0
         if w > 0 && h > 0 && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing {
             f.frame = CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h))
+            if let glass = searchFieldGlass[f] {
+                glass.frame = f.frame
+                glass.isHidden = false
+                view.insertSubview(glass, belowSubview: f)
+            }
             if let ph = dict["placeholder"] as? String, f.placeholder != ph { f.placeholder = ph }
             // Sync web-driven text changes (clear button, history
             // pick, city switch) without clobbering live typing.
@@ -4932,6 +4985,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         } else {
             if f.isFirstResponder { f.resignFirstResponder() }
             f.isHidden = true
+            searchFieldGlass[f]?.isHidden = true
         }
     }
 
@@ -8189,6 +8243,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // (system-mode flips). Stock glass material untouched —
         // no tint, only the light/dark variant.
         if tabBar != nil { tabBar.overrideUserInterfaceStyle = chromeStyle }
+        refreshSearchFieldGlassChrome()
     }
 
     // System tab bar visibility (26A18 system containers —

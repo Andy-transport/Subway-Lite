@@ -186,7 +186,7 @@ struct NativeGlassSearchFieldBackground: ViewModifier {
         if #available(iOS 26.0, *) {
             // AdjustableGlass (user file 2026-12-04): .clear
             // glass + slider tint (GlassSettings.tint).
-            content.adjustableGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            content.adjustableGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous), backing: true)
         } else {
             content.background(Color(uiColor: .secondarySystemBackground),
                                in: RoundedRectangle(cornerRadius: 10))

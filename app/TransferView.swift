@@ -1625,17 +1625,20 @@ struct TransferBadgeRows: View {
 /// Solid card (26H08 user: glass only on the swap button, the
 /// sort segmented control, the action row, and the detail
 /// back/walk/一卡通 buttons — every card goes solid).
-/// Fill matches AppDelegate.solidCardColor (#e9e9ea light /
-/// #1c1c1e dark) so cards layer on both the white home page
-/// and the #f2f2f7 detail page.
+/// Two-level system colours like iOS Settings (user
+/// 2026-12-13 「按设置这两个层级颜色做」): page =
+/// systemGroupedBackground (light grey), card =
+/// secondarySystemGroupedBackground (white in light, dark
+/// grey in dark) — semantic colours, no hard-coded white,
+/// dark mode keeps its dark card layer automatically.
+/// Covers every card on the transfer page family: fields
+/// card, suggestion panel, nearby/smart/history cards,
+/// route cards, detail summary/timeline cards.
 struct TransferSolidCard: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .background(Color(uiColor: UIColor { trait in
-                trait.userInterfaceStyle == .dark
-                    ? UIColor(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 30.0 / 255.0, alpha: 1)
-                    : UIColor(red: 233.0 / 255.0, green: 233.0 / 255.0, blue: 234.0 / 255.0, alpha: 1)
-            }), in: RoundedRectangle(cornerRadius: 16))
+            .background(Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -1674,7 +1677,8 @@ struct TransferActionButtonStyle: ViewModifier {
                 .padding(7)
                 .adjustableGlass(in: Capsule(), interactive: true,
                                  tintScale: clearGlass ? 0.35 : 1,
-                                 clearUntil: clearGlass ? 0.6 : 0.001)
+                                 clearUntil: clearGlass ? 0.6 : 0.001,
+                                 backing: true)
                 .contentShape(Capsule())
         } else {
             content.buttonStyle(.bordered)
@@ -1690,7 +1694,7 @@ struct TransferActionButtonStyle: ViewModifier {
 private struct TransferHeaderGlassCapsule: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.adjustableGlass(in: Capsule(), interactive: true)
+            content.adjustableGlass(in: Capsule(), interactive: true, backing: true)
         } else {
             content.background(Color.secondary.opacity(0.12), in: Capsule())
         }
@@ -1765,7 +1769,7 @@ struct TransferHomeView: View {
                         .foregroundColor(.secondary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .adjustableGlass(in: Capsule())
+                        .adjustableGlass(in: Capsule(), backing: true)
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
                 searchButton
@@ -1836,13 +1840,10 @@ struct TransferHomeView: View {
     }
 
     private var transferPageBackground: Color {
-        // Web transfer page: white light / #000000 dark (matches
-        // AppDelegate.rootBackgroundColor for the transfer tab).
-        Color(uiColor: UIColor { trait in
-            trait.userInterfaceStyle == .dark
-                ? .black
-                : .white
-        })
+        // iOS Settings two-level colours (user 2026-12-13):
+        // grouped page background under white
+        // secondarySystemGroupedBackground cards.
+        Color(uiColor: .systemGroupedBackground)
     }
 
     // Header: city selector + depart button (web .tr-head).
@@ -2225,11 +2226,8 @@ struct TransferHomeView: View {
                         .foregroundColor(.primary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
-                        .background(Color(uiColor: UIColor { trait in
-                            trait.userInterfaceStyle == .dark
-                                ? UIColor(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 30.0 / 255.0, alpha: 1)
-                                : UIColor(red: 233.0 / 255.0, green: 233.0 / 255.0, blue: 234.0 / 255.0, alpha: 1)
-                        }), in: Capsule())
+                        .background(Color(uiColor: .secondarySystemGroupedBackground),
+                                    in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2919,11 +2917,7 @@ struct RouteDetailView: View {
                 .padding(.bottom, 28)
             }
         }
-        .background(Color(uiColor: UIColor { trait in
-            trait.userInterfaceStyle == .dark
-                ? UIColor(red: 16.0 / 255.0, green: 20.0 / 255.0, blue: 32.0 / 255.0, alpha: 1)
-                : UIColor(red: 242.0 / 255.0, green: 242.0 / 255.0, blue: 247.0 / 255.0, alpha: 1)
-        }))
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(store.t("trd.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
