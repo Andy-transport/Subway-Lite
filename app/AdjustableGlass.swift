@@ -22,7 +22,10 @@ final class GlassTintModel: ObservableObject {
 
 // MARK: - 替代 .glassEffect(...) 的修饰器
 
-struct AdjustableGlass<S: Shape>: ViewModifier {
+// S 约束 InsettableShape：backing 的发丝边用 strokeBorder，
+// 该 API 只在 InsettableShape 上（普通 Shape 没有，26A61/62
+// 编译失败即此）。调用方全是 Capsule/RoundedRectangle。
+struct AdjustableGlass<S: InsettableShape>: ViewModifier {
     @ObservedObject private var model = GlassTintModel.shared
     @Environment(\.colorScheme) private var scheme
 
@@ -132,7 +135,7 @@ struct AdjustableGlass<S: Shape>: ViewModifier {
 extension View {
     /// 用法：把 .glassEffect(.regular, in: X) 换成 .adjustableGlass(in: X)
     /// tintScale/clearUntil 见 AdjustableGlass 注释，默认原行为。
-    func adjustableGlass<S: Shape>(in shape: S, interactive: Bool = false,
+    func adjustableGlass<S: InsettableShape>(in shape: S, interactive: Bool = false,
                                    tintScale: CGFloat = 1, clearUntil: CGFloat = 0.001,
                                    backing: Bool = false) -> some View {
         modifier(AdjustableGlass(shape: shape, interactive: interactive,
