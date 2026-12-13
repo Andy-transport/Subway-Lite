@@ -1039,13 +1039,17 @@ struct LineDiagramContentView: View {
                         // circle (user 2026-12-12).
                         Circle()
                             .fill(Color.white)
-                            .overlay(Circle().stroke(Color.black,
+                            .overlay(Circle().strokeBorder(Color.black,
                                                      style: StrokeStyle(lineWidth: 2, dash: [4, 3])))
                             .frame(width: dotSize, height: dotSize)
                     } else {
+                        // strokeBorder: outer diameter stays
+                        // exactly dotSize = iconSize, same
+                        // rule as the vertical diagram (user
+                        // 2026-12-13: 大小不一样).
                         Circle()
                             .fill(Color.white)
-                            .overlay(Circle().stroke(Color.black, lineWidth: 2))
+                            .overlay(Circle().strokeBorder(Color.black, lineWidth: 2))
                             .frame(width: dotSize, height: dotSize)
                     }
                 }
@@ -1130,8 +1134,13 @@ struct LineDiagramContentView: View {
         // Fixed dot-column geometry (see ZStack below).
         let cx: CGFloat = 17
         let cy: CGFloat = 32
-        let dotR: CGFloat = !others.isEmpty ? 9
-            : (isDestination || isOrigin ? 11 : 9)
+        // One dot size for every station (user 2026-12-13:
+        // 大小不一样 — terminus dots were 22, normal 18,
+        // and the centred stroke pushed normal dots to a
+        // 20pt visual diameter against the 18pt
+        // interchange icon). All dots are now exactly
+        // 18pt outer diameter, termini included.
+        let dotR: CGFloat = 9
         let tipY = min(63, cy + dotR + 20)
         let baseY = tipY - 12
         return Button {
@@ -1350,19 +1359,27 @@ struct LineDiagramContentView: View {
             InterchangeIcon()
                 .frame(width: 18, height: 18)
         } else {
-            let size: CGFloat = isTerminus ? 22 : 18
+            // Same 18pt outer diameter as the interchange
+            // icon for every station, terminus and
+            // deferred-opening included (user 2026-12-13:
+            // 大小不一样; deferred dashed dot normal size
+            // 2026-12-13). strokeBorder keeps the ring
+            // inside the frame — a centred stroke added
+            // 1pt on every side, making normal dots read
+            // 20pt against the 18pt icon.
+            let size: CGFloat = 18
             if isDeferred {
                 // Deferred-opening station: dashed circle
                 // (user 2026-12-12).
                 Circle()
                     .fill(Color.white)
-                    .overlay(Circle().stroke(Color.black,
+                    .overlay(Circle().strokeBorder(Color.black,
                                              style: StrokeStyle(lineWidth: 2, dash: [4, 3])))
                     .frame(width: size, height: size)
             } else {
                 Circle()
                     .fill(Color.white)
-                    .overlay(Circle().stroke(Color.black, lineWidth: 2))
+                    .overlay(Circle().strokeBorder(Color.black, lineWidth: 2))
                     .frame(width: size, height: size)
             }
         }
