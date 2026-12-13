@@ -328,33 +328,37 @@ final class RealMapStore: ObservableObject {
         var colorHexes: [String] = []
     }
 
-    // MARK: Octilinear （45°/135°) line drawing
+    // MARK: Smooth (Catmull-Rom) line drawing
     //
-    // User 2026-12-12: 「这个图能不能改成和线路图差不多的
-    // 效果，不要都是直角改成45度135度」. Every inter-station
-    // segment is drawn schematic-style: at most one inserted
-    // bend point so both legs run horizontal, vertical or at
-    // 45°/135°, like the line diagram. Station positions are
-    // never moved (standing rule) — only the line between
-    // them bends, display only. Segments already within ~4°
-    // of an axis or a diagonal stay straight instead of
-    // growing a tiny kink next to a station.
+    // User 2026-12-13, comparing 东四 on our map with a
+    // competitor's: 「不能按照第二版稍微平滑一点吗？」
+    // 「都改的都要平滑一点」. This supersedes the
+    // octilinear 45°/135° schematic bends of 2026-12-12:
+    // every inter-station segment is now a Catmull-Rom
+    // spline through the station coordinates, so the line
+    // rounds each station instead of kinking, closer to
+    // the real alignment's look. Station positions are
+    // never moved (standing rule) — the curve passes
+    // exactly through every station, so interchange dots
+    // stay on the crossing. Display only.
     //
-    // The two candidate bends (diagonal-first vs axis-first)
-    // are scored by continuity with the neighbouring
-    // segments, so a mostly-horizontal line stays horizontal
-    // through the bend instead of zig-zagging. The bend is
-    // chosen in line-order direction and reused reversed, so
-    // the route trace lies exactly on the line underneath
-    // whichever way the trip runs. Virtual-transfer walks
-    // stay straight dashed (they are walks, not lines).
+    // The spline for a segment uses the neighbouring
+    // stations on the same line as control points, chosen
+    // in line-order direction and reused reversed, so the
+    // route trace lies exactly on the line underneath
+    // whichever way the trip runs, and the construction
+    // map (same linePaths, plan lines included) smooths
+    // identically. Virtual-transfer walks stay straight
+    // dashed (they are walks, not lines).
     //
-    // This supersedes the real-alignment L-bends added
-    // earlier the same day （6号线拐弯拐的不对 / 6号线呢）:
-    // Line 6 南锣鼓巷→东四 is near-perfect 45° as a straight
-    // diagonal now, and Line 8 南锣鼓巷→中国美术馆 gets a
-    // south-then-diagonal corner (below) so it does not run
-    // on top of Line 6's diagonal and hide it again.
+    // Curvature stays moderate: standard tension 0.5,
+    // tangents capped at 1.2x the segment chord so a
+    // sharp turn or a branch jump cannot loop or bow far
+    // off the chord (东四一带 segments deviate at most
+    // ~50 m from the straight chord). Sampling is one
+    // point per ~90 m, 6...20 steps per segment — a whole
+    // city's network stays in the low thousands of points,
+    // computed once per data version (cached below).
 
     private func stationDisplayCoord(_ name: String) -> CLLocationCoordinate2D? {
         guard let st = engine?.data.stationByName[name],
@@ -362,86 +366,18 @@ final class RealMapStore: ObservableObject {
         return realMapDisplayCoord(lat: la, lng: lo)
     }
 
-    /// Unit direction in local metres (x east, y north).
-    private func mapDirection(from a: CLLocationCoordinate2D,
-                              to b: CLLocationCoordinate2D)
-        -> (x: Double, y: Double)? {
-        let mPerDegLng = 111_320 * cos((a.latitude + b.latitude) / 2 * .pi / 180)
-        let dx = (b.longitude - a.longitude) * mPerDegLng
-        let dy = (b.latitude - a.latitude) * 111_320
-        let len = hypot(dx, dy)
-        guard len > 1 else { return nil }
-        return (dx / len, dy / len)
-    }
-
-    /// The single bend making a→b horizontal/vertical/45°,
-    /// or nil when the chord is already near enough to one
-    /// of those directions to draw straight.
-    private func octilinearBend(from a: CLLocationCoordinate2D,
-                                to b: CLLocationCoordinate2D,
-                                prevDir: (x: Double, y: Double)?,
-                                nextDir: (x: Double, y: Double)?)
-        -> CLLocationCoordinate2D? {
-        let mPerDegLng = 111_320 * cos((a.latitude + b.latitude) / 2 * .pi / 180)
-        let dx = (b.longitude - a.longitude) * mPerDegLng
-        let dy = (b.latitude - a.latitude) * 111_320
-        let ax = abs(dx), ay = abs(dy)
-        guard ax >= 1, ay >= 1 else { return nil }
-        let short = min(ax, ay), long = max(ax, ay)
-        // Near-axis or near-diagonal: straight, no kink.
-        if short < 60 || short / long < 0.07 { return nil }
-        if abs(ax - ay) < 60 || abs(ax - ay) / long < 0.07 { return nil }
-        let sx: Double = dx >= 0 ? 1 : -1
-        let sy: Double = dy >= 0 ? 1 : -1
-        let diag = 0.7071067811865476
-        // (bend offset in metres, first leg dir, second leg dir)
-        let options: [(x: Double, y: Double,
-                       first: (x: Double, y: Double),
-                       second: (x: Double, y: Double))]
-        if ax > ay {
-            options = [(sx * ay, sy * ay, (sx * diag, sy * diag), (sx, 0)),
-                       (sx * (ax - ay), 0, (sx, 0), (sx * diag, sy * diag))]
-        } else {
-            options = [(sx * ax, sy * ax, (sx * diag, sy * diag), (0, sy)),
-                       (0, sy * (ay - ax), (0, sy), (sx * diag, sy * diag))]
-        }
-        var best = options[0]
-        var bestScore = -Double.infinity
-        for o in options {
-            var score = 0.0
-            if let p = prevDir { score += o.first.x * p.x + o.first.y * p.y }
-            if let n = nextDir { score += o.second.x * n.x + o.second.y * n.y }
-            if score > bestScore { bestScore = score; best = o }
-        }
-        return CLLocationCoordinate2D(latitude: a.latitude + best.y / 111_320,
-                                      longitude: a.longitude + best.x / mPerDegLng)
-    }
-
-    /// Hand-placed waypoint where the generic bend would
-    /// overlap another line: Line 8 南锣鼓巷→中国美术馆
-    /// runs south from 南锣鼓巷 first, then 45° into
-    /// 中国美术馆 — the diagonal-first bend would lie
-    /// exactly on Line 6's 南锣鼓巷→东四 diagonal.
-    private func specialBendCoords(line: String, from: String, to: String)
-        -> [CLLocationCoordinate2D] {
-        guard city == "bj", line == "8",
-              Set([from, to]) == ["南锣鼓巷", "中国美术馆"],
-              let nan = engine?.data.stationByName["南锣鼓巷"],
-              let mei = engine?.data.stationByName["中国美术馆"],
-              let nLat = nan.lat, let nLng = nan.lng,
-              let mLat = mei.lat, let mLng = mei.lng else { return [] }
-        let cornerLat = mLat + abs(mLng - nLng) * cos(nLat * .pi / 180)
-        return [realMapDisplayCoord(lat: cornerLat, lng: nLng)]
-    }
-
-    /// Bend points between two adjacent stations, ordered
-    /// for the direction of travel (endpoints excluded).
-    private func segmentBendCoords(line: String, fromName: String, toName: String,
-                                   from: CLLocationCoordinate2D,
-                                   to: CLLocationCoordinate2D)
+    /// Interior sample points of the Catmull-Rom curve
+    /// between two adjacent stations, ordered for the
+    /// direction of travel (endpoints excluded — callers
+    /// append the exact station coordinates). Empty when
+    /// the segment is too short to curve or has no line
+    /// neighbours to shape it (drawn straight).
+    private func segmentCurveCoords(line: String, fromName: String, toName: String,
+                                    from: CLLocationCoordinate2D,
+                                    to: CLLocationCoordinate2D)
         -> [CLLocationCoordinate2D] {
         // Canonicalise to line-order direction so the same
-        // segment always bends the same way.
+        // segment always curves the same way.
         var canonFromName = fromName, canonToName = toName
         var canonFrom = from, canonTo = to
         var reversed = false
@@ -473,27 +409,51 @@ final class RealMapStore: ObservableObject {
                 }
             }
         }
-        let waypoints = [canonFrom]
-            + specialBendCoords(line: line, from: canonFromName, to: canonToName)
-            + [canonTo]
-        var bends: [CLLocationCoordinate2D] = []
-        for j in 0..<(waypoints.count - 1) {
-            let a = waypoints[j], b = waypoints[j + 1]
-            let prevDir = j == 0
-                ? prevNeighbour.flatMap { mapDirection(from: $0, to: a) }
-                : mapDirection(from: waypoints[j - 1], to: a)
-            let nextDir = j == waypoints.count - 2
-                ? nextNeighbour.flatMap { mapDirection(from: b, to: $0) }
-                : mapDirection(from: b, to: waypoints[j + 2])
-            if let bend = octilinearBend(from: a, to: b,
-                                         prevDir: prevDir, nextDir: nextDir) {
-                bends.append(bend)
-            }
-            if j < waypoints.count - 2 { bends.append(b) }
+        _ = canonFromName; _ = canonToName
+        // Local metres around canonFrom (x east, y north) so
+        // the spline is isotropic.
+        let mPerDegLng = 111_320 * cos(canonFrom.latitude * .pi / 180)
+        func metres(_ c: CLLocationCoordinate2D) -> (x: Double, y: Double) {
+            ((c.longitude - canonFrom.longitude) * mPerDegLng,
+             (c.latitude - canonFrom.latitude) * 111_320)
         }
-        return reversed ? Array(bends.reversed()) : bends
+        let p1 = (x: 0.0, y: 0.0)
+        let p2 = metres(canonTo)
+        let chord = hypot(p2.x - p1.x, p2.y - p1.y)
+        guard chord >= 80 else { return [] }
+        // Terminus / unknown neighbours: reflect the chord
+        // so the tangent there runs straight.
+        let p0 = prevNeighbour.map(metres) ?? (x: 2 * p1.x - p2.x, y: 2 * p1.y - p2.y)
+        let p3 = nextNeighbour.map(metres) ?? (x: 2 * p2.x - p1.x, y: 2 * p2.y - p1.y)
+        if prevNeighbour == nil && nextNeighbour == nil { return [] }
+        let tension = 0.5
+        func tangent(_ a: (x: Double, y: Double),
+                     _ b: (x: Double, y: Double)) -> (x: Double, y: Double) {
+            var m = (x: tension * (b.x - a.x), y: tension * (b.y - a.y))
+            let len = hypot(m.x, m.y), cap = 1.2 * chord
+            if len > cap { m = (m.x * cap / len, m.y * cap / len) }
+            return m
+        }
+        let m1 = tangent(p0, p2)
+        let m2 = tangent(p1, p3)
+        let steps = min(20, max(6, Int(chord / 90)))
+        var pts: [CLLocationCoordinate2D] = []
+        pts.reserveCapacity(steps - 1)
+        for i in 1..<steps {
+            let t = Double(i) / Double(steps)
+            let t2 = t * t, t3 = t2 * t
+            let h00 = 2 * t3 - 3 * t2 + 1
+            let h10 = t3 - 2 * t2 + t
+            let h01 = -2 * t3 + 3 * t2
+            let h11 = t3 - t2
+            let x = h00 * p1.x + h10 * m1.x + h01 * p2.x + h11 * m2.x
+            let y = h00 * p1.y + h10 * m1.y + h01 * p2.y + h11 * m2.y
+            pts.append(CLLocationCoordinate2D(
+                latitude: canonFrom.latitude + y / 111_320,
+                longitude: canonFrom.longitude + x / mPerDegLng))
+        }
+        return reversed ? Array(pts.reversed()) : pts
     }
-
     // Cached map model (user 2026-12-12: 高德地图放大稍微有点卡）:
     // linePaths/stationPins/route paths used to be recomputed on
     // every SwiftUI body pass — and the continuous camera-change
@@ -536,7 +496,7 @@ final class RealMapStore: ObservableObject {
                 if let st = e.data.stationByName[name], let la = st.lat, let lo = st.lng {
                     let coord = realMapDisplayCoord(lat: la, lng: lo)
                     if let prev = prevName, let pc = prevCoord {
-                        coords.append(contentsOf: segmentBendCoords(
+                        coords.append(contentsOf: segmentCurveCoords(
                             line: k, fromName: prev, toName: name, from: pc, to: coord))
                     }
                     coords.append(coord)
@@ -548,7 +508,7 @@ final class RealMapStore: ObservableObject {
             if l.loop, let fName = firstName, let fCoord = firstCoord,
                let pName = prevName, let pCoord = prevCoord,
                coords.count > 2, pName != fName {
-                coords.append(contentsOf: segmentBendCoords(
+                coords.append(contentsOf: segmentCurveCoords(
                     line: k, fromName: pName, toName: fName, from: pCoord, to: fCoord))
                 coords.append(fCoord)
             }
@@ -656,10 +616,10 @@ final class RealMapStore: ObservableObject {
                 let name = r.stations[j]
                 if let st = e.data.stationByName[name], let la = st.lat, let lo = st.lng {
                     let coord = realMapDisplayCoord(lat: la, lng: lo)
-                    // Same 45°/135° bends as the line underneath;
+                    // Same smooth curve as the line underneath;
                     // virtual-transfer walks stay straight.
                     if let prev = prevName, let pc = prevCoord, !seg.virtual {
-                        coords.append(contentsOf: segmentBendCoords(
+                        coords.append(contentsOf: segmentCurveCoords(
                             line: seg.line, fromName: prev, toName: name,
                             from: pc, to: coord))
                     }
