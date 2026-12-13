@@ -138,6 +138,22 @@ enum BjPlanData {
         return matrix[i][j]
     }
 
+    /// 22号线 fares from 北运河东 (user photo of station fare
+    /// board, 2026-12-13). Only this row is verified; other
+    /// 22号线 pairs have no published table here, so no fare
+    /// is shown for them rather than estimating distances.
+    static func line22Fare(from: String, to: String) -> Int? {
+        let row: [String: Int] = ["红庙": 5, "慈云寺": 5, "甘露园": 5,
+            "定福庄": 5, "管庄": 4, "永顺": 4, "运河商务区": 3,
+            "芙蓉西路": 3, "北运河东": 3, "潞源": 3, "潞源东": 3,
+            "燕郊": 4, "神威大街": 5, "潮白大街": 5, "高楼": 6,
+            "齐心庄": 6, "马坊物流港": 7, "马昌营": 7,
+            "国农港": 8, "平谷": 8]
+        if from == "北运河东" { return row[to] }
+        if to == "北运河东" { return row[from] }
+        return nil
+    }
+
     private static var cachedPlanStations: [TransferStation]?
     /// Insertions into existing operating lines from the plan
     /// data's `ins` field: (station, line name, neighbours on

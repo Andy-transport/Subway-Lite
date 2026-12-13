@@ -466,7 +466,7 @@ struct MeetingPointView: View {
         // System native glass (user 2026-12-13), same
         // TransferActionButtonStyle as the transfer-page
         // buttons: .glass capsule on iOS 26+, bordered below;
-        // accent tint keeps it the primary action.
+        // blue tint keeps it the primary action.
         Button {
             compute()
         } label: {
@@ -475,10 +475,13 @@ struct MeetingPointView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 34)
         }
-        // No accent tint: tinted .glass rendered as a deep
-        // blue solid capsule on device (user 2026-12-13
-        // 玻璃没生效）; plain system glass reads as glass.
-        .modifier(TransferActionButtonStyle(nativeGlass: true))
+        // Blue tinted native glass (user 2026-12-13
+        // "蓝色原生染色玻璃"): .glassProminent tinted
+        // blue with a white label, same as the transfer
+        // page's Search button; .borderedProminent below
+        // iOS 26.
+        .modifier(TransferActionButtonStyle(nativeGlass: true,
+                                            prominentBlue: true))
         .frame(height: 48)
         .disabled(computing)
     }

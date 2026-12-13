@@ -101,7 +101,13 @@ extension TransferEngine {
             return nil
         }
         if planSegs.contains(where: { data.lines[$0.line]?.name == "22号线" }) {
-            return nil
+            // Pure 22号线 rides touching 北运河东 use the
+            // verified station-board row; other pairs / mixed
+            // rides have no published table here.
+            guard planSegs.allSatisfy({ data.lines[$0.line]?.name == "22号线" }),
+                  let from = planSegs.first?.from,
+                  let to = planSegs.last?.to else { return nil }
+            return BjPlanData.line22Fare(from: from, to: to)
         }
 
         switch city {

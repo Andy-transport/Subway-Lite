@@ -2811,6 +2811,7 @@ struct TeamView: View {
                 Text(store.t("more.team.test")).font(.headline)
                 memberRow("麻条条Matt")
                 memberRow("飞鱼-Dophin")
+                memberRow("白猫.Libing")
                 Text(store.t("more.team.ops")).font(.headline)
                 memberRow("闫总")
                 memberRow("CRの瑞雪迎春")

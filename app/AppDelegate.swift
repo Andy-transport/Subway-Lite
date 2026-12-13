@@ -7038,7 +7038,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // dark/light only (no per-city selection anymore). The
         // per-city posters stay in the bundle unreferenced for a
         // possible later re-enable.
-        let splashName = "SplashST"
+        // iPad (26A78): user-supplied landscape poster pair,
+        // aspect-fill in both orientations (portrait = same image
+        // enlarged, centre crop). iPhone keeps SplashST.
+        let splashName = UIDevice.current.userInterfaceIdiom == .pad ? "SplashIPad" : "SplashST"
         // Dark variant per splashDarkResolved() (26E109): this
         // session's web report once it lands; before that, the
         // scene-connection-time resolution (persisted mode + scene
@@ -7075,9 +7078,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // (light) / deep navy (dark) edge-to-edge, so matching the
         // background to the picked variant's top-edge colour makes
         // any area outside the image invisible.
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
         iv.backgroundColor = useDark
-            ? UIColor(red: 1/255, green: 15/255, blue: 42/255, alpha: 1)
-            : UIColor(red: 63/255, green: 134/255, blue: 248/255, alpha: 1)
+            ? UIColor(red: 0/255, green: (isPad ? 13 : 15)/255, blue: (isPad ? 39 : 42)/255, alpha: 1)
+            : UIColor(red: (isPad ? 64 : 63)/255, green: (isPad ? 136 : 134)/255, blue: (isPad ? 247 : 248)/255, alpha: 1)
         // Always fill (user 2026-12-12, 自动适配屏幕大小): the poster
         // covers the whole screen on every size (iPhone / iPad / Duo,
         // portrait or landscape), centre-cropping the overflow — no

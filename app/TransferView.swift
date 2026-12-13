@@ -1771,10 +1771,24 @@ struct TransferActionButtonStyle: ViewModifier {
     // .bordered.
     var nativeGlass: Bool = true
     var nativeCircle: Bool = false
+    // Blue tinted native glass (user 2026-12-13
+    // "能不能做蓝色原生染色玻璃？"): primary actions
+    // （搜索 / 找集结点） use the system's .glassProminent
+    // style tinted blue — real tinted Liquid Glass with a
+    // white label, not the plain .glass + accent tint that
+    // rendered as a deep-blue solid capsule. Below iOS 26
+    // the counterpart is .borderedProminent (blue fill,
+    // white label).
+    var prominentBlue: Bool = false
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            if nativeCircle {
+            if prominentBlue {
+                content
+                    .buttonStyle(.glassProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(.blue)
+            } else if nativeCircle {
                 content
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
@@ -1783,6 +1797,10 @@ struct TransferActionButtonStyle: ViewModifier {
                     .buttonStyle(.glass)
                     .buttonBorderShape(.capsule)
             }
+        } else if prominentBlue {
+            content
+                .buttonStyle(.borderedProminent)
+                .tint(.blue)
         } else {
             content.buttonStyle(.bordered)
         }
@@ -2336,7 +2354,7 @@ struct TransferHomeView: View {
     }
 
     // Search + Cancel row (user 2026-12-05; system native
-    // glass 2026-12-13): left = Search (accent-tinted glass),
+    // glass 2026-12-13): left = Search (blue tinted glass),
     // right = Cancel (plain glass; clears
     // both endpoints and the picked route results). When the picked
     // route has no service at the chosen departure time the Search
@@ -2366,12 +2384,13 @@ struct TransferHomeView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: rowH - 14)
                 }
-                // System native glass (user 2026-12-13):
-                // plain glass search + cancel, equal size;
-                // .bordered below iOS 26. No accent tint —
-                // tinted .glass looked like a deep blue solid
-                // capsule on device, not glass.
-                .modifier(TransferActionButtonStyle(nativeGlass: true))
+                // Blue tinted native glass (user 2026-12-13
+                // "蓝色原生染色玻璃"): Search is
+                // .glassProminent tinted blue with a white
+                // label; Cancel beside it stays plain glass.
+                // Equal size; .borderedProminent below iOS 26.
+                .modifier(TransferActionButtonStyle(nativeGlass: true,
+                                                    prominentBlue: true))
                 .disabled(store.noServiceBlocked)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Button {
