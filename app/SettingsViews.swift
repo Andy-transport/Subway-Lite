@@ -523,6 +523,18 @@ struct AppearancePageView: View {
 
     var body: some View {
         AppearancePickerRepresentable(store: store, page: $page, box: box)
+            // 2026-12-13 fix (user screenshot: 最下面bug — the
+            // Liquid Glass row was cut in half with blank space
+            // below it): this is a pushed sub-page, so the tab
+            // bar is hidden, but hiding it does not release the
+            // bottom safe-area inset. SwiftUI clipped this UIKit
+            // representable at the safe-area edge, so the
+            // picker's scroll viewport ended ~a tab-bar height
+            // above the screen bottom and the last row sat on
+            // that fold. Extend under the (hidden) bar; the
+            // picker's own scroll view + 24pt bottom padding
+            // keep the last caption clear of the home indicator.
+            .ignoresSafeArea(.container, edges: .bottom)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(page != "main")
