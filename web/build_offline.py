@@ -474,6 +474,18 @@ for _tok, _file, _label in [
     ("CSM_ICON", "csmetro-icon.b64", "changsha metro app icon"),
     ("KMM_ICON", "kmmetro-icon.b64", "kunming metro app icon"),
     ("NCM_ICON", "ncmetro-icon.b64", "nanchang metro app icon"),
+    ("HKM_ICON", "hkmetro-icon.b64", "hong kong metro app icon"),
+    ("XZM_ICON", "xzmetro-icon.b64", "xuzhou metro app icon"),
+    ("XMM_ICON", "xmmetro-icon.b64", "xiamen metro app icon"),
+    ("WUHUM_ICON", "wuhumetro-icon.b64", "wuhu metro app icon"),
+    ("WZM_ICON", "wzmetro-icon.b64", "wenzhou metro app icon"),
+    ("WLMQM_ICON", "wlmqmetro-icon.b64", "urumqi metro app icon"),
+    ("SXM_ICON", "sxmetro-icon.b64", "shaoxing metro app icon"),
+    ("NBM_ICON", "nbmetro-icon.b64", "ningbo metro app icon"),
+    ("NNM_ICON", "nnmetro-icon.b64", "nanning metro app icon"),
+    ("GYM_ICON", "gymetro-icon.b64", "guiyang metro app icon"),
+    ("FSM_ICON", "fsmetro-icon.b64", "foshan metro app icon"),
+    ("CHUZHOUM_ICON", "chuzhoumetro-icon.b64", "chuzhou metro app icon"),
 ]:
     _p = BASE / _file
     if _p.exists():
@@ -995,6 +1007,264 @@ if tz_logo_path.exists():
 else:
     print("WARNING: web/taizhou/logo.b64 missing; Taizhou logo will be empty")
 
+# inline the Hong Kong data (12 lines, 98 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+hk_stations = (BASE / "hongkong" / "stations.json").read_text(encoding="utf-8")
+hk_routes = (BASE / "hongkong" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in hk_stations, "hk stations json must not contain </script"
+assert "</script" not in hk_routes, "hk routes json must not contain </script"
+html = sub_once(r'/\*__HK_STATIONS__\*/\[\]', lambda _: hk_stations, html, "hk stations json")
+html = sub_once(r'/\*__HK_ROUTES__\*/null', lambda _: hk_routes, html, "hk routes json")
+html = sub_once(r'/\*__HK_MAP__\*/""', lambda _: '"\"', html, "hk map svg (26E126 J: on-demand, no longer bundled)")
+hk_logo_path = BASE / "hongkong" / "logo.b64"
+if hk_logo_path.exists():
+    hk_logo_b64 = hk_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__HK_LOGO__\*/''", lambda _: "'data:image/png;base64," + hk_logo_b64 + "'", html, "hk logo")
+else:
+    print("WARNING: web/hongkong/logo.b64 missing; Hong Kong logo will be empty")
+
+
+# inline the Xuzhou data (4 lines, 70 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+xz_stations = (BASE / "xuzhou" / "stations.json").read_text(encoding="utf-8")
+xz_routes = (BASE / "xuzhou" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in xz_stations, "xz stations json must not contain </script"
+assert "</script" not in xz_routes, "xz routes json must not contain </script"
+html = sub_once(r'/\*__XZ_STATIONS__\*/\[\]', lambda _: xz_stations, html, "xz stations json")
+html = sub_once(r'/\*__XZ_ROUTES__\*/null', lambda _: xz_routes, html, "xz routes json")
+html = sub_once(r'/\*__XZ_MAP__\*/""', lambda _: '"\"', html, "xz map svg (26E126 J: on-demand, no longer bundled)")
+xz_logo_path = BASE / "xuzhou" / "logo.b64"
+if xz_logo_path.exists():
+    xz_logo_b64 = xz_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__XZ_LOGO__\*/''", lambda _: "'data:image/png;base64," + xz_logo_b64 + "'", html, "xz logo")
+else:
+    print("WARNING: web/xuzhou/logo.b64 missing; Xuzhou logo will be empty")
+
+
+# inline the Xiamen data (5 lines, 92 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+xm_stations = (BASE / "xiamen" / "stations.json").read_text(encoding="utf-8")
+xm_routes = (BASE / "xiamen" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in xm_stations, "xm stations json must not contain </script"
+assert "</script" not in xm_routes, "xm routes json must not contain </script"
+html = sub_once(r'/\*__XM_STATIONS__\*/\[\]', lambda _: xm_stations, html, "xm stations json")
+html = sub_once(r'/\*__XM_ROUTES__\*/null', lambda _: xm_routes, html, "xm routes json")
+html = sub_once(r'/\*__XM_MAP__\*/""', lambda _: '"\"', html, "xm map svg (26E126 J: on-demand, no longer bundled)")
+xm_logo_path = BASE / "xiamen" / "logo.b64"
+if xm_logo_path.exists():
+    xm_logo_b64 = xm_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__XM_LOGO__\*/''", lambda _: "'data:image/png;base64," + xm_logo_b64 + "'", html, "xm logo")
+else:
+    print("WARNING: web/xiamen/logo.b64 missing; Xiamen logo will be empty")
+
+
+# inline the Wuhu data (2 lines, 35 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+wuhu_stations = (BASE / "wuhu" / "stations.json").read_text(encoding="utf-8")
+wuhu_routes = (BASE / "wuhu" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in wuhu_stations, "wuhu stations json must not contain </script"
+assert "</script" not in wuhu_routes, "wuhu routes json must not contain </script"
+html = sub_once(r'/\*__WUHU_STATIONS__\*/\[\]', lambda _: wuhu_stations, html, "wuhu stations json")
+html = sub_once(r'/\*__WUHU_ROUTES__\*/null', lambda _: wuhu_routes, html, "wuhu routes json")
+html = sub_once(r'/\*__WUHU_MAP__\*/""', lambda _: '"\"', html, "wuhu map svg (26E126 J: on-demand, no longer bundled)")
+wuhu_logo_path = BASE / "wuhu" / "logo.b64"
+if wuhu_logo_path.exists():
+    wuhu_logo_b64 = wuhu_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__WUHU_LOGO__\*/''", lambda _: "'data:image/png;base64," + wuhu_logo_b64 + "'", html, "wuhu logo")
+else:
+    print("WARNING: web/wuhu/logo.b64 missing; Wuhu logo will be empty")
+
+
+# inline the Wenzhou data (2 lines, 36 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+wz_stations = (BASE / "wenzhou" / "stations.json").read_text(encoding="utf-8")
+wz_routes = (BASE / "wenzhou" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in wz_stations, "wz stations json must not contain </script"
+assert "</script" not in wz_routes, "wz routes json must not contain </script"
+html = sub_once(r'/\*__WZ_STATIONS__\*/\[\]', lambda _: wz_stations, html, "wz stations json")
+html = sub_once(r'/\*__WZ_ROUTES__\*/null', lambda _: wz_routes, html, "wz routes json")
+html = sub_once(r'/\*__WZ_MAP__\*/""', lambda _: '"\"', html, "wz map svg (26E126 J: on-demand, no longer bundled)")
+wz_logo_path = BASE / "wenzhou" / "logo.b64"
+if wz_logo_path.exists():
+    wz_logo_b64 = wz_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__WZ_LOGO__\*/''", lambda _: "'data:image/png;base64," + wz_logo_b64 + "'", html, "wz logo")
+else:
+    print("WARNING: web/wenzhou/logo.b64 missing; Wenzhou logo will be empty")
+
+
+# inline the Urumqi data (1 lines, 21 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+wlmq_stations = (BASE / "urumqi" / "stations.json").read_text(encoding="utf-8")
+wlmq_routes = (BASE / "urumqi" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in wlmq_stations, "wlmq stations json must not contain </script"
+assert "</script" not in wlmq_routes, "wlmq routes json must not contain </script"
+html = sub_once(r'/\*__WLMQ_STATIONS__\*/\[\]', lambda _: wlmq_stations, html, "wlmq stations json")
+html = sub_once(r'/\*__WLMQ_ROUTES__\*/null', lambda _: wlmq_routes, html, "wlmq routes json")
+html = sub_once(r'/\*__WLMQ_MAP__\*/""', lambda _: '"\"', html, "wlmq map svg (26E126 J: on-demand, no longer bundled)")
+wlmq_logo_path = BASE / "urumqi" / "logo.b64"
+if wlmq_logo_path.exists():
+    wlmq_logo_b64 = wlmq_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__WLMQ_LOGO__\*/''", lambda _: "'data:image/png;base64," + wlmq_logo_b64 + "'", html, "wlmq logo")
+else:
+    print("WARNING: web/urumqi/logo.b64 missing; Urumqi logo will be empty")
+
+
+# inline the Shaoxing data (3 lines, 40 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+sx_stations = (BASE / "shaoxing" / "stations.json").read_text(encoding="utf-8")
+sx_routes = (BASE / "shaoxing" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in sx_stations, "sx stations json must not contain </script"
+assert "</script" not in sx_routes, "sx routes json must not contain </script"
+html = sub_once(r'/\*__SX_STATIONS__\*/\[\]', lambda _: sx_stations, html, "sx stations json")
+html = sub_once(r'/\*__SX_ROUTES__\*/null', lambda _: sx_routes, html, "sx routes json")
+html = sub_once(r'/\*__SX_MAP__\*/""', lambda _: '"\"', html, "sx map svg (26E126 J: on-demand, no longer bundled)")
+sx_logo_path = BASE / "shaoxing" / "logo.b64"
+if sx_logo_path.exists():
+    sx_logo_b64 = sx_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__SX_LOGO__\*/''", lambda _: "'data:image/png;base64," + sx_logo_b64 + "'", html, "sx logo")
+else:
+    print("WARNING: web/shaoxing/logo.b64 missing; Shaoxing logo will be empty")
+
+
+# inline the Ningbo data (9 lines, 179 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+nb_stations = (BASE / "ningbo" / "stations.json").read_text(encoding="utf-8")
+nb_routes = (BASE / "ningbo" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in nb_stations, "nb stations json must not contain </script"
+assert "</script" not in nb_routes, "nb routes json must not contain </script"
+html = sub_once(r'/\*__NB_STATIONS__\*/\[\]', lambda _: nb_stations, html, "nb stations json")
+html = sub_once(r'/\*__NB_ROUTES__\*/null', lambda _: nb_routes, html, "nb routes json")
+html = sub_once(r'/\*__NB_MAP__\*/""', lambda _: '"\"', html, "nb map svg (26E126 J: on-demand, no longer bundled)")
+nb_logo_path = BASE / "ningbo" / "logo.b64"
+if nb_logo_path.exists():
+    nb_logo_b64 = nb_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__NB_LOGO__\*/''", lambda _: "'data:image/png;base64," + nb_logo_b64 + "'", html, "nb logo")
+else:
+    print("WARNING: web/ningbo/logo.b64 missing; Ningbo logo will be empty")
+
+
+# inline the Nanning data (5 lines, 95 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+nn_stations = (BASE / "nanning" / "stations.json").read_text(encoding="utf-8")
+nn_routes = (BASE / "nanning" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in nn_stations, "nn stations json must not contain </script"
+assert "</script" not in nn_routes, "nn routes json must not contain </script"
+html = sub_once(r'/\*__NN_STATIONS__\*/\[\]', lambda _: nn_stations, html, "nn stations json")
+html = sub_once(r'/\*__NN_ROUTES__\*/null', lambda _: nn_routes, html, "nn routes json")
+html = sub_once(r'/\*__NN_MAP__\*/""', lambda _: '"\"', html, "nn map svg (26E126 J: on-demand, no longer bundled)")
+nn_logo_path = BASE / "nanning" / "logo.b64"
+if nn_logo_path.exists():
+    nn_logo_b64 = nn_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__NN_LOGO__\*/''", lambda _: "'data:image/png;base64," + nn_logo_b64 + "'", html, "nn logo")
+else:
+    print("WARNING: web/nanning/logo.b64 missing; Nanning logo will be empty")
+
+
+# inline the Guiyang data (4 lines, 93 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+gy_stations = (BASE / "guiyang" / "stations.json").read_text(encoding="utf-8")
+gy_routes = (BASE / "guiyang" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in gy_stations, "gy stations json must not contain </script"
+assert "</script" not in gy_routes, "gy routes json must not contain </script"
+html = sub_once(r'/\*__GY_STATIONS__\*/\[\]', lambda _: gy_stations, html, "gy stations json")
+html = sub_once(r'/\*__GY_ROUTES__\*/null', lambda _: gy_routes, html, "gy routes json")
+html = sub_once(r'/\*__GY_MAP__\*/""', lambda _: '"\"', html, "gy map svg (26E126 J: on-demand, no longer bundled)")
+gy_logo_path = BASE / "guiyang" / "logo.b64"
+if gy_logo_path.exists():
+    gy_logo_b64 = gy_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__GY_LOGO__\*/''", lambda _: "'data:image/png;base64," + gy_logo_b64 + "'", html, "gy logo")
+else:
+    print("WARNING: web/guiyang/logo.b64 missing; Guiyang logo will be empty")
+
+
+# inline the Foshan data (3 lines, 75 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+fs_stations = (BASE / "foshan" / "stations.json").read_text(encoding="utf-8")
+fs_routes = (BASE / "foshan" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in fs_stations, "fs stations json must not contain </script"
+assert "</script" not in fs_routes, "fs routes json must not contain </script"
+html = sub_once(r'/\*__FS_STATIONS__\*/\[\]', lambda _: fs_stations, html, "fs stations json")
+html = sub_once(r'/\*__FS_ROUTES__\*/null', lambda _: fs_routes, html, "fs routes json")
+html = sub_once(r'/\*__FS_MAP__\*/""', lambda _: '"\"', html, "fs map svg (26E126 J: on-demand, no longer bundled)")
+fs_logo_path = BASE / "foshan" / "logo.b64"
+if fs_logo_path.exists():
+    fs_logo_b64 = fs_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__FS_LOGO__\*/''", lambda _: "'data:image/png;base64," + fs_logo_b64 + "'", html, "fs logo")
+else:
+    print("WARNING: web/foshan/logo.b64 missing; Foshan logo will be empty")
+
+
+# inline the Chuzhou data (1 lines, 10 stations, 2026-12).
+# Same pattern as Taizhou: stations/routes from the RMP Gallery
+# map, order cross-checked against zh-Wikipedia. Map follows
+# the 26E126 J on-demand route (repo file for jsDelivr, nothing
+# inlined). No splash (universal native splash).
+chuzhou_stations = (BASE / "chuzhou" / "stations.json").read_text(encoding="utf-8")
+chuzhou_routes = (BASE / "chuzhou" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in chuzhou_stations, "chuzhou stations json must not contain </script"
+assert "</script" not in chuzhou_routes, "chuzhou routes json must not contain </script"
+html = sub_once(r'/\*__CHUZHOU_STATIONS__\*/\[\]', lambda _: chuzhou_stations, html, "chuzhou stations json")
+html = sub_once(r'/\*__CHUZHOU_ROUTES__\*/null', lambda _: chuzhou_routes, html, "chuzhou routes json")
+html = sub_once(r'/\*__CHUZHOU_MAP__\*/""', lambda _: '"\"', html, "chuzhou map svg (26E126 J: on-demand, no longer bundled)")
+chuzhou_logo_path = BASE / "chuzhou" / "logo.b64"
+if chuzhou_logo_path.exists():
+    chuzhou_logo_b64 = chuzhou_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__CHUZHOU_LOGO__\*/''", lambda _: "'data:image/png;base64," + chuzhou_logo_b64 + "'", html, "chuzhou logo")
+else:
+    print("WARNING: web/chuzhou/logo.b64 missing; Chuzhou logo will be empty")
+
+
+# inline the Macau data (3 lines, 15 stations, 2026-12). Station
+# names in Traditional Chinese (Hong Kong precedent); schematic
+# map only, line colours are secondary-source values; logo is
+# the official Macau LRT mark — see web/macau/NOTES.md. Map follows the on-demand route.
+mo_stations = (BASE / "macau" / "stations.json").read_text(encoding="utf-8")
+mo_routes = (BASE / "macau" / "routes.json").read_text(encoding="utf-8")
+assert "</script" not in mo_stations, "macau stations json must not contain </script"
+assert "</script" not in mo_routes, "macau routes json must not contain </script"
+html = sub_once(r'/\*__MO_STATIONS__\*/\[\]', lambda _: mo_stations, html, "macau stations json")
+html = sub_once(r'/\*__MO_ROUTES__\*/null', lambda _: mo_routes, html, "macau routes json")
+html = sub_once(r'/\*__MO_MAP__\*/""', lambda _: '"\"', html, "macau map svg (on-demand, no longer bundled)")
+mo_logo_path = BASE / "macau" / "logo.b64"
+if mo_logo_path.exists():
+    mo_logo_b64 = mo_logo_path.read_text(encoding="utf-8").strip()
+    html = sub_once(r"/\*__MO_LOGO__\*/''", lambda _: "'data:image/png;base64," + mo_logo_b64 + "'", html, "macau logo")
+else:
+    print("WARNING: web/macau/logo.b64 missing; Macau logo will be empty")
+
 # S-GZ. inline the Guangzhou data (19 lines, 317 stations, 26F128).
 # Same pattern as Luoyang: precomputed stations/routes from the RMP
 # Gallery map (see guangzhou-city SOURCES.md for the modelling:
@@ -1513,6 +1783,32 @@ hhht_tt_path = BASE / "timetable" / "hhht.json"
 hhht_tt = hhht_tt_path.read_text(encoding="utf-8") if hhht_tt_path.exists() else "{}"
 tz_tt_path = BASE / "timetable" / "tz.json"
 tz_tt = tz_tt_path.read_text(encoding="utf-8") if tz_tt_path.exists() else "{}"
+hk_tt_path = BASE / "timetable" / "hk.json"
+hk_tt = hk_tt_path.read_text(encoding="utf-8") if hk_tt_path.exists() else "{}"
+xz_tt_path = BASE / "timetable" / "xz.json"
+xz_tt = xz_tt_path.read_text(encoding="utf-8") if xz_tt_path.exists() else "{}"
+xm_tt_path = BASE / "timetable" / "xm.json"
+xm_tt = xm_tt_path.read_text(encoding="utf-8") if xm_tt_path.exists() else "{}"
+wuhu_tt_path = BASE / "timetable" / "wuhu.json"
+wuhu_tt = wuhu_tt_path.read_text(encoding="utf-8") if wuhu_tt_path.exists() else "{}"
+wz_tt_path = BASE / "timetable" / "wz.json"
+wz_tt = wz_tt_path.read_text(encoding="utf-8") if wz_tt_path.exists() else "{}"
+wlmq_tt_path = BASE / "timetable" / "wlmq.json"
+wlmq_tt = wlmq_tt_path.read_text(encoding="utf-8") if wlmq_tt_path.exists() else "{}"
+sx_tt_path = BASE / "timetable" / "sx.json"
+sx_tt = sx_tt_path.read_text(encoding="utf-8") if sx_tt_path.exists() else "{}"
+nb_tt_path = BASE / "timetable" / "nb.json"
+nb_tt = nb_tt_path.read_text(encoding="utf-8") if nb_tt_path.exists() else "{}"
+nn_tt_path = BASE / "timetable" / "nn.json"
+nn_tt = nn_tt_path.read_text(encoding="utf-8") if nn_tt_path.exists() else "{}"
+gy_tt_path = BASE / "timetable" / "gy.json"
+gy_tt = gy_tt_path.read_text(encoding="utf-8") if gy_tt_path.exists() else "{}"
+fs_tt_path = BASE / "timetable" / "fs.json"
+fs_tt = fs_tt_path.read_text(encoding="utf-8") if fs_tt_path.exists() else "{}"
+chuzhou_tt_path = BASE / "timetable" / "chuzhou.json"
+chuzhou_tt = chuzhou_tt_path.read_text(encoding="utf-8") if chuzhou_tt_path.exists() else "{}"
+mo_tt_path = BASE / "timetable" / "mo.json"
+mo_tt = mo_tt_path.read_text(encoding="utf-8") if mo_tt_path.exists() else "{}"
 gz_tt_path = BASE / "timetable" / "gz.json"
 gz_tt = gz_tt_path.read_text(encoding="utf-8") if gz_tt_path.exists() else "{}"
 nj_tt_path = BASE / "timetable" / "nj.json"
@@ -1563,6 +1859,19 @@ assert "</script" not in nt_tt, "nt timetable json must not contain </script"
 assert "</script" not in lz_tt, "lz timetable json must not contain </script"
 assert "</script" not in hhht_tt, "hhht timetable json must not contain </script"
 assert "</script" not in tz_tt, "tz timetable json must not contain </script"
+assert "</script" not in hk_tt, "hk timetable json must not contain </script"
+assert "</script" not in xz_tt, "xz timetable json must not contain </script"
+assert "</script" not in xm_tt, "xm timetable json must not contain </script"
+assert "</script" not in wuhu_tt, "wuhu timetable json must not contain </script"
+assert "</script" not in wz_tt, "wz timetable json must not contain </script"
+assert "</script" not in wlmq_tt, "wlmq timetable json must not contain </script"
+assert "</script" not in sx_tt, "sx timetable json must not contain </script"
+assert "</script" not in nb_tt, "nb timetable json must not contain </script"
+assert "</script" not in nn_tt, "nn timetable json must not contain </script"
+assert "</script" not in gy_tt, "gy timetable json must not contain </script"
+assert "</script" not in fs_tt, "fs timetable json must not contain </script"
+assert "</script" not in chuzhou_tt, "chuzhou timetable json must not contain </script"
+assert "</script" not in mo_tt, "mo timetable json must not contain </script"
 assert "</script" not in gz_tt, "gz timetable json must not contain </script"
 assert "</script" not in nj_tt, "nj timetable json must not contain </script"
 assert "</script" not in wh_tt, "wh timetable json must not contain </script"
@@ -1591,6 +1900,19 @@ html = sub_once(r'/\*__NT_TIMETABLE__\*/\{\}', lambda _: nt_tt, html, "nt timeta
 html = sub_once(r'/\*__LZ_TIMETABLE__\*/\{\}', lambda _: lz_tt, html, "lz timetable json")
 html = sub_once(r'/\*__HHHT_TIMETABLE__\*/\{\}', lambda _: hhht_tt, html, "hhht timetable json")
 html = sub_once(r'/\*__TZ_TIMETABLE__\*/\{\}', lambda _: tz_tt, html, "tz timetable json")
+html = sub_once(r'/\*__HK_TIMETABLE__\*/\{\}', lambda _: hk_tt, html, "hk timetable json")
+html = sub_once(r'/\*__XZ_TIMETABLE__\*/\{\}', lambda _: xz_tt, html, "xz timetable json")
+html = sub_once(r'/\*__XM_TIMETABLE__\*/\{\}', lambda _: xm_tt, html, "xm timetable json")
+html = sub_once(r'/\*__WUHU_TIMETABLE__\*/\{\}', lambda _: wuhu_tt, html, "wuhu timetable json")
+html = sub_once(r'/\*__WZ_TIMETABLE__\*/\{\}', lambda _: wz_tt, html, "wz timetable json")
+html = sub_once(r'/\*__WLMQ_TIMETABLE__\*/\{\}', lambda _: wlmq_tt, html, "wlmq timetable json")
+html = sub_once(r'/\*__SX_TIMETABLE__\*/\{\}', lambda _: sx_tt, html, "sx timetable json")
+html = sub_once(r'/\*__NB_TIMETABLE__\*/\{\}', lambda _: nb_tt, html, "nb timetable json")
+html = sub_once(r'/\*__NN_TIMETABLE__\*/\{\}', lambda _: nn_tt, html, "nn timetable json")
+html = sub_once(r'/\*__GY_TIMETABLE__\*/\{\}', lambda _: gy_tt, html, "gy timetable json")
+html = sub_once(r'/\*__FS_TIMETABLE__\*/\{\}', lambda _: fs_tt, html, "fs timetable json")
+html = sub_once(r'/\*__CHUZHOU_TIMETABLE__\*/\{\}', lambda _: chuzhou_tt, html, "chuzhou timetable json")
+html = sub_once(r'/\*__MO_TIMETABLE__\*/\{\}', lambda _: mo_tt, html, "mo timetable json")
 html = sub_once(r'/\*__GZ_TIMETABLE__\*/\{\}', lambda _: gz_tt, html, "gz timetable json")
 html = sub_once(r'/\*__NJ_TIMETABLE__\*/\{\}', lambda _: nj_tt, html, "nj timetable json")
 html = sub_once(r'/\*__WH_TIMETABLE__\*/\{\}', lambda _: wh_tt, html, "wh timetable json")
@@ -1634,6 +1956,19 @@ nt_ll = (BASE / "latlng" / "latlng-nt.json").read_text(encoding="utf-8")
 lz_ll = (BASE / "latlng" / "latlng-lz.json").read_text(encoding="utf-8")
 hhht_ll = (BASE / "latlng" / "latlng-hhht.json").read_text(encoding="utf-8")
 tz_ll = (BASE / "latlng" / "latlng-tz.json").read_text(encoding="utf-8")
+hk_ll = (BASE / "latlng" / "latlng-hk.json").read_text(encoding="utf-8")
+xz_ll = (BASE / "latlng" / "latlng-xz.json").read_text(encoding="utf-8")
+xm_ll = (BASE / "latlng" / "latlng-xm.json").read_text(encoding="utf-8")
+wuhu_ll = (BASE / "latlng" / "latlng-wuhu.json").read_text(encoding="utf-8")
+wz_ll = (BASE / "latlng" / "latlng-wz.json").read_text(encoding="utf-8")
+wlmq_ll = (BASE / "latlng" / "latlng-wlmq.json").read_text(encoding="utf-8")
+sx_ll = (BASE / "latlng" / "latlng-sx.json").read_text(encoding="utf-8")
+nb_ll = (BASE / "latlng" / "latlng-nb.json").read_text(encoding="utf-8")
+nn_ll = (BASE / "latlng" / "latlng-nn.json").read_text(encoding="utf-8")
+gy_ll = (BASE / "latlng" / "latlng-gy.json").read_text(encoding="utf-8")
+fs_ll = (BASE / "latlng" / "latlng-fs.json").read_text(encoding="utf-8")
+chuzhou_ll = (BASE / "latlng" / "latlng-chuzhou.json").read_text(encoding="utf-8")
+mo_ll = (BASE / "latlng" / "latlng-mo.json").read_text(encoding="utf-8")
 gz_ll = (BASE / "latlng" / "latlng-gz.json").read_text(encoding="utf-8")
 nj_ll = (BASE / "latlng" / "latlng-nj.json").read_text(encoding="utf-8")
 wh_ll = (BASE / "latlng" / "latlng-wh.json").read_text(encoding="utf-8")
@@ -1669,6 +2004,19 @@ assert "</script" not in nt_ll, "nt latlng json must not contain </script"
 assert "</script" not in lz_ll, "lz latlng json must not contain </script"
 assert "</script" not in hhht_ll, "hhht latlng json must not contain </script"
 assert "</script" not in tz_ll, "tz latlng json must not contain </script"
+assert "</script" not in hk_ll, "hk latlng json must not contain </script"
+assert "</script" not in xz_ll, "xz latlng json must not contain </script"
+assert "</script" not in xm_ll, "xm latlng json must not contain </script"
+assert "</script" not in wuhu_ll, "wuhu latlng json must not contain </script"
+assert "</script" not in wz_ll, "wz latlng json must not contain </script"
+assert "</script" not in wlmq_ll, "wlmq latlng json must not contain </script"
+assert "</script" not in sx_ll, "sx latlng json must not contain </script"
+assert "</script" not in nb_ll, "nb latlng json must not contain </script"
+assert "</script" not in nn_ll, "nn latlng json must not contain </script"
+assert "</script" not in gy_ll, "gy latlng json must not contain </script"
+assert "</script" not in fs_ll, "fs latlng json must not contain </script"
+assert "</script" not in chuzhou_ll, "chuzhou latlng json must not contain </script"
+assert "</script" not in mo_ll, "mo latlng json must not contain </script"
 assert "</script" not in gz_ll, "gz latlng json must not contain </script"
 assert "</script" not in nj_ll, "nj latlng json must not contain </script"
 assert "</script" not in wh_ll, "wh latlng json must not contain </script"
@@ -1696,6 +2044,19 @@ html = sub_once(r'/\*__NT_LATLNG__\*/\{\}', lambda _: nt_ll, html, "nt latlng js
 html = sub_once(r'/\*__LZ_LATLNG__\*/\{\}', lambda _: lz_ll, html, "lz latlng json")
 html = sub_once(r'/\*__HHHT_LATLNG__\*/\{\}', lambda _: hhht_ll, html, "hhht latlng json")
 html = sub_once(r'/\*__TZ_LATLNG__\*/\{\}', lambda _: tz_ll, html, "tz latlng json")
+html = sub_once(r'/\*__HK_LATLNG__\*/\{\}', lambda _: hk_ll, html, "hk latlng json")
+html = sub_once(r'/\*__XZ_LATLNG__\*/\{\}', lambda _: xz_ll, html, "xz latlng json")
+html = sub_once(r'/\*__XM_LATLNG__\*/\{\}', lambda _: xm_ll, html, "xm latlng json")
+html = sub_once(r'/\*__WUHU_LATLNG__\*/\{\}', lambda _: wuhu_ll, html, "wuhu latlng json")
+html = sub_once(r'/\*__WZ_LATLNG__\*/\{\}', lambda _: wz_ll, html, "wz latlng json")
+html = sub_once(r'/\*__WLMQ_LATLNG__\*/\{\}', lambda _: wlmq_ll, html, "wlmq latlng json")
+html = sub_once(r'/\*__SX_LATLNG__\*/\{\}', lambda _: sx_ll, html, "sx latlng json")
+html = sub_once(r'/\*__NB_LATLNG__\*/\{\}', lambda _: nb_ll, html, "nb latlng json")
+html = sub_once(r'/\*__NN_LATLNG__\*/\{\}', lambda _: nn_ll, html, "nn latlng json")
+html = sub_once(r'/\*__GY_LATLNG__\*/\{\}', lambda _: gy_ll, html, "gy latlng json")
+html = sub_once(r'/\*__FS_LATLNG__\*/\{\}', lambda _: fs_ll, html, "fs latlng json")
+html = sub_once(r'/\*__CHUZHOU_LATLNG__\*/\{\}', lambda _: chuzhou_ll, html, "chuzhou latlng json")
+html = sub_once(r'/\*__MO_LATLNG__\*/\{\}', lambda _: mo_ll, html, "mo latlng json")
 html = sub_once(r'/\*__GZ_LATLNG__\*/\{\}', lambda _: gz_ll, html, "gz latlng json")
 html = sub_once(r'/\*__NJ_LATLNG__\*/\{\}', lambda _: nj_ll, html, "nj latlng json")
 html = sub_once(r'/\*__WH_LATLNG__\*/\{\}', lambda _: wh_ll, html, "wh latlng json")
