@@ -143,9 +143,9 @@ extension MapViewController: StationsSearchBridge {
     /// locates the station (or posts the no-coordinate error). The
     /// resulting tabChanged presents/dismisses the native pages.
     func stationsGoStation(_ name: String) {
-        let js = "(function(){var a=window.metroApp;if(!a)return;var st=null;"
-            + "for(var i=0;i<a.stations.length;i++){if(a.stations[i].n===\(jsString(name))){st=a.stations[i];break;}}"
-            + "if(st)a.goStation(st);})()"
+        // goStationByName also resolves construction-map
+        // stations （芙蓉西路 etc.) and never fails silently.
+        let js = "window.metroApp && window.metroApp.goStationByName(\(jsString(name)))"
         webView.evaluateJavaScript(js, completionHandler: nil)
     }
 

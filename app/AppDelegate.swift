@@ -4587,10 +4587,21 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // Top-right pill location arrow: find nearby stations from the
     // user's current location (same as the Settings nearby feature).
     @objc func resetMapZoom() {
+        if mapGeoMode && realMapActive {
+            realMapStore?.requestFitCity()
+            return
+        }
         webView.evaluateJavaScript("if (window.resetView) { window.resetView(); }", completionHandler: nil)
     }
 
+    /// Geo-mode locate pending: centre the real map on the fix
+    /// instead of the web nearby-stations list.
+    var geoLocatePending = false
+
     @objc func centerOnMyLocation() {
+        if mapGeoMode && realMapActive {
+            geoLocatePending = true
+        }
         requestNearbyLocation()
     }
 
@@ -6724,10 +6735,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func updatePillVisibility() {
         let show = currentTab == "map" && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing
         cityPill.isHidden = !show
-        // The tools pill (locate / reset zoom / search) drives
-        // the WEB map — hidden while the 地图 (MapKit) view
-        // mode is up; the city pill (map-type menu) stays.
-        mapToolsPill.isHidden = !show || mapGeoMode
+        // Tools pill stays up in 地图 (MapKit) mode too
+        // (user 2026-12-13: 切换为地图模式时快速定位失效 —
+        // hiding the pill removed the locate button; locate /
+        // reset now drive the real map in geo mode).
+        mapToolsPill.isHidden = !show
+        if show && mapGeoMode { view.bringSubviewToFront(mapToolsPill) }
         // 26A18: the cancel-trip button shares the pills'
         // chrome gates (its own trip-active term inside).
         refreshTripCancelButton()
@@ -7718,6 +7731,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             locationPending = true
             lm.requestLocation()
         case .denied, .restricted:
+            geoLocatePending = false
             notifyLocationError(L("loc.perm"))
         @unknown default:
             notifyLocationError(L("loc.failed"))
@@ -7753,6 +7767,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // display, home-city recommendation) compares like with
         // like — unconverted, all distances were off by the local
         // GCJ shift (~300–600 m).
+        if geoLocatePending {
+            geoLocatePending = false
+            realMapStore?.centerOnUser(lat: loc.coordinate.latitude, lng: loc.coordinate.longitude)
+        }
         let fix = deviceCoordToWGS84(lat: loc.coordinate.latitude, lng: loc.coordinate.longitude)
         let lat = fix.lat
         let lng = fix.lng

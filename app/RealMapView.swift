@@ -172,6 +172,16 @@ final class RealMapStore: ObservableObject {
         didSet { bridge?.realMapRouteDidChange() }
     }
     @Published var routeVersion = 0
+    /// 快速定位 (user 2026-12-13: 切换为地图模式时快速定位
+    /// 失效): shell locate button centres the real map here.
+    @Published var centerVersion = 0
+    private(set) var centerCoord: CLLocationCoordinate2D?
+    @Published var fitVersion = 0
+    func centerOnUser(lat: Double, lng: Double) {
+        centerCoord = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+        centerVersion += 1
+    }
+    func requestFitCity() { fitVersion += 1 }
     /// The route the user cancelled on this map (top-right
     /// 取消 button, user 2026-12-05): syncRoute keeps that
     /// exact route hidden until the shell's route changes —
@@ -942,6 +952,13 @@ struct RealMap17View: View {
         .mapStyle(.standard(pointsOfInterest: .excluding([.publicTransport])))
         .onAppear { fitCity() }
         .onChange(of: store.dataVersion) { _, _ in fitCity() }
+        .onChange(of: store.fitVersion) { _, _ in fitCity() }
+        .onChange(of: store.centerVersion) { _, _ in
+            if let c = store.centerCoord {
+                position = .region(MKCoordinateRegion(center: c,
+                    span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)))
+            }
+        }
         .onMapCameraChange(frequency: .continuous) { context in
             let span = context.region.span.latitudeDelta
             spanBox.spanLat = span
@@ -1040,6 +1057,17 @@ struct RealMap16View: UIViewRepresentable {
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
+        if context.coordinator.seenCenterVersion != store.centerVersion {
+            context.coordinator.seenCenterVersion = store.centerVersion
+            if let c = store.centerCoord {
+                map.setRegion(MKCoordinateRegion(center: c,
+                    span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)), animated: true)
+            }
+        }
+        if context.coordinator.seenFitVersion != store.fitVersion {
+            context.coordinator.seenFitVersion = store.fitVersion
+            if let r = store.cityRegion() { map.setRegion(r, animated: true) }
+        }
         context.coordinator.reload(map, force: false)
         // Selection changes arrive here (reload skips when the
         // data version is unchanged), so re-apply dot/label
@@ -1051,6 +1079,8 @@ struct RealMap16View: UIViewRepresentable {
         let store: RealMapStore
         private var loadedVersion = -1
         private var loadedRouteVersion = -1
+        var seenCenterVersion = 0
+        var seenFitVersion = 0
 
         init(store: RealMapStore) { self.store = store }
 
