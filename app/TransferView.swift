@@ -2367,10 +2367,11 @@ struct TransferHomeView: View {
                         .frame(height: rowH - 14)
                 }
                 // System native glass (user 2026-12-13):
-                // accent-tinted glass primary, plain glass
-                // cancel, equal size; .bordered below iOS 26.
+                // plain glass search + cancel, equal size;
+                // .bordered below iOS 26. No accent tint —
+                // tinted .glass looked like a deep blue solid
+                // capsule on device, not glass.
                 .modifier(TransferActionButtonStyle(nativeGlass: true))
-                .tint(Color(uiColor: store.accentColor))
                 .disabled(store.noServiceBlocked)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Button {

@@ -1002,6 +1002,7 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconFareTip.p
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconCGoStudio.png','wb').write(base64.b64decode(open('web/seticon-cgostudio.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconSpeedometer.png','wb').write(base64.b64decode(open('web/seticon-speedometer.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTrains.png','wb').write(base64.b64decode(open('web/seticon-trains.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTeam.png','wb').write(base64.b64decode(open('web/seticon-team.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconUpcoming.png','wb').write(base64.b64decode(open('web/seticon-upcoming.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconWifi.png','wb').write(base64.b64decode(open('web/seticon-wifi.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SettingsIconGeneral.png','wb').write(base64.b64decode(open('app/settings-icon-general.b64').read()))"

@@ -914,23 +914,6 @@ struct RealMapHomeView: View {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            // ODbL attribution for the OSM track geometry
-            // (Beijing/Shanghai only; other cities draw no OSM
-            // data). Sits under the station card when it opens.
-            if store.hasTrackData {
-                Text("© OpenStreetMap contributors")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(.ultraThinMaterial,
-                                in: RoundedRectangle(cornerRadius: 6))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity,
-                           alignment: .bottomLeading)
-                    .padding(.leading, 10)
-                    .padding(.bottom, 10)
-                    .allowsHitTesting(false)
-            }
             if let name = store.selected, let e = store.engine {
                 RealMapStationCard(engine: e, name: name) { isFrom in
                     store.bridge?.realMapSetEndpoint(isFrom: isFrom, stationName: name)
