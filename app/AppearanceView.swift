@@ -116,8 +116,17 @@ final class AppearanceView: UIView {
     private var titleTopConstraint: NSLayoutConstraint?
     private var optionsCardTopConstraint: NSLayoutConstraint?
     private var baseTopInset: CGFloat = 64
+    // 2026-12-13 (user: 把这个按钮和其他按钮改成一样的): when
+    // pushed inside the Settings NavigationStack the system
+    // navigation bar owns the back button + title (same as
+    // every other Settings sub-page), and this view already
+    // sits inside the safe area below that bar — so the
+    // overlay-era top inset (clearing the host's hand-built
+    // 44pt strip) collapses to a normal section spacing.
+    private let embeddedInNavigationStack: Bool
 
-    init(lightTitle: String, darkTitle: String, autoTitle: String, appearanceTitle: String, glassTitle: String, glassMasterTitle: String, glassTabTitle: String, glassGeneralTitle: String, glassQueryTitle: String, optionsTitle: String, systemTitle: String, scheduleTitle: String, sunsetTitle: String, customTitle: String, lightAtTitle: String, darkAtTitle: String, autoDesc: String, systemDesc: String, sunsetDesc: String, glassDesc: String, glassHint: String, searchTitle: String, glassPickPhotoTitle: String, glassRestorePhotoTitle: String, glassHistoryTitle: String, glassHistoryDefaultTitle: String) {
+    init(lightTitle: String, darkTitle: String, autoTitle: String, appearanceTitle: String, glassTitle: String, glassMasterTitle: String, glassTabTitle: String, glassGeneralTitle: String, glassQueryTitle: String, optionsTitle: String, systemTitle: String, scheduleTitle: String, sunsetTitle: String, customTitle: String, lightAtTitle: String, darkAtTitle: String, autoDesc: String, systemDesc: String, sunsetDesc: String, glassDesc: String, glassHint: String, searchTitle: String, glassPickPhotoTitle: String, glassRestorePhotoTitle: String, glassHistoryTitle: String, glassHistoryDefaultTitle: String, embeddedInNavigationStack: Bool = false) {
+        self.embeddedInNavigationStack = embeddedInNavigationStack
         super.init(frame: .zero)
         backgroundColor = .systemBackground
         autoDescText = autoDesc
@@ -224,7 +233,7 @@ final class AppearanceView: UIView {
         contentView.addSubview(glassCaptionLabel)
 
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        let topInset: CGFloat = isPad ? 132 : 64 // iPad: the top tab bar + native header strip occupy ~106pt, so the title starts below them (user 2026-11-21).
+        let topInset: CGFloat = embeddedInNavigationStack ? 16 : (isPad ? 132 : 64) // Embedded: safe area already clears the system nav bar. Overlay iPad: the top tab bar + native header strip occupy ~106pt, so the title starts below them (user 2026-11-21).
         // iPad width cap (user 2026-12-04: the preview cards
         // filled the screen): the whole content column is
         // capped at iPhone-Pro-Max width and centered, so the
@@ -535,7 +544,9 @@ final class AppearanceView: UIView {
     // back disc no longer straddles the card corners.
     override func safeAreaInsetsDidChange() {
         super.safeAreaInsetsDidChange()
-        let inset = max(baseTopInset, safeAreaInsets.top + 56)
+        // Embedded in the nav stack there is no host strip to
+        // clear; the safe area already starts below the bar.
+        let inset = embeddedInNavigationStack ? baseTopInset : max(baseTopInset, safeAreaInsets.top + 56)
         titleTopConstraint?.constant = inset
         optionsCardTopConstraint?.constant = inset
         updateGlassSettingsInsets()
@@ -578,7 +589,7 @@ final class AppearanceView: UIView {
     /// minus the VC's own 12pt top padding).
     private func updateGlassSettingsInsets() {
         guard let vc = glassSettingsVC else { return }
-        let inset = max(baseTopInset, safeAreaInsets.top + 56)
+        let inset = embeddedInNavigationStack ? baseTopInset : max(baseTopInset, safeAreaInsets.top + 56)
         vc.additionalSafeAreaInsets = UIEdgeInsets(
             top: max(0, inset - safeAreaInsets.top - 12),
             left: 0, bottom: 0, right: 0)

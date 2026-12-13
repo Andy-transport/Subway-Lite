@@ -1074,6 +1074,43 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if let b = UserDefaults.standard.object(forKey: "metro-dark") as? Bool { return b }
         return traitCollection.userInterfaceStyle == .dark
     }
+    // LIVE effective appearance (2026-12-13, user screenshot:
+    // 外观 page dark but its back disc grey with a black
+    // chevron and the centred title invisible): the picker is
+    // a native UIKit overlay, not a NavigationStack push like
+    // the other Settings sub-pages, so its back button/title
+    // are the host's hand-built sub-view chrome, pinned by
+    // refreshSolidChrome. That pin read splashDarkResolved(),
+    // whose metro-dark flag is the web's LAST themeState
+    // report — with 自动 + 跟随系统, a system flip while the
+    // web sits hidden under the native Settings page may
+    // never post, so the flag stayed light and pinned the
+    // chrome light over the dark page (light glass disc,
+    // black chevron, black title on black). Resolve live
+    // instead, from the same inputs the theme itself uses:
+    // persisted mode; manual wins, schedule reads the stored
+    // times (sunset writes its solar times into the same
+    // keys), system reads the current trait. Launch readers
+    // keep splashDarkResolved (the trait is not attached to
+    // the scene yet at viewDidLoad).
+    func effectiveDarkResolved() -> Bool {
+        switch UserDefaults.standard.string(forKey: "metro-theme") ?? "system" {
+        case "dark": return true
+        case "light": return false
+        case "schedule":
+            func mins(_ s: String) -> Int {
+                let p = s.split(separator: ":")
+                return (Int(p.first ?? "0") ?? 0) * 60 + (Int(p.last ?? "0") ?? 0)
+            }
+            let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+            let n = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+            let l = mins(UserDefaults.standard.string(forKey: "metro-theme-light-at") ?? "07:00")
+            let d = mins(UserDefaults.standard.string(forKey: "metro-theme-dark-at") ?? "19:00")
+            return l <= d ? (n >= d || n < l) : (n >= d && n < l)
+        default:
+            return traitCollection.userInterfaceStyle == .dark
+        }
+    }
     // Native launch splash view (build 53): shows the current city's
     // splash image from launch, covering the white gap before the web
     // page loads and its own splash appears. Hidden in splashFinished().
@@ -2695,6 +2732,78 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // web first so the picker shows the correct initial selection (which
     // card is checked, whether 自动 is ON); falls back to "system" if the
     // web is not ready. No-op if the picker is already showing.
+
+    /// Build + wire the native 外观 picker (shared by the legacy
+    /// web overlay in presentAppearance and, since 2026-12-13,
+    /// the Settings NavigationStack push — user: 把这个按钮和
+    /// 其他按钮改成一样的; the pushed page gets the system
+    /// navigation bar back button/title like every other
+    /// Settings sub-page instead of the hand-built sub-view
+    /// chrome disc). Initial state comes from the persisted
+    /// metro-theme values (the same source applyAppearance*
+    /// writes); the overlay path re-configures from the web
+    /// read afterwards, as before.
+    func makeAppearanceView(embeddedInNavigationStack: Bool,
+                            onPageChange: ((String) -> Void)?) -> AppearanceView {
+        let picker = AppearanceView(
+            lightTitle: L("more.theme.light"),
+            darkTitle: L("more.theme.dark"),
+            autoTitle: L("more.theme.auto"),
+            appearanceTitle: L("more.appearance"),
+            glassTitle: L("more.glass"),
+            glassMasterTitle: L("more.glass.master"),
+            glassTabTitle: L("more.glass.tab"),
+            glassGeneralTitle: L("more.glass.general"),
+            glassQueryTitle: L("more.glass.query"),
+            optionsTitle: L("more.theme.timed"),
+            systemTitle: L("more.theme.system"),
+            scheduleTitle: L("more.theme.schedule"),
+            sunsetTitle: L("more.theme.sunset"),
+            customTitle: L("more.theme.custom"),
+            lightAtTitle: L("more.theme.lightAt"),
+            darkAtTitle: L("more.theme.darkAt"),
+            autoDesc: L("more.theme.autoDesc"),
+            systemDesc: L("more.theme.systemDesc"),
+            sunsetDesc: L("more.theme.sunsetDesc"),
+            glassDesc: L("more.glass.desc"),
+            glassHint: L("more.glass.hint2"),
+            searchTitle: L("tr.search"),
+            glassPickPhotoTitle: L("more.glass.pickPhoto"),
+            glassRestorePhotoTitle: L("more.glass.restorePhoto"),
+            glassHistoryTitle: L("more.glass.history"),
+            glassHistoryDefaultTitle: L("more.glass.history.default"),
+            embeddedInNavigationStack: embeddedInNavigationStack
+        )
+        picker.onThemeChange = { [weak self] key in
+            self?.applyAppearanceTheme(key)
+        }
+        // Liquid Glass slider now lives in
+        // LiquidGlassSettingsViewController /
+        // GlassSettings.tint; glassTintDidChange keeps
+        // the UIKit glass surfaces + web in sync.
+        picker.lightPreview.refreshPoster(city: currentCity)
+        picker.darkPreview.refreshPoster(city: currentCity)
+        picker.onScheduleChange = { [weak self] lightAt, darkAt in
+            // Custom times take over from 日落到日出.
+            UserDefaults.standard.set(false, forKey: "metro-theme-sunset")
+            self?.applyAppearanceSchedule(lightAt: lightAt, darkAt: darkAt)
+        }
+        picker.onSunsetChange = { [weak self] in
+            self?.applyAppearanceSunset()
+        }
+        picker.onPageChange = onPageChange
+        let d = UserDefaults.standard
+        let theme = d.string(forKey: "metro-theme").flatMap {
+            ["system", "light", "dark", "schedule"].contains($0) ? $0 : nil
+        } ?? "system"
+        picker.configure(theme: theme,
+                         effectiveDark: effectiveDarkResolved(),
+                         lightAt: d.string(forKey: "metro-theme-light-at") ?? "07:00",
+                         darkAt: d.string(forKey: "metro-theme-dark-at") ?? "19:00",
+                         sunset: d.bool(forKey: "metro-theme-sunset"))
+        return picker
+    }
+
     func presentAppearance() {
         guard appearanceView == nil else { return }
         webView.evaluateJavaScript("window.metroApp ? (window.metroApp.theme + '|' + (window.metroApp.themeLightAt || '07:00') + '|' + (window.metroApp.themeDarkAt || '19:00')) : null") { [weak self] result, _ in
@@ -2705,53 +2814,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                 let theme = (parts.first).flatMap { ["system", "light", "dark", "schedule"].contains($0) ? $0 : nil } ?? "system"
                 let lightAt = parts.count > 1 ? parts[1] : "07:00"
                 let darkAt = parts.count > 2 ? parts[2] : "19:00"
-                let effectiveDark = self.traitCollection.userInterfaceStyle == .dark
-                let picker = AppearanceView(
-                    lightTitle: self.L("more.theme.light"),
-                    darkTitle: self.L("more.theme.dark"),
-                    autoTitle: self.L("more.theme.auto"),
-                    appearanceTitle: self.L("more.appearance"),
-                    glassTitle: self.L("more.glass"),
-                    glassMasterTitle: self.L("more.glass.master"),
-                    glassTabTitle: self.L("more.glass.tab"),
-                    glassGeneralTitle: self.L("more.glass.general"),
-                    glassQueryTitle: self.L("more.glass.query"),
-                    optionsTitle: self.L("more.theme.timed"),
-                    systemTitle: self.L("more.theme.system"),
-                    scheduleTitle: self.L("more.theme.schedule"),
-                    sunsetTitle: self.L("more.theme.sunset"),
-                    customTitle: self.L("more.theme.custom"),
-                    lightAtTitle: self.L("more.theme.lightAt"),
-                    darkAtTitle: self.L("more.theme.darkAt"),
-                    autoDesc: self.L("more.theme.autoDesc"),
-                    systemDesc: self.L("more.theme.systemDesc"),
-                    sunsetDesc: self.L("more.theme.sunsetDesc"),
-                    glassDesc: self.L("more.glass.desc"),
-                    glassHint: self.L("more.glass.hint2"),
-                    searchTitle: self.L("tr.search"),
-                    glassPickPhotoTitle: self.L("more.glass.pickPhoto"),
-                    glassRestorePhotoTitle: self.L("more.glass.restorePhoto"),
-                    glassHistoryTitle: self.L("more.glass.history"),
-                    glassHistoryDefaultTitle: self.L("more.glass.history.default")
-                )
-                picker.onThemeChange = { [weak self] key in
-                    self?.applyAppearanceTheme(key)
-                }
-                // Liquid Glass slider now lives in
-                // LiquidGlassSettingsViewController /
-                // GlassSettings.tint; glassTintDidChange keeps
-                // the UIKit glass surfaces + web in sync.
-                picker.lightPreview.refreshPoster(city: self.currentCity)
-                picker.darkPreview.refreshPoster(city: self.currentCity)
-                picker.onScheduleChange = { [weak self] lightAt, darkAt in
-                    // Custom times take over from 日落到日出.
-                    UserDefaults.standard.set(false, forKey: "metro-theme-sunset")
-                    self?.applyAppearanceSchedule(lightAt: lightAt, darkAt: darkAt)
-                }
-                picker.onSunsetChange = { [weak self] in
-                    self?.applyAppearanceSunset()
-                }
-                picker.onPageChange = { [weak self] page in
+                let picker = self.makeAppearanceView(embeddedInNavigationStack: false) { [weak self] page in
                     guard let self = self else { return }
                     let title = page == "options" ? self.L("more.theme.timed") : (page == "glass" ? self.L("more.glass") : self.L("more.appearance"))
                     // 26H08: keep subDockTitle in sync —
@@ -2763,7 +2826,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                     self.subDockTitle = title
                     self.subHeaderTitle.text = title
                 }
-                picker.configure(theme: theme, effectiveDark: effectiveDark, lightAt: lightAt, darkAt: darkAt, sunset: UserDefaults.standard.bool(forKey: "metro-theme-sunset"))
+                // Overlay path keeps its web-read initial state.
+                picker.configure(theme: theme, effectiveDark: self.traitCollection.userInterfaceStyle == .dark, lightAt: lightAt, darkAt: darkAt, sunset: UserDefaults.standard.bool(forKey: "metro-theme-sunset"))
                 picker.translatesAutoresizingMaskIntoConstraints = false
                 // Entry animation (user 2026-11-19, 进入动画优化）:
                 // slide in from the right + fade, like an iOS push.
@@ -2805,6 +2869,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                 self.subScrolled = false
                 self.setSubChromeVisible(true)
                 self.applySubScrollState(animated: false)
+                // Re-pin the chrome to the LIVE effective
+                // appearance as the picker opens (2026-12-13:
+                // grey disc / black chevron / invisible title
+                // over the dark picker — the pin was only
+                // refreshed on theme/trait changes, so a stale
+                // pin from before a system flip survived into
+                // this page).
+                self.refreshSolidChrome()
                 UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut]) {
                     picker.alpha = 1
                     picker.transform = .identity
@@ -3539,7 +3611,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // theme so its glass and the menu match the page.
         // updateCityPill runs on every theme refresh
         // (refreshSolidChrome / trait change), so this stays live.
-        cityPill.overrideUserInterfaceStyle = splashDarkResolved() ? .dark : .light
+        cityPill.overrideUserInterfaceStyle = effectiveDarkResolved() ? .dark : .light
         // UIMenu anchored to this pill (top-left): tapping the pill pops
         // the city menu up right under it, not in the middle of the screen.
         cityPill.menu = cityMenu()
@@ -8023,8 +8095,21 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // the city pill it must follow the APP theme, not the
         // system trait, or tapping 深色 in the picker leaves a
         // light back button/title over the dark page.
-        let chromeStyle: UIUserInterfaceStyle = splashDarkResolved() ? .dark : .light
-        subViewBackButton?.overrideUserInterfaceStyle = chromeStyle
+        // Live resolver, not splashDarkResolved: its metro-dark
+        // flag can be stale when the system flips under the
+        // hidden web (see effectiveDarkResolved). Pin every
+        // hand-built chrome button, not just the sub-view back
+        // disc — the web-history back and flow-refresh circles
+        // are the same glass configuration and had the same
+        // stale-trait rendering. setNeedsUpdateConfiguration
+        // forces the glass configuration's dynamic foreground
+        // (.label) to re-resolve under the new trait.
+        let chromeStyle: UIUserInterfaceStyle = effectiveDarkResolved() ? .dark : .light
+        for b in [subViewBackButton, backButton, flowRefreshButton] {
+            guard let b = b else { continue }
+            b.overrideUserInterfaceStyle = chromeStyle
+            b.setNeedsUpdateConfiguration()
+        }
         subHeaderGlass?.overrideUserInterfaceStyle = chromeStyle
         // 2026-12-13: same for the system tab bar (bottom on
         // iPhone, top on iPad, side on Duo) — pin its trait to

@@ -2993,115 +2993,135 @@ struct RouteDetailView: View {
                         .foregroundColor(.orange)
                 }
                 RouteChainView(route: r)
-                HStack(spacing: 8) {
-                    if r.isEarly { badgePill(store.t("tr.badge.early"), bg: Color(red: 0xFD / 255, green: 0xE8 / 255, blue: 0xE8 / 255), fg: Color(red: 0xDD / 255, green: 0x33 / 255, blue: 0x33 / 255)) }
-                    if r.isShortest { badgePill(store.t("tr.badge.few"), bg: Color(red: 0xE3 / 255, green: 0xF2 / 255, blue: 0xFD / 255), fg: Color(red: 0x19 / 255, green: 0x76 / 255, blue: 0xD2 / 255)) }
-                    if r.isCheap { badgePill(store.t("tr.badge.cheap"), bg: Color(red: 0xFF / 255, green: 0xF3 / 255, blue: 0xCD / 255), fg: Color(red: 0x8A / 255, green: 0x6D / 255, blue: 0x00 / 255)) }
-                    if r.isFirstTrain { badgePill(store.t("tr.badge.first"), bg: Color(red: 0xE6 / 255, green: 0xF4 / 255, blue: 0xEA / 255), fg: Color(red: 0x13 / 255, green: 0x73 / 255, blue: 0x33 / 255)) }
-                    if r.isLastTrain { badgePill(store.t("tr.badge.last"), bg: Color(red: 0xF3 / 255, green: 0xE8 / 255, blue: 0xFD / 255), fg: Color(red: 0x7B / 255, green: 0x1F / 255, blue: 0xA2 / 255)) }
-                    Spacer()
-                    // 地图 (user 2026-12-04): jump to the map tab
-                    // in 地图 (MapKit) mode with the whole planned
-                    // route traced on the real map (same selected
-                    // route state as the line-map trace; tapping
-                    // 乘车 returns to this detail).
-                    Button {
-                        store.bridge?.transferGoRouteOnRealMap()
-                    } label: {
-                        HStack(spacing: 5) {
-                            // User-supplied navigation arrow
-                            // (web/navarrow-icon.b64, same artwork
-                            // as the map locate button), template
-                            // rendering so it follows the label
-                            // colour; 18pt slot like its neighbours.
-                            if let img = UIImage(named: "NavArrowIcon") {
-                                Image(uiImage: img)
-                                    .renderingMode(.template)
-                                    .resizable().scaledToFit()
-                                    .frame(width: 18, height: 18)
-                            } else {
-                                Image(systemName: "location.fill")
-                                    .font(.subheadline)
-                            }
-                            Text(store.t("trd.viewMap"))
-                                .font(.subheadline)
-                        }
+                // Route badges on their own row: sharing the
+                // row with the action buttons left too little
+                // width once 中国铁路 + 航空公司 both showed —
+                // five intrinsic-width capsules overflowed the
+                // card and SwiftUI squeezed the labels into
+                // vertical text with uneven oval buttons
+                // (user 2026-12-13 screenshot, "把按钮都修复成
+                // 大小一样的").
+                if r.isEarly || r.isShortest || r.isCheap || r.isFirstTrain || r.isLastTrain {
+                    HStack(spacing: 8) {
+                        if r.isEarly { badgePill(store.t("tr.badge.early"), bg: Color(red: 0xFD / 255, green: 0xE8 / 255, blue: 0xE8 / 255), fg: Color(red: 0xDD / 255, green: 0x33 / 255, blue: 0x33 / 255)) }
+                        if r.isShortest { badgePill(store.t("tr.badge.few"), bg: Color(red: 0xE3 / 255, green: 0xF2 / 255, blue: 0xFD / 255), fg: Color(red: 0x19 / 255, green: 0x76 / 255, blue: 0xD2 / 255)) }
+                        if r.isCheap { badgePill(store.t("tr.badge.cheap"), bg: Color(red: 0xFF / 255, green: 0xF3 / 255, blue: 0xCD / 255), fg: Color(red: 0x8A / 255, green: 0x6D / 255, blue: 0x00 / 255)) }
+                        if r.isFirstTrain { badgePill(store.t("tr.badge.first"), bg: Color(red: 0xE6 / 255, green: 0xF4 / 255, blue: 0xEA / 255), fg: Color(red: 0x13 / 255, green: 0x73 / 255, blue: 0x33 / 255)) }
+                        if r.isLastTrain { badgePill(store.t("tr.badge.last"), bg: Color(red: 0xF3 / 255, green: 0xE8 / 255, blue: 0xFD / 255), fg: Color(red: 0x7B / 255, green: 0x1F / 255, blue: 0xA2 / 255)) }
+                        Spacer()
                     }
-                    .modifier(TransferActionButtonStyle())
-                    // 线路图 (user 2026-12-04, was 查看规划路线):
-                    // jump to the line map with the whole planned
-                    // route traced (same goStationOnMap + route
-                    // channel as the timeline station taps; jump
-                    // mode's exit button returns to this detail).
-                    Button {
-                        if let first = r.stations.first {
-                            store.bridge?.transferGoStationOnMap(first)
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            // User-supplied tile artwork (cut out
-                            // locally, web/viewroute-icon.b64),
-                            // same 18pt slot + corner as the
-                            // 一卡通 TransitAppIcon beside it.
-                            if let img = UIImage(named: "ViewRouteIcon") {
-                                Image(uiImage: img)
-                                    .resizable().scaledToFit()
-                                    .frame(width: 18, height: 18)
-                                    .clipShape(RoundedRectangle(cornerRadius: 18 * 0.23))
-                            } else {
-                                Image(systemName: "map")
-                                    .font(.subheadline)
-                            }
-                            Text(store.t("trd.viewRoute"))
-                                .font(.subheadline)
-                        }
-                    }
-                    .modifier(TransferActionButtonStyle())
-                    Button {
-                        store.bridge?.transferOpenTransitApp()
-                    } label: {
-                        HStack(spacing: 5) {
-                            TransitAppIcon(city: store.city, size: 18)
-                            Text(settings.t("transit." + store.city))
-                                .font(.subheadline)
-                        }
-                    }
-                    .modifier(TransferActionButtonStyle())
-                    if e.destIsRailway(r) {
+                }
+                // Action buttons （地图/线路图/一卡通/中国铁路/
+                // 航空公司）: equal width + equal height whatever
+                // the count (3-5), icon over a single-line label
+                // so four-character names fit a fifth of the card
+                // instead of wrapping vertically. Same measured-
+                // width enforcement as the home actionsRow.
+                GeometryReader { geo in
+                    let count = 3 + (e.destIsRailway(r) ? 1 : 0) + (e.destIsAirport(r) ? 1 : 0)
+                    let buttonWidth = max(0, (geo.size.width - CGFloat(count - 1) * 6) / CGFloat(count))
+                    HStack(spacing: 6) {
+                        // 地图 (user 2026-12-04): jump to the map
+                        // tab in 地图 (MapKit) mode with the whole
+                        // planned route traced on the real map.
                         Button {
-                            store.bridge?.transferOpenExternal(url: "cn.12306://",
-                                                                fallback: "https://apps.apple.com/cn/app/id564818797")
+                            store.bridge?.transferGoRouteOnRealMap()
                         } label: {
-                            HStack(spacing: 5) {
-                                // SF Symbol only: no third-party
-                                // 中国铁路12306 artwork in the bundle.
-                                Image(systemName: "tram.fill")
-                                    .font(.subheadline)
-                                Text(store.t("tr.railway"))
-                                    .font(.subheadline)
+                            detailActionLabel(store.t("trd.viewMap")) {
+                                // User-supplied navigation arrow
+                                // (web/navarrow-icon.b64), template
+                                // rendering so it follows the label
+                                // colour; 18pt slot like neighbours.
+                                if let img = UIImage(named: "NavArrowIcon") {
+                                    Image(uiImage: img)
+                                        .renderingMode(.template)
+                                        .resizable().scaledToFit()
+                                        .frame(width: 18, height: 18)
+                                } else {
+                                    Image(systemName: "location.fill")
+                                        .font(.system(size: 16))
+                                        .frame(height: 18)
+                                }
                             }
                         }
                         .modifier(TransferActionButtonStyle())
-                    }
-                    if e.destIsAirport(r) {
-                        Menu {
-                            ForEach(Array(TransferTables.airlineApps.enumerated()), id: \.offset) { _, a in
-                                Button(a.name) {
-                                    store.bridge?.transferOpenExternal(url: a.url, fallback: nil)
-                                }
+                        .frame(width: buttonWidth)
+                        // 线路图 (user 2026-12-04): jump to the
+                        // line map with the whole planned route
+                        // traced. Icon = user-supplied grey
+                        // diamond / white turn arrow, cut out
+                        // locally (web/viewroute-icon.b64,
+                        // replaced 2026-12-13); transparent
+                        // corners, so no rounded-rect clip.
+                        Button {
+                            if let first = r.stations.first {
+                                store.bridge?.transferGoStationOnMap(first)
                             }
                         } label: {
-                            // SF Symbol only: airline entries stay
-                            // name-text only, no airline artwork.
-                            HStack(spacing: 5) {
-                                Image(systemName: "airplane")
-                                Text(store.t("tr.airlines"))
+                            detailActionLabel(store.t("trd.viewRoute")) {
+                                if let img = UIImage(named: "ViewRouteIcon") {
+                                    Image(uiImage: img)
+                                        .resizable().scaledToFit()
+                                        .frame(width: 18, height: 18)
+                                } else {
+                                    Image(systemName: "map")
+                                        .font(.system(size: 16))
+                                        .frame(height: 18)
+                                }
                             }
-                            .font(.subheadline)
                         }
-                        .modifier(TransferSolidButtonStyle())
+                        .modifier(TransferActionButtonStyle())
+                        .frame(width: buttonWidth)
+                        Button {
+                            store.bridge?.transferOpenTransitApp()
+                        } label: {
+                            detailActionLabel(settings.t("transit." + store.city)) {
+                                TransitAppIcon(city: store.city, size: 18)
+                            }
+                        }
+                        .modifier(TransferActionButtonStyle())
+                        .frame(width: buttonWidth)
+                        if e.destIsRailway(r) {
+                            Button {
+                                store.bridge?.transferOpenExternal(url: "cn.12306://",
+                                                                    fallback: "https://apps.apple.com/cn/app/id564818797")
+                            } label: {
+                                detailActionLabel(store.t("tr.railway")) {
+                                    // SF Symbol only: no third-party
+                                    // 中国铁路12306 artwork.
+                                    Image(systemName: "tram.fill")
+                                        .font(.system(size: 16))
+                                        .frame(height: 18)
+                                }
+                            }
+                            .modifier(TransferActionButtonStyle())
+                            .frame(width: buttonWidth)
+                        }
+                        if e.destIsAirport(r) {
+                            Menu {
+                                ForEach(Array(TransferTables.airlineApps.enumerated()), id: \.offset) { _, a in
+                                    Button(a.name) {
+                                        store.bridge?.transferOpenExternal(url: a.url, fallback: nil)
+                                    }
+                                }
+                            } label: {
+                                // SF Symbol only: airline entries
+                                // stay name-text only. Same glass
+                                // style as its neighbours (was the
+                                // lone solid/bordered button, which
+                                // also made it a different height).
+                                detailActionLabel(store.t("tr.airlines")) {
+                                    Image(systemName: "airplane")
+                                        .font(.system(size: 16))
+                                        .frame(height: 18)
+                                }
+                            }
+                            .modifier(TransferActionButtonStyle())
+                            .frame(width: buttonWidth)
+                        }
                     }
                 }
+                .frame(height: 50)
                 if e.destIsRailway(r) || e.destIsAirport(r) {
                     HStack(spacing: 6) {
                         TravelerDestIcon()
@@ -3155,6 +3175,22 @@ struct RouteDetailView: View {
             .foregroundColor(fg)
             .frame(width: 24, height: 24)
             .background(bg, in: Circle())
+    }
+
+    // Route-detail action button label: icon over a single-line
+    // caption, fixed height so every button in the row matches.
+    // Long names (other languages) shrink, never wrap vertical.
+    private func detailActionLabel<Icon: View>(_ title: String,
+                                               @ViewBuilder icon: () -> Icon) -> some View {
+        VStack(spacing: 3) {
+            icon()
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 36)
     }
 
     // Trip start / trip bar (web .trd-trip-start / .trd-tripbar).

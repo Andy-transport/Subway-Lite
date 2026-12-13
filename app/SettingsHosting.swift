@@ -71,6 +71,7 @@ import Combine
 enum SettingsRoute: Hashable {
     case city
     case general
+    case appearance
     case location
     case privacy
     case agreement
@@ -131,6 +132,7 @@ struct SettingsRootView: View {
                     switch route {
                     case .city: CityView()
                     case .general: GeneralView()
+                    case .appearance: AppearancePageView()
                     case .location: LocView()
                     case .privacy: LegalDocView(bodyKey: "privacy.body", titleKey: "more.privacy")
                     case .agreement: LegalDocView(bodyKey: "agreement.body", titleKey: "more.agreement")
@@ -321,6 +323,10 @@ extension MapViewController: SettingsBridge {
     }
 
     func settingsPresentAppearance() { presentAppearance() }
+
+    func settingsMakeAppearanceView(onPageChange: @escaping (String) -> Void) -> AppearanceView {
+        makeAppearanceView(embeddedInNavigationStack: true, onPageChange: onPageChange)
+    }
 
     func settingsRequestNotif() { requestTripNotificationPermission() }
 

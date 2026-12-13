@@ -444,6 +444,78 @@ struct CityView: View {
     }
 }
 
+// MARK: - Appearance (pushed)
+
+/// 外观 page pushed inside the Settings NavigationStack
+/// (2026-12-13, user: 把这个按钮和其他按钮改成一样的): the
+/// back button and centred title are the system navigation
+/// bar's, identical to Siri / 法律声明 / every other sub-page.
+/// The page body is the existing native AppearanceView
+/// (theme + timed schedule + Liquid Glass), embedded below
+/// the bar. Its two inner pages （定时切换外观 / Liquid Glass)
+/// keep their back-to-main behaviour: while one is open the
+/// system back button is swapped for a same-style toolbar
+/// chevron that returns to the appearance main page instead
+/// of popping to 通用.
+struct AppearancePageView: View {
+    @EnvironmentObject var store: SettingsStore
+    @State private var page = "main"
+    @State private var box = AppearancePickerBox()
+
+    private var title: String {
+        switch page {
+        case "options": return store.t("more.theme.timed")
+        case "glass": return store.t("more.glass")
+        default: return store.t("more.appearance")
+        }
+    }
+
+    var body: some View {
+        AppearancePickerRepresentable(store: store, page: $page, box: box)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(page != "main")
+            .toolbar {
+                if page != "main" {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button {
+                            _ = box.picker?.handleBack()
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.body.weight(.semibold))
+                        }
+                    }
+                }
+            }
+    }
+}
+
+/// Holds the embedded picker so the inner-page toolbar button
+/// can ask it to step back to its main page.
+final class AppearancePickerBox {
+    weak var picker: AppearanceView?
+}
+
+struct AppearancePickerRepresentable: UIViewRepresentable {
+    let store: SettingsStore
+    @Binding var page: String
+    let box: AppearancePickerBox
+
+    func makeUIView(context: Context) -> UIView {
+        guard let picker = store.makeAppearanceView(onPageChange: { newPage in
+            DispatchQueue.main.async { page = newPage }
+        }) else { return UIView() }
+        box.picker = picker
+        return picker
+    }
+
+    // Theme/schedule changes are applied inside the picker
+    // itself (and flip the hosting trait via the store), so
+    // SwiftUI updates must not re-configure it — that would
+    // reset the checked card / inner page mid-interaction.
+    func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
 // MARK: - General
 
 struct GeneralView: View {
@@ -482,13 +554,14 @@ struct GeneralView: View {
             }
             Section {
                 // Appearance reuses the existing native AppearanceView
-                // (theme + timed schedule + Liquid Glass module).
-                Button(action: { store.presentAppearance() }) {
+                // (theme + timed schedule + Liquid Glass module), pushed
+                // like every other sub-page (2026-12-13, user: 把这个
+                // 按钮和其他按钮改成一样的 — it used to be a UIKit
+                // overlay with the hand-built sub-view chrome disc).
+                NavigationLink(value: SettingsRoute.appearance) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconAppearance")
                         Text(store.t("more.appearance")).foregroundColor(.primary)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote).foregroundColor(.secondary)
                     }
                 }
                 // Language picker (2026-11-30, user: App 内无法修改

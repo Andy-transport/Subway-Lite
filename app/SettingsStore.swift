@@ -104,6 +104,11 @@ protocol SettingsBridge: AnyObject {
     /// Present the existing native AppearanceView (theme + schedule +
     /// Liquid Glass module) — reused, never rewritten.
     func settingsPresentAppearance()
+    /// Build the same AppearanceView embedded for a NavigationStack
+    /// push (2026-12-13, user: 把这个按钮和其他按钮改成一样的 —
+    /// the pushed page uses the system navigation bar back
+    /// button/title like every other Settings sub-page).
+    func settingsMakeAppearanceView(onPageChange: @escaping (String) -> Void) -> AppearanceView
     /// Last-train notification permission (notifAuth flow).
     func settingsRequestNotif()
     var settingsLangPref: String { get }
@@ -608,6 +613,13 @@ final class SettingsStore: ObservableObject {
 
     func presentAppearance() {
         bridge?.settingsPresentAppearance()
+    }
+
+    /// Appearance picker for the pushed Settings page; nil only
+    /// if the bridge is not wired yet (page shows blank rather
+    /// than crashing).
+    func makeAppearanceView(onPageChange: @escaping (String) -> Void) -> AppearanceView? {
+        bridge?.settingsMakeAppearanceView(onPageChange: onPageChange)
     }
 
     /// Refresh the published notification authorization status from
