@@ -807,7 +807,7 @@ enum SettingsStrings {
         "tt.nodata": ["暂无数据", "暫無數據", "No data"],
         "ld.branch": ["支线", "支線", "Branch"],
         "tt.deferred": ["暂缓开通 To Be opened", "暫緩開通 To Be opened", "To Be opened"],
-        "tt.constructionClosed": ["施工封闭", "施工封閉", "Closed for construction"],
+        "tt.constructionClosed": ["施工封闭 Closed for construction", "施工封閉 Closed for construction", "Closed for construction"],
         "tt.note": ["周日–周四标准时刻表；周五、周六末班车可能延后。", "週日–週四標準時刻表；週五、週六末班車可能延後。", "Sun–Thu standard timetable; Fri/Sat last trains may run later."],
         "tt.note.cc": ["2、5号线为官方逐站时刻表；其余线路为估算值（首末班时间按官方公布，站间约 2 分钟推算；冬季时刻），请以车站公布为准。", "2、5號線為官方逐站時刻表；其餘線路為估算值（首末班時間按官方公佈，站間約 2 分鐘推算；冬季時刻），請以車站公佈為準。", "Lines 2 and 5 use the official per-station timetable; other lines are estimated (official first/last times, ~2 min per stop; winter timetable). Please follow station notices."],
         "tt.note.cd": ["全线时刻表为估算值（按官方公布的首末班时间，站间约 2 分钟推算；快线 18/19 号线与市域线 S3 的站间用时偏长，误差较大），请以车站公布为准。", "全線時刻表為估算值（按官方公佈的首末班時間，站間約 2 分鐘推算；快線 18/19 號線與市域線 S3 的站間用時偏長，誤差較大），請以車站公佈為準。", "All times are estimated (official first/last times, ~2 min per stop; express Lines 18/19 and intercity Line S3 take longer per stop, so error is larger). Please follow station notices."],
