@@ -55,7 +55,7 @@
      "accessed": "2026-11-28",
      "name": "北京日报（新浪财经转载），引北京市轨道交通指挥中心2024年客流概况",
      "supports": "annualYi, dailyAvgWan, lines, busiestStations",
-     "url": "http://finance.sina.cn/2025-04-23/detail-ineuctzx4487094.d.html"
+     "url": "https://finance.sina.cn/2025-04-23/detail-ineuctzx4487094.d.html"
     },
     {
      "accessed": "2026-11-28",
@@ -351,7 +351,7 @@
      "accessed": "2026-11-28",
      "name": "中国发展网 2026-01-29（金华轨道交通控股集团：2025年全年客流超5000万）",
      "supports": "annualYi corroboration (2025)",
-     "url": "http://jjdf.chinadevelopment.com.cn/fzjj/2026/01/1981028.shtml"
+     "url": "https://jjdf.chinadevelopment.com.cn/fzjj/2026/01/1981028.shtml"
     },
     {
      "accessed": "2026-11-28",
@@ -381,7 +381,7 @@
      "accessed": "2026-11-29",
      "name": "中国发展网2026-01-29（金华市轨道交通控股集团发布会：2025年全年客流超5000万人次）",
      "supports": "annualYi2025（交叉核对）",
-     "url": "http://jjdf.chinadevelopment.com.cn/fzjj/2026/01/1981028.shtml"
+     "url": "https://jjdf.chinadevelopment.com.cn/fzjj/2026/01/1981028.shtml"
     }
    ]
   },
@@ -444,7 +444,7 @@
      "accessed": "2026-11-28",
      "name": "江苏省交通运输厅（新华日报）2024-09-23",
      "supports": "conflicts (earlier record 36.22万， 2024-08-17)",
-     "url": "http://jtyst.jiangsu.gov.cn/art/2024/9/23/art_41651_11367605.html"
+     "url": "https://jtyst.jiangsu.gov.cn/art/2024/9/23/art_41651_11367605.html"
     },
     {
      "accessed": "2026-11-29",
@@ -478,7 +478,7 @@
      "accessed": "2026-11-28",
      "name": "重庆市发展和改革委员会：听证会公告（2025-05-13）",
      "supports": "dailyAvgWan",
-     "url": "http://fzggw.cq.gov.cn/zwxx/tzgg/202505/t20250513_14607383_wap.html"
+     "url": "https://fzggw.cq.gov.cn/zwxx/tzgg/202505/t20250513_14607383_wap.html"
     },
     {
      "accessed": "2026-11-28",
@@ -688,7 +688,7 @@
      "accessed": "2026-11-28",
      "name": "华西都市报2024-12-27 A5版（封面新闻PDF），引成都轨道集团",
      "supports": "dailyAvgWan, lines",
-     "url": "http://wmgimg.thecover.cn//pdf/hxdsb/20241227/A5.pdf?=1735551215"
+     "url": "https://wmgimg.thecover.cn//pdf/hxdsb/20241227/A5.pdf?=1735551215"
     },
     {
      "accessed": "2026-11-28",
@@ -886,7 +886,7 @@
      "accessed": "2026-11-28",
      "name": "《天津日报》电子报2026-01-30第8版《一条地铁的50年》（营口道站日均客流量约13万人次）",
      "supports": "busiestStations",
-     "url": "http://epaper.tianjinwe.com/tjrb/resfile/2026-01-30/08/08.pdf"
+     "url": "https://epaper.tianjinwe.com/tjrb/resfile/2026-01-30/08/08.pdf"
     },
     {
      "accessed": "2026-11-29",
@@ -932,7 +932,7 @@
      "accessed": "2026-11-28",
      "name": "无锡市统计局《2024年无锡市国民经济和社会发展统计公报》（2025-04-28：线网客流总量2.42亿人次）",
      "supports": "conflicts（annualYi另一数值2.42亿）",
-     "url": "http://tj.wuxi.gov.cn/doc/2025/04/28/4554442.shtml"
+     "url": "https://tj.wuxi.gov.cn/doc/2025/04/28/4554442.shtml"
     },
     {
      "accessed": "2026-11-29",
@@ -1432,7 +1432,7 @@
      "accessed": "2026-11-28",
      "name": "中文维基百科 苏州地铁（信息框：日均165.23万、年6.03亿、最高347.63万；年客运量引交通运输部2025-01-15）",
      "supports": "dailyAvgWan, annualYi, peakDayWan, peakDayDate",
-     "url": "http://zh.wikipedia.org/wiki/%E8%8B%8F%E5%B7%9E%E5%9C%B0%E9%93%81"
+     "url": "https://zh.wikipedia.org/wiki/%E8%8B%8F%E5%B7%9E%E5%9C%B0%E9%93%81"
     },
     {
      "accessed": "2026-11-28",
@@ -1468,7 +1468,7 @@
      "accessed": "2026-11-29",
      "name": "中文维基百科「苏州地铁」（仍为2024年口径：日均165.23万、年6.03亿引交通运输部2025-01-15速报；最高347.63万（2024-12-31））",
      "supports": "conflicts（2024年口径现状；峰值347.63万）",
-     "url": "http://zh.wikipedia.org/wiki/%E8%8B%8F%E5%B7%9E%E5%9C%B0%E9%93%81"
+     "url": "https://zh.wikipedia.org/wiki/%E8%8B%8F%E5%B7%9E%E5%9C%B0%E9%93%81"
     }
    ]
   },
@@ -1628,7 +1628,7 @@
      "accessed": "2026-11-28",
      "name": "三湘都市报 2025-04-06 A2版（引长沙地铁：2024-12-31达397.71万）",
      "supports": "conflicts",
-     "url": "http://epaper.voc.com.cn/sxdsb//images/2025-04/06/A2/20250406A2_pdf.pdf"
+     "url": "https://epaper.voc.com.cn/sxdsb//images/2025-04/06/A2/20250406A2_pdf.pdf"
     },
     {
      "accessed": "2026-11-28",
