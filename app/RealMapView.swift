@@ -170,6 +170,13 @@ final class RealMapStore: ObservableObject {
     private(set) var engine: TransferEngine?
     @Published var dataReady = false
     @Published var dataVersion = 0
+    /// Geometry-model version, separate from dataVersion:
+    /// dataVersion also bumps for language changes, which do
+    /// not move any line/pin — keying the model cache on it
+    /// recomputed every polyline and pin on a language switch.
+    /// modelVersion bumps only when the engine or the track
+    /// table actually changes.
+    @Published private(set) var modelVersion = 0
     private var loadGeneration = 0
 
     @Published var city: String = "bj"
@@ -352,13 +359,66 @@ final class RealMapStore: ObservableObject {
     // segment falls back to the Catmull-Rom curve.
     private var trackSegs: [String: [String: [CLLocationCoordinate2D]]] = [:]
     private var trackCity: String?
+    /// In-flight async track load (city + generation). Parsing
+    /// ~100 KB of JSON plus the GCJ-02 trig for ~4,000 track
+    /// points used to run synchronously on the main thread in
+    /// syncFromShell — i.e. inside presentNativeRealMap, before
+    /// the hosting view was even added — which is the map-open
+    /// hitch (user 2026-12-13: 打开卡顿). It now parses on a
+    /// background queue in parallel with the city-data load and
+    /// publishes on main; until it lands the smoothing fallback
+    /// draws, then the real alignment swaps in.
+    private var trackLoadingCity: String?
+    private var trackLoadGeneration = 0
     var hasTrackData: Bool { !trackSegs.isEmpty }
 
     private func loadTrackData(_ c: String) {
         // Only latch on success: a failed first attempt must
         // retry on the next sync, not keep the fallback for
-        // the whole session.
+        // the whole session. An in-flight load for the same
+        // city dedupes the syncFromShell + loadCity pair.
         if trackCity == c, !trackSegs.isEmpty { return }
+        if trackLoadingCity == c { return }
+        trackLoadingCity = c
+        trackLoadGeneration += 1
+        let gen = trackLoadGeneration
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let parsed = Self.parseTrackData(c)
+            DispatchQueue.main.async {
+                guard let self = self, gen == self.trackLoadGeneration
+                else { return }
+                self.trackLoadingCity = nil
+                // Stale city (user switched away mid-parse):
+                // drop it; the next sync for that city retries.
+                guard self.city == c else { return }
+                self.trackCity = c
+                let changed = parsed.count != self.trackSegs.count
+                    || parsed.keys != self.trackSegs.keys
+                self.trackSegs = parsed
+                if changed, !parsed.isEmpty {
+                    // Invalidate the cached line paths so
+                    // already-drawn smoothing is replaced by
+                    // the real alignment. modelVersion is
+                    // @Published, so the view redraws — but
+                    // dataVersion (which also drives fitCity)
+                    // does NOT bump: a track landing a moment
+                    // after open must not yank the camera back
+                    // to the full-city framing if the user has
+                    // already zoomed in. When the engine is not
+                    // up yet, loadCity's completion bumps both
+                    // and the first model compute already sees
+                    // the track instead of computing twice.
+                    self.modelVersion += 1
+                }
+            }
+        }
+    }
+
+    /// Read + parse track-<city>.json into display (GCJ-02)
+    /// coords. Pure file/JSON/trig work — safe off the main
+    /// thread; called only from loadTrackData's queue.
+    private static func parseTrackData(_ c: String)
+        -> [String: [String: [CLLocationCoordinate2D]]] {
         // Resolve the bundled file several ways (subdirectory
         // lookup, bundle root, explicit resource path) so a
         // packaging/layout quirk cannot silently disable the
@@ -381,17 +441,18 @@ final class RealMapStore: ObservableObject {
             candidates.append(root.appendingPathComponent(
                 "track/\(name).json"))
         }
-        var parsed: [String: [String: [CLLocationCoordinate2D]]] = [:]
         for url in candidates {
             guard let data = try? Data(contentsOf: url),
                   let obj = try? JSONSerialization.jsonObject(
                       with: data) as? [String: Any],
                   let lines = obj["lines"] as? [String: Any]
             else { continue }
+            var parsed: [String: [String: [CLLocationCoordinate2D]]] = [:]
             for (lineKey, lineVal) in lines {
                 guard let segs = (lineVal as? [String: Any])?["segs"]
                         as? [String: Any] else { continue }
                 var table: [String: [CLLocationCoordinate2D]] = [:]
+                table.reserveCapacity(segs.count)
                 for (segKey, ptsVal) in segs {
                     let coords = (ptsVal as? [[Double]] ?? [])
                         .compactMap { p -> CLLocationCoordinate2D? in
@@ -403,19 +464,9 @@ final class RealMapStore: ObservableObject {
                 }
                 if !table.isEmpty { parsed[lineKey] = table }
             }
-            if !parsed.isEmpty { break }
+            if !parsed.isEmpty { return parsed }
         }
-        trackCity = c
-        let changed = parsed.count != trackSegs.count
-            || parsed.keys != trackSegs.keys
-        trackSegs = parsed
-        if changed, !parsed.isEmpty {
-            // Invalidate cached line paths so already-drawn
-            // smoothing is replaced by the real alignment.
-            cachedModelVersion = -1
-            cachedRouteModelVersion = -1
-            dataVersion += 1
-        }
+        return [:]
     }
 
     /// Real track polyline for one inter-station segment, in
@@ -466,6 +517,8 @@ final class RealMapStore: ObservableObject {
                 } else {
                     self.engine = TransferEngine(data: data, lang: lang)
                 }
+                self.displayCoordCache = [:]
+                self.modelVersion += 1
                 self.dataReady = true
                 self.dataVersion += 1
                 // 在地图上查看 focus recorded before the data
@@ -538,10 +591,21 @@ final class RealMapStore: ObservableObject {
     // city's network stays in the low thousands of points,
     // computed once per data version (cached below).
 
+    /// Display-coord cache: the GCJ-02 conversion is trig-heavy
+    /// and the same station was converted again for its pin,
+    /// every fallback curve segment touching it, the city
+    /// region and the route dots. Cleared when a new engine
+    /// lands (loadCity completion); track/language changes do
+    /// not move stations.
+    private var displayCoordCache: [String: CLLocationCoordinate2D] = [:]
+
     private func stationDisplayCoord(_ name: String) -> CLLocationCoordinate2D? {
+        if let hit = displayCoordCache[name] { return hit }
         guard let st = engine?.data.stationByName[name],
               let la = st.lat, let lo = st.lng else { return nil }
-        return realMapDisplayCoord(lat: la, lng: lo)
+        let c = realMapDisplayCoord(lat: la, lng: lo)
+        displayCoordCache[name] = c
+        return c
     }
 
     /// Interior sample points of the Catmull-Rom curve
@@ -654,11 +718,11 @@ final class RealMapStore: ObservableObject {
     /// no pin coord, e.g. 亦庄T1/西郊线）; the rest use the
     /// Catmull-Rom curve, bridging stations without lat/lng.
     func linePaths() -> [LinePath] {
-        if cachedModelVersion == dataVersion { return cachedLinePaths }
+        if cachedModelVersion == modelVersion { return cachedLinePaths }
         let paths = computeLinePaths()
         cachedLinePaths = paths
         cachedPins = computeStationPins()
-        cachedModelVersion = dataVersion
+        cachedModelVersion = modelVersion
         return paths
     }
 
@@ -727,18 +791,51 @@ final class RealMapStore: ObservableObject {
     }
 
     func stationPins() -> [StationPin] {
-        if cachedModelVersion == dataVersion { return cachedPins }
+        if cachedModelVersion == modelVersion { return cachedPins }
         _ = linePaths()
         return cachedPins
     }
 
     private func computeStationPins() -> [StationPin] {
         guard let e = engine else { return [] }
+        // One pass over the lines building station -> badges,
+        // instead of stationLines() per station (which rescans
+        // every line's station list with linear contains —
+        // O(stations x lines x line length) string compares on
+        // the main thread at first draw). Same gating, DAX
+        // rename and display-name dedupe as stationLines.
+        let planInactive = e.city == "bj"
+            && !BjPlanData.isActive(city: e.city)
+        var badgesByStation: [String: [LineBadgeInfo]] = [:]
+        badgesByStation.reserveCapacity(e.data.stations.count)
+        for k in e.data.lineOrder {
+            guard let l = e.data.lines[k] else { continue }
+            if planInactive, k == "22" || k == "JXB" { continue }
+            let displayName = (planInactive && k == "DAX")
+                ? "大兴机场线" : l.name
+            let badge = LineBadgeInfo(
+                key: k, name: displayName, color: l.color,
+                text: e.lineTextColor(l.color, k))
+            for name in l.stations {
+                if planInactive, k == "DAX",
+                   !BjPlanData.operatingDaxStations.contains(name) {
+                    continue
+                }
+                if badgesByStation[name]?.contains(
+                    where: { $0.name == displayName }) == true {
+                    continue
+                }
+                badgesByStation[name, default: []].append(badge)
+            }
+        }
         return e.data.stations.compactMap { st in
             guard let la = st.lat, let lo = st.lng else { return nil }
-            let lines = e.stationLines(st.n)
+            let coord = displayCoordCache[st.n]
+                ?? realMapDisplayCoord(lat: la, lng: lo)
+            displayCoordCache[st.n] = coord
+            let lines = badgesByStation[st.n] ?? []
             return StationPin(name: st.n,
-                              coord: realMapDisplayCoord(lat: la, lng: lo),
+                              coord: coord,
                               interchange: lines.count > 1,
                               colorHex: lines.first?.color ?? "8e8e93",
                               colorHexes: lines.map { $0.color })
@@ -800,7 +897,7 @@ final class RealMapStore: ObservableObject {
     }
 
     func routeSegPaths() -> [RouteSegPath] {
-        let v = routeVersion &* 100000 &+ dataVersion
+        let v = routeVersion &* 100000 &+ modelVersion
         if cachedRouteModelVersion == v { return cachedRouteSegs }
         let segs = computeRouteSegPaths()
         cachedRouteSegs = segs
@@ -867,7 +964,7 @@ final class RealMapStore: ObservableObject {
     }
 
     func routeDots() -> [RouteDot] {
-        let v = routeVersion &* 100000 &+ dataVersion
+        let v = routeVersion &* 100000 &+ modelVersion
         if cachedRouteModelVersion == v { return cachedRouteDots }
         _ = routeSegPaths()
         return cachedRouteDots
@@ -894,12 +991,12 @@ final class RealMapStore: ObservableObject {
         for name in r.stations {
             guard !seen.contains(name) else { continue }
             seen.insert(name)
-            guard let st = e.data.stationByName[name], let la = st.lat, let lo = st.lng else { continue }
+            guard let coord = stationDisplayCoord(name) else { continue }
             let kind: RouteDot.Kind = name == r.stations.first ? .origin
                 : name == r.stations.last ? .destination
                 : transferNames.contains(name) ? .transfer : .normal
             out.append(RouteDot(name: name,
-                                coord: realMapDisplayCoord(lat: la, lng: lo),
+                                coord: coord,
                                 colorHex: colorByName[name] ?? "888888",
                                 kind: kind))
         }
@@ -938,27 +1035,27 @@ final class RealMapStore: ObservableObject {
 
     /// Bounding region over all located stations, padded ~12%.
     func cityRegion() -> MKCoordinateRegion? {
-        if cachedCityRegionVersion == dataVersion { return cachedCityRegion }
+        if cachedCityRegionVersion == modelVersion { return cachedCityRegion }
         let r = computeCityRegion()
         cachedCityRegion = r
-        cachedCityRegionVersion = dataVersion
+        cachedCityRegionVersion = modelVersion
         return r
     }
 
     private func computeCityRegion() -> MKCoordinateRegion? {
-        guard let e = engine else { return nil }
+        // Bounds over the pins (already display coords, cached
+        // with the model) instead of a second GCJ-02 pass over
+        // every station on each fitCity.
+        let pins = stationPins()
+        guard !pins.isEmpty else { return nil }
         var minLat = Double.greatestFiniteMagnitude, maxLat = -Double.greatestFiniteMagnitude
         var minLng = Double.greatestFiniteMagnitude, maxLng = -Double.greatestFiniteMagnitude
-        var found = false
-        for st in e.data.stations {
-            guard let la = st.lat, let lo = st.lng else { continue }
-            // Bounds in display (GCJ-02) coords, matching the pins.
-            let c = realMapDisplayCoord(lat: la, lng: lo)
-            found = true
-            minLat = min(minLat, c.latitude); maxLat = max(maxLat, c.latitude)
-            minLng = min(minLng, c.longitude); maxLng = max(maxLng, c.longitude)
+        for pin in pins {
+            minLat = min(minLat, pin.coord.latitude)
+            maxLat = max(maxLat, pin.coord.latitude)
+            minLng = min(minLng, pin.coord.longitude)
+            maxLng = max(maxLng, pin.coord.longitude)
         }
-        guard found else { return nil }
         let center = CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2,
                                             longitude: (minLng + maxLng) / 2)
         let span = MKCoordinateSpan(latitudeDelta: max(0.02, (maxLat - minLat) * 1.24),
@@ -1280,6 +1377,7 @@ struct RealMap16View: UIViewRepresentable {
     final class Coordinator: NSObject, MKMapViewDelegate {
         let store: RealMapStore
         private var loadedVersion = -1
+        private var loadedModelVersion = -1
         private var loadedRouteVersion = -1
         var seenCenterVersion = 0
         var seenFitVersion = 0
@@ -1287,16 +1385,24 @@ struct RealMap16View: UIViewRepresentable {
         init(store: RealMapStore) { self.store = store }
 
         func reload(_ map: MKMapView, force: Bool) {
+            // dataChanged drives the camera re-fit; a model-only
+            // change (track geometry landing after open) reloads
+            // the overlays without re-fitting.
             let dataChanged = force || loadedVersion != store.dataVersion
-            guard dataChanged || loadedRouteVersion != store.routeVersion else { return }
+            guard dataChanged || loadedModelVersion != store.modelVersion
+                    || loadedRouteVersion != store.routeVersion else { return }
             loadedVersion = store.dataVersion
+            loadedModelVersion = store.modelVersion
             loadedRouteVersion = store.routeVersion
             map.removeOverlays(map.overlays)
             map.removeAnnotations(map.annotations.filter { !($0 is MKUserLocation) })
-            for path in store.linePaths() {
+            // Batch adds: one MapKit invalidation for the whole
+            // network instead of one per line/pin (hundreds of
+            // addAnnotation calls at first draw).
+            var overlays: [MKOverlay] = store.linePaths().map { path in
                 let line = RealMapPolyline(coordinates: path.coords, count: path.coords.count)
                 line.colorHex = path.colorHex
-                map.addOverlay(line)
+                return line
             }
             // Route trace over the network lines: halo first
             // (white in dark mode, grey in light — dynamic
@@ -1312,20 +1418,19 @@ struct RealMap16View: UIViewRepresentable {
                 let halo = RealMapPolyline(coordinates: seg.coords, count: seg.coords.count)
                 halo.strokeUIColor = haloColor
                 halo.lineWidth = 8
-                map.addOverlay(halo)
+                overlays.append(halo)
                 let line = RealMapPolyline(coordinates: seg.coords, count: seg.coords.count)
                 line.colorHex = seg.colorHex
                 line.lineWidth = 5
                 line.dashed = seg.virtual
-                map.addOverlay(line)
+                overlays.append(line)
             }
-            for pin in store.stationPins() {
-                let ann = RealMapAnnotation(pin: pin)
-                map.addAnnotation(ann)
-            }
-            for dot in store.routeDots() {
-                map.addAnnotation(RealMapRouteAnnotation(dot: dot))
-            }
+            map.addOverlays(overlays)
+            map.addAnnotations(
+                store.stationPins().map { RealMapAnnotation(pin: $0) }
+                + store.routeDots().map { RealMapRouteAnnotation(dot: $0) })
+            lastPinSpan = nil
+            lastPinSelected = nil
             // Re-fit only on data (city/language) reloads —
             // a route-only change must not yank the camera
             // away from where the user is looking. A pending
@@ -1349,8 +1454,19 @@ struct RealMap16View: UIViewRepresentable {
         /// station's dot always shows. Name labels keep their
         /// tighter gate, and the selected station's label shows
         /// too (same rule as the iOS 17 path).
-        func applyPinVisibility(_ map: MKMapView) {
+        private var lastPinSpan: CLLocationDegrees?
+        private var lastPinSelected: String??
+
+        /// force = camera settled (regionDidChange) or fresh
+        /// annotations; unforced calls (every SwiftUI update)
+        /// skip the O(annotations) walk when neither the span
+        /// nor the selection changed since the last apply.
+        func applyPinVisibility(_ map: MKMapView, force: Bool = false) {
             let span = map.region.span.latitudeDelta
+            if !force, lastPinSpan == span,
+               lastPinSelected == store.selected { return }
+            lastPinSpan = span
+            lastPinSelected = store.selected
             let showPins = span < realMapPinSpanThreshold
             let showLabels = span < realMapLabelSpanThreshold
             for ann in map.annotations {
@@ -1483,7 +1599,7 @@ struct RealMap16View: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
-            applyPinVisibility(mapView)
+            applyPinVisibility(mapView, force: true)
         }
 
         func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {

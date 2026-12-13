@@ -2799,12 +2799,14 @@ struct TeamView: View {
             Text(name).foregroundColor(.primary)
             Spacer()
         }
+        .listRowSeparator(.hidden)
     }
 
     var body: some View {
         List {
             Section(store.t("more.team.dev")) {
                 Text(store.t("more.team.tech")).font(.headline)
+                    .listRowSeparator(.hidden)
                 memberRow("寒", "SetIconTeamTech")
                 memberRow("Kevin", "SetIconTeamTech")
                 HStack(spacing: 12) {
@@ -2813,11 +2815,14 @@ struct TeamView: View {
                     Spacer()
                     Text(store.t("more.team.advisor")).foregroundColor(.secondary)
                 }
+                .listRowSeparator(.hidden)
                 Text(store.t("more.team.test")).font(.headline)
+                    .listRowSeparator(.hidden)
                 memberRow("麻条条Matt", "SetIconTeamTest")
                 memberRow("飞鱼-Dophin", "SetIconTeamTest")
                 memberRow("白猫.Libing", "SetIconTeamTest")
                 Text(store.t("more.team.ops")).font(.headline)
+                    .listRowSeparator(.hidden)
                 memberRow("闫总", "SetIconTeamOps")
                 memberRow("CRの瑞雪迎春", "SetIconTeamOps")
                 memberRow("兔糖-栖燕影", "SetIconTeamOps")
