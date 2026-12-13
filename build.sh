@@ -685,12 +685,12 @@ test -f "$APP_ROOT/timetable/bj-full.json" || { echo "ERROR: timetable/bj-full.j
 mkdir -p "$APP_ROOT/station-info"
 for f in web/station-info/*.json; do cp "$f" "$APP_ROOT/station-info/"; done
 test -f "$APP_ROOT/station-info/bj.json" || { echo "ERROR: station-info/bj.json missing - map card would show 暂无数据" >&2; exit 1; }
-# Real track geometry for the real map (Beijing + Shanghai only,
-# user 2026-12-13; web/gen_track_geo.py from OpenStreetMap route
-# relations, ODbL — attribution in RealMapView + third-party
-# list). ~218 KB raw for both cities, so it rides in the bundle
-# like station-info instead of a cloud download; other cities
-# have no file and keep the Catmull-Rom smoothing.
+# Real track geometry for the real map (all cities, user
+# 2026-12-13 「全部更换」; web/gen_track_geo.py +
+# web/gen_track_all.py from OpenStreetMap route relations,
+# ODbL — attribution in privacy policy + third-party list,
+# not on the map). Rides in the bundle like station-info;
+# segments missing from a city's file keep Catmull-Rom.
 mkdir -p "$APP_ROOT/track"
 for f in web/track/*.json; do cp "$f" "$APP_ROOT/track/"; done
 test -f "$APP_ROOT/track/track-bj.json" || { echo "ERROR: track/track-bj.json missing - Beijing real map would fall back to smoothing" >&2; exit 1; }
@@ -1008,6 +1008,9 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconCGoStudio
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconSpeedometer.png','wb').write(base64.b64decode(open('web/seticon-speedometer.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTrains.png','wb').write(base64.b64decode(open('web/seticon-trains.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTeam.png','wb').write(base64.b64decode(open('web/seticon-team.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTeamTech.png','wb').write(base64.b64decode(open('web/seticon-team-tech.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTeamTest.png','wb').write(base64.b64decode(open('web/seticon-team-test.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTeamOps.png','wb').write(base64.b64decode(open('web/seticon-team-ops.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconUpcoming.png','wb').write(base64.b64decode(open('web/seticon-upcoming.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconWifi.png','wb').write(base64.b64decode(open('web/seticon-wifi.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SettingsIconGeneral.png','wb').write(base64.b64decode(open('app/settings-icon-general.b64').read()))"

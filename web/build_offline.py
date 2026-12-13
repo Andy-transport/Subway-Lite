@@ -151,7 +151,7 @@ stations = (BASE / "stations.json").read_text(encoding="utf-8")
 logo_b64 = (BASE / "beijing-logo.b64").read_text(encoding="utf-8").strip()
 # Settings row icons (user-supplied colored tiles, cut out
 # 2026-11-29): web/seticon-<name>.b64 -> /*__SETICON_<NAME>__*/
-for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "briefing", "trains", "about", "appearance", "language", "lasttrain", "clearcache", "cellular", "wifi", "test", "rmp", "moretools", "reserved", "reserved-dark", "siri", "siri-dark", "privacy", "planmap", "notice", "faretip", "team"]:
+for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "briefing", "trains", "about", "appearance", "language", "lasttrain", "clearcache", "cellular", "wifi", "test", "rmp", "moretools", "reserved", "reserved-dark", "siri", "siri-dark", "privacy", "planmap", "notice", "faretip", "team", "team-tech", "team-test", "team-ops"]:
     _sb = (BASE / ("seticon-" + _sn + ".b64")).read_text(encoding="utf-8").strip()
     html = html.replace('/*__SETICON_' + _sn.upper() + '__*/', _sb)
 assert "</script" not in stations, "stations json must not contain </script"

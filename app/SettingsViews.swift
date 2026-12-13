@@ -2789,13 +2789,13 @@ struct AboutView: View {
 /// Credits page (user 2026-12-13「创做团队」+ grey
 /// three-people tile icon, cut out not redrawn): 开发团队
 /// 技术/测试/运营名单 (names verbatim, not translated) +
-/// 特别鸣谢 徐子宸（技术顾问）.
+/// 特别鸣谢 卡布叻葳蕤（技术顾问）.
 struct TeamView: View {
     @EnvironmentObject var store: SettingsStore
 
-    private func memberRow(_ name: String) -> some View {
+    private func memberRow(_ name: String, _ icon: String) -> some View {
         HStack(spacing: 12) {
-            SetIcon(name: "SetIconTeam")
+            SetIcon(name: icon)
             Text(name).foregroundColor(.primary)
             Spacer()
         }
@@ -2805,22 +2805,21 @@ struct TeamView: View {
         List {
             Section(store.t("more.team.dev")) {
                 Text(store.t("more.team.tech")).font(.headline)
-                memberRow("寒")
-                memberRow("Kevin")
-                memberRow("卡布叻葳蕤")
+                memberRow("寒", "SetIconTeamTech")
+                memberRow("Kevin", "SetIconTeamTech")
                 Text(store.t("more.team.test")).font(.headline)
-                memberRow("麻条条Matt")
-                memberRow("飞鱼-Dophin")
-                memberRow("白猫.Libing")
+                memberRow("麻条条Matt", "SetIconTeamTest")
+                memberRow("飞鱼-Dophin", "SetIconTeamTest")
+                memberRow("白猫.Libing", "SetIconTeamTest")
                 Text(store.t("more.team.ops")).font(.headline)
-                memberRow("闫总")
-                memberRow("CRの瑞雪迎春")
-                memberRow("兔糖-栖燕影")
+                memberRow("闫总", "SetIconTeamOps")
+                memberRow("CRの瑞雪迎春", "SetIconTeamOps")
+                memberRow("兔糖-栖燕影", "SetIconTeamOps")
             }
             Section(store.t("more.team.thanks")) {
                 HStack(spacing: 12) {
                     SetIcon(name: "SetIconTeam")
-                    Text("徐子宸").foregroundColor(.primary)
+                    Text("卡布叻葳蕤").foregroundColor(.primary)
                     Spacer()
                     Text(store.t("more.team.advisor")).foregroundColor(.secondary)
                 }
