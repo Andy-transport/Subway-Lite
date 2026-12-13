@@ -298,8 +298,19 @@ extension MapViewController: SettingsBridge {
             mapPlanGeoMode = false
             UserDefaults.standard.set(false, forKey: "metro-map-plangeo")
             syncMapGeoModeToWeb()
-            realMapStore?.syncFromShell()
         }
+        // Rebuild every native page's data set at once, not
+        // only on its next present: a page holding the
+        // augmented construction data after the switch closed
+        // leaked 22号线/京雄快线 badges into ordinary stations
+        // （丽泽商务区， user 2026-12-13 「不显示」). Each
+        // store's syncFromShell swaps the engine and sanitizes
+        // endpoints/routes that no longer exist.
+        transferStore?.syncFromShell()
+        stationsSearchStore?.syncFromShell()
+        lineDiagramStore?.syncFromShell()
+        notesStore?.syncFromShell()
+        realMapStore?.syncFromShell()
         if cityPill != nil { cityPill.menu = cityMenu() }
     }
     func settingsCitySwitched() { dismissNativeSettings() }

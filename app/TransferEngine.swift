@@ -137,17 +137,67 @@ final class TransferEngine {
     }
 
     func stationLines(_ name: String) -> [LineBadgeInfo] {
+        // Construction gating at the badge source (user
+        // 2026-12-13: 丽泽商务区 circled 大兴机场线-京雄快线
+        // badge 「不显示」): with 建设图检索 inactive, 22号线/
+        // 京雄快线 badges never render — even if this engine
+        // still holds the augmented data set built before the
+        // switch closed (pages sync on present, but a stale
+        // engine must not leak). DAX itself is an operating
+        // line: only its operating stations keep the plain
+        // 大兴机场线 badge; the merged name and the 丽泽商务区
+        // north end are construction-only. Construction mode
+        // active = unchanged.
+        let planInactive = city == "bj" && !BjPlanData.isActive(city: city)
         var out: [LineBadgeInfo] = []
         for k in data.lineOrder {
             guard let l = data.lines[k], l.stations.contains(name) else { continue }
+            if planInactive {
+                if k == "22" || k == "JXB" { continue }
+                if k == "DAX" && !BjPlanData.operatingDaxStations.contains(name) {
+                    continue
+                }
+            }
+            let displayName = (planInactive && k == "DAX") ? "大兴机场线" : l.name
             // Merged branch lines share the main line's name
             // (大兴机场线-京雄快线 + 昝岗支线 JXB, user
             // 2026-12-12 合二为一）: one badge, not two.
-            if out.contains(where: { $0.name == l.name }) { continue }
-            out.append(LineBadgeInfo(key: k, name: l.name, color: l.color,
+            if out.contains(where: { $0.name == displayName }) { continue }
+            out.append(LineBadgeInfo(key: k, name: displayName, color: l.color,
                                      text: lineTextColor(l.color, k)))
         }
         return out
+    }
+
+    /// Search-scene badges (user 2026-12-13 「就搜索里边
+    /// 不显示」): in search surfaces only — transfer-page
+    /// from/to selected-station badge rows and suggestion
+    /// candidate rows — construction-line badges never show,
+    /// even with 建设图检索 on （丽泽商务区 shows 14/16 only,
+    /// no 大兴机场线-京雄快线）. Operating DAX stations
+    /// （草桥/大兴新城/大兴机场） keep the plain 大兴机场线
+    /// badge. A station served only by construction lines
+    /// （平谷 22号线、雄安城际 京雄快线） keeps its badge so
+    /// the candidate row is never badgeless. Non-search
+    /// scenes （车站详情/地图卡/路线/通长/集结点） keep using
+    /// stationLines, where construction mode shows the
+    /// merged badge normally; construction-off gating for
+    /// every scene stays in stationLines.
+    func searchStationLines(_ name: String) -> [LineBadgeInfo] {
+        let all = stationLines(name)
+        guard city == "bj" else { return all }
+        func isConstruction(_ ln: LineBadgeInfo) -> Bool {
+            ln.key == "22" || ln.key == "JXB"
+                || (ln.key == "DAX"
+                    && !BjPlanData.operatingDaxStations.contains(name))
+        }
+        let kept = all.filter { !isConstruction($0) }.map { ln -> LineBadgeInfo in
+            // 草桥 etc.: merged name -> plain operating name.
+            guard ln.key == "DAX", ln.name != "大兴机场线" else { return ln }
+            return LineBadgeInfo(key: ln.key, name: "大兴机场线",
+                                 color: ln.color, text: ln.text)
+        }
+        return kept.isEmpty ? all : kept
     }
 
     /// Deferred-opening stations （暂缓开通， user 2026-12-12:

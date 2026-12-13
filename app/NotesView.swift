@@ -272,7 +272,12 @@ final class NotesStore: ObservableObject {
             cityDidChange(c)
         } else if BjPlanData.isActive(city: c) != planActive {
             // Plan-mode toggle only: swap the engine data,
-            // keep the editor text / chains untouched.
+            // keep the editor text / chains untouched. Drop
+            // the computed result: it may carry 22号线/京雄快线
+            // segments that must not show with construction
+            // search off (user 2026-12-13 badge leak); the
+            // chain itself is kept and re-plans on 搜索行程.
+            result = nil
             loadCity(c)
         } else {
             syncEngineLang()

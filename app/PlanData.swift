@@ -33,6 +33,30 @@ enum BjPlanData {
                             "金融岛", "雄安城际"]
     /// 京雄快线支线： 雄安 — 昝岗 (branch, see above).
     static let jingxiongBranch = ["雄安", "昝岗"]
+    /// Operating 大兴机场线 stations. In construction mode
+    /// DAX is extended/renamed 大兴机场线-京雄快线 and gains
+    /// 丽泽商务区 at the north end; with construction search
+    /// inactive none of that may leak into an ordinary
+    /// station's badges （丽泽商务区 showed the merged badge,
+    /// user 2026-12-13 「不显示」), even if a page still holds
+    /// the augmented data set from before the switch closed.
+    static let operatingDaxStations: Set<String> = ["草桥", "大兴新城", "大兴机场"]
+    /// Stations that exist only in construction mode: the
+    /// 22号线/京雄快线 stations plus construction insertions
+    /// into operating lines （红庙→14号线 etc.), minus the
+    /// operating interchanges on those lines. 运河商务区 is
+    /// the construction name of operating 通州北关， so it is
+    /// not plan-only. Used as a guard when a stale augmented
+    /// data set outlives the switch closing.
+    static var planOnlyStationNames: Set<String> {
+        _ = planStations()
+        var names = Set(line22 + jingxiong + jingxiongBranch)
+        for (station, _, _) in cachedInsertions ?? [] {
+            names.insert(station)
+        }
+        names.subtract(["管庄", "北运河东", "大兴机场", "运河商务区"])
+        return names
+    }
 
     /// Plan-mode search is live only for Beijing while the
     /// 建设图 is the selected map type, the real-map (geo)

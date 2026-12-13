@@ -1960,7 +1960,7 @@ struct TransferHomeView: View {
         let pinned = isFrom ? store.fromLineKey : store.toLineKey
         let badgeItems: [TransferBadgeRows.Item] = {
             guard let st = station, let e = store.engine else { return [] }
-            return e.stationLines(st.n).map { ln in
+            return e.searchStationLines(st.n).map { ln in
                 TransferBadgeRows.Item(key: ln.key, parts: e.badgeParts(ln),
                                        colorHex: ln.color, textHex: ln.text,
                                        locked: pinned == ln.key)

@@ -9,12 +9,28 @@ import Foundation
 
 extension TransferEngine {
 
+    /// Construction gating guard for search/candidates: with
+    /// 建设图检索 inactive, plan-only stations （红庙/平谷/雄安…)
+    /// must not resolve or appear as candidates even if this
+    /// engine still holds the augmented data set from before
+    /// the switch closed (user 2026-12-13 丽泽商务区 badge
+    /// leak). Operating stations — incl. 丽泽商务区/管庄/
+    /// 大兴机场 — are untouched; their construction badges
+    /// are filtered in stationLines.
+    func planGuarded(_ stations: [TransferStation]) -> [TransferStation] {
+        guard city == "bj", !BjPlanData.isActive(city: city) else {
+            return stations
+        }
+        let planOnly = BjPlanData.planOnlyStationNames
+        return stations.filter { !planOnly.contains($0.n) }
+    }
+
     func resolveStation(_ q0: String?) -> TransferStation? {
         guard var q = q0 else { return nil }
         q = q.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if q.isEmpty { return nil }
         var matches: [TransferStation] = []
-        for st in data.stations {
+        for st in planGuarded(data.stations) {
             if st.n.lowercased() == q { return st }
             if st.aliases.contains(where: { $0.n.lowercased() == q || $0.en.lowercased() == q }) { return st }
             if st.n.contains(q) || st.py.contains(q) || st.ini.contains(q) || st.matchesAlias(q) {
@@ -70,7 +86,7 @@ extension TransferEngine {
         q = q.filter { !$0.isWhitespace }.lowercased()
         if q.isEmpty { return [] }
         var matched: [TransferStation] = []
-        for st in data.stations {
+        for st in planGuarded(data.stations) {
             if st.n.contains(q) || transferToHant(st.n).contains(q)
                 || st.py.contains(q) || st.ini.contains(q) || st.matchesAlias(q) {
                 matched.append(st)
@@ -79,7 +95,7 @@ extension TransferEngine {
         matched = sortByLineOrder(matched)
         var out: [Suggestion] = []
         for st in matched where out.count < 8 {
-            out.append(Suggestion(st: st, lines: stationLines(st.n)))
+            out.append(Suggestion(st: st, lines: searchStationLines(st.n)))
         }
         return out
     }
@@ -90,9 +106,9 @@ extension TransferEngine {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let list: [TransferStation]
         if q.isEmpty {
-            list = data.stations
+            list = planGuarded(data.stations)
         } else {
-            list = Array(data.stations.filter {
+            list = Array(planGuarded(data.stations).filter {
                 $0.n.contains(q) || transferToHant($0.n).contains(q)
                     || $0.py.contains(q) || $0.ini.contains(q) || $0.matchesAlias(q)
             }.prefix(200))

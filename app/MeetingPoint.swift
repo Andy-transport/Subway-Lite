@@ -19,9 +19,24 @@ import SwiftUI
 
 struct MeetingResult {
     var station: String
-    var routeA: RouteOption   // person 1: a -> station
-    var routeB: RouteOption   // person 2: b -> station
-    var onBothRoutes: Bool
+    var routeA: RouteOption   // person 1: origin -> station
+    var routeA2: RouteOption  // person 1: station -> destination
+    var routeB: RouteOption   // person 2: origin -> station
+    var routeB2: RouteOption  // person 2: station -> destination
+    var detourA: Int          // extra minutes vs person 1 direct
+    var detourB: Int
+    var gap: Int              // |arrivalA - arrivalB| at station
+}
+
+enum MeetingFail {
+    case unreachable          // no station all four legs can use
+    case detour(Int)          // best possible worst detour, minutes
+    case gap(Int)             // best possible arrival gap, minutes
+}
+
+struct MeetingOutcome {
+    var result: MeetingResult?
+    var fail: MeetingFail?
 }
 
 extension TransferEngine {
@@ -112,45 +127,90 @@ extension TransferEngine {
         return out
     }
 
-    /// The meeting point for starts `a` and `b` (see file header
-    /// for the ranking). nil when no station is reachable by
-    /// both. Read-only on engine state — safe off-main.
-    func meetingPoint(from a: String, to b: String) -> MeetingResult? {
-        let ra = routesFrom(a)
-        let rb = routesFrom(b)
-        // Stations on both persons' .time routes toward each
-        // other (A->B and B->A).
-        var onRoute = Set<String>()
-        if let r = findRoute(fromName: a, toName: b) { onRoute.formUnion(r.stations) }
-        if let r = findRoute(fromName: b, toName: a) { onRoute.formUnion(r.stations) }
-        func keyLess(_ x: (Int, Int, Int, Int, Int), _ y: (Int, Int, Int, Int, Int)) -> Bool {
+    // Thresholds (user 2026-12-13, adjustable): a meeting
+    // station only counts when NEITHER person detours more
+    // than max(15 min, 25% of their direct trip), capped at
+    // 30 min, AND the two arrival times at the station differ
+    // by at most 20 min. Beyond that the answer is
+    // 无法匹配集结点 with the reason, never a forced station.
+    static let meetMaxGap = 20
+    static func meetDetourLimit(direct: Int) -> Int {
+        min(30, max(15, direct / 4))
+    }
+
+    /// Meeting point for two trips aFrom->aTo and bFrom->bTo.
+    /// Candidates: every station both can reach on the way to
+    /// their own destinations. Detour = via-station minutes
+    /// minus direct minutes (clamped at 0: leg sums can dip
+    /// 5 min under direct when the meeting transfer is free).
+    /// Ranking: smallest detourA + detourB + arrival gap,
+    /// then smallest worst detour, then smallest gap, then
+    /// fewest total transfers. Read-only — safe off-main.
+    func meetingPoint(aFrom: String, aTo: String,
+                      bFrom: String, bTo: String) -> MeetingOutcome {
+        let ra = routesFrom(aFrom)
+        let ra2 = routesFrom(aTo)   // minutes symmetric: dest->s == s->dest
+        let rb = routesFrom(bFrom)
+        let rb2 = routesFrom(bTo)
+        guard let directA = ra[aTo]?.minutes,
+              let directB = rb[bTo]?.minutes else {
+            return MeetingOutcome(result: nil, fail: .unreachable)
+        }
+        let limitA = Self.meetDetourLimit(direct: directA)
+        let limitB = Self.meetDetourLimit(direct: directB)
+        func keyLess(_ x: (Int, Int, Int, Int), _ y: (Int, Int, Int, Int)) -> Bool {
             if x.0 != y.0 { return x.0 < y.0 }
             if x.1 != y.1 { return x.1 < y.1 }
             if x.2 != y.2 { return x.2 < y.2 }
-            if x.3 != y.3 { return x.3 < y.3 }
-            return x.4 < y.4
+            return x.3 < y.3
         }
-        var best: MeetingResult?
-        var bestKey: (Int, Int, Int, Int, Int)?
-        // Sorted iteration + strict < keeps exact ties
-        // deterministic.
+        var best: (station: String, detourA: Int, detourB: Int, gap: Int)?
+        var bestKey: (Int, Int, Int, Int)?
+        // Least-violating infeasible candidate, for the reason.
+        var nearMiss: (violation: Double, detour: Int, gap: Int)?
         for s in ra.keys.sorted() {
-            guard let routeA = ra[s], let routeB = rb[s] else { continue }
-            // 折中站 ranking (user 2026-12-06): gap first, then
-            // the longer side, then total transfers; on-both-
-            // routes only breaks exact ties.
-            let key = (abs(routeA.minutes - routeB.minutes),
-                       max(routeA.minutes, routeB.minutes),
-                       routeA.transfers + routeB.transfers,
-                       onRoute.contains(s) ? 0 : 1,
-                       routeA.minutes + routeB.minutes)
-            if bestKey == nil || keyLess(key, bestKey!) {
-                bestKey = key
-                best = MeetingResult(station: s, routeA: routeA, routeB: routeB,
-                                     onBothRoutes: onRoute.contains(s))
+            guard let a1 = ra[s], let a2 = ra2[s],
+                  let b1 = rb[s], let b2 = rb2[s] else { continue }
+            let detourA = max(0, a1.minutes + a2.minutes - directA)
+            let detourB = max(0, b1.minutes + b2.minutes - directB)
+            let gap = abs(a1.minutes - b1.minutes)
+            if detourA <= limitA && detourB <= limitB && gap <= Self.meetMaxGap {
+                let key = (detourA + detourB + gap, max(detourA, detourB), gap,
+                           a1.transfers + a2.transfers + b1.transfers + b2.transfers)
+                if bestKey == nil || keyLess(key, bestKey!) {
+                    bestKey = key
+                    best = (s, detourA, detourB, gap)
+                }
+            } else {
+                let v = max(Double(detourA) / Double(limitA),
+                            Double(detourB) / Double(limitB),
+                            Double(gap) / Double(Self.meetMaxGap))
+                if nearMiss == nil || v < nearMiss!.violation {
+                    nearMiss = (v, max(detourA, detourB), gap)
+                }
             }
         }
-        return best
+        guard let b = best,
+              let routeA = ra[b.station], let routeB = rb[b.station],
+              let routeA2 = findRoute(fromName: b.station, toName: aTo),
+              let routeB2 = findRoute(fromName: b.station, toName: bTo) else {
+            if let nm = nearMiss {
+                // Report whichever limit the closest candidate
+                // breaks by more.
+                if Double(nm.gap) / Double(Self.meetMaxGap)
+                    > Double(nm.detour) / Double(max(limitA, limitB)) {
+                    return MeetingOutcome(result: nil, fail: .gap(nm.gap))
+                }
+                return MeetingOutcome(result: nil, fail: .detour(nm.detour))
+            }
+            return MeetingOutcome(result: nil, fail: .unreachable)
+        }
+        return MeetingOutcome(
+            result: MeetingResult(station: b.station, routeA: routeA,
+                                  routeA2: routeA2, routeB: routeB,
+                                  routeB2: routeB2, detourA: b.detourA,
+                                  detourB: b.detourB, gap: b.gap),
+            fail: nil)
     }
 }
 
@@ -160,10 +220,9 @@ struct MeetingPointView: View {
     @EnvironmentObject var store: TransferStore
     @EnvironmentObject var settings: SettingsStore
     @FocusState private var focused: Int?
-    @State private var query1 = ""
-    @State private var query2 = ""
-    @State private var station1: TransferStation?
-    @State private var station2: TransferStation?
+    // Four inputs: [person1 from, person1 to, person2 from, person2 to]
+    @State private var queries = ["", "", "", ""]
+    @State private var stations: [TransferStation?] = [nil, nil, nil, nil]
     @State private var computing = false
     @State private var result: MeetingResult?
     @State private var errorText = ""
@@ -214,70 +273,85 @@ struct MeetingPointView: View {
         })
     }
 
-    /// Prefill the two starts from the transfer page's endpoints
-    /// (once per push).
+    /// Prefill person 1's trip from the transfer page's
+    /// endpoints (once per push); person 2 starts blank.
     private func prefill() {
         guard !prefilled else { return }
         prefilled = true
         guard let e = store.engine else { return }
-        if let fs = store.fromStation { station1 = fs; query1 = e.stName(fs) }
-        if let ts = store.toStation { station2 = ts; query2 = e.stName(ts) }
+        if let fs = store.fromStation { stations[0] = fs; queries[0] = e.stName(fs) }
+        if let ts = store.toStation { stations[1] = ts; queries[1] = e.stName(ts) }
     }
 
     // MARK: Fields
 
     private var fieldsCard: some View {
         VStack(spacing: 0) {
-            fieldRow(person: 1)
+            personHeader(person: 1)
+            fieldRow(index: 0, labelKey: "meet.from")
             Divider().padding(.leading, 58)
-            fieldRow(person: 2)
+            fieldRow(index: 1, labelKey: "meet.to")
+            Divider()
+            personHeader(person: 2)
+            fieldRow(index: 2, labelKey: "meet.from")
+            Divider().padding(.leading, 58)
+            fieldRow(index: 3, labelKey: "meet.to")
         }
         .padding(.vertical, 6)
         .modifier(TransferSolidCard())
     }
 
-    private func fieldRow(person: Int) -> some View {
-        let isFirst = person == 1
-        let station = isFirst ? station1 : station2
-        return HStack(alignment: .top, spacing: 10) {
+    private func personHeader(person: Int) -> some View {
+        HStack(spacing: 10) {
             Circle()
-                .fill(isFirst ? Color.blue : Color.orange)
+                .fill(person == 1 ? Color.blue : Color.orange)
                 .frame(width: 14, height: 14)
-                .padding(.top, 7)
-            Text(store.t(isFirst ? "meet.person1" : "meet.person2"))
+            Text(store.t(person == 1 ? "meet.person1" : "meet.person2"))
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundColor(.primary)
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+    }
+
+    private func fieldRow(index: Int, labelKey: String) -> some View {
+        let station = stations[index]
+        return HStack(alignment: .top, spacing: 10) {
+            Text(store.t(labelKey))
+                .font(.system(size: 16))
+                .foregroundColor(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .frame(width: settings.effectiveLanguage.usesLatinNames ? 76 : 56, alignment: .leading)
-                .padding(.top, 3)
+                .frame(width: settings.effectiveLanguage.usesLatinNames ? 64 : 44,
+                       alignment: .leading)
+                .padding(.top, 4)
+                .padding(.leading, 24)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     // Binding setter (not onChange) so ONLY user
                     // typing clears the picked station — same
                     // semantics as the transfer home fields.
-                    TextField(store.t("tr.phFrom"),
+                    TextField(store.t(index % 2 == 0 ? "tr.phFrom" : "tr.phTo"),
                               text: Binding(
-                                get: { isFirst ? query1 : query2 },
+                                get: { queries[index] },
                                 set: { v in
-                                    if isFirst {
-                                        query1 = v
-                                        if let s = station1, v != (store.engine?.stName(s) ?? s.n) { station1 = nil }
-                                    } else {
-                                        query2 = v
-                                        if let s = station2, v != (store.engine?.stName(s) ?? s.n) { station2 = nil }
+                                    queries[index] = v
+                                    if let st = stations[index],
+                                       v != (store.engine?.stName(st) ?? st.n) {
+                                        stations[index] = nil
                                     }
                                     result = nil
                                     errorText = ""
                                 }))
-                        .focused($focused, equals: person)
+                        .focused($focused, equals: index)
                         .font(.system(size: 18))
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .onSubmit { compute() }
-                    if !(isFirst ? query1 : query2).isEmpty {
+                    if !queries[index].isEmpty {
                         Button {
-                            if isFirst { query1 = ""; station1 = nil } else { query2 = ""; station2 = nil }
+                            queries[index] = ""; stations[index] = nil
                             result = nil
                             errorText = ""
                         } label: {
@@ -287,9 +361,6 @@ struct MeetingPointView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                // Picked station's line badges (display only —
-                // meeting search does not pin lines). Space
-                // reserved like the home fields card.
                 Group {
                     if let st = station, let e = store.engine {
                         MapBadgeFlowLayout(spacing: 6) {
@@ -305,13 +376,13 @@ struct MeetingPointView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
     }
 
     @ViewBuilder
     private func suggestionList(for person: Int) -> some View {
         if let e = store.engine {
-            let list = e.suggestList(query: person == 1 ? query1 : query2)
+            let list = e.suggestList(query: queries[person])
             if !list.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(list, id: \.st.n) { sug in
@@ -337,7 +408,7 @@ struct MeetingPointView: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         .contentShape(Rectangle())
-                        .onTapGesture { pick(sug.st, person: person) }
+                        .onTapGesture { pick(sug.st, index: person) }
                         if sug.st.n != list.last?.st.n {
                             Divider().padding(.leading, 14)
                         }
@@ -348,13 +419,9 @@ struct MeetingPointView: View {
         }
     }
 
-    private func pick(_ st: TransferStation, person: Int) {
+    private func pick(_ st: TransferStation, index: Int) {
         guard let e = store.engine else { return }
-        if person == 1 {
-            station1 = st; query1 = e.stName(st)
-        } else {
-            station2 = st; query2 = e.stName(st)
-        }
+        stations[index] = st; queries[index] = e.stName(st)
         focused = nil
         result = nil
         errorText = ""
@@ -392,13 +459,14 @@ struct MeetingPointView: View {
 
     private func compute() {
         guard let e = store.engine else { return }
-        guard let s1 = station1, let s2 = station2 else {
-            errorText = store.t("meet.pickBoth")
+        guard let s0 = stations[0], let s1 = stations[1],
+              let s2 = stations[2], let s3 = stations[3] else {
+            errorText = store.t("meet.pickAll")
             result = nil
             return
         }
-        if s1.n == s2.n {
-            errorText = store.t("meet.same")
+        if s0.n == s1.n || s2.n == s3.n {
+            errorText = store.t("meet.sameTrip")
             result = nil
             return
         }
@@ -406,20 +474,27 @@ struct MeetingPointView: View {
         computing = true
         errorText = ""
         result = nil
-        let a = s1.n, b = s2.n
-        // routesFrom/meetingPoint only read engine data — run
-        // off-main; decorate (fare/km) back on main like the
-        // home search does.
+        let aFrom = s0.n, aTo = s1.n, bFrom = s2.n, bTo = s3.n
         DispatchQueue.global(qos: .userInitiated).async {
-            let res = e.meetingPoint(from: a, to: b)
+            let outcome = e.meetingPoint(aFrom: aFrom, aTo: aTo,
+                                         bFrom: bFrom, bTo: bTo)
             DispatchQueue.main.async {
                 computing = false
-                if var r = res {
-                    e.decorateRoute(&r.routeA, fromName: a, toName: r.station)
-                    e.decorateRoute(&r.routeB, fromName: b, toName: r.station)
+                if var r = outcome.result {
+                    e.decorateRoute(&r.routeA, fromName: aFrom, toName: r.station)
+                    e.decorateRoute(&r.routeA2, fromName: r.station, toName: aTo)
+                    e.decorateRoute(&r.routeB, fromName: bFrom, toName: r.station)
+                    e.decorateRoute(&r.routeB2, fromName: r.station, toName: bTo)
                     result = r
                 } else {
-                    errorText = store.t("meet.none")
+                    switch outcome.fail {
+                    case .detour(let n):
+                        errorText = store.t("meet.noMatchDetour", ["n": String(n)])
+                    case .gap(let n):
+                        errorText = store.t("meet.noMatchGap", ["n": String(n)])
+                    default:
+                        errorText = store.t("meet.noMatch")
+                    }
                 }
             }
         }
@@ -457,42 +532,63 @@ struct MeetingPointView: View {
         }
         .buttonStyle(.plain)
         .modifier(TransferSolidCard())
-        sideCard(person: 1, route: r.routeA, meet: r.station, e: e)
-        sideCard(person: 2, route: r.routeB, meet: r.station, e: e)
+        sideCard(person: 1, leg1: r.routeA, leg2: r.routeA2,
+                 detour: r.detourA, meet: r.station, e: e)
+        sideCard(person: 2, leg1: r.routeB, leg2: r.routeB2,
+                 detour: r.detourB, meet: r.station, e: e)
     }
 
-    private func sideCard(person: Int, route: RouteOption, meet: String, e: TransferEngine) -> some View {
-        let fromName = route.stations.first ?? ""
+    private func sideCard(person: Int, leg1: RouteOption, leg2: RouteOption,
+                          detour: Int, meet: String, e: TransferEngine) -> some View {
+        let fromName = leg1.stations.first ?? ""
+        let toName = leg2.stations.last ?? ""
+        let total = leg1.minutes + leg2.minutes
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Circle()
                     .fill(person == 1 ? Color.blue : Color.orange)
                     .frame(width: 12, height: 12)
-                Text("\(store.t(person == 1 ? "meet.person1" : "meet.person2")) · \(e.stNameStr(fromName)) → \(e.stNameStr(meet))")
+                Text("\(store.t(person == 1 ? "meet.person1" : "meet.person2")) · \(e.stNameStr(fromName)) → \(e.stNameStr(meet)) → \(e.stNameStr(toName))")
                     .font(.headline)
                     .foregroundColor(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            if route.segments.isEmpty {
-                Text(store.t("meet.here"))
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(store.t("tr.minutes", ["n": String(total)]))
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                Text(detour > 0
+                     ? store.t("meet.detour", ["n": String(detour)])
+                     : store.t("meet.noDetour"))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(store.t("tr.minutes", ["n": String(route.minutes)]))
-                        .font(.headline)
-                        .foregroundColor(.primary)
-                    Text(metaText(route, e))
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                }
-                MeetingChainView(route: route, engine: e)
             }
+            legRow(route: leg1, e: e)
+            legRow(route: leg2, e: e)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(TransferSolidCard())
+    }
+
+    @ViewBuilder
+    private func legRow(route: RouteOption, e: TransferEngine) -> some View {
+        if route.segments.isEmpty {
+            Text(store.t("meet.here"))
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(store.t("tr.minutes", ["n": String(route.minutes)]))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.primary)
+                Text(metaText(route, e))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+            MeetingChainView(route: route, engine: e)
+        }
     }
 
     private func metaText(_ route: RouteOption, _ e: TransferEngine) -> String {
