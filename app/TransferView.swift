@@ -1758,6 +1758,32 @@ private struct CircleButtonShape: ViewModifier {
     }
 }
 
+/// Exact-geometry native glass capsule for the search row:
+/// glassEffect drawn on the fixed-size label (deep-blue
+/// tinted for Search, plain for Cancel), so the capsule
+/// bounds are the frame bounds. Below iOS 26, material /
+/// deep-blue fill in the same capsule.
+private struct SearchRowGlassCapsule: ViewModifier {
+    var prominentBlue: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            if prominentBlue {
+                content.glassEffect(
+                    .regular.tint(TransferActionButtonStyle.deepBlue)
+                        .interactive(), in: Capsule())
+            } else {
+                content.glassEffect(.regular.interactive(),
+                                    in: Capsule())
+            }
+        } else if prominentBlue {
+            content.background(TransferActionButtonStyle.deepBlue,
+                               in: Capsule())
+        } else {
+            content.background(.ultraThinMaterial, in: Capsule())
+        }
+    }
+}
+
 struct TransferActionButtonStyle: ViewModifier {
     // 2026-12-13 用户定案「都改原生」: every button using
     // this style — 乘车页四钮、交换钮、步行钮、路线详情
@@ -2381,15 +2407,20 @@ struct TransferHomeView: View {
             // fixed width/height per button — the same
             // treatment as actionsRow below, which renders
             // level — pins both capsules to one row.
+            // Fixed-geometry glass (2026-12-13, 26A79 still
+            // staggered): .glassProminent / .glass button
+            // STYLES size their capsule to content and ignore
+            // the outer frame, so when the hint capsule
+            // inserts above, the two system capsules morph /
+            // settle at different offsets (Search over the
+            // hint, Cancel below). Drawing the native glass
+            // on the label itself with an exact frame pins
+            // both capsule bounds to the row geometry; the
+            // button style is plain so nothing re-sizes it.
             GeometryReader { geo in
             let buttonWidth = max(0, (geo.size.width - 8) / 2)
             HStack(spacing: 8) {
                 Button {
-                    // No-animation transaction: results/tabs
-                    // appearing must apply instantly, not slide
-                    // (the keyboard-dismissal transaction otherwise
-                    // animates the layout change — user 2026-12-05
-                    // "点这个搜索和取消都会跳一下").
                     withTransaction(Transaction(animation: nil)) {
                         focused = nil
                         store.doSearch()
@@ -2397,21 +2428,16 @@ struct TransferHomeView: View {
                 } label: {
                     Text(store.t("tr.search"))
                         .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: rowH - 14)
+                        .foregroundColor(.white)
+                        .frame(width: buttonWidth, height: rowH)
+                        .modifier(SearchRowGlassCapsule(prominentBlue: true))
+                        .contentShape(Capsule())
                 }
-                // Blue tinted native glass (user 2026-12-13
-                // "蓝色原生染色玻璃"): Search is
-                // .glassProminent tinted blue with a white
-                // label; Cancel beside it stays plain glass.
-                // Equal size; .borderedProminent below iOS 26.
-                .modifier(TransferActionButtonStyle(nativeGlass: true,
-                                                    prominentBlue: true))
+                .buttonStyle(.plain)
                 .disabled(store.noServiceBlocked)
+                .opacity(store.noServiceBlocked ? 0.45 : 1)
                 .frame(width: buttonWidth, height: rowH)
                 Button {
-                    // No-animation transaction, same reason as the
-                    // Search button above.
                     withTransaction(Transaction(animation: nil)) {
                         focused = nil
                         store.clearInputsAndResults()
@@ -2419,10 +2445,12 @@ struct TransferHomeView: View {
                 } label: {
                     Text(store.t("search.cancel"))
                         .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: rowH - 14)
+                        .foregroundColor(.primary)
+                        .frame(width: buttonWidth, height: rowH)
+                        .modifier(SearchRowGlassCapsule(prominentBlue: false))
+                        .contentShape(Capsule())
                 }
-                .modifier(TransferActionButtonStyle(nativeGlass: true))
+                .buttonStyle(.plain)
                 .frame(width: buttonWidth, height: rowH)
             }
             }

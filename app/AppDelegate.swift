@@ -3215,17 +3215,20 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         divider.backgroundColor = .separator // 26F130 (fold-in 3): visible on the solid pill in both modes
         mapToolsDividers = [divider, divider2]
         // Native toolbar glass (user 2026-12-13 「改原生」):
-        // on iOS 26 the three buttons are system glass
-        // buttons inside a UIGlassContainerEffect, which
-        // merges them into one capsule like a system
-        // toolbar group — replacing the hand-built clear-
-        // glass plate + dividers. Below iOS 26 the solid
-        // capsule with dividers stays.
+        // ONE capsule of system UIGlassEffect holding the
+        // three plain icon buttons + dividers. The earlier
+        // UIGlassContainerEffect + three glass buttons
+        // merged into a wavy three-circle blob on device
+        // (spacing too wide, each button its own circle);
+        // a single glass capsule reads as one toolbar.
+        // Below iOS 26 the solid capsule stays.
         var toolsHost = mapToolsPill!
         if #available(iOS 26.0, *) {
-            let containerEffect = UIGlassContainerEffect()
-            containerEffect.spacing = 12
-            let container = UIVisualEffectView(effect: containerEffect)
+            let container = UIVisualEffectView(
+                effect: UIGlassEffect(style: .regular))
+            container.layer.cornerRadius = 18
+            container.layer.cornerCurve = .continuous
+            container.clipsToBounds = true
             container.translatesAutoresizingMaskIntoConstraints = false
             mapToolsPill.addSubview(container)
             NSLayoutConstraint.activate([
@@ -3666,16 +3669,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     func updateSearchPill() {
-        // Native toolbar glass (user 2026-12-13 「改原生」,
-        // screenshot: the hand-built clear-glass plate read
-        // as a flat tinted capsule next to the city pill's
-        // system glass): on iOS 26 each tool is a system
-        // glass button (UIButton.Configuration.glass) inside
-        // the UIGlassContainerEffect from setupNativePills,
-        // merged into one capsule by the system — no plate,
-        // no dividers, no slider tint. Below iOS 26 the
-        // solid capsule + dividers stay. Idempotent — this
-        // runs on every theme refresh.
+        // Native toolbar glass (user 2026-12-13 「改原生」):
+        // one system UIGlassEffect capsule (setupNativePills)
+        // with three plain icon buttons + dividers inside.
+        // Three separate glass buttons in a container effect
+        // rendered as a wavy three-circle blob on device, so
+        // the buttons themselves carry no glass. Below iOS 26
+        // the solid capsule + dividers stay. Idempotent —
+        // this runs on every theme refresh.
         let locateImg = UIImage(named: "NavArrowIcon")?.withRenderingMode(.alwaysTemplate)
             ?? UIImage(systemName: "location.fill")
         let resetImg = UIImage(systemName: "arrow.counterclockwise")
@@ -3687,21 +3688,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             effectiveDarkResolved() ? .dark : .light
         if #available(iOS 26.0, *) {
             mapToolsPill.backgroundColor = .clear
-            // No corner clip: the container's merged glass
-            // shape (and its specular edge) is the capsule.
             mapToolsPill.clipsToBounds = false
-            for d in mapToolsDividers { d.isHidden = true }
+            for d in mapToolsDividers { d.isHidden = false }
             for (btn, img) in [(locateButton, locateImg),
                                (resetZoomButton, resetImg),
                                (searchPill, searchImg)] {
                 guard let btn = btn else { continue }
-                var config = UIButton.Configuration.glass()
-                config.image = img
-                config.baseForegroundColor = accentColor()
-                config.cornerStyle = .capsule
-                config.contentInsets = NSDirectionalEdgeInsets(
-                    top: 0, leading: 0, bottom: 0, trailing: 0)
-                btn.configuration = config
+                btn.configuration = nil
+                btn.setImage(img, for: .normal)
                 btn.tintColor = accentColor()
             }
         } else {
