@@ -16,6 +16,11 @@ URLS = {
     "MTR2.8.0.svg": "https://metro-1252278458.cos.ap-beijing.myqcloud.com/svg/MTR2.8.0.svg",
     "MTR2.8.0.pdf": "https://metro-1252278458.cos.ap-beijing.myqcloud.com/MTR/MTR2.8.0.pdf",
     "vue.global.prod.js": "https://unpkg.com/vue@3.2.29/dist/vue.global.prod.js",
+    # Bundled hammer.min.js header reads "Hammer.JS - v2.0.7"
+    # (2026-12-13, 26A71 report): the third-party list names
+    # 2.0.7, the file actually shipped; do not "correct" the
+    # list back to the package version without re-checking
+    # the header of the file that lands in the bundle.
     "hammer.min.js": "https://unpkg.com/hammerjs@2.0.8/hammer.min.js",
     "svg-pan-zoom.js": "https://unpkg.com/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.js",
 }
@@ -2036,7 +2041,7 @@ assert "\\'" not in html[_tpl_start:_tpl_end], "escaped quote in Vue template ma
 out = OUT / "index.html"
 out.write_text(html, encoding="utf-8")
 
-for name in ["vue.global.prod.js", "hammer.min.js", "svg-pan-zoom.js", "MTR2.8.0.pdf"]:
+for name in ["vue.global.prod.js", "hammer.min.js", "svg-pan-zoom.js", "MTR2.8.0.pdf", "THIRD-PARTY-LICENSES.txt"]:
     shutil.copy2(VENDOR / name, OUT / name)
 
 print("wrote", out, out.stat().st_size, "bytes")
