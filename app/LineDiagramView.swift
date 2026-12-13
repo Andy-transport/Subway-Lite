@@ -1090,8 +1090,12 @@ struct LineDiagramContentView: View {
                 p.move(to: CGPoint(x: mainX, y: junctionY))
                 p.addLine(to: CGPoint(x: dotX, y: dotY))
             }
+            // Same 10pt width as the main line (user
+            // 2026-12-13: 粗细一样 — the spur was 8pt and
+            // visibly thinner); round cap centred on the
+            // main line keeps the junction seamless.
             .stroke(lineColor,
-                    style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    style: StrokeStyle(lineWidth: 10, lineCap: .round))
             Button {
                 store.openStation("昝岗")
             } label: {
