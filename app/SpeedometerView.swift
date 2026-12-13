@@ -4,7 +4,7 @@
 // 26A21). Icon: SetIconSpeedometer (user-supplied artwork,
 // web/seticon-speedometer.b64).
 //
-// Native GPS speedometer （实时测速） for 城轨通， modelled on the RailGo
+// Native GPS speedometer （实时测速） for 轻地铁， modelled on the RailGo
 // speed page layout (big km/h number + coordinate/altitude card) but
 // implemented with CoreLocation directly.
 //

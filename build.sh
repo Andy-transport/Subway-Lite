@@ -564,7 +564,7 @@ echo "PrivacyInfo.xcprivacy verified in app, both appex and Watch bundles"
 # Per-app language (iOS Settings > Subway tools > Language): the .lproj
 # folders make iOS offer the language choice; CFBundleLocalizations lists them.
 for _l in en zh-Hans zh-Hant es-MX ja de pt-BR; do cp -r "app/${_l}.lproj" "build/Payload/Subway Tools.app/"; done
-xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26A56.storyboardc" --sdk iphoneos app/LaunchScreen26A56.storyboard
+xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26A73.storyboardc" --sdk iphoneos app/LaunchScreen26A73.storyboard
 cp web/offline/index.html "build/Payload/Subway Tools.app/web/index.html"
 cp web/offline/vue.global.prod.js web/offline/hammer.min.js web/offline/svg-pan-zoom.js "build/Payload/Subway Tools.app/web/"
 cp web/offline/MTR2.8.0.pdf "build/Payload/Subway Tools.app/web/MTR2.8.0.pdf"
@@ -588,9 +588,9 @@ python3 -c "import pathlib,sys; app=pathlib.Path('build/Payload/Subway Tools.app
 python3 -c "import base64; open('build/Payload/Subway Tools.app/Splash.png','wb').write(base64.b64decode(open('app/splash.b64').read()))"
 # 26H06: Liquid Glass settings preview photo (user's train photo).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/GlassPreview.jpg','wb').write(base64.b64decode(open('app/glass-preview.b64').read()))"
-# Appearance picker light/dark preview posters (user 2026-12-12).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/AppearanceLight.jpg','wb').write(base64.b64decode(open('app/appearance-light.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/AppearanceDark.jpg','wb').write(base64.b64decode(open('app/appearance-dark.b64').read()))"
+# Appearance picker previews reuse the SplashST/SplashSTDark posters
+# below (BUG04 dedup: AppearanceLight/AppearanceDark were byte-identical
+# copies; AppearanceView now loads the SplashST pair directly).
 # 26H08: Liquid Glass slider end glyphs (user-supplied outline/solid
 # overlapping-shapes artwork, cut to alpha template images; @3x so
 # UIImage(named:) reports ~20pt).
@@ -607,12 +607,11 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDark.jpg',
 # possible later re-enable.
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashST.jpg','wb').write(base64.b64decode(open('app/splash-st.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSTDark.jpg','wb').write(base64.b64decode(open('app/splash-st-dark.b64').read()))"
-# Same ST bytes under .png names (26D104): in this manually-assembled
-# bundle UIImage(named:) demonstrably resolves .png-named files (city
-# logos, TimetableIcon, Splash.png) but missed the .jpg-named ST pair on
-# device, so every splash load fell back to the Beijing 'Splash' poster.
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashST.png','wb').write(base64.b64decode(open('app/splash-st.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSTDark.png','wb').write(base64.b64decode(open('app/splash-st-dark.b64').read()))"
+# BUG04 dedup: the former SplashST.png/SplashSTDark.png copies held the
+# same JPEG bytes under .png names and are gone. UIImage(named:) missed
+# the .jpg pair on device (26D104), but both loaders (AppDelegate splash,
+# AppearanceView preview) fall back to an explicit .jpg bundle path, so
+# the single .jpg pair is sufficient and suffix matches format.
 # Native launch splash (build 53): the Shenyang + Shanghai per-city splash
 # images, so the native splash view can show the right city's splash from
 # launch (same images as the web per-city splash, inlined from these .b64).
@@ -1057,7 +1056,7 @@ ls -l "$APP_DIR/Assets.car"
 # silently dropped icon appearances before — #225 shipped light-only
 # renditions). assetutil prints one {...} block per rendition; a dark
 # app-icon rendition is a block naming an AppIcon* file with
-# Appearance = UIAppearanceDark. (LaunchSplash26A56 also has a dark
+# Appearance = UIAppearanceDark. (LaunchSplash26A73 also has a dark
 # rendition in the same .car, so a bare UIAppearanceDark grep would
 # pass even with the icon variant missing.) If assetutil itself is
 # unavailable, warn loudly but do not fail the build on the check.

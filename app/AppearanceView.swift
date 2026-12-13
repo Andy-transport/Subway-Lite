@@ -902,7 +902,10 @@ final class PreviewCardView: UIView {
         applyAppleCorner(radius: 20)
         clipsToBounds = true
         isUserInteractionEnabled = false
-        let name = dark ? "AppearanceDark" : "AppearanceLight"
+        // Same universal posters as the native splash (BUG04 dedup:
+        // the former AppearanceLight/AppearanceDark bundle copies were
+        // byte-identical duplicates of SplashST/SplashSTDark).
+        let name = dark ? "SplashSTDark" : "SplashST"
         var image = UIImage(named: name)
         if image == nil, let path = Bundle.main.path(forResource: name, ofType: "jpg") {
             image = UIImage(contentsOfFile: path)

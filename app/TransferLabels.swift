@@ -90,11 +90,39 @@ extension TransferEngine {
 
     /// Transfer form + estimated walk seconds for the boundary
     /// before segment i (Beijing/Shanghai, display only).
+    /// Different-name virtual transfers are keyed "A-B" in the
+    /// table （复兴门-太平桥 / 牛街-广安门内）, not by a single
+    /// station name, and the stored key/line-pair direction is
+    /// not consistent （牛街-广安门内 carries "7>19", the reverse
+    /// of its station order), so a walk segment (or the ride
+    /// segment right after it) tries both station orders with
+    /// both line-pair orders — exact travel direction first.
+    /// Single-station keys stay strictly directional: no reverse
+    /// fallback, their form/seconds differ by direction.
     func transferFormFor(_ r: RouteOption, _ i: Int) -> BjTransferForm? {
-        if (city != "bj" && city != "sh") || i == 0 || i >= r.segments.count { return nil }
+        if (city != "bj" && city != "sh") || i < 0 || i >= r.segments.count { return nil }
         let segs = r.segments
-        if segs[i].virtual || segs[i - 1].virtual { return nil }
-        return data.bjTransferForm?[segs[i].from]?[segs[i - 1].line + ">" + segs[i].line]
+        guard let table = data.bjTransferForm else { return nil }
+        // Walk segment index: i itself, or i - 1 when i is the
+        // ride segment boarding after the walk.
+        let walkIdx = segs[i].virtual ? i
+            : (i > 0 && segs[i - 1].virtual ? i - 1 : -1)
+        if walkIdx >= 0 {
+            guard walkIdx > 0, walkIdx + 1 < segs.count,
+                  !segs[walkIdx - 1].virtual, !segs[walkIdx + 1].virtual
+            else { return nil }
+            let a = segs[walkIdx].from, b = segs[walkIdx].to
+            let prev = segs[walkIdx - 1].line, next = segs[walkIdx + 1].line
+            for (key, pair) in [(a + "-" + b, prev + ">" + next),
+                                (b + "-" + a, next + ">" + prev),
+                                (a + "-" + b, next + ">" + prev),
+                                (b + "-" + a, prev + ">" + next)] {
+                if let hit = table[key]?[pair] { return hit }
+            }
+            return nil
+        }
+        if i == 0 { return nil }
+        return table[segs[i].from]?[segs[i - 1].line + ">" + segs[i].line]
     }
 
     func transferFormText(_ form: String) -> String {

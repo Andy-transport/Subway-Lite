@@ -7052,10 +7052,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let darkExists = UIImage(named: splashName + "Dark") != nil || Bundle.main.path(forResource: splashName + "Dark", ofType: "jpg") != nil
         let useDark = splashDark && darkExists
         let splashImageName = useDark ? splashName + "Dark" : splashName
-        // Load chain (26D104): named lookup first (the bundle now also
-        // carries SplashST.png / SplashSTDark.png — same bytes, .png
-        // names, which named lookup resolves reliably here), then an
-        // explicit-path load of the .jpg files, and only then the
+        // Load chain (26D104): named lookup first, then an
+        // explicit-path load of the .jpg files (the .png-named duplicate
+        // copies were removed in the BUG04 dedup; this explicit .jpg
+        // path is what makes the single .jpg pair sufficient), and only then the
         // original Beijing 'Splash' poster as the last resort. On
         // 26D103 the .jpg-named pair was missed by named lookup on
         // device, so the fallback Beijing poster is what users saw.
