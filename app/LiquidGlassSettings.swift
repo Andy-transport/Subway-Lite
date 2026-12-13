@@ -64,9 +64,16 @@ enum GlassSettings {
 final class GlassBackgroundView: UIVisualEffectView {
 
     private let interactive: Bool
+    // 2026-12-13 用户「都改原生」: only the Liquid Glass
+    // settings preview follows the slider (it IS the slider
+    // preview). Real UI surfaces (overlay search fields)
+    // pass followsSlider: false and get the system's own
+    // untinted .regular glass, fixed.
+    private let followsSlider: Bool
 
-    init(interactive: Bool = false) {
+    init(interactive: Bool = false, followsSlider: Bool = true) {
         self.interactive = interactive
+        self.followsSlider = followsSlider
         super.init(effect: nil)
         if #available(iOS 26.0, *) {
             cornerConfiguration = .capsule()
@@ -74,9 +81,11 @@ final class GlassBackgroundView: UIVisualEffectView {
             clipsToBounds = true
         }
         apply(animated: false)
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(refresh),
-            name: .glassTintChanged, object: nil)
+        if followsSlider {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(refresh),
+                name: .glassTintChanged, object: nil)
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -96,6 +105,20 @@ final class GlassBackgroundView: UIVisualEffectView {
     @objc private func refresh() { apply(animated: window != nil) }
 
     private func apply(animated: Bool) {
+        if !followsSlider {
+            // System native glass, untinted, fixed — the
+            // slider does not touch real UI any more
+            // (2026-12-13 「都改原生」).
+            if #available(iOS 26.0, *) {
+                let glass = UIGlassEffect(style: .regular)
+                glass.isInteractive = interactive
+                effect = glass
+            } else {
+                effect = UIBlurEffect(style: .systemUltraThinMaterial)
+                contentView.backgroundColor = nil
+            }
+            return
+        }
         let t = GlassSettings.tint
         let color = GlassSettings.tintBase.withAlphaComponent(GlassSettings.maxTintAlpha * t)
 

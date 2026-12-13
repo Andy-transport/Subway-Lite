@@ -1659,42 +1659,29 @@ private struct CircleButtonShape: ViewModifier {
 }
 
 struct TransferActionButtonStyle: ViewModifier {
-    // 2026-12-13 用户定案：乘车页动作行四钮（一卡通/附近
-    // 车站/Apple Pay/集结点）、交换钮、步行钮、路线详情
-    // 地图/线路图/一卡通/中国铁路/航空公司钮改用系统原生
-    // 玻璃按钮（nativeGlass: true，iOS 26 .glass + capsule
-    // 边框，圆形钮 nativeCircle: true 用 .circle 边框，
-    // 与 NativeGlassCapsule/CircleButtonStyle 同款）。系统
-    // 玻璃不跟随 App 的 Liquid Glass 滑杆染色——滑杆只调
-    // 手搭 AdjustableGlass。行程按钮（确认上车/结束行程）
-    // 用户未定案，保持手搭玻璃原样。低版本回退现有
-    // .bordered 样式。
-    var nativeGlass: Bool = false
+    // 2026-12-13 用户定案「都改原生」: every button using
+    // this style — 乘车页四钮、交换钮、步行钮、路线详情
+    // 五钮、行程按钮（确认上车/结束行程）— is the system
+    // .glass button style on iOS 26+ (capsule border, or
+    // .circle for nativeCircle round buttons; same as
+    // NativeGlassCapsule/CircleButtonStyle). System glass
+    // does not follow the App's Liquid Glass slider tint.
+    // nativeGlass is kept for call-site compatibility; all
+    // call sites are native now. Older systems fall back to
+    // .bordered.
+    var nativeGlass: Bool = true
     var nativeCircle: Bool = false
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            if nativeGlass {
-                if nativeCircle {
-                    content
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.circle)
-                } else {
-                    content
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.capsule)
-                }
-            } else {
-                // AdjustableGlass (user file 2026-12-04): plain
-                // style + interactive glass with the slider
-                // tint; 7pt padding replaces the .glass style's
-                // own insets (~7pt per side, see call-site notes).
+            if nativeCircle {
                 content
-                    .buttonStyle(.plain)
-                    .padding(7)
-                    .adjustableGlass(in: Capsule(), interactive: true,
-                                     backing: true)
-                    .contentShape(Capsule())
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+            } else {
+                content
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.capsule)
             }
         } else {
             content.buttonStyle(.bordered)
@@ -1794,7 +1781,7 @@ struct TransferHomeView: View {
                         .foregroundColor(.secondary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .adjustableGlass(in: Capsule(), backing: true)
+                        .modifier(NativeGlassCapsuleSurface())
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
                 searchButton

@@ -4830,7 +4830,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         for f in [stationsSearchField, timetableSearchField, trainsSearchField,
                   suggestSearchField, reservedSearchField] {
             guard let f = f else { continue }
-            let glass = GlassBackgroundView(interactive: true)
+            let glass = GlassBackgroundView(interactive: true, followsSlider: false)
             glass.isUserInteractionEnabled = false
             glass.isHidden = true
             glass.translatesAutoresizingMaskIntoConstraints = true
@@ -5790,18 +5790,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // style applies with the tint. Same mapping as the
     // AppearanceView preview and the web CSS vars.
     func tintedGlassEffect(clear: Bool, opacity: Double) -> UIVisualEffect {
+        // 2026-12-13 用户「都改原生」: system glass, untinted.
+        // The slider no longer tints UIKit glass surfaces
+        // (back/sub-header/flow-refresh general surfaces stay
+        // .regular; transfer-card query surfaces stay .clear,
+        // the designed thinnest material). opacity is kept
+        // for call-site compatibility and ignored.
         if #available(iOS 26.0, *) {
-            let e = UIGlassEffect(style: (clear || opacity <= 0.001) ? .clear : .regular)
-            if opacity > 0.001 {
-                let a = CGFloat(min(max(opacity, 0), 1)) * GlassSettings.maxTintAlpha
-                // 中性磨砂方向（2026-12-04 用户：「推动拉杆是
-                // 深色 不应该是加透明度的模糊吗？」）：深色模式
-                // 用中性灰不是黑，推高更磨砂/更不透明，不变深。
-                e.tintColor = UIColor(dynamicProvider: { trait in
-                    trait.userInterfaceStyle == .dark ? UIColor(white: 0.5, alpha: a) : UIColor(white: 1, alpha: a)
-                })
-            }
-            return e
+            return UIGlassEffect(style: clear ? .clear : .regular)
         }
         return UIBlurEffect(style: clear ? .systemUltraThinMaterial : .systemMaterial)
     }
