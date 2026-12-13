@@ -1011,7 +1011,7 @@ struct LineDiagramContentView: View {
                         }
                         Text(store.t("tt.deferred"))
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(.red)
                             .lineLimit(1)
                     }
                     .offset(x: 26, y: 4)
@@ -1067,9 +1067,10 @@ struct LineDiagramContentView: View {
                             .foregroundColor(.red)
                             .lineLimit(1)
                     } else if store.engine?.isDeferred(station: name, lineKey: line.key) == true {
+                        // 暂缓开通 in red (user 2026-12-13).
                         Text(store.t("tt.deferred"))
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(.red)
                             .lineLimit(1)
                     }
                 }

@@ -1552,8 +1552,7 @@ struct RealMapStationCard: View {
                         Text(store.t(engine.isConstructionClosed(station: name, lineKey: line.key)
                                      ? "tt.constructionClosed" : "tt.deferred"))
                             .font(.subheadline)
-                            .foregroundColor(engine.isConstructionClosed(station: name, lineKey: line.key)
-                                             ? .red : .secondary)
+                            .foregroundColor(.red)
                         Spacer()
                     }
                 }

@@ -483,6 +483,19 @@ enum BjPlanData {
         // no separate 京雄快线 line any more.
         if var dax = d.lines["DAX"] {
             dax.name = "大兴机场线-京雄快线"
+            // North end written straight to 丽泽商务区
+            // (user 2026-12-13: 北边直接写到丽泽商务区，
+            // 丽泽商务区也暂缓开通): construction mode
+            // only, deferred-opening label via
+            // TransferEngine.deferredLineKeys (DAX only —
+            // 14/16号线 there are operating). No invented
+            // first/last or fare for the extension.
+            if !dax.stations.contains("丽泽商务区") {
+                dax.stations.insert("丽泽商务区", at: 0)
+                if let first = dax.stations.dropFirst().first {
+                    d.edges.append(("丽泽商务区", first, "DAX"))
+                }
+            }
             for st in jingxiong where !dax.stations.contains(st) {
                 dax.stations.append(st)
             }

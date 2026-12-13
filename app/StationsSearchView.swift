@@ -874,7 +874,7 @@ struct StationsSearchHomeView: View {
                     } else if e.isDeferred(station: st.n, lineKey: lineKey) {
                         Text(store.t("tt.deferred"))
                             .font(.footnote)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(.red)
                     }
                 }
                 let sub = e.stSub(st)
@@ -1221,8 +1221,7 @@ struct StationsDirRow: View {
                     Text(store.t(engine.isConstructionClosed(station: station, lineKey: lineKey)
                                  ? "tt.constructionClosed" : "tt.deferred"))
                         .font(.subheadline)
-                        .foregroundColor(engine.isConstructionClosed(station: station, lineKey: lineKey)
-                                         ? .red : .secondary)
+                        .foregroundColor(.red)
                 }
                 if effDir.first != nil || effDir.last != nil {
                     Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.stNameStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
