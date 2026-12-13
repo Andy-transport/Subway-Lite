@@ -1,0 +1,8912 @@
+{
+ "city": "bj",
+ "updated": "2026-12-06",
+ "description": "卫生间最近车门：乘客在该站下车时离卫生间最近的车门号，按线路/方向区分",
+ "rule": "车门号按列车运行方向从车头数起（1=车头第一扇门，依据维基百科《北京地铁车辆》「1车在前，尾车在后」及既有 transfer-doors 镜像对惯例）。站台层卫生间位于「开往X方向车头」→ X 方向车门 1；「车尾」→ 该线全列车门总数；「中部」→ 中间门（近似）。原文仅标注一个方向时，反方向按同一站台端镜像推导（confidence=medium）；环线反方向记内环/外环（routes.json 站序为外环方向）。站厅层/出入口通道位置无法定车门，只记位置。S1线/西郊线/亦庄T1/大兴机场线每节门数或编组未核实，只记位置。",
+ "source": "web/station-info/bj.json 卫生间设施原文（北京地铁/京港地铁官网站点服务设施口径）",
+ "formations": {
+  "1": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6准B"
+  },
+  "2": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6准B"
+  },
+  "3": {
+   "cars": 4,
+   "doorsPerCar": 5,
+   "totalDoors": 20,
+   "note": "4A"
+  },
+  "4": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6B"
+  },
+  "5": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6B"
+  },
+  "6": {
+   "cars": 8,
+   "doorsPerCar": 4,
+   "totalDoors": 32,
+   "note": "8B"
+  },
+  "7": {
+   "cars": 8,
+   "doorsPerCar": 4,
+   "totalDoors": 32,
+   "note": "8B"
+  },
+  "8": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6B"
+  },
+  "9": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6B"
+  },
+  "10": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6B"
+  },
+  "11": {
+   "cars": 4,
+   "doorsPerCar": 5,
+   "totalDoors": 20,
+   "note": "4A"
+  },
+  "12": {
+   "cars": 4,
+   "doorsPerCar": 5,
+   "totalDoors": 20,
+   "note": "4A"
+  },
+  "13": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6B"
+  },
+  "14": {
+   "cars": 6,
+   "doorsPerCar": 5,
+   "totalDoors": 30,
+   "note": "6A"
+  },
+  "15": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6B"
+  },
+  "16": {
+   "cars": 8,
+   "doorsPerCar": 5,
+   "totalDoors": 40,
+   "note": "8A"
+  },
+  "17": {
+   "cars": 8,
+   "doorsPerCar": 5,
+   "totalDoors": 40,
+   "note": "8A"
+  },
+  "18": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6准B（china-emu作8B，与维基冲突，按6B）"
+  },
+  "19": {
+   "cars": 8,
+   "doorsPerCar": 5,
+   "totalDoors": 40,
+   "note": "8A"
+  },
+  "CP": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6B"
+  },
+  "FS": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6B"
+  },
+  "YZ": {
+   "cars": 6,
+   "doorsPerCar": 4,
+   "totalDoors": 24,
+   "note": "6B"
+  },
+  "YF": {
+   "cars": 4,
+   "doorsPerCar": 4,
+   "totalDoors": 16,
+   "note": "4B"
+  },
+  "AP": {
+   "cars": 4,
+   "doorsPerCar": 2,
+   "totalDoors": 8,
+   "note": "4LA，每节2对车门"
+  },
+  "S1": {
+   "cars": 6,
+   "doorsPerCar": null,
+   "totalDoors": null,
+   "note": "6节磁浮，每节门数未核实"
+  },
+  "XJ": {
+   "cars": 5,
+   "doorsPerCar": null,
+   "totalDoors": null,
+   "note": "5模块有轨电车，每侧门数未核实"
+  },
+  "T1": {
+   "cars": 5,
+   "doorsPerCar": null,
+   "totalDoors": null,
+   "note": "5模块有轨电车，每侧门数未核实"
+  },
+  "DAX": {
+   "cars": null,
+   "doorsPerCar": 2,
+   "totalDoors": null,
+   "note": "4D/8D混跑，每节2门，编组不一"
+  }
+ },
+ "stations": {
+  "苹果园": {
+   "1": {
+    "concourse": [
+     {
+      "position": "1号线八通线：东厅",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "1号线八通线：西厅",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   },
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「6号线：站台开往金安桥方向车尾（男卫）」",
+      "confidence": "high",
+      "note": "男卫"
+     },
+     "潞城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「6号线：站台开往潞城方向车头（女卫）」",
+      "confidence": "high",
+      "note": "女卫"
+     }
+    }
+   },
+   "S1": {
+    "directions": {
+     "石厂": {
+      "door": null,
+      "position": "站台车尾端",
+      "basis": "station-info原文「S1线：站台开往石厂方向车尾」",
+      "confidence": "position-only"
+     },
+     "苹果园": {
+      "door": null,
+      "position": "站台车头端",
+      "basis": "station-info原文「S1线：站台开往苹果园方向车头」",
+      "confidence": "position-only"
+     }
+    }
+   }
+  },
+  "古城": {
+   "1": {
+    "directions": {
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往环球度假区方向车头（上行）」",
+      "confidence": "high"
+     },
+     "苹果园": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "八宝山": {
+   "1": {
+    "directions": {
+     "古城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往古城方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往古城方向同一站台端（原文仅标注古城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "玉泉路": {
+   "1": {
+    "directions": {
+     "环球度假区": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往环球度假区方向车尾」",
+      "confidence": "high"
+     },
+     "苹果园": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "五棵松": {
+   "1": {
+    "directions": {
+     "古城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往古城方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往古城方向同一站台端（原文仅标注古城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "万寿路": {
+   "1": {
+    "directions": {
+     "古城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往古城方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往古城方向同一站台端（原文仅标注古城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "公主坟": {
+   "1": {
+    "directions": {
+     "环球度假区": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「1号线八通线：站台开往环球度假区方向车尾」",
+      "confidence": "high"
+     },
+     "苹果园": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "莲花桥": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「10号线：站台开往莲花桥方向车尾」",
+      "confidence": "high"
+     },
+     "西钓鱼台": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「10号线：站台开往西钓鱼台方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "军事博物馆": {
+   "1": {
+    "directions": {
+     "古城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「1号线八通线：站台开往古城方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往古城方向同一站台端（原文仅标注古城方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "9": {
+    "directions": {
+     "国家图书馆": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「9号线：站台开往国家图书馆方向车尾」",
+      "confidence": "high"
+     },
+     "郭公庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往国家图书馆方向同一站台端（原文仅标注国家图书馆方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "木樨地": {
+   "1": {
+    "directions": {
+     "古城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「1号线八通线：站台开往古城方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往古城方向同一站台端（原文仅标注古城方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北安河方向车头」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "南礼士路": {
+   "1": {
+    "directions": {
+     "古城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往古城方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往古城方向同一站台端（原文仅标注古城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "复兴门": {
+   "1": {
+    "directions": {
+     "古城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「1号线八通线：站台开往古城方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往古城方向同一站台端（原文仅标注古城方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "2": {
+    "directions": {
+     "阜成门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「2号线：站台开往阜成门方向车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往阜成门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "西单": {
+   "1": {
+    "concourse": [
+     {
+      "position": "1号线八通线：A口通道（非付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   },
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往天宫院方向车头」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "天安门西": {
+   "__none__": true
+  },
+  "天安门东": {
+   "__none__": true
+  },
+  "王府井": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「8号线：开往瀛海方向车尾」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东单": {
+   "5": {
+    "directions": {
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「（5号线)开往宋家庄方向车尾」",
+      "confidence": "high"
+     },
+     "天通苑北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（原文仅标注宋家庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "建国门": {
+   "1": {
+    "directions": {
+     "永安里": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「1号线-八通线：开往永安里方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "苹果园": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往永安里方向同一站台端（原文仅标注永安里方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "2": {
+    "directions": {
+     "北京站": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北京站方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北京站方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "永安里": {
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往未来科学城北方向车头」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "国贸": {
+   "1": {
+    "directions": {
+     "古城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「1号线-八通线：开往古城方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往古城方向同一站台端（原文仅标注古城方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "双井": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「10号线：开往双井方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往双井方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "大望路": {
+   "1": {
+    "directions": {
+     "古城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「1号线八通线：站台开往古城方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往古城方向同一站台端（原文仅标注古城方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "四惠": {
+   "1": {
+    "directions": {
+     "古城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往古城方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往古城方向同一站台端（原文仅标注古城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "四惠东": {
+   "1": {
+    "concourse": [
+     {
+      "position": "下行站台2西端（该站台无列车）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "高碑店": {
+   "1": {
+    "concourse": [
+     {
+      "position": "站厅东厅，靠近B口（非付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "传媒大学": {
+   "1": {
+    "directions": {
+     "古城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往古城方向车尾（下行）」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往古城方向同一站台端（原文仅标注古城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "双桥": {
+   "1": {
+    "concourse": [
+     {
+      "position": "站厅西厅，靠近A口",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "站厅东厅，靠近B口",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "管庄": {
+   "1": {
+    "concourse": [
+     {
+      "position": "站厅西侧（非付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "八里桥": {
+   "1": {
+    "concourse": [
+     {
+      "position": "站厅东厅，靠近B口（非付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "通州北苑": {
+   "1": {
+    "concourse": [
+     {
+      "position": "站厅东侧，靠近综控室",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "果园": {
+   "1": {
+    "concourse": [
+     {
+      "position": "站厅西侧，靠近综控室",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "九棵树": {
+   "1": {
+    "concourse": [
+     {
+      "position": "站厅东侧，靠近综控室",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "梨园": {
+   "1": {
+    "concourse": [
+     {
+      "position": "站厅东侧，靠近综控室",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "临河里": {
+   "1": {
+    "concourse": [
+     {
+      "position": "站厅东侧，靠近综控室",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "土桥": {
+   "1": {
+    "concourse": [
+     {
+      "position": "站厅东厅，靠近B口（非付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "花庄": {
+   "1": {
+    "directions": {
+     "苹果园": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「1号线-八通线：开往苹果园方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往苹果园方向同一站台端（原文仅标注苹果园方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（7号线）开往北京西站方向车头」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "环球度假区": {
+   "1": {
+    "directions": {
+     "苹果园站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「1号线-八通线：开往苹果园站方向车头」",
+      "confidence": "high"
+     }
+    }
+   },
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（7号线）开往北京西站方向车头」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "西直门": {
+   "2": {
+    "directions": {
+     "车公庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「2号线：站台 开往车公庄方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往车公庄方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "13": {
+    "concourse": [
+     {
+      "position": "13号线：北厅东北角",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "积水潭": {
+   "2": {
+    "directions": {
+     "西直门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往西直门方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往西直门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "19": {
+    "directions": {
+     "新宫": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往新宫方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "牡丹园": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往新宫方向同一站台端（原文仅标注新宫方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "鼓楼大街": {
+   "2": {
+    "directions": {
+     "安定门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「2号线：开往安定门方向车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往安定门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「8号线：开往瀛海方向车头」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "安定门": {
+   "2": {
+    "directions": {
+     "雍和宫": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往雍和宫方向车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往雍和宫方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "雍和宫": {
+   "2": {
+    "directions": {
+     "安定门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「2号线：开往安定门方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往安定门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "5": {
+    "directions": {
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「（5号线)开往宋家庄方向车尾」",
+      "confidence": "high"
+     },
+     "天通苑北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（原文仅标注宋家庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东直门": {
+   "2": {
+    "directions": {
+     "雍和宫": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「2号线：开往雍和宫方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往雍和宫方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "13": {
+    "directions": {
+     "西直门": {
+      "door": 12,
+      "position": "站台中部",
+      "basis": "station-info原文「13号线：开往西直门方向列车中部」",
+      "confidence": "medium"
+     },
+     "东直门": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「13号线：开往东直门方向车头」",
+      "confidence": "high"
+     }
+    }
+   },
+   "AP": {
+    "directions": {
+     "北新桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「首都机场线：B4层站台开往北新桥方向车头(上行）」",
+      "confidence": "high"
+     },
+     "3号航站楼": {
+      "door": 8,
+      "position": "站台车尾端",
+      "basis": "station-info原文「首都机场线：B4层站台开往3号航站楼方向车尾(下行）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "东四十条": {
+   "2": {
+    "directions": {
+     "东直门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「2号线：付费区开往东直门方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东直门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "3": {
+    "directions": {
+     "工人体育场": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「3号线：付费区开往工人体育场方向车头（男）开往东四十条方向车尾（女）」",
+      "confidence": "high"
+     },
+     "东四十条": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往工人体育场方向同一站台端（原文仅标注工人体育场方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "朝阳门": {
+   "2": {
+    "directions": {
+     "东四十条": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「2号线：开往东四十条车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东四十条方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「6号线：付费区：站台开往潞阳方向+车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往潞阳方向同一站台端（原文仅标注潞阳方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北京站": {
+   "2": {
+    "directions": {
+     "崇文门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往崇文门方向车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往崇文门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "崇文门": {
+   "2": {
+    "directions": {
+     "前门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「（2号线）开往前门方向车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往前门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "5": {
+    "directions": {
+     "天通苑北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（5号线)开往天通苑北方向车头」",
+      "confidence": "high"
+     },
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天通苑北方向同一站台端（原文仅标注天通苑北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "前门": {
+   "2": {
+    "directions": {
+     "崇文门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「2号线：站台开往崇文门方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往崇文门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「8号线：站台开往朱辛庄方向车头」",
+      "confidence": "high"
+     },
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "和平门": {
+   "2": {
+    "directions": {
+     "前门": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往前门方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往前门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "宣武门": {
+   "2": {
+    "directions": {
+     "长椿街": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「2号线：开往长椿街方向车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往长椿街方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "__closed__": true,
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往安河桥北方向车尾」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往安河桥北方向同一站台端（原文仅标注安河桥北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "长椿街": {
+   "2": {
+    "directions": {
+     "宣武门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往宣武门方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宣武门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "阜成门": {
+   "2": {
+    "directions": {
+     "车公庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往车公庄方向车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往车公庄方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "车公庄": {
+   "2": {
+    "directions": {
+     "西直门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「2号线：站台开往西直门方向车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往西直门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「6号线：站台开往金安桥方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "工人体育场": {
+   "3": {
+    "directions": {
+     "东四十条": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「3号线：付费区开往东四十条方向车头」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东四十条方向同一站台端（原文仅标注东四十条方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往未来科学城北方向车头」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "团结湖": {
+   "3": {
+    "directions": {
+     "东四十条": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「3号线：付费区开往东四十条方向车头」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东四十条方向同一站台端（原文仅标注东四十条方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "农业展览馆": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「10号线：开往农业展览馆方向车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往农业展览馆方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "朝阳公园": {
+   "3": {
+    "directions": {
+     "东四十条": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "station-info原文「3号线：付费区开往东四十条方向车尾」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东四十条方向同一站台端（原文仅标注东四十条方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "14": {
+    "directions": {
+     "张郭庄站": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往张郭庄站方向车尾」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "石佛营": {
+   "3": {
+    "directions": {
+     "东四十条": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区：开往东四十条方向车头」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东四十条方向同一站台端（原文仅标注东四十条方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "朝阳站": {
+   "3": {
+    "directions": {
+     "东四十条": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区:开往东四十条方向车头」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东四十条方向同一站台端（原文仅标注东四十条方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "姚家园": {
+   "3": {
+    "directions": {
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区：开往东坝北方向车头」",
+      "confidence": "high"
+     },
+     "东四十条": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东坝南": {
+   "3": {
+    "directions": {
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区:开往东坝北方向车头」",
+      "confidence": "high"
+     },
+     "东四十条": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东坝": {
+   "3": {
+    "directions": {
+     "东四十条": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往东四十条方向车头」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东四十条方向同一站台端（原文仅标注东四十条方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东坝北": {
+   "3": {
+    "directions": {
+     "东四十条": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "station-info原文「3号线：站台开往东四十条方向车尾（下行）」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「上行车头」",
+      "confidence": "high"
+     }
+    }
+   },
+   "12": {
+    "directions": {
+     "四季青桥": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "station-info原文「12号线：站台开往四季青桥方向车尾（下行）」",
+      "confidence": "high"
+     },
+     "?": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「12号线：上行车头」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往四季青桥方向同一站台端（原文仅标注四季青桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "安河桥北": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往天宫院方向车头」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北宫门": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往安河桥北方向车头」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往安河桥北方向同一站台端（原文仅标注安河桥北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "西苑": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往安河桥北方向车尾」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往安河桥北方向同一站台端（原文仅标注安河桥北方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往宛平城方向车尾」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "圆明园": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北京大学东门": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往安河桥北方向车尾」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往安河桥北方向同一站台端（原文仅标注安河桥北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "中关村": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "海淀黄庄": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往安河桥北方向车头」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往安河桥北方向同一站台端（原文仅标注安河桥北方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "苏州街": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「10号线：开往苏州街方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往苏州街方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "人民大学": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往安河桥北方向车头」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往安河桥北方向同一站台端（原文仅标注安河桥北方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "station-info原文「12号线：站台开往东坝北方向车尾                     12号线：站台开往四季青桥方向车尾」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "魏公村": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "国家图书馆": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往天宫院方向车头」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往安河桥北方向车头」",
+      "confidence": "high"
+     }
+    }
+   },
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北安河方向车头」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "动物园": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往天宫院方向车头」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "新街口": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "平安里": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往安河桥北方向车尾」",
+      "confidence": "high"
+     },
+     "新宫": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往新宫方向车尾（付费区）」",
+      "confidence": "high"
+     }
+    }
+   },
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（6号线）开往金安桥方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "西四": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往天宫院方向车头」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "灵境胡同": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往安河桥北方向车头」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往安河桥北方向同一站台端（原文仅标注安河桥北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "菜市口": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（7号线）开往北京西站方向车头」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "陶然亭": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北京南站": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往天宫院方向车头」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往善各庄方向车尾」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往张郭庄方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "马家堡": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "角门西": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "草桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「10号线：付费区：站台 开往草桥方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往草桥方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "公益西桥": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往安河桥北方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "新宫": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往安河桥北方向车头」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     }
+    }
+   },
+   "19": {
+    "directions": {
+     "新宫": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往新宫方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "牡丹园": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往牡丹园方向车尾（付费区）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "西红门": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往安河桥北方向车尾」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "高米店北": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "高米店南": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "枣园": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往安河桥北方向车尾」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往安河桥北方向同一站台端（原文仅标注安河桥北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "清源路": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往安河桥北方向车尾」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往安河桥北方向同一站台端（原文仅标注安河桥北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "黄村西大街": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往天宫院方向车头」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "黄村火车站": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天宫院方向车尾」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "义和庄": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往天宫院方向车头」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "生物医药基地": {
+   "4": {
+    "directions": {
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往安河桥北方向车尾」",
+      "confidence": "high"
+     },
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往安河桥北方向同一站台端（原文仅标注安河桥北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "天宫院": {
+   "4": {
+    "directions": {
+     "天宫院": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往天宫院方向车头」",
+      "confidence": "high"
+     },
+     "安河桥北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天宫院方向同一站台端（原文仅标注天宫院方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "宋家庄": {
+   "5": {
+    "directions": {
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「（5号线)开往宋家庄方向车尾」",
+      "confidence": "high"
+     },
+     "天通苑北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「（5号线)开往天通苑北方向车尾」",
+      "confidence": "high"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "石榴庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区：  站台开往石榴庄方向车头」",
+      "confidence": "high"
+     },
+     "成寿寺": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往成寿寺方向车尾」",
+      "confidence": "high"
+     }
+    }
+   },
+   "YZ": {
+    "directions": {
+     "宋家庄": [
+      {
+       "door": 1,
+       "position": "站台车头端",
+       "basis": "station-info原文「（亦庄线）开往宋家庄方向车头东侧（备侧）」",
+       "confidence": "high"
+      },
+      {
+       "door": 1,
+       "position": "站台车头端",
+       "basis": "station-info原文「（亦庄线）开往宋家庄方向车头西侧（侧式）」",
+       "confidence": "high"
+      }
+     ],
+     "亦庄火车站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（亦庄线）开往亦庄火车站方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "刘家窑": {
+   "5": {
+    "directions": {
+     "天通苑北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天通苑北方向车尾」",
+      "confidence": "high"
+     },
+     "宋家庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往宋家庄方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "蒲黄榆": {
+   "5": {
+    "directions": {
+     "天通苑北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「（5号线)开往天通苑北方向车尾」",
+      "confidence": "high"
+     },
+     "宋家庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（5号线)站台开往宋家庄方向车头」",
+      "confidence": "high"
+     }
+    }
+   },
+   "14": {
+    "directions": {
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往张郭庄方向车尾」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往张郭庄方向同一站台端（原文仅标注张郭庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "天坛东门": {
+   "5": {
+    "directions": {
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往宋家庄方向车尾」",
+      "confidence": "high"
+     },
+     "天通苑北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（原文仅标注宋家庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "磁器口": {
+   "5": {
+    "directions": {
+     "宋家庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（5号线)开往宋家庄方向车头」",
+      "confidence": "high"
+     },
+     "天通苑北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（原文仅标注宋家庄方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "7": {
+    "directions": {
+     "环球": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（7号线）开往环球方向车头」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往环球方向同一站台端（原文仅标注环球方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "灯市口": {
+   "5": {
+    "directions": {
+     "天通苑北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往天通苑北方向车头」",
+      "confidence": "high"
+     },
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天通苑北方向同一站台端（原文仅标注天通苑北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东四": {
+   "5": {
+    "directions": {
+     "天通苑北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（5号线)开往天通苑北方向车头」",
+      "confidence": "high"
+     },
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天通苑北方向同一站台端（原文仅标注天通苑北方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（6号线）开往金安桥方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "张自忠路": {
+   "5": {
+    "directions": {
+     "宋家庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往宋家庄方向车头」",
+      "confidence": "high"
+     },
+     "天通苑北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（原文仅标注宋家庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北新桥": {
+   "5": {
+    "directions": {
+     "天通苑北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（5号线)开往天通苑北方向车头」",
+      "confidence": "high"
+     },
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天通苑北方向同一站台端（原文仅标注天通苑北方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "AP": {
+    "concourse": [
+     {
+      "position": "首都机场线：B3层站厅北侧综控室左侧通道内",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "和平里北街": {
+   "5": {
+    "directions": {
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往宋家庄方向车尾」",
+      "confidence": "high"
+     },
+     "天通苑北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（原文仅标注宋家庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "和平西桥": {
+   "5": {
+    "directions": {
+     "宋家庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（5号线)开往宋家庄方向车头」",
+      "confidence": "high"
+     },
+     "天通苑北": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（原文仅标注宋家庄方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "12": {
+    "directions": {
+     "四季青桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「12号线：开往四季青桥方向车头」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "station-info原文「12号线：开往东坝北方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "惠新西街南口": {
+   "5": {
+    "directions": {
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「（5号线)开往宋家庄方向车尾」",
+      "confidence": "high"
+     },
+     "天通苑北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（原文仅标注宋家庄方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "芍药居": {
+      "door": 12,
+      "position": "站台中部",
+      "basis": "station-info原文「开往芍药居方向中部」",
+      "confidence": "medium"
+     },
+     "内环": {
+      "door": 13,
+      "position": "站台13门处",
+      "basis": "镜像推导：与开往芍药居方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "惠新西街北口": {
+   "5": {
+    "directions": {
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往宋家庄方向车尾」",
+      "confidence": "high"
+     },
+     "天通苑北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（原文仅标注宋家庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "大屯路东": {
+   "5": {
+    "concourse": [
+     {
+      "position": "（5号线)站厅中部（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   },
+   "15": {
+    "directions": {
+     "俸伯": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「15号线：站台开往俸伯方向车尾」",
+      "confidence": "high"
+     },
+     "清华东路西口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往俸伯方向同一站台端（原文仅标注俸伯方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北苑路北": {
+   "5": {
+    "concourse": [
+     {
+      "position": "A口通道内(西侧配楼地面层)",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "立水桥南": {
+   "5": {
+    "concourse": [
+     {
+      "position": "站厅北厅（非付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "立水桥": {
+   "5": {
+    "directions": {
+     "宋家庄": {
+      "door": 9,
+      "position": "站台9门处（原文标注）",
+      "basis": "station-info原文「（5号线)站台开往宋家庄方向9门（下行）」",
+      "confidence": "high"
+     },
+     "天通苑北": {
+      "door": 16,
+      "position": "站台16门处",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（原文仅标注宋家庄方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "13": {
+    "concourse": [
+     {
+      "position": "13号线：站厅西侧，靠近厅台直梯（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "天通苑南": {
+   "5": {
+    "concourse": [
+     {
+      "position": "站厅北侧",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "天通苑": {
+   "5": {
+    "concourse": [
+     {
+      "position": "（5号线)站厅中部",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   },
+   "18": {
+    "directions": {
+     "天通苑东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（18号线）开往天通苑东方向车头」",
+      "confidence": "high"
+     },
+     "马连洼": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天通苑东方向同一站台端（原文仅标注天通苑东方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "天通苑北": {
+   "5": {
+    "concourse": [
+     {
+      "position": "站厅南厅",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "金安桥": {
+   "6": {
+    "directions": {
+     "潞城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「6号线：站台开往潞城方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往潞城方向同一站台端（原文仅标注潞城方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "11": {
+    "directions": {
+     "新首钢": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「11号线：站台开往新首钢方向车头」",
+      "confidence": "high"
+     },
+     "模式口": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往新首钢方向同一站台端（原文仅标注新首钢方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "S1": {
+    "directions": {
+     "苹果园": {
+      "door": null,
+      "position": "站台车头端",
+      "basis": "station-info原文「S1线：站台开往苹果园方向车头」",
+      "confidence": "position-only"
+     },
+     "石厂": {
+      "door": null,
+      "position": "站台车尾端",
+      "basis": "station-info原文「S1线：站台开往石厂方向车尾」",
+      "confidence": "position-only"
+     }
+    }
+   }
+  },
+  "杨庄": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往金安桥方向车尾」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "西黄村": {
+   "6": {
+    "directions": {
+     "潞城": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往潞城方向车尾」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往潞城方向同一站台端（原文仅标注潞城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "廖公庄": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往潞阳方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往潞阳方向同一站台端（原文仅标注潞阳方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "田村": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往金安桥方向车尾」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "海淀五路居": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往金安桥方向车尾」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往潞阳方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "慈寿寺": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「6号线：开往金安桥方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "车道沟": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「10号线：站台开往车道沟方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往车道沟方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    },
+    "concourse": [
+     {
+      "position": "10号线：站厅西侧，靠近D口（非付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "花园桥": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往潞阳方向车尾」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往潞阳方向同一站台端（原文仅标注潞阳方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "白石桥南": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「6号线：站台开往金安桥方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "9": {
+    "directions": {
+     "郭公庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「9号线：站台开往郭公庄方向车尾」",
+      "confidence": "high"
+     },
+     "国家图书馆": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往郭公庄方向同一站台端（原文仅标注郭公庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "二里沟": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（6号线）开往金安桥方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北安河方向车尾」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往宛平城方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "车公庄西": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往潞阳方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往潞阳方向同一站台端（原文仅标注潞阳方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北海北": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往潞阳方向车尾」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往潞阳方向同一站台端（原文仅标注潞阳方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "南锣鼓巷": {
+   "6": {
+    "directions": {
+     "潞城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「6号线：开往潞城方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「6号线：开往金安桥方向车尾」",
+      "confidence": "high"
+     }
+    }
+   },
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「8号线：开往瀛海方向车尾」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「8号线：开往朱辛庄方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "东大桥": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（6号线）开往潞阳方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往潞阳方向同一站台端（原文仅标注潞阳方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "17": {
+    "directions": {
+     "嘉会湖": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往嘉会湖方向车尾」",
+      "confidence": "high"
+     },
+     "未来科学城北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往嘉会湖方向同一站台端（原文仅标注嘉会湖方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "呼家楼": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「6号线：开往潞阳方向车尾」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「6号线：开往金安桥方向车头」",
+      "confidence": "high"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "金台夕照": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「10号线：开往金台夕照方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金台夕照方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "金台路": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（6号线）开往潞阳方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往潞阳方向同一站台端（原文仅标注潞阳方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "14": {
+    "directions": {
+     "张郭庄站": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往张郭庄站方向车尾」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "十里堡": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往潞阳方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往潞阳方向同一站台端（原文仅标注潞阳方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "青年路": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往潞阳方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往潞阳方向同一站台端（原文仅标注潞阳方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "褡裢坡": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往潞阳方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往金安桥方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "黄渠": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往金安桥方向车尾」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "常营": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往潞阳方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往金安桥方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "草房": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往潞阳方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往潞阳方向同一站台端（原文仅标注潞阳方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "物资学院路": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往金安桥方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "通州北关": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往金安桥方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往潞阳方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "通运门": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往金安桥方向车尾及开往潞阳方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北运河西": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往金安桥方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北运河东": {
+   "6": {
+    "directions": {
+     "潞城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往潞城方向车头」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往潞城方向同一站台端（原文仅标注潞城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "郝家府": {
+   "6": {
+    "directions": {
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往潞阳方向车尾」",
+      "confidence": "high"
+     },
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往潞阳方向同一站台端（原文仅标注潞阳方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东夏园": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往金安桥方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "潞城": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往金安桥方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "潞阳": {
+   "6": {
+    "directions": {
+     "金安桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往金安桥方向车头」",
+      "confidence": "high"
+     },
+     "潞阳": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往金安桥方向同一站台端（原文仅标注金安桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "湾子": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往环球度假区方向车尾」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北京西站方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "达官营": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（7号线）开往环球度假区方向车头」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往宛平城方向车头」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "广安门内": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北京西站方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "虎坊桥": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往环球度假区方向车尾」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "珠市口": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「7号线：站台开往北京西站方向车头」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「8号线：站台开往瀛海方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "桥湾": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往环球度假区方向车头」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "广渠门内": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往环球度假区方向车头」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "广渠门外": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往环球度假区方向车头」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "双井": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「（7号线）开往北京西站方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "劲松": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（10号线）开往劲松方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往劲松方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "九龙山": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「（7号线）开往环球度假区方向车头」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "大郊亭": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北京西站方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "百子湾": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北京西站方向车头」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "化工": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往环球度假区方向车头」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "南楼梓庄": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往环球度假区方向车头」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "欢乐谷景区": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北京西站方向车头」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "垡头": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北京西站方向车头」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "双合": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北京西站方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往环球度假区方向车尾（付费区）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "焦化厂": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北京西站方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往环球度假区方向车头（付费区）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "黄厂": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北京西站方向车头」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "郎辛庄": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往环球度假区方向车头」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "黑庄户": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北京西站方向车尾」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "万盛西": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往环球度假区方向车头」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往环球度假区方向同一站台端（原文仅标注环球度假区方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "万盛东": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北京西站方向车头」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "群芳": {
+   "7": {
+    "directions": {
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北京西站方向车头」",
+      "confidence": "high"
+     },
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北京西站方向同一站台端（原文仅标注北京西站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "高楼金": {
+   "7": {
+    "directions": {
+     "环球度假区": {
+      "door": 32,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往环球度假区方向车尾（上行）」",
+      "confidence": "high"
+     },
+     "北京西站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北京西站方向车头（下行）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "朱辛庄": {
+   "__concourse__": [
+    {
+     "position": "站厅北厅，靠近A3口",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    },
+    {
+     "position": "站厅南厅，靠近B1口",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    }
+   ],
+   "CP": {
+    "concourse": [
+     {
+      "position": "昌平线：站厅北厅，靠近A3口",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "昌平线：站厅南厅，靠近B1口",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "育知路": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往瀛海方向车头」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往朱辛庄方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "平西府": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往瀛海方向车头」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往朱辛庄方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "回龙观东大街": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「8号线：开往瀛海方向车尾」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "18": {
+    "directions": {
+     "天通苑东": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「18号线：站台开往天通苑东方向车尾」",
+      "confidence": "high"
+     },
+     "马连洼": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天通苑东方向同一站台端（原文仅标注天通苑东方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "霍营": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「8号线：站台开往瀛海方向车头」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "13": {
+    "concourse": [
+     {
+      "position": "13号线：地上厅东侧，靠近A口（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "育新": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往瀛海方向车头」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "西小口": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往瀛海方向车尾」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "永泰庄": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往瀛海方向车尾」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "林萃桥": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往朱辛庄方向车头（女卫）」",
+      "confidence": "high",
+      "note": "女卫"
+     },
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往瀛海方向车尾（男卫）」",
+      "confidence": "high",
+      "note": "男卫"
+     }
+    }
+   }
+  },
+  "森林公园南门": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往朱辛庄方向车尾（男卫）站台开往瀛海方向车头（女卫）」",
+      "confidence": "high",
+      "note": "男卫"
+     },
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "奥林匹克公园": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「8号线：站台开往朱辛庄方向车尾」",
+      "confidence": "high"
+     },
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "15": {
+    "directions": {
+     "俸伯": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「15号线：站台开往俸伯方向车尾」",
+      "confidence": "high"
+     },
+     "清华东路西口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往俸伯方向同一站台端（原文仅标注俸伯方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "奥体中心": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往朱辛庄方向车尾」",
+      "confidence": "high"
+     },
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北土城": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「8号线：站台开往瀛海方向车尾」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "健德门": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「10号线：站台开往健德门方向车头」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往健德门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "安华桥": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往瀛海方向车头」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "station-info原文「12号线：开往东坝北方向车尾」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "安德里北街": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往瀛海方向车头」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "什刹海": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往朱辛庄方向车头」",
+      "confidence": "high"
+     },
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "中国美术馆": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区：开往朱辛庄方向车头，开往瀛海方向车头」",
+      "confidence": "high"
+     },
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "金鱼胡同": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「付费区：站台开往瀛海方向车尾」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "天桥": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往瀛海方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "永定门外": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「8号线：站台开往瀛海方向车尾」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "14": {
+    "directions": {
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往张郭庄方向车头」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往张郭庄方向同一站台端（原文仅标注张郭庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "木樨园": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往朱辛庄方向车头」",
+      "confidence": "high"
+     },
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "海户屯": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往朱辛庄方向车尾」",
+      "confidence": "high"
+     },
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "大红门": {
+   "8": {
+    "directions": {
+     "大红门南": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「8号线：站台开往大红门南方向车头」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往大红门南方向同一站台端（原文仅标注大红门南方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "角门东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「10号线：付费区：  站台开往角门东方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往角门东方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "大红门南": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往朱辛庄方向车尾」",
+      "confidence": "high"
+     },
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "和义": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往瀛海方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东高地": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往朱辛庄方向车尾」",
+      "confidence": "high"
+     },
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "火箭万源": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往瀛海方向车头」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "五福堂": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往朱辛庄方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "德茂": {
+   "8": {
+    "directions": {
+     "瀛海": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往瀛海方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "朱辛庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往瀛海方向同一站台端（原文仅标注瀛海方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "瀛海": {
+   "8": {
+    "directions": {
+     "朱辛庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往朱辛庄方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "瀛海": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往朱辛庄方向同一站台端（原文仅标注朱辛庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "郭公庄": {
+   "9": {
+    "directions": {
+     "国家图书馆": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「9号线：站台开往国家图书馆方向车头（上行）」",
+      "confidence": "high"
+     },
+     "郭公庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「9号线：站台开往郭公庄方向车尾（下行）」",
+      "confidence": "high"
+     }
+    }
+   },
+   "FS": {
+    "directions": {
+     "国家图书馆": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「房山线：站台开往国家图书馆方向车头（上行）」",
+      "confidence": "high"
+     },
+     "郭公庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「房山线：站台开往郭公庄方向车尾（下行）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "丰台科技园": {
+   "9": {
+    "directions": {
+     "郭公庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往郭公庄方向车尾」",
+      "confidence": "high"
+     },
+     "国家图书馆": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往郭公庄方向同一站台端（原文仅标注郭公庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "科怡路": {
+   "9": {
+    "directions": {
+     "郭公庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往郭公庄方向车头」",
+      "confidence": "high"
+     },
+     "国家图书馆": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往郭公庄方向同一站台端（原文仅标注郭公庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "丰台南路": {
+   "9": {
+    "directions": {
+     "国家图书馆": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「9号线：站台开往国家图书馆方向车头」",
+      "confidence": "high"
+     },
+     "郭公庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往国家图书馆方向同一站台端（原文仅标注国家图书馆方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北安河方向车尾」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "丰台东大街": {
+   "9": {
+    "directions": {
+     "国家图书馆": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往国家图书馆方向车头」",
+      "confidence": "high"
+     },
+     "郭公庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往国家图书馆方向同一站台端（原文仅标注国家图书馆方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "七里庄": {
+   "9": {
+    "directions": {
+     "国家图书馆": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「9号线：站台开往国家图书馆方向车头」",
+      "confidence": "high"
+     },
+     "郭公庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往国家图书馆方向同一站台端（原文仅标注国家图书馆方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "14": {
+    "directions": {
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往张郭庄方向车尾」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往张郭庄方向同一站台端（原文仅标注张郭庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "六里桥": {
+   "9": {
+    "directions": {
+     "国家图书馆": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「9号线：站台开往国家图书馆方向车头（上行）」",
+      "confidence": "high"
+     },
+     "郭公庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「9号线：站台开往郭公庄方向车尾（下行）」",
+      "confidence": "high"
+     }
+    }
+   },
+   "10": {
+    "directions": {
+     "莲花桥": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「10号线：站台开往莲花桥方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往莲花桥方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "六里桥东": {
+   "9": {
+    "directions": {
+     "国家图书馆": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往国家图书馆方向车尾」",
+      "confidence": "high"
+     },
+     "郭公庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往国家图书馆方向同一站台端（原文仅标注国家图书馆方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "白堆子": {
+   "9": {
+    "directions": {
+     "国家图书馆": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往国家图书馆方向车头」",
+      "confidence": "high"
+     },
+     "郭公庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往国家图书馆方向同一站台端（原文仅标注国家图书馆方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "巴沟": {
+   "10": {
+    "directions": {
+     "苏州街": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往苏州街方向车头」",
+      "confidence": "high"
+     },
+     "火器营": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往火器营方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "苏州街": {
+   "10": {
+    "directions": {
+     "巴沟": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往巴沟方向车头（上行）」",
+      "confidence": "high"
+     },
+     "海淀黄庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往海淀黄庄方向车头（下行）」",
+      "confidence": "high"
+     }
+    }
+   },
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往宛平城方向车头」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北安河方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "知春里": {
+   "10": {
+    "directions": {
+     "知春路": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往知春路方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往知春路方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "知春路": {
+   "10": {
+    "directions": {
+     "西土城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「10号线：站台开往西土城方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往西土城方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "13": {
+    "concourse": [
+     {
+      "position": "13号线：站厅北厅，靠近A口",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "西土城": {
+   "10": {
+    "directions": {
+     "知春路": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往知春路方向车尾站台」",
+      "confidence": "high"
+     },
+     "牡丹园": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往牡丹园方向车头站台」",
+      "confidence": "high"
+     }
+    }
+   },
+   "CP": {
+    "directions": {
+     "蓟门桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「昌平线：开往蓟门桥方向车头站台」",
+      "confidence": "high"
+     },
+     "昌平西山口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「昌平线：开往昌平西山口方向车尾站台」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "牡丹园": {
+   "10": {
+    "directions": {
+     "健德门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「10号线：付费区：站台开往健德门方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往健德门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "19": {
+    "directions": {
+     "新宫": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往新宫方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "牡丹园": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往新宫方向同一站台端（原文仅标注新宫方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "健德门": {
+   "10": {
+    "directions": {
+     "北土城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往北土城方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北土城方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "安贞门": {
+   "10": {
+    "directions": {
+     "北土城": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往北土城方向车尾（上行）」",
+      "confidence": "high"
+     },
+     "惠新西街南口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往惠新西街南口方向车头（下行）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "芍药居": {
+   "10": {
+    "directions": {
+     "惠新西街南口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「10号线：开往惠新西街南口方向车尾处」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往惠新西街南口方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "13": {
+    "concourse": [
+     {
+      "position": "13号线：北侧站厅（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "太阳宫": {
+   "10": {
+    "directions": {
+     "三元桥": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「10号线：开往三元桥方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往三元桥方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往未来科学城北方向车头」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "三元桥": {
+   "10": {
+    "directions": {
+     "太阳宫": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往太阳宫车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往太阳宫方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「12号线：站台开往东坝北方向车头」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "AP": {
+    "directions": {
+     "北新桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「首都机场线：B2层站台开往北新桥方向车头」",
+      "confidence": "high"
+     },
+     "2号航站楼": {
+      "door": 8,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北新桥方向同一站台端（原文仅标注北新桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "亮马桥": {
+   "10": {
+    "directions": {
+     "农业展览馆": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往农业展览馆方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往农业展览馆方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "农业展览馆": {
+   "10": {
+    "directions": {
+     "团结湖": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往团结湖方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往团结湖方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "金台夕照": {
+   "10": {
+    "concourse": [
+     {
+      "position": "站台北侧通道内（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "劲松": {
+   "10": {
+    "directions": {
+     "潘家园": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往潘家园方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往潘家园方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "潘家园": {
+   "10": {
+    "directions": {
+     "劲松": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往劲松方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往劲松方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "十里河": {
+   "10": {
+    "directions": {
+     "分钟寺": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往分钟寺方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往分钟寺方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "14": {
+    "directions": {
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往张郭庄方向车头」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往张郭庄方向同一站台端（原文仅标注张郭庄方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往未来科学城北方向车尾」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "分钟寺": {
+   "10": {
+    "directions": {
+     "十里河": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「付费区：  站台开往十里河方向车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往十里河方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "成寿寺": {
+   "10": {
+    "directions": {
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「付费区：站台开往宋家庄方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "石榴庄": {
+   "10": {
+    "directions": {
+     "大红门": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区：  站台开往大红门方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往大红门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "角门东": {
+   "10": {
+    "directions": {
+     "大红门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「付费区： 站台开往大红门方向车尾」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往大红门方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "草桥": {
+   "10": {
+    "directions": {
+     "角门西": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「10号线：开往角门西方向车头」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往角门西方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "19": {
+    "directions": {
+     "新宫": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往新宫方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "牡丹园": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往新宫方向同一站台端（原文仅标注新宫方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "DAX": {
+    "directions": {
+     "草桥": {
+      "door": null,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往草桥方向车头（付费区）」",
+      "confidence": "position-only"
+     },
+     "大兴机场": [
+      {
+       "door": null,
+       "position": "站台车头端",
+       "basis": "station-info原文「开往大兴机场方向车头（商务、付费区）」",
+       "confidence": "position-only"
+      },
+      {
+       "door": null,
+       "position": "站台车尾端",
+       "basis": "station-info原文「开往大兴机场方向车尾（付费区）」",
+       "confidence": "position-only"
+      }
+     ]
+    }
+   }
+  },
+  "纪家庙": {
+   "10": {
+    "directions": {
+     "首经贸": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往首经贸方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往首经贸方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "首经贸": {
+   "10": {
+    "directions": {
+     "丰台站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「10号线：站台开往丰台站方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往丰台站方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "FS": {
+    "directions": {
+     "东管头南": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「房山线：站台开往东管头南方向车头」",
+      "confidence": "high"
+     },
+     "阎村东": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东管头南方向同一站台端（原文仅标注东管头南方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "丰台站": {
+   "10": {
+    "directions": {
+     "首经贸": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「10号线：开往首经贸方向车头」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往首经贸方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北安河方向车尾」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "泥洼": {
+   "10": {
+    "directions": {
+     "西局": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往西局方向车头」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往西局方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "西局": {
+   "10": {
+    "directions": {
+     "六里桥": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「10号线：开往六里桥方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往六里桥方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "莲花桥": {
+   "10": {
+    "directions": {
+     "公主坟": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往公主坟方向车尾」",
+      "confidence": "high"
+     },
+     "内环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往公主坟方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "西钓鱼台": {
+   "10": {
+    "directions": {
+     "公主坟": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往公主坟方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往公主坟方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "车道沟": {
+   "10": {
+    "directions": {
+     "慈寿寺": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往慈寿寺方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往慈寿寺方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "长春桥": {
+   "10": {
+    "directions": {
+     "车道沟": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「10号线：站台开往车道沟方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往车道沟方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "12": {
+    "directions": {
+     "四季青桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「12号线：付费区开往四季青桥方向车头」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往四季青桥方向同一站台端（原文仅标注四季青桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "火器营": {
+   "10": {
+    "directions": {
+     "长春桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往长春桥方向车头（付费区）」",
+      "confidence": "high"
+     },
+     "外环": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往长春桥方向同一站台端（环线反方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "模式口": {
+   "11": {
+    "directions": {
+     "新首钢": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往新首钢方向车尾」",
+      "confidence": "high"
+     },
+     "模式口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往新首钢方向同一站台端（原文仅标注新首钢方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北辛安": {
+   "11": {
+    "directions": {
+     "模式口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往模式口方向车头」",
+      "confidence": "high"
+     },
+     "新首钢": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往模式口方向同一站台端（原文仅标注模式口方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "新首钢": {
+   "11": {
+    "directions": {
+     "模式口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往模式口方向车头」",
+      "confidence": "high"
+     },
+     "新首钢": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往模式口方向同一站台端（原文仅标注模式口方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "四季青桥": {
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往东坝北方向车头」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "蓝靛厂": {
+   "12": {
+    "directions": {
+     "四季青桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往四季青桥方向车头」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往四季青桥方向同一站台端（原文仅标注四季青桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "苏州桥": {
+   "12": {
+    "directions": {
+     "四季青桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「12号线：站台开往四季青桥方向车头」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往四季青桥方向同一站台端（原文仅标注四季青桥方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北安河方向车尾」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "大钟寺": {
+   "12": {
+    "directions": {
+     "四季青桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「12号线：开往四季青桥方向车头」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "station-info原文「12号线：开往东坝北方向车尾」",
+      "confidence": "high"
+     }
+    }
+   },
+   "13": {
+    "concourse": [
+     {
+      "position": "13号线：付费区站厅层：B口站厅",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "蓟门桥": {
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「12号线：站台开往东坝北方向车头」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "CP": {
+    "directions": {
+     "昌平西山口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「昌平线：站台开往昌平西山口方向车头」",
+      "confidence": "high"
+     },
+     "蓟门桥": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往昌平西山口方向同一站台端（原文仅标注昌平西山口方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北太平庄": {
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「12号线：开往东坝北方向车头」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "19": {
+    "directions": {
+     "新宫": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往新宫方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "牡丹园": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往新宫方向同一站台端（原文仅标注新宫方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "马甸桥": {
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往东坝北方向车头」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "安贞桥": {
+   "12": {
+    "directions": {
+     "四季青": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往四季青方向车尾」",
+      "confidence": "high"
+     },
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往东坝北方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "光熙门": {
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往东坝北方向车尾」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "13": {
+    "concourse": [
+     {
+      "position": "13号线：南侧站厅（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "西坝河": {
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「12号线：开往东坝北方向车头」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往未来科学城北方向车尾」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "将台西": {
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往东坝北方向车头」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "高家园": {
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往东坝北方向车尾」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "驼房营": {
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往东坝北方向车头」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东坝西": {
+   "12": {
+    "directions": {
+     "东坝北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往东坝北方向车头」",
+      "confidence": "high"
+     },
+     "四季青桥": {
+      "door": 20,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往东坝北方向同一站台端（原文仅标注东坝北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "五道口": {
+   "13": {
+    "concourse": [
+     {
+      "position": "付费区站厅层：",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "B口站厅",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "上地": {
+   "13": {
+    "concourse": [
+     {
+      "position": "付费区站厅层：站厅南侧，",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "清河站": {
+   "13": {
+    "directions": {
+     "西直门": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「13号线：付费区站台层：开往西直门方向车头位置」",
+      "confidence": "high"
+     },
+     "东直门": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往西直门方向同一站台端（原文仅标注西直门方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "CP": {
+    "directions": {
+     "西山口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「昌平线：付费区站台层开往西山口方向车头位置」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "西二旗": {
+   "13": {
+    "directions": {
+     "西直门": [
+      {
+       "door": 1,
+       "position": "站台车头端",
+       "basis": "station-info原文「13号线：付费区站台开往西直门方向车头」",
+       "confidence": "high"
+      },
+      {
+       "door": 24,
+       "position": "站台车尾端",
+       "basis": "station-info原文「13号线：付费区站台开往西直门方向车尾」",
+       "confidence": "high"
+      }
+     ]
+    }
+   },
+   "CP": {
+    "directions": {
+     "西直门": [
+      {
+       "door": 1,
+       "position": "站台车头端",
+       "basis": "station-info原文「昌平线：付费区13号线站台开往西直门方向车头」",
+       "confidence": "high"
+      },
+      {
+       "door": 24,
+       "position": "站台车尾端",
+       "basis": "station-info原文「昌平线：付费区13号线站台开往西直门方向车尾」",
+       "confidence": "high"
+      }
+     ]
+    }
+   }
+  },
+  "龙泽": {
+   "13": {
+    "concourse": [
+     {
+      "position": "付费区站厅层：站厅西侧",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "回龙观": {
+   "13": {
+    "concourse": [
+     {
+      "position": "站厅西侧（付费期）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "北苑": {
+   "13": {
+    "concourse": [
+     {
+      "position": "西侧站厅（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "望京西": {
+   "13": {
+    "concourse": [
+     {
+      "position": "13号线：南侧站厅（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   },
+   "15": {
+    "directions": {
+     "俸伯": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「15号线：站台开往俸伯方向车头」",
+      "confidence": "high"
+     },
+     "清华东路西口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往俸伯方向同一站台端（原文仅标注俸伯方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往未来科学城北方向车头」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "柳芳": {
+   "13": {
+    "concourse": [
+     {
+      "position": "西侧站厅（非付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "善各庄": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "来广营": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往善各庄方向车尾」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东湖渠": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往善各庄方向车尾」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "望京": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "15": {
+    "directions": {
+     "俸伯": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「15号线：站台开往俸伯方向车头」",
+      "confidence": "high"
+     },
+     "清华东路西口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往俸伯方向同一站台端（原文仅标注俸伯方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "阜通": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往善各庄方向车尾」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "望京南": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往张郭庄方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "将台": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东风北桥": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往张郭庄方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "枣营": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "平乐园": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北工大西门": {
+   "14": {
+    "directions": {
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往张郭庄方向车头」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往张郭庄方向同一站台端（原文仅标注张郭庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "方庄": {
+   "14": {
+    "directions": {
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往张郭庄方向车头」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往张郭庄方向同一站台端（原文仅标注张郭庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "景泰": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "景风门": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "19": {
+    "directions": {
+     "新宫": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往新宫方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "牡丹园": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往新宫方向同一站台端（原文仅标注新宫方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "西铁营": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "菜户营": {
+   "14": {
+    "directions": {
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往张郭庄方向车头」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往张郭庄方向同一站台端（原文仅标注张郭庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "丽泽商务区": {
+   "14": {
+    "directions": {
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往张郭庄方向车头」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往张郭庄方向同一站台端（原文仅标注张郭庄方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北安河方向车尾」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东管头": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "大井": {
+   "14": {
+    "directions": {
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往张郭庄方向车头」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往张郭庄方向同一站台端（原文仅标注张郭庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "郭庄子": {
+   "14": {
+    "directions": {
+     "善各庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往善各庄方向车头」",
+      "confidence": "high"
+     },
+     "张郭庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往善各庄方向同一站台端（原文仅标注善各庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "大瓦窑": {
+   "14": {
+    "directions": {
+     "张郭庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往张郭庄方向车头」",
+      "confidence": "high"
+     },
+     "善各庄": {
+      "door": 30,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往张郭庄方向同一站台端（原文仅标注张郭庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "园博园": {
+   "14": {
+    "concourse": [
+     {
+      "position": "站厅西侧，靠近A口（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "站厅西侧，靠近B口（非付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "张郭庄": {
+   "14": {
+    "concourse": [
+     {
+      "position": "站厅东南车站综控室旁（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "俸伯": {
+   "15": {
+    "directions": {
+     "清华东路西口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往清华东路西口车头方向（站台）」",
+      "confidence": "high"
+     },
+     "俸伯": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往清华东路西口方向同一站台端（原文仅标注清华东路西口方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "顺义": {
+   "15": {
+    "directions": {
+     "俸伯": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区：开往俸伯方向车头」",
+      "confidence": "high"
+     },
+     "清华东路西口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往俸伯方向同一站台端（原文仅标注俸伯方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "石门": {
+   "15": {
+    "directions": {
+     "清华东路西口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往清华东路西口方向车头」",
+      "confidence": "high"
+     },
+     "俸伯": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往清华东路西口方向同一站台端（原文仅标注清华东路西口方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "南法信": {
+   "15": {
+    "directions": {
+     "俸伯": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往俸伯方向车尾」",
+      "confidence": "high"
+     },
+     "清华东路西口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往俸伯方向同一站台端（原文仅标注俸伯方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "后沙峪": {
+   "15": {
+    "concourse": [
+     {
+      "position": "站厅北侧，靠近B口进站闸机",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "花梨坎": {
+   "15": {
+    "concourse": [
+     {
+      "position": "付费区：站厅北侧，靠近A口出站闸机（男卫生间）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "站厅北侧，靠近B口出站闸机（女卫生间）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "国展": {
+   "15": {
+    "concourse": [
+     {
+      "position": "付费区：站厅北侧、扶梯东侧女卫生间，扶梯西侧男卫生间",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "孙河": {
+   "15": {
+    "concourse": [
+     {
+      "position": "付费区：站厅南侧，靠近消防栓",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "马泉营": {
+   "15": {
+    "directions": {
+     "俸伯": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区：站台开往俸伯方向车头」",
+      "confidence": "high"
+     },
+     "清华东路西口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「付费区：站台开往清华东路西口方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "崔各庄": {
+   "15": {
+    "directions": {
+     "俸伯": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「付费区：站台开往俸伯方向车尾」",
+      "confidence": "high"
+     },
+     "清华东路西口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往俸伯方向同一站台端（原文仅标注俸伯方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "望京东": {
+   "15": {
+    "directions": {
+     "清华东路西口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往清华东路西口方向车头」",
+      "confidence": "high"
+     },
+     "俸伯": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往清华东路西口方向同一站台端（原文仅标注清华东路西口方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "关庄": {
+   "15": {
+    "directions": {
+     "俸伯": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往俸伯方向车头」",
+      "confidence": "high"
+     },
+     "清华东路西口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往俸伯方向同一站台端（原文仅标注俸伯方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "安立路": {
+   "15": {
+    "directions": {
+     "清华东路西口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往清华东路西口方向车尾」",
+      "confidence": "high"
+     },
+     "俸伯": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往清华东路西口方向同一站台端（原文仅标注清华东路西口方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北沙滩": {
+   "15": {
+    "directions": {
+     "俸伯": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往俸伯方向车尾」",
+      "confidence": "high"
+     },
+     "清华东路西口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往俸伯方向同一站台端（原文仅标注俸伯方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "六道口": {
+   "15": {
+    "directions": {
+     "俸伯": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「15号线：站台开往俸伯方向车头」",
+      "confidence": "high"
+     },
+     "清华东路西口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往俸伯方向同一站台端（原文仅标注俸伯方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "CP": {
+    "directions": {
+     "蓟门桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「昌平线：站台开往蓟门桥方向车头」",
+      "confidence": "high"
+     },
+     "昌平西山口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往蓟门桥方向同一站台端（原文仅标注蓟门桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "清华东路西口": {
+   "15": {
+    "directions": {
+     "清华东路西口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往清华东路西口方向车尾（下行）」",
+      "confidence": "high"
+     },
+     "俸伯": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往俸伯方向车头（上行）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "北安河": {
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往宛平城方向车头」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "温阳路": {
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往宛平城方向车头」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "稻香湖路": {
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往宛平城方向车头」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "屯佃": {
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往宛平城方向车尾」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "永丰": {
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往宛平城方向车尾」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "永丰南": {
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往宛平城方向车尾」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "西北旺": {
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北安河方向车头」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "马连洼": {
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往宛平城方向车头」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "18": {
+    "directions": {
+     "马连洼": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「18号线：开往马连洼方向车头」",
+      "confidence": "high"
+     },
+     "天通苑东": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往马连洼方向同一站台端（原文仅标注马连洼方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "农大南路": {
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往宛平城方向车头」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "万泉河桥": {
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北安河方向车头」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "万寿寺": {
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北安河方向车头」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "甘家口": {
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北安河方向车尾」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "玉渊潭东门": {
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北安河方向车尾」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "红莲南路": {
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往宛平城方向车尾」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东管头南": {
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北安河方向车头」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "FS": {
+    "directions": {
+     "阎村东": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「房山线：站台开往阎村东方向车尾」",
+      "confidence": "high"
+     },
+     "东管头南": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往阎村东方向同一站台端（原文仅标注阎村东方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "富丰桥": {
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北安河方向车尾」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "看丹": {
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往北安河方向车尾」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "榆树庄": {
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北安河方向车头」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往宛平城方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "洪泰庄": {
+   "16": {
+    "directions": {
+     "宛平城": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往宛平城方向车头」",
+      "confidence": "high"
+     },
+     "北安河": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往宛平城方向同一站台端（原文仅标注宛平城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "宛平城": {
+   "16": {
+    "directions": {
+     "北安河": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往北安河方向车头」",
+      "confidence": "high"
+     },
+     "宛平城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往北安河方向同一站台端（原文仅标注北安河方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "未来科学城北": {
+   "17": {
+    "directions": {
+     "嘉会湖": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往嘉会湖方向车头」",
+      "confidence": "high"
+     },
+     "未来科学城北": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往嘉会湖方向同一站台端（原文仅标注嘉会湖方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "未来科学城": {
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往未来科学城北方向车头」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "天通苑东": {
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往未来科学城北方向车尾」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往嘉会湖方向车头」",
+      "confidence": "high"
+     }
+    }
+   },
+   "18": {
+    "directions": {
+     "天通苑东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「18号线：开往天通苑东方向车头」",
+      "confidence": "high"
+     },
+     "马连洼": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「18号线：开往马连洼方向车尾」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "清河营": {
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往未来科学城北方向车尾」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "红军营": {
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往未来科学城北方向车头」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "左家庄": {
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往未来科学城北方向车尾」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "潘家园西": {
+   "17": {
+    "directions": {
+     "未来科学城北站": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往未来科学城北站方向车尾」",
+      "confidence": "high"
+     },
+     "嘉会湖站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往嘉会湖站方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "周家庄": {
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往未来科学城北方向车尾」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "十八里店": {
+   "17": {
+    "directions": {
+     "嘉会湖": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往嘉会湖方向车头」",
+      "confidence": "high"
+     },
+     "未来科学城北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往未来科学城北方向车头」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "北神树": {
+   "17": {
+    "directions": {
+     "未来科学城": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往未来科学城方向车尾」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往未来科学城方向同一站台端（原文仅标注未来科学城方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "次渠北": {
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往未来科学城北方向车头」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "次渠": {
+   "17": {
+    "directions": {
+     "嘉会湖": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往嘉会湖方向车头」",
+      "confidence": "high"
+     },
+     "未来科学城北": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往嘉会湖方向同一站台端（原文仅标注嘉会湖方向）",
+      "confidence": "medium"
+     }
+    }
+   },
+   "YZ": {
+    "directions": {
+     "亦庄火车站": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「（亦庄线）开往亦庄火车站方向车尾」",
+      "confidence": "high"
+     },
+     "宋家庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往亦庄火车站方向同一站台端（原文仅标注亦庄火车站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "嘉会湖": {
+   "17": {
+    "directions": {
+     "未来科学城北": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往未来科学城北方向车头」",
+      "confidence": "high"
+     },
+     "嘉会湖": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往未来科学城北方向同一站台端（原文仅标注未来科学城北方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "上地软件园": {
+   "18": {
+    "directions": {
+     "天通苑东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往天通苑东方向车头」",
+      "confidence": "high"
+     },
+     "马连洼": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往天通苑东方向同一站台端（原文仅标注天通苑东方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "东北旺": {
+   "18": {
+    "directions": {
+     "天通苑东": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往天通苑东方向车尾」",
+      "confidence": "high"
+     },
+     "马连洼": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往天通苑东方向同一站台端（原文仅标注天通苑东方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "龙泽西": {
+   "18": {
+    "directions": {
+     "马连洼": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往马连洼方向车头  开往天通苑东方向车头」",
+      "confidence": "high"
+     },
+     "天通苑东": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往马连洼方向同一站台端（原文仅标注马连洼方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "回龙观西大街": {
+   "18": {
+    "directions": {
+     "马连洼": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往马连洼方向车尾」",
+      "confidence": "high"
+     },
+     "天通苑东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往马连洼方向同一站台端（原文仅标注马连洼方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "文华路": {
+   "18": {
+    "directions": {
+     "马连洼": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往马连洼方向车头  开往天通苑东方向车头」",
+      "confidence": "high"
+     },
+     "天通苑东": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往马连洼方向同一站台端（原文仅标注马连洼方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "霍营东": {
+   "18": {
+    "directions": {
+     "马连洼": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往马连洼方向车尾」",
+      "confidence": "high"
+     },
+     "天通苑东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往马连洼方向同一站台端（原文仅标注马连洼方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "太平庄": {
+   "18": {
+    "directions": {
+     "马连洼": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往马连洼方向车头」",
+      "confidence": "high"
+     },
+     "天通苑东": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往马连洼方向同一站台端（原文仅标注马连洼方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "太平桥": {
+   "19": {
+    "directions": {
+     "新宫": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往新宫方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "牡丹园": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往新宫方向同一站台端（原文仅标注新宫方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "牛街": {
+   "19": {
+    "directions": {
+     "新宫": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往新宫方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "牡丹园": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往新宫方向同一站台端（原文仅标注新宫方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "新发地": {
+   "19": {
+    "directions": {
+     "新宫": {
+      "door": 40,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往新宫方向车尾（付费区）」",
+      "confidence": "high"
+     },
+     "牡丹园": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往新宫方向同一站台端（原文仅标注新宫方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "荣昌东街": {
+   "__concourse__": [
+    {
+     "position": "靠近去往亦庄火车站方向扶梯",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    },
+    {
+     "position": "靠近去往亦庄火车站方向步梯",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    }
+   ],
+   "YZ": {
+    "concourse": [
+     {
+      "position": "（亦庄线）站厅南厅付费区：",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "（亦庄线）站厅北厅付费区：",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "大兴机场": {
+   "DAX": {
+    "directions": {
+     "大兴机场": {
+      "door": null,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往大兴机场方向车尾（付费区）                            开往草桥方向车头端（付费区）」",
+      "confidence": "position-only"
+     },
+     "草桥": {
+      "door": null,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往草桥方向车尾（商务、付费区）」",
+      "confidence": "position-only"
+     }
+    }
+   }
+  },
+  "大兴新城": {
+   "DAX": {
+    "directions": {
+     "草桥": {
+      "door": null,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往草桥方向车尾（付费区）」",
+      "confidence": "position-only"
+     }
+    }
+   }
+  },
+  "石厂": {
+   "S1": {
+    "concourse": [
+     {
+      "position": "站厅西厅，靠近B口",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "小园": {
+   "S1": {
+    "concourse": [
+     {
+      "position": "站厅西厅，靠近B口",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "栗园庄": {
+   "S1": {
+    "concourse": [
+     {
+      "position": "站厅北厅，靠近A口",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "上岸": {
+   "S1": {
+    "concourse": [
+     {
+      "position": "站厅北厅，靠近A口",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "桥户营": {
+   "S1": {
+    "concourse": [
+     {
+      "position": "站厅东厅，靠近A口",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "四道桥": {
+   "S1": {
+    "concourse": [
+     {
+      "position": "站厅东厅，靠近B口",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "燕山": {
+   "YF": {
+    "concourse": [
+     {
+      "position": "北厅（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "房山城关": {
+   "YF": {
+    "concourse": [
+     {
+      "position": "北厅（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "饶乐府": {
+   "YF": {
+    "concourse": [
+     {
+      "position": "西厅（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "马各庄": {
+   "YF": {
+    "concourse": [
+     {
+      "position": "东厅（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "大石河东": {
+   "YF": {
+    "concourse": [
+     {
+      "position": "西厅（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "星城": {
+   "YF": {
+    "concourse": [
+     {
+      "position": "西厅南侧（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "阎村": {
+   "YF": {
+    "concourse": [
+     {
+      "position": "西厅南侧（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "紫草坞": {
+   "YF": {
+    "concourse": [
+     {
+      "position": "南厅东侧（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "阎村东": {
+   "__concourse__": [
+    {
+     "position": "站厅东南角（付费区）",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    }
+   ]
+  },
+  "昌平西山口": {
+   "CP": {
+    "directions": {
+     "蓟门桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区：开往蓟门桥方向车头」",
+      "confidence": "high"
+     },
+     "昌平西山口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往蓟门桥方向同一站台端（原文仅标注蓟门桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "十三陵景区": {
+   "CP": {
+    "directions": {
+     "蓟门桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区：开往蓟门桥方向车头」",
+      "confidence": "high"
+     },
+     "昌平西山口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往蓟门桥方向同一站台端（原文仅标注蓟门桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "昌平": {
+   "CP": {
+    "directions": {
+     "昌平西山口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区：开往昌平西山口方向车头」",
+      "confidence": "high"
+     },
+     "蓟门桥": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往昌平西山口方向同一站台端（原文仅标注昌平西山口方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "昌平东关": {
+   "CP": {
+    "directions": {
+     "蓟门桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「付费区：开往蓟门桥方向车头」",
+      "confidence": "high"
+     },
+     "昌平西山口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往蓟门桥方向同一站台端（原文仅标注蓟门桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "北邵洼": {
+   "CP": {
+    "directions": {
+     "昌平西山口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往昌平西山口方向车头」",
+      "confidence": "high"
+     },
+     "蓟门桥": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往昌平西山口方向同一站台端（原文仅标注昌平西山口方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "南邵": {
+   "CP": {
+    "directions": {
+     "蓟门桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往蓟门桥方向车头」",
+      "confidence": "high"
+     },
+     "昌平西山口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往蓟门桥方向同一站台端（原文仅标注蓟门桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "沙河高教园": {
+   "CP": {
+    "concourse": [
+     {
+      "position": "站厅北侧（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "沙河": {
+   "CP": {
+    "concourse": [
+     {
+      "position": "站厅北侧（付费区内）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "巩华城": {
+   "CP": {
+    "directions": {
+     "昌平西山口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往昌平西山口方向车头（站厅北厅付费区内）」",
+      "confidence": "high"
+     },
+     "蓟门桥": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往昌平西山口方向同一站台端（原文仅标注昌平西山口方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "生命科学园": {
+   "CP": {
+    "concourse": [
+     {
+      "position": "站厅东厅（付费区）",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "朱房北": {
+   "CP": {
+    "directions": {
+     "蓟门桥": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往蓟门桥方向车尾站台」",
+      "confidence": "high"
+     },
+     "昌平西山口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往昌平西山口方向车头站台」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "清河小营桥": {
+   "CP": {
+    "directions": {
+     "蓟门桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往蓟门桥方向车头站台」",
+      "confidence": "high"
+     },
+     "昌平西山口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往昌平西山口方向车尾站台」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "学知园": {
+   "CP": {
+    "directions": {
+     "蓟门桥": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往蓟门桥方向车尾站台                               开往西山口方向车头站台」",
+      "confidence": "high"
+     },
+     "昌平西山口": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往蓟门桥方向同一站台端（原文仅标注蓟门桥方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "学院桥": {
+   "CP": {
+    "directions": {
+     "蓟门桥": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往蓟门桥方向车尾站台」",
+      "confidence": "high"
+     },
+     "昌平西山口": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往昌平西山口方向车头站台」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "花乡东桥": {
+   "FS": {
+    "directions": {
+     "东管头南": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往东管头南方向车尾」",
+      "confidence": "high"
+     },
+     "阎村东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东管头南方向同一站台端（原文仅标注东管头南方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "白盆窑": {
+   "FS": {
+    "directions": {
+     "东管头南": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往东管头南方向车头（上行）」",
+      "confidence": "high"
+     },
+     "阎村东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往阎村东方向车头（下行）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "大葆台": {
+   "FS": {
+    "directions": {
+     "东管头南": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往东管头南方向车头（上行）」",
+      "confidence": "high"
+     },
+     "阎村东": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往阎村东方向车尾（下行）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "稻田": {
+   "FS": {
+    "directions": {
+     "东管头南": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往东管头南方向车尾」",
+      "confidence": "high"
+     },
+     "阎村东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东管头南方向同一站台端（原文仅标注东管头南方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "长阳": {
+   "FS": {
+    "directions": {
+     "东管头南": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往东管头南方向车尾」",
+      "confidence": "high"
+     },
+     "阎村东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东管头南方向同一站台端（原文仅标注东管头南方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "篱笆房": {
+   "FS": {
+    "directions": {
+     "东管头南": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往东管头南方向车尾」",
+      "confidence": "high"
+     },
+     "阎村东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东管头南方向同一站台端（原文仅标注东管头南方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "广阳城": {
+   "FS": {
+    "directions": {
+     "阎村东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往阎村东方向车头」",
+      "confidence": "high"
+     },
+     "东管头南": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往阎村东方向同一站台端（原文仅标注阎村东方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "良乡大学城北": {
+   "FS": {
+    "directions": {
+     "阎村东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往阎村东方向车头」",
+      "confidence": "high"
+     },
+     "东管头南": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往阎村东方向同一站台端（原文仅标注阎村东方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "良乡大学城": {
+   "FS": {
+    "directions": {
+     "阎村东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往阎村东方向车头」",
+      "confidence": "high"
+     },
+     "东管头南": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往阎村东方向同一站台端（原文仅标注阎村东方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "良乡大学城西": {
+   "FS": {
+    "directions": {
+     "东管头南": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「站台开往东管头南方向车尾」",
+      "confidence": "high"
+     },
+     "阎村东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往东管头南方向同一站台端（原文仅标注东管头南方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "良乡南关": {
+   "FS": {
+    "directions": {
+     "东管头南": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往东管头南方向车头（上行）」",
+      "confidence": "high"
+     },
+     "阎村东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往阎村东方向车头（下行）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "苏庄": {
+   "FS": {
+    "directions": {
+     "东管头南": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往东管头南方向车头（上行）」",
+      "confidence": "high"
+     },
+     "阎村东": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「站台开往阎村东方向车头（下行）」",
+      "confidence": "high"
+     }
+    }
+   }
+  },
+  "肖村": {
+   "YZ": {
+    "directions": {
+     "亦庄火车站": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往亦庄火车站方向车头」",
+      "confidence": "high"
+     },
+     "宋家庄": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往亦庄火车站方向同一站台端（原文仅标注亦庄火车站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "小红门": {
+   "YZ": {
+    "directions": {
+     "亦庄火车站": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往亦庄火车站方向车尾」",
+      "confidence": "high"
+     },
+     "宋家庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往亦庄火车站方向同一站台端（原文仅标注亦庄火车站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "旧宫": {
+   "YZ": {
+    "concourse": [
+     {
+      "position": "站厅北厅付费区：",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "靠近去往宋家庄车站方向步梯",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "站厅南厅付费区：",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "靠近去往宋家庄车站方向扶梯",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "亦庄桥": {
+   "YZ": {
+    "concourse": [
+     {
+      "position": "站厅西厅付费区：靠近去往宋家庄车站方向扶梯                          站厅东厅付费区：靠近去往宋家庄车站方向步梯",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "亦庄文化园": {
+   "YZ": {
+    "concourse": [
+     {
+      "position": "站厅西厅，靠近步行梯",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "站厅东厅，靠近扶梯",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "万源街": {
+   "YZ": {
+    "concourse": [
+     {
+      "position": "站厅北厅付费区：",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "靠近去往亦庄火车站方向扶梯",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "站厅南厅付费区：",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     },
+     {
+      "position": "靠近去往亦庄火车站方向步梯",
+      "door": null,
+      "basis": "站厅层位置，无法定车门",
+      "confidence": "position-only"
+     }
+    ]
+   }
+  },
+  "荣京东街": {
+   "__concourse__": [
+    {
+     "position": "站厅北厅付费区：",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    },
+    {
+     "position": "靠近去往亦庄火车站方向扶梯",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    },
+    {
+     "position": "站厅南厅付费区：",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    },
+    {
+     "position": "靠近去往亦庄火车站方向步梯",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    }
+   ]
+  },
+  "同济南路": {
+   "__concourse__": [
+    {
+     "position": "站厅东厅（B口）付费区：靠近去往亦庄火车站方向扶梯",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    },
+    {
+     "position": "站厅西厅（A口）付费区：靠近去往亦庄火车站方向步梯",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    }
+   ]
+  },
+  "经海路": {
+   "__concourse__": [
+    {
+     "position": "站厅东厅付费区：",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    },
+    {
+     "position": "靠近去往亦庄火车站方向扶梯",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    },
+    {
+     "position": "站厅西厅付费区：",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    },
+    {
+     "position": "靠近去往亦庄火车站方向步梯",
+     "door": null,
+     "basis": "站厅层位置（未标注线路），无法定车门",
+     "confidence": "position-only"
+    }
+   ]
+  },
+  "次渠南": {
+   "YZ": {
+    "directions": {
+     "亦庄火车站": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "station-info原文「开往亦庄火车站方向车尾」",
+      "confidence": "high"
+     },
+     "宋家庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "镜像推导：与开往亦庄火车站方向同一站台端（原文仅标注亦庄火车站方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "亦庄火车站": {
+   "YZ": {
+    "directions": {
+     "宋家庄": {
+      "door": 1,
+      "position": "站台车头端",
+      "basis": "station-info原文「开往宋家庄方向车头」",
+      "confidence": "high"
+     },
+     "亦庄火车站": {
+      "door": 24,
+      "position": "站台车尾端",
+      "basis": "镜像推导：与开往宋家庄方向同一站台端（原文仅标注宋家庄方向）",
+      "confidence": "medium"
+     }
+    }
+   }
+  },
+  "3号航站楼": {
+   "__none__": true
+  },
+  "2号航站楼": {
+   "__none__": true
+  }
+ },
+ "missingStations": [
+  "颐和园西门",
+  "茶棚",
+  "万安",
+  "国家植物园",
+  "香山",
+  "定海园",
+  "定海园西",
+  "经海一路",
+  "亦创会展中心",
+  "亦庄同仁",
+  "鹿圈东",
+  "泰河路",
+  "四海庄",
+  "太和桥北",
+  "瑞合庄",
+  "融兴街",
+  "屈庄"
+ ]
+}
