@@ -73,7 +73,7 @@ extension TransferEngine {
     }
 
     func transferDistFor(_ r: RouteOption, _ i: Int) -> Int? {
-        if city != "bj" { return nil }
+        if city != "bj" && city != "sh" { return nil }
         if i == 0 { return nil }
         let segs = r.segments
         if i >= segs.count { return nil }
@@ -89,9 +89,9 @@ extension TransferEngine {
     }
 
     /// Transfer form + estimated walk seconds for the boundary
-    /// before segment i (Beijing only, display only).
+    /// before segment i (Beijing/Shanghai, display only).
     func transferFormFor(_ r: RouteOption, _ i: Int) -> BjTransferForm? {
-        if city != "bj" || i == 0 || i >= r.segments.count { return nil }
+        if (city != "bj" && city != "sh") || i == 0 || i >= r.segments.count { return nil }
         let segs = r.segments
         if segs[i].virtual || segs[i - 1].virtual { return nil }
         return data.bjTransferForm?[segs[i].from]?[segs[i - 1].line + ">" + segs[i].line]
@@ -107,7 +107,8 @@ extension TransferEngine {
                      "通道换乘(平峰节点150m)": "corridorOffpeak",
                      "扶梯+通道换乘": "escalatorCorridor", "站厅+同台换乘": "concoursePlatform",
                      "双侧式站厅换乘": "doubleConcourse", "扶梯+站厅换乘": "escalatorConcourse",
-                     "扶梯+节点换乘": "escalatorNode"]
+                     "扶梯+节点换乘": "escalatorNode",
+                     "出站虚拟换乘": "virtualOut", "出站换乘": "virtualOut"]
         if let slug = slugs[form] { return t("tr.form." + slug) }
         return form
     }

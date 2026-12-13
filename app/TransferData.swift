@@ -665,13 +665,18 @@ enum TransferDataLoader {
             }
         }
 
-        if city == "bj" {
+        if city == "bj" || city == "sh" {
+            // Shanghai transfer form/dist (2026-12-13 user docx):
+            // per-station form + estimated distance/time, display
+            // only, no source shown. Beijing-only tables below
+            // (carriage/doors/restroom/through/vt/distances)
+            // stay explicitly bj-gated below.
             // bjTransferTimes intentionally stays nil: the former
             // per-pair estimate table is not bundled or loaded
             // (2026-12-10). Callers fall back to the generic
             // 5-minute transfer / transfers.json walkMin /
             // measured transfer-dist; nothing is fabricated.
-            if let dj = loadJSON("transfer/bj/transfer-dist.json"), let pairs = dj.obj {
+            if let dj = loadJSON("transfer/\(city)/transfer-dist.json"), let pairs = dj.obj {
                 var out: [String: [String: Int]] = [:]
                 for (name, pv) in pairs {
                     var m: [String: Int] = [:]
@@ -680,7 +685,7 @@ enum TransferDataLoader {
                 }
                 d.bjTransferDist = out
             }
-            if let dj = loadJSON("distances/bj.json"), let pairs = dj.obj {
+            if city == "bj", let dj = loadJSON("distances/bj.json"), let pairs = dj.obj {
                 var out: [String: [String: Int]] = [:]
                 for (lineKey, pv) in pairs {
                     var m: [String: Int] = [:]
@@ -689,7 +694,7 @@ enum TransferDataLoader {
                 }
                 d.bjDistances = out
             }
-            if let fj = loadJSON("transfer/bj/transfer-form.json"), let pairs = fj.obj {
+            if let fj = loadJSON("transfer/\(city)/transfer-form.json"), let pairs = fj.obj {
                 var out: [String: [String: BjTransferForm]] = [:]
                 for (name, pv) in pairs {
                     var m: [String: BjTransferForm] = [:]
@@ -702,10 +707,12 @@ enum TransferDataLoader {
                 }
                 d.bjTransferForm = out
             }
+            if city == "bj" {
             d.bjCarriage = loadJSON("transfer/bj/transfer-carriage.json")
             d.bjDoors = loadJSON("transfer/bj/transfer-doors.json")
             d.bjRestroom = loadJSON("transfer/bj/restroom-doors.json")
-            if let tj = loadJSON("timetable/bj-through-fs9.json") {
+            }
+            if city == "bj", let tj = loadJSON("timetable/bj-through-fs9.json") {
                 var out: [String: [String: [Int]]] = [:]
                 for dirKey in ["FS>9", "9>FS"] {
                     var byStation: [String: [Int]] = [:]
@@ -716,7 +723,7 @@ enum TransferDataLoader {
                 }
                 if !out.isEmpty { d.bjThroughFS9 = out }
             }
-            if let vj = loadJSON("transfer/bj/vt-exits.json") {
+            if city == "bj", let vj = loadJSON("transfer/bj/vt-exits.json") {
                 d.bjVtExits = (vj.arr ?? []).compactMap { e in
                     guard let fs = e["fromStation"]?.str, let ts = e["toStation"]?.str,
                           let fl = e["fromLine"]?.str, let tl = e["toLine"]?.str else { return nil }

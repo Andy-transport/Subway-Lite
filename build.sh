@@ -835,6 +835,15 @@ for src, name in BJ_EXTRA:
         missing.append(src)
     else:
         shutil.copy(src, os.path.join(APP, "transfer", "bj", name))
+SH_EXTRA = [
+    ("web/transfer-dist-sh.json", "transfer-dist.json"),
+    ("web/transfer-form-sh.json", "transfer-form.json"),
+]
+for src, name in SH_EXTRA:
+    if not os.path.exists(src):
+        missing.append(src)
+    else:
+        shutil.copy(src, os.path.join(APP, "transfer", "sh", name))
 if missing:
     print("ERROR: transfer data missing:", missing, file=sys.stderr)
     sys.exit(1)

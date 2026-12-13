@@ -1258,8 +1258,19 @@ struct RankingView: View {
                 HStack(spacing: 12) {
                     Text("\(row.rank)").font(.headline).frame(width: 28, alignment: .trailing)
                         .foregroundColor(row.rank <= 3 ? .accentColor : .primary)
-                    // 2026-12-12 user: 直接去掉图标 — ranking rows show
-                    // rank + city + km only, no city icon/badge.
+                    // 2026-12-13 user: 排行榜加图标，用新的那一批 —
+                    // same CityLogoImage (fidelity/landmark pack) and
+                    // adaptive cut-out as the switch-city list.
+                    // Rows whose cityKey is empty resolve by name;
+                    // cities not in the app fall back to the text
+                    // badge inside CityLogoImage.
+                    CityLogoImage(
+                        imageName: SettingsData.cities.first(where: {
+                            (!row.cityKey.isEmpty && $0.key == row.cityKey) || $0.nameHans == row.name
+                        })?.logoImageName ?? "",
+                        size: 26,
+                        label: row.cityKey.isEmpty ? row.name : SettingsData.cityName(row.cityKey, lang: store.effectiveLanguage),
+                        adaptiveCutout: true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(row.cityKey.isEmpty ? row.name : SettingsData.cityName(row.cityKey, lang: store.effectiveLanguage))
                             .font(.headline)

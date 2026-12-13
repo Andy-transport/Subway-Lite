@@ -215,6 +215,12 @@ assert "</script" not in bj_form, "bj transfer form json must not contain </scri
 html = sub_once(r'/\*__BJ_TRANSFER_FORM__\*/\{\}', lambda _: bj_form, html, "bj transfer form json")
 bj_vtx = (BASE / "vt-exits-bj.json").read_text(encoding="utf-8")
 assert "</script" not in bj_vtx, "bj vt exits json must not contain </script"
+sh_dist = (BASE / "transfer-dist-sh.json").read_text(encoding="utf-8")
+assert "</script" not in sh_dist, "sh transfer dist json must not contain </script"
+html = sub_once(r'/\*__SH_TRANSFER_DIST__\*/\{\}', lambda _: sh_dist, html, "sh transfer dist json")
+sh_form = (BASE / "transfer-form-sh.json").read_text(encoding="utf-8")
+assert "</script" not in sh_form, "sh transfer form json must not contain </script"
+html = sub_once(r'/\*__SH_TRANSFER_FORM__\*/\{\}', lambda _: sh_form, html, "sh transfer form json")
 html = sub_once(r'/\*__BJ_VT_EXITS__\*/\[\]', lambda _: bj_vtx, html, "bj vt exits json")
 # L1c (26E126). inline the Line 1 transfer-carriage tips (user's
 # verbatim 2026-11-24 data, 11 interchanges; see
