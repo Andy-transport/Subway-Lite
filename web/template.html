@@ -1875,6 +1875,7 @@
 		.more-row { display: flex; align-items: center; gap: 12px; padding: 13px 0; font-size: 17px; font-weight: 400; color: #000; border-bottom: 1px solid rgba(60, 60, 67, 0.12); cursor: pointer; }
 		html.dark .more-row { color: #fff; border-bottom-color: rgba(84, 84, 88, 0.36); }
 		.more-row:last-of-type { border-bottom: none; }
+		.team-noline .more-row { border-bottom: none; }
 		.more-row svg { width: 20px; height: 20px; }
 		.more-loc-status { margin-left: auto; font-size: 14px; font-weight: 400; color: #888; }
 		html.dark .more-loc-status { color: #aaa; }
@@ -3285,7 +3286,7 @@
 				</div>
 				</transition>
 				<transition name="more-sub" :duration="{ enter: 300, leave: 280 }">
-				<div class="more-sub" v-show="showTeamSub">
+				<div class="more-sub team-noline" v-show="showTeamSub">
 					<div class="more-sub-head">
 						<button class="more-sub-back" @click="showTeamSub = false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 L8 12 L15 19"/></svg></button>
 						<div class="more-sub-title">{{ t('more.team') }}</div>
