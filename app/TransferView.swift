@@ -3011,15 +3011,22 @@ struct RouteDetailView: View {
                         Spacer()
                     }
                 }
-                // Action buttons （地图/线路图/一卡通/中国铁路/
-                // 航空公司）: equal width + equal height whatever
-                // the count (3-5), icon over a single-line label
-                // so four-character names fit a fifth of the card
-                // instead of wrapping vertically. Same measured-
-                // width enforcement as the home actionsRow.
+                // Action buttons: 地图/线路图/一卡通 on the
+                // first row, 中国铁路/航空公司 on a second row
+                // below when the route involves a railway /
+                // airport station (user 2026-12-13 「有的话
+                // 看看能不能放在下面」). Each row's buttons
+                // share the row width equally and every button
+                // is 50pt tall, icon over a single-line label.
+                // Same measured-width enforcement as the home
+                // actionsRow.
                 GeometryReader { geo in
-                    let count = 3 + (e.destIsRailway(r) ? 1 : 0) + (e.destIsAirport(r) ? 1 : 0)
-                    let buttonWidth = max(0, (geo.size.width - CGFloat(count - 1) * 6) / CGFloat(count))
+                    let extCount = (e.destIsRailway(r) ? 1 : 0) + (e.destIsAirport(r) ? 1 : 0)
+                    let buttonWidth = max(0, (geo.size.width - 12) / 3)
+                    let extWidth = extCount > 0
+                        ? max(0, (geo.size.width - CGFloat(extCount - 1) * 6) / CGFloat(extCount))
+                        : 0
+                    VStack(spacing: 6) {
                     HStack(spacing: 6) {
                         // 地图 (user 2026-12-04): jump to the map
                         // tab in 地图 (MapKit) mode with the whole
@@ -3081,6 +3088,10 @@ struct RouteDetailView: View {
                         }
                         .modifier(TransferActionButtonStyle())
                         .frame(width: buttonWidth)
+                    }
+                    .frame(height: 50)
+                    if extCount > 0 {
+                    HStack(spacing: 6) {
                         if e.destIsRailway(r) {
                             Button {
                                 store.bridge?.transferOpenExternal(url: "cn.12306://",
@@ -3095,7 +3106,7 @@ struct RouteDetailView: View {
                                 }
                             }
                             .modifier(TransferActionButtonStyle())
-                            .frame(width: buttonWidth)
+                            .frame(width: extWidth)
                         }
                         if e.destIsAirport(r) {
                             Menu {
@@ -3117,11 +3128,14 @@ struct RouteDetailView: View {
                                 }
                             }
                             .modifier(TransferActionButtonStyle())
-                            .frame(width: buttonWidth)
+                            .frame(width: extWidth)
                         }
                     }
+                    .frame(height: 50)
+                    }
+                    }
                 }
-                .frame(height: 50)
+                .frame(height: (e.destIsRailway(r) || e.destIsAirport(r)) ? 106 : 50)
                 if e.destIsRailway(r) || e.destIsAirport(r) {
                     HStack(spacing: 6) {
                         TravelerDestIcon()

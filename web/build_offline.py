@@ -101,7 +101,12 @@ new_loader = '''\t\t\tfunction loadProd() {
 \t\t\t\tenv.prod.verName = "MTR2.8.0";
 \t\t\t\tenv.prod.verInfo = "{ MTR2.8.0.svg , 2026-07-14 , SierraQin , CC0 1.0 }";
 \t\t\t\tenv.prod.pdfUrl = "MTR2.8.0.pdf";
-\t\t\t\tenv.prod.svgDom = raw.slice(raw.indexOf("<svg"));
+\t\t\t\t// Strip operator logos (user 2026-12-13): the
+\t\t\t\t// inlined SVG is the raw upstream file, and this
+\t\t\t\t// local loader replaces the template loadProd
+\t\t\t\t// that strips on download — without this call the
+\t\t\t\t// bundled 配线图 kept every logo on device (26A58).
+\t\t\t\tenv.prod.svgDom = stripTrackLogos(raw.slice(raw.indexOf("<svg")));
 \t\t\t\tenv.prod.success = true;
 \t\t\t\tenv.curr = "PROD";
 \t\t\t\tvm.curr = env.prod;
@@ -116,6 +121,8 @@ html = sub_once(r'\n\t\t\tfunction loadProd\(u\) \{.*?\n\t\t\t// Dark-mode map r
                 '\n' + new_loader + '\n\t\t\t// Dark-mode map recolour',
                 html, "loadProd+loadDev", flags=re.DOTALL)
 assert "function metroRecolorMap" in html, "recolour block lost in loadProd replacement"
+assert "function stripTrackLogos" in html, "stripTrackLogos definition lost in loadProd replacement"
+assert "env.prod.svgDom = stripTrackLogos(raw.slice" in html, "offline loader must strip track logos"
 
 # F. drop the "查看开发版" side-menu item
 html = sub_once(r',\s*\{\s*text: "查看开发版",\s*icon: "",\s*onclick: "switchEnv\(\)"\s*\}',

@@ -1539,21 +1539,50 @@ extension TransferEngine {
 
     // MARK: Destination extras (railway / airport)
 
-    func destIsRailway(_ r: RouteOption?) -> Bool {
-        guard let r = r, !r.segments.isEmpty else { return false }
+    /// Railway/airport extras (user 2026-12-13 「机场和高铁
+    /// 提示的那些东西呢？」): the buttons used to key off the
+    /// final destination only, so a construction-map route
+    /// riding 大兴机场线-京雄快线 through 大兴机场 to
+    /// 雄安城际 showed neither button. Now any station along
+    /// the route counts, and riding an airport line
+    /// （机场线 in the segment name — covers the merged
+    /// 大兴机场线-京雄快线） counts for the airport button
+    /// even when alighting before the airport. The matched
+    /// station (destination preferred) drives the labels.
+    func routeRailwayStation(_ r: RouteOption?) -> String? {
+        guard let r = r, !r.segments.isEmpty else { return nil }
+        let list = TransferTables.railwayStations[city] ?? []
         let dest = r.segments[r.segments.count - 1].to
-        return (TransferTables.railwayStations[city] ?? []).contains(dest)
+        if list.contains(dest) { return dest }
+        return r.stations.first { list.contains($0) }
+    }
+
+    func routeAirportStation(_ r: RouteOption?) -> String? {
+        guard let r = r, !r.segments.isEmpty else { return nil }
+        let list = TransferTables.airportStations[city] ?? []
+        let dest = r.segments[r.segments.count - 1].to
+        if list.contains(dest) { return dest }
+        if let hit = r.stations.first(where: { list.contains($0) }) { return hit }
+        // Airport-line segment without an airport station on
+        // the ridden stretch: name that line's airport station
+        // for the label.
+        for seg in r.segments where seg.name.contains("机场线") {
+            if let sts = data.lines[seg.line]?.stations,
+               let hit = sts.first(where: { list.contains($0) }) { return hit }
+        }
+        return nil
+    }
+
+    func destIsRailway(_ r: RouteOption?) -> Bool {
+        routeRailwayStation(r) != nil
     }
 
     func destIsAirport(_ r: RouteOption?) -> Bool {
-        guard let r = r, !r.segments.isEmpty else { return false }
-        let dest = r.segments[r.segments.count - 1].to
-        return (TransferTables.airportStations[city] ?? []).contains(dest)
+        routeAirportStation(r) != nil
     }
 
     func railDestLabel(_ r: RouteOption?) -> String {
-        guard let r = r, !r.segments.isEmpty else { return "" }
-        let dest = r.segments[r.segments.count - 1].to
+        guard let dest = routeRailwayStation(r) else { return "" }
         let cls = TransferTables.railwayClass[city]?[dest] ?? ""
         var s = t("tr.toStation", ["st": stNameStr(dest)])
         let en = lang.usesLatinNames
@@ -1564,8 +1593,7 @@ extension TransferEngine {
     }
 
     func destAirportInfo(_ r: RouteOption?) -> [String]? {
-        guard let r = r, !r.segments.isEmpty else { return nil }
-        let dest = r.segments[r.segments.count - 1].to
+        guard let dest = routeAirportStation(r) else { return nil }
         return TransferTables.airportInfo[city]?[dest]
     }
 
