@@ -1758,6 +1758,72 @@ private struct CircleButtonShape: ViewModifier {
     }
 }
 
+/// Tinted-glass primary-action colour by city logo
+/// (user 2026-12-13 "这个染色玻璃搜索的颜色应该根据城市
+/// 的logo决定"): dominant saturated colour sampled from
+/// each city's bundled logo image (web/<city>/logo.b64,
+/// Beijing web/beijing-logo.b64), then darkened in 0.92
+/// steps until white-label contrast reached >= 7:1, so
+/// bright logos (Taiyuan orange, Shenyang gold, Macau
+/// teal) stay readable as tinted glass in both
+/// appearances. Hue is the logo's; only depth changes.
+/// Unknown city falls back to the previous deep blue.
+enum CityLogoTint {
+    static func color(for city: String) -> Color {
+        table[city] ?? TransferActionButtonStyle.deepBlue
+    }
+    private static let table: [String: Color] = [
+        "bj": Color(red: 0 / 255, green: 71 / 255, blue: 150 / 255),
+        "sy": Color(red: 112 / 255, green: 76 / 255, blue: 0 / 255),
+        "sh": Color(red: 182 / 255, green: 0 / 255, blue: 7 / 255),
+        "hb": Color(red: 163 / 255, green: 23 / 255, blue: 21 / 255),
+        "dl": Color(red: 10 / 255, green: 84 / 255, blue: 149 / 255),
+        "jh": Color(red: 176 / 255, green: 23 / 255, blue: 25 / 255),
+        "cz": Color(red: 176 / 255, green: 23 / 255, blue: 17 / 255),
+        "cq": Color(red: 19 / 255, green: 98 / 255, blue: 51 / 255),
+        "cc": Color(red: 166 / 255, green: 28 / 255, blue: 26 / 255),
+        "sz": Color(red: 21 / 255, green: 94 / 255, blue: 46 / 255),
+        "cd": Color(red: 12 / 255, green: 87 / 255, blue: 173 / 255),
+        "qd": Color(red: 10 / 255, green: 94 / 255, blue: 53 / 255),
+        "sjz": Color(red: 23 / 255, green: 96 / 255, blue: 41 / 255),
+        "tj": Color(red: 171 / 255, green: 19 / 255, blue: 18 / 255),
+        "wx": Color(red: 174 / 255, green: 18 / 255, blue: 21 / 255),
+        "ly": Color(red: 176 / 255, green: 24 / 255, blue: 23 / 255),
+        "dg": Color(red: 23 / 255, green: 96 / 255, blue: 45 / 255),
+        "ty": Color(red: 120 / 255, green: 74 / 255, blue: 8 / 255),
+        "nt": Color(red: 166 / 255, green: 29 / 255, blue: 20 / 255),
+        "lz": Color(red: 5 / 255, green: 85 / 255, blue: 173 / 255),
+        "hhht": Color(red: 10 / 255, green: 80 / 255, blue: 175 / 255),
+        "tz": Color(red: 167 / 255, green: 18 / 255, blue: 17 / 255),
+        "gz": Color(red: 177 / 255, green: 15 / 255, blue: 20 / 255),
+        "nj": Color(red: 162 / 255, green: 24 / 255, blue: 23 / 255),
+        "wh": Color(red: 19 / 255, green: 52 / 255, blue: 99 / 255),
+        "hz": Color(red: 169 / 255, green: 21 / 255, blue: 20 / 255),
+        "zz": Color(red: 111 / 255, green: 84 / 255, blue: 43 / 255),
+        "xa": Color(red: 164 / 255, green: 18 / 255, blue: 17 / 255),
+        "su": Color(red: 18 / 255, green: 86 / 255, blue: 148 / 255),
+        "hf": Color(red: 169 / 255, green: 17 / 255, blue: 16 / 255),
+        "jn": Color(red: 23 / 255, green: 87 / 255, blue: 145 / 255),
+        "cs": Color(red: 13 / 255, green: 86 / 255, blue: 155 / 255),
+        "fz": Color(red: 24 / 255, green: 94 / 255, blue: 43 / 255),
+        "km": Color(red: 18 / 255, green: 90 / 255, blue: 149 / 255),
+        "nc": Color(red: 168 / 255, green: 22 / 255, blue: 21 / 255),
+        "hk": Color(red: 160 / 255, green: 38 / 255, blue: 22 / 255),
+        "xz": Color(red: 172 / 255, green: 33 / 255, blue: 25 / 255),
+        "xm": Color(red: 164 / 255, green: 21 / 255, blue: 27 / 255),
+        "wuhu": Color(red: 18 / 255, green: 85 / 255, blue: 156 / 255),
+        "wz": Color(red: 170 / 255, green: 29 / 255, blue: 27 / 255),
+        "wlmq": Color(red: 23 / 255, green: 85 / 255, blue: 149 / 255),
+        "sx": Color(red: 156 / 255, green: 35 / 255, blue: 24 / 255),
+        "nb": Color(red: 18 / 255, green: 83 / 255, blue: 146 / 255),
+        "nn": Color(red: 19 / 255, green: 88 / 255, blue: 131 / 255),
+        "gy": Color(red: 43 / 255, green: 84 / 255, blue: 143 / 255),
+        "fs": Color(red: 163 / 255, green: 19 / 255, blue: 25 / 255),
+        "chuzhou": Color(red: 0 / 255, green: 91 / 255, blue: 147 / 255),
+        "mo": Color(red: 8 / 255, green: 96 / 255, blue: 97 / 255),
+    ]
+}
+
 /// Exact-geometry native glass capsule for the search row:
 /// glassEffect drawn on the fixed-size label (deep-blue
 /// tinted for Search, plain for Cancel), so the capsule
@@ -1765,19 +1831,19 @@ private struct CircleButtonShape: ViewModifier {
 /// deep-blue fill in the same capsule.
 private struct SearchRowGlassCapsule: ViewModifier {
     var prominentBlue: Bool
+    var tint: Color = TransferActionButtonStyle.deepBlue
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             if prominentBlue {
                 content.glassEffect(
-                    .regular.tint(TransferActionButtonStyle.deepBlue)
+                    .regular.tint(tint)
                         .interactive(), in: Capsule())
             } else {
                 content.glassEffect(.regular.interactive(),
                                     in: Capsule())
             }
         } else if prominentBlue {
-            content.background(TransferActionButtonStyle.deepBlue,
-                               in: Capsule())
+            content.background(tint, in: Capsule())
         } else {
             content.background(.ultraThinMaterial, in: Capsule())
         }
@@ -1813,6 +1879,7 @@ struct TransferActionButtonStyle: ViewModifier {
                                 green: 0x3D / 255,
                                 blue: 0x91 / 255)
     var prominentBlue: Bool = false
+    var tint: Color = TransferActionButtonStyle.deepBlue
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
@@ -1820,7 +1887,7 @@ struct TransferActionButtonStyle: ViewModifier {
                 content
                     .buttonStyle(.glassProminent)
                     .buttonBorderShape(.capsule)
-                    .tint(Self.deepBlue)
+                    .tint(tint)
             } else if nativeCircle {
                 content
                     .buttonStyle(.glass)
@@ -1833,7 +1900,7 @@ struct TransferActionButtonStyle: ViewModifier {
         } else if prominentBlue {
             content
                 .buttonStyle(.borderedProminent)
-                .tint(Self.deepBlue)
+                .tint(tint)
         } else {
             content.buttonStyle(.bordered)
         }
@@ -2430,7 +2497,7 @@ struct TransferHomeView: View {
                         .font(.headline)
                         .foregroundColor(.white)
                         .frame(width: buttonWidth, height: rowH)
-                        .modifier(SearchRowGlassCapsule(prominentBlue: true))
+                        .modifier(SearchRowGlassCapsule(prominentBlue: true, tint: CityLogoTint.color(for: store.city)))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

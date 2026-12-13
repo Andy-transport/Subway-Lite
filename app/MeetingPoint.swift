@@ -480,8 +480,9 @@ struct MeetingPointView: View {
         // blue with a white label, same as the transfer
         // page's Search button; .borderedProminent below
         // iOS 26.
-        .modifier(TransferActionButtonStyle(nativeGlass: true,
-                                            prominentBlue: true))
+        .modifier(TransferActionButtonStyle(
+            nativeGlass: true, prominentBlue: true,
+            tint: CityLogoTint.color(for: store.city)))
         .frame(height: 48)
         .disabled(computing)
     }
