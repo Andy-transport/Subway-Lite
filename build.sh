@@ -590,7 +590,9 @@ test -f "build/Payload/Subway Tools.app/web/mainsign/cgoui/cgo_element.css" || {
 python3 -c "import base64,json,pathlib; app=pathlib.Path('build/Payload/Subway Tools.app'); [ (app/name).write_bytes(base64.b64decode(b64)) for name,b64 in json.loads(pathlib.Path('app/icons.json').read_text()).items() if not name.startswith('air-') ]"
 # Hard guard: no 12306 / airline artwork may enter the bundle.
 python3 -c "import pathlib,sys; app=pathlib.Path('build/Payload/Subway Tools.app'); bad=[p.name for p in app.glob('air-*.png')]+(['Rail12306Icon.png'] if (app/'Rail12306Icon.png').exists() else []); print('ERROR: third-party 12306/airline icons in bundle: '+', '.join(bad), file=sys.stderr) or sys.exit(1) if bad else None"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/Splash.png','wb').write(base64.b64decode(open('app/splash.b64').read()))"
+# app/splash.b64 is JPEG data — ship it as Splash.jpg so the suffix
+# matches the format (was Splash.png holding JPEG bytes).
+python3 -c "import base64; open('build/Payload/Subway Tools.app/Splash.jpg','wb').write(base64.b64decode(open('app/splash.b64').read()))"
 # 26H06: Liquid Glass settings preview photo (user's train photo).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/GlassPreview.jpg','wb').write(base64.b64decode(open('app/glass-preview.b64').read()))"
 # Appearance picker previews reuse the SplashST/SplashSTDark posters

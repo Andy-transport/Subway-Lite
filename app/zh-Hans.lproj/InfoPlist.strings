@@ -1,2 +1,3 @@
 "CFBundleDisplayName" = "轻地铁";
 "NSLocationWhenInUseUsageDescription" = "用于查找附近车站并设为出发站、在地图上显示你的位置、推荐常用城市、按当地日出日落切换外观，以及实时测速。位置只在本机计算，不上传。";
+"NSPhotoLibraryAddUsageDescription" = "用于将您生成的备忘录等图片保存到相册。仅写入，不读取您的相册内容。";

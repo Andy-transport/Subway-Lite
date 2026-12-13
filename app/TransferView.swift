@@ -87,7 +87,12 @@ final class TransferStore: ObservableObject {
     // same end fails twice in a row.
     @Published var invalidField: TransferField?
     @Published var invalidToken: Int = 0
-    @Published var routeTab: String = "rec"
+    @Published var routeTab: String = "rec" {
+        // 列表首项 = 默认选中 (B04/N01): switching sort tab
+        // re-selects that tab's first route, so the highlighted
+        // card is never a leftover from another ordering.
+        didSet { if routeTab != oldValue { selectSortedFirst() } }
+    }
     // Pre-search operating-hours gate: true when both endpoints are
     // picked but no candidate route has service at the chosen
     // departure time — the search button is disabled then.
@@ -707,6 +712,12 @@ final class TransferStore: ObservableObject {
         // merged route as the single result. doViaSearch
         // commits results only on success.
         if !viaStations.isEmpty {
+            // B10: same 首班车/末班车 resolution for via chains,
+            // from the first leg's candidates.
+            if pendingCond != nil {
+                let firstLeg = e.findRoutes(fromName: fs.n, toName: viaStations[0])
+                if !applyPendingCond(from: firstLeg) { pendingCond = nil }
+            }
             guard doViaSearch(e, chain: [fs.n] + viaStations + [ts.n]) else { return }
             commitSearchEndpoints(e, fs: fs, ts: ts)
             pushEndpointsToWeb()
@@ -716,6 +727,16 @@ final class TransferStore: ObservableObject {
         if list.isEmpty {
             routeError = (fs.n == "潞阳" || ts.n == "潞阳") ? t("tr.err.luyang") : t("tr.err.noroute")
             return
+        }
+        // B10: a 首班车/末班车 condition must resolve BEFORE the
+        // operating-hours gate — otherwise, exactly when no
+        // route is running (the case the 首班车 entry exists
+        // for), the gate returned first and the condition was
+        // never applied. Resolve it from the candidate list,
+        // then re-search at that departure time.
+        if pendingCond != nil {
+            if applyPendingCond(from: list) { doSearch(); return }
+            pendingCond = nil
         }
         // Operating-hours gate on the actual candidate list
         // (same strict check refreshServiceGate caches), so a
@@ -951,8 +972,40 @@ final class TransferStore: ObservableObject {
         return true
     }
 
+    /// B10: resolve a pending 首班车/末班车 condition from a
+    /// candidate list (before any route is committed): the
+    /// sorted-first route's first ridden segment, mirroring
+    /// applyFirstLast's routeResult basis. Returns false when
+    /// no timetable entry resolves — never invents a time.
+    private func applyPendingCond(from list: [RouteOption]) -> Bool {
+        guard let e = engine, let pc = pendingCond else { return false }
+        guard let r = e.sortedRoutes(list, tab: routeTab).first ?? list.first,
+              let seg = r.segments.first(where: { !$0.virtual }) else { return false }
+        let t = e.firstLastAt(from: seg.from, line: seg.line, to: seg.to, mode: pc.mode)
+        if t.isEmpty { return false }
+        if let d = pc.date { searchDate = d }
+        departTime = t
+        pendingCond = nil
+        return true
+    }
+
+    /// B10 all-out-of-service entry: re-search by first train.
+    func searchByFirstTrain() {
+        applySearchConditions(["mode": "first"])
+    }
+
     var sortedRoutes: [RouteOption] {
         engine?.sortedRoutes(routeList, tab: routeTab) ?? []
+    }
+
+    /// Default selection follows the visible list's first
+    /// item (search + sort-tab switch, B04/N01). Browsing
+    /// only: never opens the detail, never ends a trip (B07).
+    func selectSortedFirst() {
+        guard !detailOpen, let first = sortedRoutes.first else { return }
+        routeResult = first
+        routeResultIdx = routeList.firstIndex(of: first) ?? 0
+        if !tripActive { pageTripIdx = nil }
     }
 
     var noOperable: Bool {
@@ -1048,13 +1101,22 @@ final class TransferStore: ObservableObject {
     // the same state on every change.
 
     func startPageTrip() {
-        // No trip/ETA promise on an unknown or after-last
-        // route (B03): the live estimate would invent times
-        // the timetable cannot back.
+        // B03 trip state: after-last never starts. Before
+        // first / 时刻待确认 start into awaitingBoarding —
+        // no auto-advance, no countdown, no ETA promise —
+        // until the rider taps 确认已上车 (or 查看首班）.
         guard let r = routeResult, let e = engine,
-              e.routeServiceRank(r) <= 1 else { return }
+              e.routeServiceRank(r) <= 2 else { return }
         pageTripIdx = 0
         startTrip()
+    }
+
+    /// Pending-leg service state for the trip bar / island
+    /// label while awaitingBoarding (B03): the timing leg
+    /// for the segment about to be boarded.
+    func tripPendingLeg(_ r: RouteOption, segIndex: Int)
+        -> TransferEngine.RouteTimingLeg? {
+        engine?.routeTiming(r).legs.first { $0.segIndex == segIndex }
     }
 
     /// 确认上车 at a transfer: re-anchor the pending line's
@@ -1089,7 +1151,13 @@ final class TransferStore: ObservableObject {
         tripSegStartMs = Date().timeIntervalSince1970 * 1000
         // A leading virtual walk means the first boarding is
         // still ahead — pause for 确认上车 like a transfer.
-        tripAwaitingBoarding = firstRide > 0
+        // Same pause when the first leg has not started yet
+        // （未到首班） or its timetable is unknown （时刻待确认，
+        // B03): starting the trip must not erase the wait
+        // and count down as if already aboard.
+        let firstLegState = e.routeTiming(r).legs
+            .first { $0.segIndex == firstRide }?.state
+        tripAwaitingBoarding = firstRide > 0 || firstLegState != .rideable
         tripActive = true
         tripLastPostedKey = ""
         let p = currentProgress()
@@ -1197,11 +1265,11 @@ final class TransferStore: ObservableObject {
             "destLine": destSeg.map { e.lineName($0.name, $0.line) } ?? "",
             "destHex": e.tripThemeHex(destSeg, route: r),
             "totalStops": r.stations.count - 1,
-            "minutes": r.minutes,
+            "minutes": e.routeTiming(r).totalMin,
             "nextStation": awaiting
                 ? (seg.map { e.lineName($0.name, $0.line) } ?? p.next)
                 : p.next,
-            "nextLabel": awaiting ? t("trip.transfer") : t("trip.next"),
+            "nextLabel": awaiting ? pendingLabel(e, r, p) : t("trip.next"),
             "awaitingBoarding": awaiting,
             "remainingStops": p.remaining,
             "arrivalMs": tripEtaMs,
@@ -1221,6 +1289,22 @@ final class TransferStore: ObservableObject {
             payload["trainArrivalMs"] = trainDate.timeIntervalSince1970 * 1000
         }
         return payload
+    }
+
+    /// Island label while awaiting boarding: 未到首班 /
+    /// 时刻待确认 for a not-yet-started or unknown pending
+    /// leg (B03, no countdown is sent in that state), else
+    /// the transfer pause label.
+    private func pendingLabel(_ e: TransferEngine, _ r: RouteOption,
+                              _ p: TransferEngine.TripProgress) -> String {
+        switch tripPendingLeg(r, segIndex: p.segIndex)?.state {
+        case .beforeFirst?:
+            return e.li(["未到首班", "未到首班", "Before first train"])
+        case .unknown?:
+            return e.unknownTimeText()
+        default:
+            return t("trip.transfer")
+        }
     }
 
     func tripFmtTime(_ ms: Double) -> String {
@@ -2527,6 +2611,13 @@ struct TransferHomeView: View {
                     .font(.footnote)
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
+                // B10: not a dead end — first-train search /
+                // change departure time. Skipped when the
+                // results area already shows the same entries
+                // (noOperable), so they never appear twice.
+                if !store.noOperable {
+                    noServiceActions
+                }
             }
         }
         // No implicit animation anywhere in this block (note
@@ -2663,6 +2754,12 @@ struct TransferHomeView: View {
                 Text(store.t("tr.op.noService"))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
+                // B10: first-train / change-time entries.
+                noServiceActions
+            } else if store.routeError == store.t("tr.op.noService") {
+                // Via-chain search failed on operating hours:
+                // routeError already shows the note above.
+                noServiceActions
             }
             if !store.routeList.isEmpty, !store.noOperable {
                 // Sort tabs live with the results (moved here
@@ -2688,6 +2785,24 @@ struct TransferHomeView: View {
                 .padding(.top, 24)
             }
         }
+    }
+
+    // B10: entries shown when every route is out of service —
+    // re-search by the first train, or open the departure-time
+    // conditions to pick another time.
+    private var noServiceActions: some View {
+        HStack(spacing: 10) {
+            Button(store.t("tr.op.firstSearch")) {
+                focused = nil
+                store.searchByFirstTrain()
+            }
+            .buttonStyle(.bordered)
+            Button(store.t("tr.op.changeTime")) {
+                store.bridge?.transferPresentSearchConditions(current: store.departTime)
+            }
+            .buttonStyle(.bordered)
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private var smartCard: some View {
@@ -2924,7 +3039,10 @@ struct RouteCardView: View {
     var body: some View {
         // Tap gesture (not a Button) so the chain's transfer-name
         // and fast-tag buttons keep their own taps (web
-        // @click.stop).
+        // @click.stop). B10: the card still carries button
+        // semantics for VoiceOver / keyboard — contained
+        // children keep their own actions, the card itself is
+        // focusable and activates on the accessibility action.
         HStack(alignment: .top, spacing: 10) {
                 Text("\(number)")
                     .font(.headline)
@@ -2935,12 +3053,20 @@ struct RouteCardView: View {
                         Text(timeText)
                             .font(.headline)
                             .foregroundColor(.primary)
-                        Text(anchoredSpan != nil
+                        Text(timing.rank <= 1
                              ? store.t("tr.minutes", ["n": String(displayMinutes)])
                              : (store.engine?.approxMinutesText(displayMinutes)
                                 ?? store.t("tr.minutes", ["n": String(displayMinutes)])))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
+                    }
+                    if let e = store.engine {
+                        let breakdown = e.routeTimingBreakdownText(route)
+                        if !breakdown.isEmpty {
+                            Text(breakdown)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
                     }
                     Text(metaText)
                         .font(.subheadline)
@@ -2985,6 +3111,11 @@ struct RouteCardView: View {
             .padding(14)
             .contentShape(Rectangle())
             .onTapGesture { store.pickSortedRoute(route) }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityLabel("\(timeText), \(metaText)")
+            .accessibilityAction { store.pickSortedRoute(route) }
+            .focusable()
         .modifier(TransferSolidCard())
         // 「避开出站换乘」 demoted routes stay visible but grey.
         .opacity(store.avoidOut && route.hasVirtual ? 0.55 : 1)
@@ -2994,27 +3125,28 @@ struct RouteCardView: View {
         )
     }
 
-    /// Anchored first/last trains for the card times
-    /// （确定的班次）; nil unless EVERY leg anchored — the
-    /// card then shows 时刻待确认， never model clock times
-    /// dressed as a definite arrival (B03).
-    private var anchoredSpan: (depart: Int, arrive: Int)? {
-        let legs = store.anchoredLegsFor(route)
-        guard !legs.isEmpty, legs.allSatisfy({ $0.train != nil }),
-              let f = legs.first?.train, let l = legs.last?.train else { return nil }
-        return (f.departMin, l.arriveMin)
+    /// Canonical timing (B04/N01): search base → base +
+    /// total (in-transit + first-train waiting), so the
+    /// printed span, the printed minutes and every sort
+    /// key are the same number. Unknown / after-last show
+    /// 时刻待确认， never a fabricated definite arrival
+    /// (B03). Per-train anchored times live in the detail
+    /// timeline.
+    private var timing: TransferEngine.RouteTiming {
+        store.engine?.routeTiming(route)
+            ?? TransferEngine.RouteTiming(rideMin: route.minutes,
+                                          totalMin: route.minutes)
     }
 
     private var timeText: String {
-        if let s = anchoredSpan, let e = store.engine {
-            return "\(e.fmtSvcMin(s.depart)) → \(e.fmtSvcMin(s.arrive))"
+        if timing.rank <= 1, let e = store.engine {
+            return "\(e.fmtSvcMin(timing.baseSvc)) → \(e.fmtSvcMin(timing.arriveSvc))"
         }
         return store.engine?.unknownTimeText() ?? "时刻待确认"
     }
 
     private var displayMinutes: Int {
-        if let s = anchoredSpan { return max(0, s.arrive - s.depart) }
-        return route.minutes
+        timing.rank <= 1 ? timing.totalMin : route.minutes
     }
 
     private var metaText: String {
@@ -3278,6 +3410,12 @@ struct RouteDetailView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.accentColor)
                 }
+                let breakdown = e.routeTimingBreakdownText(r)
+                if !breakdown.isEmpty {
+                    Text(breakdown)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
                 Text(metaText(r, e))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
@@ -3460,30 +3598,42 @@ struct RouteDetailView: View {
         return s
     }
 
-    /// Anchored summary times （确定的班次）: first leg's train
-    /// departure → last leg's train arrival, honouring picks.
-    /// Every leg must anchor; otherwise 时刻待确认 (B03).
+    /// Summary timing (B04/N01): canonical total — search
+    /// base → base + (in-transit + first-train waiting) —
+    /// identical to the list card and sort keys, with the
+    /// 等候+在途 breakdown under it. A hand-picked train
+    /// （灵活班次） re-anchors the total to that train's
+    /// arrival instead. Unknown / after-last: 时刻待确认
+    /// and 约N分钟， never a definite arrival (B03).
+    private func summaryTiming(_ r: RouteOption,
+                               _ e: TransferEngine) -> TransferEngine.RouteTiming {
+        var tm = e.routeTiming(r)
+        if !store.pickedTrains.isEmpty, tm.rank <= 1 {
+            let legs = store.anchoredLegsFor(r)
+            if !legs.isEmpty, legs.allSatisfy({ $0.train != nil }),
+               let l = legs.last?.train {
+                tm.totalMin = max(tm.rideMin, l.arriveMin - tm.baseSvc)
+                tm.waitMin = max(0, tm.totalMin - tm.rideMin)
+            }
+        }
+        return tm
+    }
+
     private func summaryTimeText(_ r: RouteOption, _ e: TransferEngine) -> String {
-        let legs = store.anchoredLegsFor(r)
-        if !legs.isEmpty, legs.allSatisfy({ $0.train != nil }),
-           let f = legs.first?.train, let l = legs.last?.train {
-            return "\(e.fmtSvcMin(f.departMin)) → \(e.fmtSvcMin(l.arriveMin))"
+        let tm = summaryTiming(r, e)
+        if tm.rank <= 1 {
+            return "\(e.fmtSvcMin(tm.baseSvc)) → \(e.fmtSvcMin(tm.arriveSvc))"
         }
         return e.unknownTimeText()
     }
 
     private func summaryMinutes(_ r: RouteOption, _ e: TransferEngine) -> Int {
-        let legs = store.anchoredLegsFor(r)
-        if !legs.isEmpty, legs.allSatisfy({ $0.train != nil }),
-           let f = legs.first?.train, let l = legs.last?.train {
-            return max(0, l.arriveMin - f.departMin)
-        }
-        return r.minutes
+        let tm = summaryTiming(r, e)
+        return tm.rank <= 1 ? tm.totalMin : r.minutes
     }
 
     private func summaryMinutesText(_ r: RouteOption, _ e: TransferEngine) -> String {
-        let legs = store.anchoredLegsFor(r)
-        if !legs.isEmpty, legs.allSatisfy({ $0.train != nil }) {
+        if summaryTiming(r, e).rank <= 1 {
             return store.t("tr.minutes", ["n": String(summaryMinutes(r, e))])
         }
         return e.approxMinutesText(summaryMinutes(r, e))
@@ -3532,11 +3682,19 @@ struct RouteDetailView: View {
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
-                        .background(e.routeServiceRank(r) <= 1
+                        .background(e.routeServiceRank(r) <= 2
                                     ? Color.accentColor : Color.gray, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .disabled(e.routeServiceRank(r) > 1)
+                .disabled(e.routeServiceRank(r) > 2)
+                // B03: before-first / unknown routes explain
+                // themselves before the tap — starting enters
+                // the awaiting state, it does not count down.
+                if e.routeServiceRank(r) == 1 || e.routeServiceRank(r) == 2 {
+                    Text(e.routeOpWarning(r))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.orange)
+                }
                 // Next train at the departure station (estimated,
                 // same grid as the timetable page).
                 if let seg = r.segments.first(where: { !$0.virtual }),
@@ -3552,16 +3710,47 @@ struct RouteDetailView: View {
                         Text(store.t("trip.arrived"))
                             .font(.headline)
                     } else if info.awaitingBoarding {
-                        // Transfer pause (user 2026-12-09): auto-
-                        // advance stops here; boarding the next
-                        // line is confirmed by hand, then it
-                        // resumes. Show the pending line + its
-                        // next train at the boarding station.
-                        Text("\(store.t("trip.transfer")) \(info.nextLineName)")
-                            .font(.headline)
-                        Text("\(store.t("trip.remain", ["n": String(info.remainStops)])) · \(store.t("trip.eta", ["n": String(info.remainMin)]))")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
+                        // Awaiting pause: transfer (user
+                        // 2026-12-09) or a not-yet-started /
+                        // unknown pending leg (B03). Nothing
+                        // auto-advances and no ETA countdown
+                        // is shown for before-first / unknown
+                        // legs — only the first-train time (or
+                        // 时刻待确认）, 查看首班 and 确认已上车.
+                        let pending = store.tripPendingLeg(r, segIndex: info.segIndex)
+                        if pending?.state == .beforeFirst {
+                            Text("\(e.li(["未到首班", "未到首班", "Before first train"])) · \(info.nextLineName)")
+                                .font(.headline)
+                            if let next = pending?.nextMin {
+                                Text(e.li(["首班 {t}", "首班 {t}", "First train {t}"])
+                                    .replacingOccurrences(of: "{t}", with: e.fmtSvcMin(next)))
+                                    .font(.subheadline)
+                                    .foregroundColor(.secondary)
+                            }
+                        } else if pending?.state == .unknown {
+                            Text("\(e.unknownTimeText()) · \(info.nextLineName)")
+                                .font(.headline)
+                            Text(e.li(["确认已上车后开始计时", "確認已上車後開始計時",
+                                       "Timing starts once you confirm boarding"]))
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        } else {
+                            Text("\(store.t("trip.transfer")) \(info.nextLineName)")
+                                .font(.headline)
+                            Text("\(store.t("trip.remain", ["n": String(info.remainStops)])) · \(store.t("trip.eta", ["n": String(info.remainMin)]))")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        }
+                        if pending?.state == .beforeFirst,
+                           info.segIndex >= 0, info.segIndex < r.segments.count {
+                            Button(e.li(["查看首班", "查看首班", "View first train"])) {
+                                store.bridge?.transferOpenStationDetail(
+                                    r.segments[info.segIndex].from)
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .buttonStyle(.plain)
+                            .foregroundColor(.accentColor)
+                        }
                         if info.segIndex >= 0, info.segIndex < r.segments.count {
                             let seg = r.segments[info.segIndex]
                             let startIdx = e.tripSegStartIndex(r, info.segIndex)
@@ -3597,7 +3786,10 @@ struct RouteDetailView: View {
                 }
                 Spacer()
                 if info.awaitingBoarding {
-                    Button(store.t("trip.confirmBoarding")) {
+                    let pendingState = store.tripPendingLeg(r, segIndex: info.segIndex)?.state
+                    Button(pendingState == .beforeFirst || pendingState == .unknown
+                           ? e.li(["确认已上车", "確認已上車", "I have boarded"])
+                           : store.t("trip.confirmBoarding")) {
                         store.confirmBoarding()
                     }
                     .modifier(TransferActionButtonStyle())

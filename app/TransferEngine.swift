@@ -767,14 +767,16 @@ final class TransferEngine {
         return nil
     }
 
-    /// Strict dominance on (minutes, transfers, km): no worse in
-    /// any of the three and strictly better in at least one. km
+    /// Strict dominance on (total minutes incl. first-train
+    /// waiting, transfers, km): no worse in any of the three
+    /// and strictly better in at least one. km
     /// must be known on both sides (routeKm nil = unmeasurable,
     /// never dominates and is never dominated).
-    static func strictlyDominates(_ a: RouteOption, _ b: RouteOption) -> Bool {
+    static func strictlyDominates(_ a: RouteOption, _ b: RouteOption,
+                                  total: (RouteOption) -> Int = { $0.minutes }) -> Bool {
         guard let ka = a.km, let kb = b.km else { return false }
-        let le = a.minutes <= b.minutes && a.transfers <= b.transfers && ka <= kb
-        let lt = a.minutes < b.minutes || a.transfers < b.transfers || ka < kb
+        let le = total(a) <= total(b) && a.transfers <= b.transfers && ka <= kb
+        let lt = total(a) < total(b) || a.transfers < b.transfers || ka < kb
         return le && lt
     }
 
@@ -787,7 +789,8 @@ final class TransferEngine {
     /// route never ranks ahead of its dominator. (The comparator
     /// alone cannot express this: pinMatch outranks everything,
     /// and km is not a sort key.)
-    static func dominanceCorrected(_ list: [RouteOption]) -> [RouteOption] {
+    static func dominanceCorrected(_ list: [RouteOption],
+                                   total: (RouteOption) -> Int = { $0.minutes }) -> [RouteOption] {
         var remaining = list
         var out: [RouteOption] = []
         out.reserveCapacity(list.count)
@@ -795,7 +798,7 @@ final class TransferEngine {
             var pick = 0
             outer: for i in remaining.indices {
                 for j in remaining.indices where j != i {
-                    if strictlyDominates(remaining[j], remaining[i]) { continue outer }
+                    if strictlyDominates(remaining[j], remaining[i], total: total) { continue outer }
                 }
                 pick = i
                 break
@@ -1009,12 +1012,10 @@ final class TransferEngine {
         // after-last; waiting time counts in the duration
         // keys, so a not-yet-running route cannot take the
         // recommended slot from a rideable one.
-        let baseSvc = svcContext(for: departBase()).svcMin
+        // Canonical total (B04/N01): in-transit + first-train
+        // waiting — same figure as card/detail.
         func effMinutes(_ r: RouteOption) -> Int {
-            if let arr = routeAnchoredArriveMin(r) {
-                return max(r.minutes, arr - Int(baseSvc))
-            }
-            return r.minutes
+            routeTiming(r).totalMin
         }
         var recMin = Int.max
         for r in list { recMin = min(recMin, effMinutes(r)) }
@@ -1053,7 +1054,8 @@ final class TransferEngine {
             var end = start + 1
             while end < list.count, rank(list[end]) == rank(list[start]),
                   routeDemoteTier(list[end]) == routeDemoteTier(list[start]) { end += 1 }
-            grouped += TransferEngine.dominanceCorrected(Array(list[start..<end]))
+            grouped += TransferEngine.dominanceCorrected(
+                Array(list[start..<end])) { self.routeTiming($0).totalMin }
             start = end
         }
         list = grouped
@@ -1088,12 +1090,10 @@ final class TransferEngine {
     /// unknown/after-last routes (no timetable promise).
     func applyServiceBadges(_ list: inout [RouteOption]) {
         guard !list.isEmpty else { return }
-        let baseSvc = svcContext(for: departBase()).svcMin
+        // Canonical total (B04/N01): in-transit + first-train
+        // waiting — same figure as card/detail.
         func effMinutes(_ r: RouteOption) -> Int {
-            if let arr = routeAnchoredArriveMin(r) {
-                return max(r.minutes, arr - Int(baseSvc))
-            }
-            return r.minutes
+            routeTiming(r).totalMin
         }
         let ranks = list.map { routeServiceRank($0) }
         var minEff = Int.max, minStops = Int.max

@@ -1296,7 +1296,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "alerts.source": ["来源：{s}", "來源：{s}", "Source: {s}"],
         "tr.tab.rec": ["推荐", "推薦", "Best"],
         "tr.tab.early": ["耗时最短", "耗時最短", "Fastest"],
-        "tr.tab.fewest": ["经过站最少", "經過站最少", "Min stops"],
+        "tr.tab.fewest": ["站数最少", "站數最少", "Min stops"],
         "tr.tab.cheap": ["节省票价", "節省票價", "Cheapest"],
         "more.theme.system": ["跟随系统", "跟隨系統", "System"],
         "more.theme.light": ["浅色", "淺色", "Light"],
@@ -4668,7 +4668,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     // MARK: - Native Liquid Glass route-sort tabs
 
-    // The four route-sort tabs (推荐/耗时最短/经过站最少/节省票价) are a
+    // The four route-sort tabs (推荐/耗时最短/站数最少/节省票价) are a
     // native UISegmentedControl, which renders with Apple's Liquid Glass
     // on iOS 26+. The web page hides its own tab row in the native app
     // (visibility:hidden, space kept) and reports the row's frame, so
@@ -7185,6 +7185,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             splashImg = UIImage(contentsOfFile: path)
         }
         if splashImg == nil { splashImg = UIImage(named: "Splash") }
+        // Splash.jpg holds JPEG bytes under the matching suffix
+        // (it was Splash.png with JPEG content); named lookup can
+        // miss .jpg files (26D104), so try the explicit path too.
+        if splashImg == nil, let path = Bundle.main.path(forResource: "Splash", ofType: "jpg") {
+            splashImg = UIImage(contentsOfFile: path)
+        }
         if let img = splashImg {
             iv.image = img
         }
@@ -8537,7 +8543,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // while waiting to board. Payloads without it (web path,
         // no timetable data, last train gone) get nil = no
         // countdown.
-        let trainArrival = (dict["trainArrivalMs"] as? Double)
+        // B03: awaiting boarding （未到首班 / 时刻待确认 /
+        // transfer pause) never counts down — no train
+        // countdown and no arrival alert until 确认已上车
+        // posts an update with awaitingBoarding false.
+        let awaiting = dict["awaitingBoarding"] as? Bool ?? false
+        let trainArrival = awaiting ? nil : (dict["trainArrivalMs"] as? Double)
             .map { Date(timeIntervalSince1970: $0 / 1000) }
         let state = TripAttributes.ContentState(
             nextStation: next, remainingStops: remaining,
@@ -8573,14 +8584,22 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Island / lock-screen UI): ask once, then alert at arrival
         // even when the activity request just failed.
         requestTripNotificationPermission()
-        scheduleTripArrivalNotification(from: from, to: to, next: next, arrival: arrival)
+        if !awaiting {
+            scheduleTripArrivalNotification(from: from, to: to, next: next, arrival: arrival)
+        }
     }
 
     func updateTripActivity(_ dict: [String: Any]) {
         guard #available(iOS 16.2, *) else { return }
         // Keep the arrival alert in step with the trip, even when there
         // is no Live Activity (extension removed, so tripActivity is nil).
-        if let from = dict["from"] as? String, !from.isEmpty,
+        let awaiting = dict["awaitingBoarding"] as? Bool ?? false
+        if awaiting {
+            // B03: paused awaiting boarding — cancel any
+            // arrival alert rather than counting down to a
+            // time the timetable cannot promise.
+            cancelTripArrivalNotification()
+        } else if let from = dict["from"] as? String, !from.isEmpty,
            let to = dict["to"] as? String, !to.isEmpty,
            let next = dict["nextStation"] as? String,
            let arrivalMs = dict["arrivalMs"] as? Double {
@@ -8600,7 +8619,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Waiting countdown: updates don't carry trainArrivalMs,
         // so keep the start state's estimate until it passes,
         // then clear it (boarded — no more countdown).
-        var trainArrival = (dict["trainArrivalMs"] as? Double)
+        var trainArrival = awaiting ? nil : (dict["trainArrivalMs"] as? Double)
             .map { Date(timeIntervalSince1970: $0 / 1000) }
             ?? activity.content.state.trainArrivalDate
         if let t = trainArrival, t <= Date() { trainArrival = nil }

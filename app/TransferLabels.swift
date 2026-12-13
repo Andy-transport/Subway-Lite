@@ -343,12 +343,12 @@ extension TransferEngine {
         var best: (RouteOption, WalkTotal)? = nil
         for o in list where o != r {
             if let ow = walkTotalMeters(o),
-               best == nil || o.minutes < best!.0.minutes {
+               best == nil || routeTiming(o).totalMin < routeTiming(best!.0).totalMin {
                 best = (o, ow)
             }
         }
         guard let b = best else { return "" }
-        let slower = r.minutes - b.0.minutes
+        let slower = routeTiming(r).totalMin - routeTiming(b.0).totalMin
         let lessWalk = b.1.metres - w.metres
         if slower >= 0, slower <= 2, lessWalk >= 100 {
             return t("tr.walkTradeoff", ["min": String(slower), "m": String(lessWalk)])
@@ -363,10 +363,10 @@ extension TransferEngine {
         if r.hasVirtual { return "" }
         var fastestOut: RouteOption? = nil
         for o in list where o != r && o.hasVirtual {
-            if fastestOut == nil || o.minutes < fastestOut!.minutes { fastestOut = o }
+            if fastestOut == nil || routeTiming(o).totalMin < routeTiming(fastestOut!).totalMin { fastestOut = o }
         }
         guard let f = fastestOut else { return "" }
-        let slower = r.minutes - f.minutes
+        let slower = routeTiming(r).totalMin - routeTiming(f).totalMin
         if slower >= 0, slower <= 3 {
             return t("tr.indoorTradeoff", ["min": String(slower)])
         }
@@ -1061,30 +1061,107 @@ extension TransferEngine {
         return true
     }
 
+    /// Canonical route timing (B04/N01, mirror of web
+    /// routeServiceInfo — one algorithm both sides):
+    /// total = in-transit model minutes (r.minutes) + waiting
+    /// for a not-yet-started leg's first train. Normal
+    /// headway waiting is NOT added (the model minutes are
+    /// the 在途 figure everywhere), so 北京南站→国贸 05:10
+    /// reads 4转1 = 27 (rideable, wait 0) and the 14号线
+    /// option = 等候17 + 在途23 = 40 in list, detail and
+    /// every sort key. Leg states are simulated on the
+    /// model clock (stops*2, +5 per transfer, virtual-walk
+    /// minutes, wait inserted before a beforeFirst leg) —
+    /// the same walk routeOperable uses. Anchored trains
+    /// remain the detail timeline's per-train truth; they
+    /// no longer define a second, different duration.
+    struct RouteTimingLeg {
+        var segIndex: Int
+        var state: SegServiceState
+        var nextMin: Int? = nil    // first/next departure (service-day)
+        var lastMin: Int? = nil
+        var boardSvc: Int = 0      // model boarding minute (after any wait)
+        var waitMin: Int = 0
+    }
+
+    struct RouteTiming {
+        var rank: Int = 2          // 0 rideable 1 wait 2 unknown 3 afterLast
+        var waitMin: Int = 0
+        var rideMin: Int = 0       // 在途 (model minutes)
+        var totalMin: Int = 0      // wait + ride
+        var baseSvc: Int = 0       // search base (service-day minute)
+        var arriveSvc: Int { baseSvc + totalMin }
+        var legs: [RouteTimingLeg] = []
+    }
+
+    func routeTiming(_ r: RouteOption) -> RouteTiming {
+        var out = RouteTiming(rideMin: r.minutes, totalMin: r.minutes)
+        let baseSvc = Int(svcContext(for: departBase()).svcMin)
+        out.baseSvc = baseSvc
+        guard !r.segments.isEmpty else { return out }
+        var elapsed = 0
+        var stIdx = 0
+        var rank = 0
+        for (k, seg) in r.segments.enumerated() {
+            if seg.virtual {
+                elapsed += walkMinutesAt(r, k)
+                stIdx += 1
+                continue
+            }
+            let nextStation = stIdx + 1 < r.stations.count
+                ? r.stations[stIdx + 1] : nil
+            stIdx += seg.stops
+            if k > 0, !r.segments[k - 1].virtual, !seg.through {
+                elapsed += 5
+            }
+            var board = baseSvc + elapsed
+            let svc = segService(seg, atSvc: Double(board),
+                                 nextStation: nextStation)
+            var wait = 0
+            if svc.state == .beforeFirst, let next = svc.nextMin,
+               next - board <= 720 {
+                wait = max(0, next - board)
+                elapsed += wait
+                board = next
+            }
+            out.legs.append(RouteTimingLeg(
+                segIndex: k, state: svc.state, nextMin: svc.nextMin,
+                lastMin: svc.lastMin, boardSvc: board, waitMin: wait))
+            out.waitMin += wait
+            let v: Int
+            switch svc.state {
+            case .rideable: v = 0
+            case .beforeFirst: v = 1
+            case .unknown: v = 2
+            case .afterLast: v = 3
+            }
+            rank = max(rank, v)
+            elapsed += seg.stops * 2
+        }
+        out.rank = out.legs.isEmpty ? 2 : rank
+        out.totalMin = out.rideMin + out.waitMin
+        return out
+    }
+
     /// Route-level service rank for sorting/badges (B04):
     /// 0 rideable now, 1 wait-for-first (arrival includes
     /// the wait), 2 unknown （时刻待确认）, 3 after last.
     /// The worst leg decides.
     func routeServiceRank(_ r: RouteOption) -> Int {
-        let legs = anchoredLegs(route: r, anchor: .depart(departBase()))
-        guard !legs.isEmpty else { return 2 }
-        return legs.map { leg in
-            switch leg.state {
-            case .rideable: return 0
-            case .beforeFirst: return 1
-            case .unknown: return 2
-            case .afterLast: return 3
-            }
-        }.max() ?? 2
+        routeTiming(r).rank
     }
 
-    /// Anchored arrival (service-day minute) when every leg
-    /// anchored to a train; nil for unknown/after-last
-    /// routes, which must not show a definite arrival (B03).
-    func routeAnchoredArriveMin(_ r: RouteOption) -> Int? {
-        let legs = anchoredLegs(route: r, anchor: .depart(departBase()))
-        guard !legs.isEmpty, legs.allSatisfy({ $0.train != nil }) else { return nil }
-        return legs.last?.train?.arriveMin
+    /// 等候X分钟 · 在途Y分钟 breakdown for detail (and the
+    /// card when waiting); "" when there is no wait to
+    /// explain — the total alone is unambiguous then.
+    func routeTimingBreakdownText(_ r: RouteOption) -> String {
+        let tm = routeTiming(r)
+        guard tm.waitMin > 0, tm.rank <= 1 else { return "" }
+        return li(["等候{w}分钟 · 在途{n}分钟",
+                   "等候{w}分鐘 · 在途{n}分鐘",
+                   "Wait {w} min · ride {n} min"])
+            .replacingOccurrences(of: "{w}", with: String(tm.waitMin))
+            .replacingOccurrences(of: "{n}", with: String(tm.rideMin))
     }
 
     /// Per-leg reason text (B05): 未到首班 / 已过末班 /
@@ -1771,16 +1848,13 @@ extension TransferEngine {
         func pinFirst(_ a: RouteOption, _ b: RouteOption) -> Int {
             (b.pinMatch ? 1 : 0) - (a.pinMatch ? 1 : 0)
         }
-        // Effective duration from the search base time,
-        // waiting for the first train included (B04); the
-        // model minutes alone erased the wait and let a
-        // not-yet-running route outrank a rideable one.
-        let baseSvc = svcContext(for: departBase()).svcMin
+        // Canonical total duration (B04/N01): in-transit
+        // model minutes + first-train waiting, the same
+        // figure the card/detail print. The model minutes
+        // alone erased the wait and let a not-yet-running
+        // route outrank a rideable one.
         func effMinutes(_ r: RouteOption) -> Int {
-            if let arr = routeAnchoredArriveMin(r) {
-                return max(r.minutes, arr - Int(baseSvc))
-            }
-            return r.minutes
+            routeTiming(r).totalMin
         }
         switch tab {
         case "early":
@@ -1796,7 +1870,8 @@ extension TransferEngine {
                 let p = pinFirst(a, b)
                 if p != 0 { return p < 0 }
                 if a.stops != b.stops { return a.stops < b.stops }
-                return a.transfers < b.transfers
+                if a.transfers != b.transfers { return a.transfers < b.transfers }
+                return effMinutes(a) < effMinutes(b)
             }
         case "cheap":
             list.sort { a, b in
@@ -1804,11 +1879,11 @@ extension TransferEngine {
                 if p != 0 { return p < 0 }
                 let fa = a.fare ?? 9999, fb = b.fare ?? 9999
                 if fa != fb { return fa < fb }
-                return a.minutes < b.minutes
+                return effMinutes(a) < effMinutes(b)
             }
         default:
             var minMin = Int.max
-            for r in list { minMin = min(minMin, r.minutes) }
+            for r in list { minMin = min(minMin, effMinutes(r)) }
             // Indoor preference （出站换乘 batch): an all-in-
             // station route within 3 min of an out-of-station
             // one ranks first. Expressed as a penalised
@@ -1828,10 +1903,6 @@ extension TransferEngine {
                 if effMinutes(a) != effMinutes(b) { return effMinutes(a) < effMinutes(b) }
                 return a.stops < b.stops
             }
-            // 2026-12-02: strict-dominance correction (see
-            // TransferEngine.dominanceCorrected) — Recommended
-            // only; the other tabs keep their own keys.
-            list = TransferEngine.dominanceCorrected(list)
         }
         // Service-state grouping first (B04), stable
         // partition applied to every tab: rideable routes,
@@ -1858,6 +1929,26 @@ extension TransferEngine {
                     return a.offset < b.offset
                 }
                 .map { $0.element.0 }
+        }
+        // 2026-12-02 strict-dominance correction (see
+        // TransferEngine.dominanceCorrected), Recommended
+        // only and WITHIN each service/demote group on
+        // canonical total minutes — it can never pull a
+        // waiting/unknown route back above a rideable one
+        // (B04), which the old whole-list pass on model
+        // minutes could.
+        if tab != "early", tab != "fewest", tab != "cheap" {
+            var grouped: [RouteOption] = []
+            var start = 0
+            while start < list.count {
+                var end = start + 1
+                while end < list.count,
+                      rank(list[end]) == rank(list[start]) { end += 1 }
+                grouped += TransferEngine.dominanceCorrected(
+                    Array(list[start..<end])) { self.routeTiming($0).totalMin }
+                start = end
+            }
+            list = grouped
         }
         return list
     }
