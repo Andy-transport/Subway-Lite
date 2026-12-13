@@ -10,7 +10,8 @@ import LinkPresentation
 // Structure mirrors the test-line 26H06 web Settings (#moreSheet):
 // account card first, then ONE fused card — 切换城市 → 通用 → 定位 →
 // 隐私政策 → 功能介绍 → 即将开通 → 里程排名 → 客流 → 简报 → 车型检索 →
-// 预留检索 → 关于. Every row is a real NavigationLink push (the web's fake-push
+// 联系我们 → 创作团队 → 关于 (预留检索 moved into 通用,
+// 2026-12-13). Every row is a real NavigationLink push (the web's fake-push
 // stacking bug cannot occur here). Row icons are the test line's own
 // tile artwork (web/seticon-*.b64, decoded by build.sh to
 // SetIcon*.png); the formal-line glyph PNGs (SettingsIcon*) remain
@@ -148,14 +149,16 @@ struct SetIcon: View {
     }
 }
 
-/// BETA pill (web .beta-badge).
+/// BETA pill (web .beta-badge). Orange by default; `grey`
+/// matches the web badge (#8e8e93) for 预留检索 (2026-12-13).
 struct BetaBadge: View {
+    var grey: Bool = false
     var body: some View {
         Text("BETA")
             .font(.system(size: 10, weight: .bold))
             .foregroundColor(.white)
             .padding(.horizontal, 5).padding(.vertical, 1)
-            .background(Color.orange)
+            .background(grey ? Color(hex: "#8e8e93") : Color.orange)
             .clipShape(Capsule())
     }
 }
@@ -239,14 +242,6 @@ struct SettingsHomeView: View {
                         Text(store.t("more.trains"))
                     }
                 }
-                // 2026-12-02 (user): 预留检索 moved out of the Toolbox
-                // to here, right under 车型检索.
-                NavigationLink(value: SettingsRoute.reserved) {
-                    HStack(spacing: 12) {
-                        SetIcon(name: "SetIconReserved", darkName: "SetIconReservedDark")
-                        Text(store.t("more.reserved")).foregroundColor(.primary)
-                    }
-                }
                 // 2026-12-06 (user): 联系我们 right above 关于; all
                 // contact channels live on its page (moved out of
                 // About's second group the same day).
@@ -254,6 +249,17 @@ struct SettingsHomeView: View {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconContact")
                         Text(store.t("more.contact"))
+                    }
+                }
+                // 创作团队 (2026-12-13, user): credits page,
+                // icon is the user's grey three-people tile
+                // (cut out, not redrawn). Sits where 预留检索
+                // used to be in row count, so the home still
+                // fits one screen.
+                NavigationLink(value: SettingsRoute.team) {
+                    HStack(spacing: 12) {
+                        SetIcon(name: "SetIconTeam")
+                        Text(store.t("more.team")).foregroundColor(.primary)
                     }
                 }
                 NavigationLink(value: SettingsRoute.about) {
@@ -269,8 +275,7 @@ struct SettingsHomeView: View {
                     }
                 }
             }
-            // 2026-12-02: the fused card gained the 预留检索 row
-            // (12 rows now); tighten row insets so the home still
+            // Tighten row insets so the home still
             // fits one screen without scrolling (user 2026-11-29
             // 「不要上下滑动」).
             .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
@@ -733,6 +738,19 @@ struct GeneralView: View {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconFareTip")
                         Text(store.t("more.faretip")).foregroundColor(.primary)
+                    }
+                }
+                // 预留检索 (2026-12-13, user: 把预留检索放到
+                // 通用里边): moved off the Settings home into
+                // General; original icon, grey BETA badge
+                // (web .beta-badge colour), same ReservedView.
+                NavigationLink(value: SettingsRoute.reserved) {
+                    HStack(spacing: 12) {
+                        SetIcon(name: "SetIconReserved", darkName: "SetIconReservedDark")
+                        HStack(spacing: 6) {
+                            Text(store.t("more.reserved")).foregroundColor(.primary)
+                            BetaBadge(grey: true).fixedSize()
+                        }
                     }
                 }
                 // Last-train notification row (2026-12-11,
@@ -2280,8 +2298,8 @@ struct TrainDetailView: View {
     }
 }
 
-// MARK: - Toolbox （工具箱 BETA; 预留检索 moved to the
-// Settings home under 车型检索, user 2026-12-02)
+// MARK: - Toolbox （工具箱 BETA; 预留检索 lives in 通用
+// since 2026-12-13)
 
 struct ToolboxView: View {
     @EnvironmentObject var store: SettingsStore
@@ -2763,6 +2781,52 @@ struct AboutView: View {
                 .buttonStyle(.plain)
             hairline
         }
+    }
+}
+
+// MARK: - 创作团队 (user 2026-12-13)
+
+/// Credits page (user 2026-12-13「创做团队」+ grey
+/// three-people tile icon, cut out not redrawn): 开发团队
+/// 技术/测试/运营名单 (names verbatim, not translated) +
+/// 特别鸣谢 徐子宸（技术顾问）.
+struct TeamView: View {
+    @EnvironmentObject var store: SettingsStore
+
+    private func memberRow(_ name: String) -> some View {
+        HStack(spacing: 12) {
+            SetIcon(name: "SetIconTeam")
+            Text(name).foregroundColor(.primary)
+            Spacer()
+        }
+    }
+
+    var body: some View {
+        List {
+            Section(store.t("more.team.dev")) {
+                Text(store.t("more.team.tech")).font(.headline)
+                memberRow("寒")
+                memberRow("Kevin")
+                memberRow("卡布叻葳蕤")
+                Text(store.t("more.team.test")).font(.headline)
+                memberRow("麻条条Matt")
+                memberRow("飞鱼-Dophin")
+                Text(store.t("more.team.ops")).font(.headline)
+                memberRow("闫总")
+                memberRow("CRの瑞雪迎春")
+                memberRow("兔糖-栖燕影")
+            }
+            Section(store.t("more.team.thanks")) {
+                HStack(spacing: 12) {
+                    SetIcon(name: "SetIconTeam")
+                    Text("徐子宸").foregroundColor(.primary)
+                    Spacer()
+                    Text(store.t("more.team.advisor")).foregroundColor(.secondary)
+                }
+            }
+        }
+        .navigationTitle(store.t("more.team"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

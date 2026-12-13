@@ -277,8 +277,12 @@ struct MeetingPointView: View {
     /// endpoints (once per push); person 2 starts blank.
     private func prefill() {
         guard !prefilled else { return }
-        prefilled = true
+        // Do not latch before the engine exists: onAppear can
+        // fire while the transfer data is still loading, and
+        // a latched empty prefill left the origin unbound
+        // (no badge row) for the whole push.
         guard let e = store.engine else { return }
+        prefilled = true
         // Typed-but-unpicked endpoints on the transfer page
         // (query text filled, station nil — the screenshot bug:
         // origin rows showed the name with no badge row) resolve
@@ -471,8 +475,10 @@ struct MeetingPointView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 34)
         }
+        // No accent tint: tinted .glass rendered as a deep
+        // blue solid capsule on device (user 2026-12-13
+        // 玻璃没生效）; plain system glass reads as glass.
         .modifier(TransferActionButtonStyle(nativeGlass: true))
-        .tint(Color(uiColor: store.accentColor))
         .frame(height: 48)
         .disabled(computing)
     }

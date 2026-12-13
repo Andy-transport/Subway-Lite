@@ -255,6 +255,12 @@ final class RealMapStore: ObservableObject {
         let d = UserDefaults.standard
         planOverlay = c == "bj" && d.bool(forKey: "metro-map-plangeo")
             && ((d.object(forKey: "metro-plan-search") as? Bool) ?? false)
+        // Track geometry loads independently of the engine
+        // path below: if an earlier attempt failed (or the
+        // engine was already up for this city), retry here
+        // instead of latching the smoothing fallback forever
+        // (user 2026-12-13: 26A76 东四仍斜直线）.
+        loadTrackData(c)
         if c != city || engine == nil || planOverlay != loadedPlanOverlay {
             city = c
             selected = nil
@@ -286,25 +292,66 @@ final class RealMapStore: ObservableObject {
     var hasTrackData: Bool { !trackSegs.isEmpty }
 
     private func loadTrackData(_ c: String) {
-        if trackCity == c { return }
-        trackCity = c
-        trackSegs = [:]
-        guard let url = TransferDataLoader.urlForPath("track/track-\(c).json"),
-              let data = try? Data(contentsOf: url),
-              let root = TransferJSON.parse(data),
-              let lines = root["lines"]?.obj else { return }
-        for (lineKey, lineVal) in lines {
-            guard let segs = lineVal["segs"]?.obj else { continue }
-            var table: [String: [CLLocationCoordinate2D]] = [:]
-            for (segKey, ptsVal) in segs {
-                let coords = (ptsVal.arr ?? []).compactMap { p -> CLLocationCoordinate2D? in
-                    guard let a = p.arr, a.count >= 2,
-                          let la = a[0].num, let lo = a[1].num else { return nil }
-                    return realMapDisplayCoord(lat: la, lng: lo)
+        // Only latch on success: a failed first attempt must
+        // retry on the next sync, not keep the fallback for
+        // the whole session.
+        if trackCity == c, !trackSegs.isEmpty { return }
+        // Resolve the bundled file several ways (subdirectory
+        // lookup, bundle root, explicit resource path) so a
+        // packaging/layout quirk cannot silently disable the
+        // real alignment.
+        let name = "track-\(c)"
+        var candidates: [URL] = []
+        if let u = TransferDataLoader.urlForPath("track/\(name).json") {
+            candidates.append(u)
+        }
+        if let u = Bundle.main.url(forResource: name,
+                                   withExtension: "json",
+                                   subdirectory: "track") {
+            candidates.append(u)
+        }
+        if let u = Bundle.main.url(forResource: name,
+                                   withExtension: "json") {
+            candidates.append(u)
+        }
+        if let root = Bundle.main.resourceURL {
+            candidates.append(root.appendingPathComponent(
+                "track/\(name).json"))
+        }
+        var parsed: [String: [String: [CLLocationCoordinate2D]]] = [:]
+        for url in candidates {
+            guard let data = try? Data(contentsOf: url),
+                  let obj = try? JSONSerialization.jsonObject(
+                      with: data) as? [String: Any],
+                  let lines = obj["lines"] as? [String: Any]
+            else { continue }
+            for (lineKey, lineVal) in lines {
+                guard let segs = (lineVal as? [String: Any])?["segs"]
+                        as? [String: Any] else { continue }
+                var table: [String: [CLLocationCoordinate2D]] = [:]
+                for (segKey, ptsVal) in segs {
+                    let coords = (ptsVal as? [[Double]] ?? [])
+                        .compactMap { p -> CLLocationCoordinate2D? in
+                            guard p.count >= 2 else { return nil }
+                            return realMapDisplayCoord(
+                                lat: p[0], lng: p[1])
+                        }
+                    if coords.count >= 2 { table[segKey] = coords }
                 }
-                if coords.count >= 2 { table[segKey] = coords }
+                if !table.isEmpty { parsed[lineKey] = table }
             }
-            if !table.isEmpty { trackSegs[lineKey] = table }
+            if !parsed.isEmpty { break }
+        }
+        trackCity = c
+        let changed = parsed.count != trackSegs.count
+            || parsed.keys != trackSegs.keys
+        trackSegs = parsed
+        if changed, !parsed.isEmpty {
+            // Invalidate cached line paths so already-drawn
+            // smoothing is replaced by the real alignment.
+            cachedModelVersion = -1
+            cachedRouteModelVersion = -1
+            dataVersion += 1
         }
     }
 

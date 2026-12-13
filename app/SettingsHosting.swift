@@ -86,6 +86,7 @@ enum SettingsRoute: Hashable {
     case briefing
     case trains
     case contact
+    case team
     case about
     case wechatGroup
     case language
@@ -148,6 +149,7 @@ struct SettingsRootView: View {
                     case .briefing: BriefingView()
                     case .trains: TrainsView()
                     case .contact: ContactView()
+                    case .team: TeamView()
                     case .about: AboutView()
                     case .wechatGroup: WechatGroupQRView()
                     case .language: LanguagePickerView()
