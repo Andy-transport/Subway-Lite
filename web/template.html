@@ -9015,6 +9015,27 @@ function titlePy(py) {
 						if (!keys) return false;
 						return lineKey ? keys.indexOf(lineKey) >= 0 : true;
 					},
+					// Native station-detail 「在地图上查看」 by name
+					// (user 2026-12-13: 芙蓉西路点不进去): construction
+					// stations live in bjPlanStations, not the operating
+					// station list, so the old name lookup silently
+					// found nothing. Fall back to the plan list and
+					// switch to 建设图 first; nowhere found shows the
+					// no-coordinate message instead of silence.
+					goStationByName(name) {
+						var st = null, i;
+						for (i = 0; i < this.stations.length; i++) { if (this.stations[i].n === name) { st = this.stations[i]; break; } }
+						if (!st && this.city === 'bj' && this.bjPlanStations) {
+							for (i = 0; i < this.bjPlanStations.length; i++) { if (this.bjPlanStations[i].n === name) { st = this.bjPlanStations[i]; break; } }
+							if (st && !this.pickFor) {
+								if (!this.planSearchOn) this.setPlanSearch(true);
+								this.pickBjMapType('plan');
+							}
+						}
+						if (st) { this.goStation(st); return; }
+						this.setTab('map');
+						this.routeError = this.stNameStr(name) + this.t('tr.err.nocoord');
+					},
 					goStation(st) {
 						if (this.pickFor) {
 							if (this.pickFor === 'from') { this.fromStation = st; this.fromQuery = this.stName(st); this.fromLine = null; }
