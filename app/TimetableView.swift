@@ -182,17 +182,21 @@ final class TimetableStore: ObservableObject {
 // still builds and renders.
 
 struct NativeGlassSearchFieldBackground: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-
     func body(content: Content) -> some View {
         // 2026-12-13 用户「都改原生」: system .regular
-        // glassEffect, untinted — no slider tint. The
-        // secondarySystemGroupedBackground plate + hairline
-        // + shadow stay UNDER the glass (same structure as
-        // NativeGlassCardBackground backingOpacity): these
-        // fields sit on solid pages with nothing to refract,
-        // and bare glass there read as a white outline
-        // (2026-12-13 「搜索框有时候不是液态玻璃」).
+        // glassEffect, untinted — no slider tint.
+        // 2026-12-13 真机「没改」: the backing plate was
+        // secondarySystemGroupedBackground, which is pure
+        // white in light mode, so on the white page the
+        // glass sat on white and only the hairline showed
+        // — indistinguishable from before. The plate is
+        // now tertiarySystemFill, the exact fill the
+        // system search field (.searchable) uses: a light
+        // grey capsule in light mode, translucent grey in
+        // dark, visible on solid pages with nothing to
+        // refract. No hairline, no shadow — system search
+        // fields have neither; the glass rim provides the
+        // edge highlight.
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         Group {
             if #available(iOS 26.0, *) {
@@ -202,29 +206,18 @@ struct NativeGlassSearchFieldBackground: ViewModifier {
             }
         }
         .background {
-            shape
-                .fill(Color(uiColor: .secondarySystemGroupedBackground)
-                    .opacity(scheme == .dark ? 0.75 : 0.85))
-                .shadow(color: Color.black.opacity(scheme == .dark ? 0.35 : 0.08),
-                        radius: 8, y: 2)
-        }
-        .overlay {
-            shape.strokeBorder(
-                scheme == .dark ? Color.white.opacity(0.16)
-                                : Color.primary.opacity(0.10),
-                lineWidth: 1)
+            shape.fill(Color(uiColor: .tertiarySystemFill))
         }
     }
 }
 
 /// Native glass capsule surface (hint bubble): system
 /// .regular glassEffect untinted on iOS 26+, ultraThinMaterial
-/// below, with the same backing plate + hairline + shadow as
-/// NativeGlassSearchFieldBackground for solid-page visibility.
+/// below, with the same tertiarySystemFill backing as
+/// NativeGlassSearchFieldBackground for solid-page visibility
+/// (2026-12-13: white grouped plate read as 「没改」 on white).
 /// 2026-12-13 用户「都改原生」— replaces AdjustableGlass.
 struct NativeGlassCapsuleSurface: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-
     func body(content: Content) -> some View {
         Group {
             if #available(iOS 26.0, *) {
@@ -234,17 +227,7 @@ struct NativeGlassCapsuleSurface: ViewModifier {
             }
         }
         .background {
-            Capsule()
-                .fill(Color(uiColor: .secondarySystemGroupedBackground)
-                    .opacity(scheme == .dark ? 0.75 : 0.85))
-                .shadow(color: Color.black.opacity(scheme == .dark ? 0.35 : 0.08),
-                        radius: 8, y: 2)
-        }
-        .overlay {
-            Capsule().strokeBorder(
-                scheme == .dark ? Color.white.opacity(0.16)
-                                : Color.primary.opacity(0.10),
-                lineWidth: 1)
+            Capsule().fill(Color(uiColor: .tertiarySystemFill))
         }
     }
 }

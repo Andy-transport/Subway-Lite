@@ -472,10 +472,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // 2026-12-13 (user: 搜索框有时候不是液态玻璃): glass
     // backing under each overlay search field. The fields
     // themselves are transparent now; the capsule glass
-    // (GlassBackgroundView, slider-tinted) + hairline border
-    // behind them is the visible material, so they read as
-    // Liquid Glass on solid page backgrounds instead of the
-    // system search field's flat grey fill.
+    // (GlassBackgroundView, untinted system .regular) over
+    // a tertiarySystemFill backing behind them is the
+    // visible material — system search-field grey with a
+    // glass rim, readable on solid page backgrounds.
     var searchFieldGlass: [UISearchTextField: GlassBackgroundView] = [:]
     // 26H03: transient toast pill (note bridge).
     var toastPill: UILabel?
@@ -4834,11 +4834,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             glass.isUserInteractionEnabled = false
             glass.isHidden = true
             glass.translatesAutoresizingMaskIntoConstraints = true
-            glass.layer.borderWidth = 1
-            glass.layer.shadowColor = UIColor.black.cgColor
-            glass.layer.shadowOpacity = 0.08
-            glass.layer.shadowRadius = 8
-            glass.layer.shadowOffset = CGSize(width: 0, height: 2)
+            // No hairline, no shadow: system search fields
+            // have neither (2026-12-13 真机「没改」— the
+            // white backing + outline read as unchanged).
             searchFieldGlass[f] = glass
             view.addSubview(glass)
             view.addSubview(f)
@@ -4884,22 +4882,19 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // Pin overlay search fields + their glass backings to the
     // APP theme (same stale-trait issue as the hand-built
     // chrome in refreshSolidChrome) and re-resolve the
-    // hairline border colour for the pinned appearance.
+    // backing fill for the pinned appearance.
     func refreshSearchFieldGlassChrome() {
         let style: UIUserInterfaceStyle = effectiveDarkResolved() ? .dark : .light
         for (f, glass) in searchFieldGlass {
             f.overrideUserInterfaceStyle = style
             glass.overrideUserInterfaceStyle = style
-            glass.layer.borderColor = (style == .dark
-                ? UIColor.white.withAlphaComponent(0.16)
-                : UIColor.black.withAlphaComponent(0.10)).cgColor
-            // White card-layer backing under the glass (same
-            // secondarySystemGroupedBackground level as the
-            // transfer cards) so the capsule stays visible
-            // even at glass-slider 0 (.clear glass).
-            glass.backgroundColor = style == .dark
-                ? UIColor(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 30.0 / 255.0, alpha: 0.75)
-                : UIColor.white.withAlphaComponent(0.85)
+            // tertiarySystemFill backing under the glass —
+            // the system search field's own fill. The old
+            // white (secondarySystemGroupedBackground)
+            // backing was invisible on white pages, leaving
+            // only an outline (2026-12-13 真机「没改」).
+            glass.backgroundColor = UIColor.tertiarySystemFill
+                .resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
         }
     }
 
