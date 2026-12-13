@@ -332,7 +332,40 @@ struct LanguagePickerView: View {
 
 struct CityView: View {
     @EnvironmentObject var store: SettingsStore
+    @State private var cityQuery = ""
     @State private var soonNote: String? = nil
+
+    /// City search (user 2026-12-13): Chinese name, pinyin,
+    /// pinyin initials, English name or city key.
+    private static let cityPinyin: [String: String] = [
+        "bj": "beijing", "sy": "shenyang", "sh": "shanghai", "hb": "haerbin",
+        "dl": "dalian", "jh": "jinhua", "cz": "changzhou", "cq": "chongqing",
+        "cc": "changchun", "sz": "shenzhen", "cd": "chengdu", "qd": "qingdao",
+        "sjz": "shijiazhuang", "tj": "tianjin", "wx": "wuxi", "ly": "luoyang",
+        "dg": "dongguan", "ty": "taiyuan", "nt": "nantong", "lz": "lanzhou",
+        "hhht": "huhehaote", "tz": "taizhou", "gz": "guangzhou", "nj": "nanjing",
+        "wh": "wuhan", "hz": "hangzhou", "zz": "zhengzhou", "xa": "xian",
+        "su": "suzhou", "hf": "hefei", "jn": "jinan", "cs": "changsha",
+        "fz": "fuzhou", "km": "kunming", "nc": "nanchang", "hk": "xianggang",
+        "xz": "xuzhou", "xm": "xiamen", "wuhu": "wuhu", "wz": "wenzhou",
+        "wlmq": "wulumuqi", "sx": "shaoxing", "nb": "ningbo", "nn": "nanning",
+        "gy": "guiyang", "fs": "foshan", "chuzhou": "chuzhou", "mo": "aomen",
+    ]
+    private func cityMatches(_ city: SettingsData.City, _ q: String) -> Bool {
+        if q.isEmpty { return true }
+        let py = Self.cityPinyin[city.key] ?? ""
+        // initials: first letter of each pinyin syllable is not
+        // stored; the city key serves as the common initials
+        // (bj/sh/gz...) and full pinyin covers the rest.
+        let hay = [city.nameHans, city.nameHant, city.nameEn.lowercased(),
+                   city.nameEn.lowercased().replacingOccurrences(of: " ", with: ""),
+                   py, city.key]
+        return hay.contains { $0.contains(q) }
+    }
+    private var filteredCities: [SettingsData.City] {
+        let q = cityQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return SettingsData.cities.filter { cityMatches($0, q) }
+    }
     @State private var confirmDeleteAllMaps = false
     @State private var pollTimer: Timer? = nil
 
@@ -366,7 +399,10 @@ struct CityView: View {
                     .font(.footnote).foregroundColor(.secondary)
             }
             Section(store.t("more.switchCity")) {
-                ForEach(SettingsData.cities, id: \.key) { city in
+                if filteredCities.isEmpty {
+                    Text(store.t("city.noResult")).foregroundColor(.secondary)
+                }
+                ForEach(filteredCities, id: \.key) { city in
                     HStack(spacing: 12) {
                         Button(action: {
                             // Every row switches at once (Beijing included;
@@ -419,6 +455,7 @@ struct CityView: View {
         }
         .navigationTitle(store.t("more.switchCity"))
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $cityQuery, prompt: store.t("city.searchPh"))
         .confirmationDialog(store.t("map.deleteAllConfirm"), isPresented: $confirmDeleteAllMaps, titleVisibility: .visible) {
             Button(store.t("map.deleteAll"), role: .destructive) { store.deleteAllMaps() }
             Button(store.t("native.cancel"), role: .cancel) {}

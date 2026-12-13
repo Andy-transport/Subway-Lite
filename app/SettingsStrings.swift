@@ -119,6 +119,8 @@ enum SettingsStrings {
         "map.confirm": ["确认", "確認", "Confirm"],
         "map.delete": ["删除", "刪除", "Delete"],
         "map.deleteAll": ["删除所有线路图", "刪除所有線路圖", "Delete all line maps"],
+        "city.searchPh": ["搜索城市/首字母", "搜尋城市/首字母", "Search city / initials"],
+        "city.noResult": ["没有匹配的城市", "沒有符合的城市", "No matching city"],
         "map.deleteAllConfirm": ["确定删除全部已下载的线路图吗？当前城市的线路图会在下次打开线网地图时自动重新下载。", "確定刪除全部已下載的線路圖嗎？目前城市的線路圖會在下次打開線網地圖時自動重新下載。", "Delete all downloaded line maps? The current city's map will download again automatically next time you open the network map."],
         "map.download": ["下载", "下載", "Download"],
         "map.downloadAll": ["下载全部线路图", "下載全部線路圖", "Download all line maps"],
