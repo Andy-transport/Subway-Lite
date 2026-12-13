@@ -13798,7 +13798,8 @@ function titlePy(py) {
 						return this.tab === 'map' && !this.curr.svgDom && this.mapState[this.city] === '' && !this.mapPromptDismissed && this.mapIdbScanned;
 					},
 					filteredStations() {
-						var q = this.query.trim().toLowerCase();
+						var q = this.query.replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, '').toLowerCase();
+						if (q.length > 1 && q.slice(-1) === '站') q = q.slice(0, -1);
 						var list;
 						if (!q) list = this.stations;
 						else list = this.stations.filter(function(st) {
@@ -14144,6 +14145,7 @@ function titlePy(py) {
 					suggestList() {
 						var q = this.suggestFor === 'from' ? (this.fromQueryLive || this.fromQuery) : (this.suggestFor === 'to' ? (this.toQueryLive || this.toQuery) : '');
 						q = (q || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, '').toLowerCase();
+						if (q.length > 1 && q.slice(-1) === '站') q = q.slice(0, -1);
 						if (!q) return [];
 						var matched = [];
 						for (var i = 0; i < this.stations.length; i++) {
