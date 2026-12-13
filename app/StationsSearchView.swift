@@ -62,7 +62,7 @@ protocol StationsSearchBridge: AnyObject {
     var stationsCurrentCity: String { get }
     var stationsSettingsStore: SettingsStore? { get }
     func stationsEvaluateJS(_ js: String, completion: ((Any?) -> Void)?)
-    func stationsGoStation(_ name: String)
+    func stationsGoStation(_ name: String, pickFor: String?)
     func stationsClose()
 }
 
@@ -1002,7 +1002,7 @@ struct StationsStationDetailView: View {
     /// mode locates the station on the map (web goStation).
     private var actionButton: some View {
         Button {
-            store.bridge?.stationsGoStation(station)
+            store.bridge?.stationsGoStation(station, pickFor: store.pickFor)
         } label: {
             Text(store.pickFor == "from" ? store.t("map.setFrom")
                  : store.pickFor == "to" ? store.t("map.setTo")

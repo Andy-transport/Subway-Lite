@@ -155,6 +155,12 @@ protocol RealMapBridge: AnyObject {
     /// trace (user 2026-12-08: 退出行程，取消灵动岛).
     var realMapTripActive: Bool { get }
     func realMapEndTrip()
+    /// A station-detail 「在地图上查看」 focus could not be
+    /// honoured (no lat/lng for that station once the city
+    /// data landed) — the shell falls back to the web line
+    /// map locate / no-coordinate message instead of leaving
+    /// the user on an unfocused real map.
+    func realMapFocusFailed(stationName: String)
 }
 
 final class RealMapStore: ObservableObject {
@@ -193,6 +199,62 @@ final class RealMapStore: ObservableObject {
         centerVersion += 1
     }
     func requestFitCity() { fitVersion += 1 }
+
+    // MARK: Station focus （在地图上查看， rebuilt 2026-12-13)
+    //
+    // Station detail → this map centred on the station, pin
+    // highlighted (selected) + station card open. The focus
+    // is recorded first and applied whenever the city data
+    // is (or becomes) ready, so entering the map before the
+    // engine loads cannot lose it; the camera move is kept
+    // as a consumable pending value so the iOS 17 view can
+    // apply it on appear (centre-version onChange alone
+    // misses a focus applied before the view existed, and
+    // fitCity on appear/dataVersion would override it).
+    private var pendingFocusStation: String?
+    private var pendingCameraFocus: CLLocationCoordinate2D?
+
+    /// Record + try to apply a station focus. Returns false
+    /// only when the data is ready and the station has no
+    /// coordinate (caller falls back); a not-yet-loaded city
+    /// returns true with the focus pending.
+    @discardableResult
+    func focusStation(_ name: String) -> Bool {
+        pendingFocusStation = name
+        return applyPendingFocus(notifyFailure: false)
+    }
+
+    @discardableResult
+    func applyPendingFocus(notifyFailure: Bool) -> Bool {
+        guard let name = pendingFocusStation else { return false }
+        guard dataReady, engine != nil else { return true }
+        guard let coord = stationDisplayCoord(name) else {
+            pendingFocusStation = nil
+            if notifyFailure {
+                bridge?.realMapFocusFailed(stationName: name)
+            }
+            return false
+        }
+        pendingFocusStation = nil
+        selected = name
+        centerCoord = coord
+        pendingCameraFocus = coord
+        centerVersion += 1
+        return true
+    }
+
+    /// One-shot camera target for a station focus; the map
+    /// view consumes it on appear / centre change so a later
+    /// manual re-entry does not jump back to the station.
+    func consumePendingCameraFocus() -> CLLocationCoordinate2D? {
+        defer { pendingCameraFocus = nil }
+        return pendingCameraFocus
+    }
+
+    func clearPendingFocus() {
+        pendingFocusStation = nil
+        pendingCameraFocus = nil
+    }
     /// The route the user cancelled on this map (top-right
     /// 取消 button, user 2026-12-05): syncRoute keeps that
     /// exact route hidden until the shell's route changes —
@@ -405,8 +467,17 @@ final class RealMapStore: ObservableObject {
                 }
                 self.dataReady = true
                 self.dataVersion += 1
+                // 在地图上查看 focus recorded before the data
+                // landed: apply now (pin + card + camera), or
+                // tell the shell to fall back if this station
+                // has no coordinate.
+                self.applyPendingFocus(notifyFailure: true)
             } else {
                 self.dataReady = false
+                if let name = self.pendingFocusStation {
+                    self.pendingFocusStation = nil
+                    self.bridge?.realMapFocusFailed(stationName: name)
+                }
             }
         }
     }
@@ -1069,7 +1140,10 @@ struct RealMap17View: View {
         .onChange(of: store.dataVersion) { _, _ in fitCity() }
         .onChange(of: store.fitVersion) { _, _ in fitCity() }
         .onChange(of: store.centerVersion) { _, _ in
-            if let c = store.centerCoord {
+            // A station focus consumes its pending camera
+            // target here; plain locate uses centerCoord.
+            if let c = store.consumePendingCameraFocus()
+                ?? store.centerCoord {
                 position = .region(MKCoordinateRegion(center: c,
                     span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)))
             }
@@ -1102,6 +1176,17 @@ struct RealMap17View: View {
 
     private func fitCity() {
         cullRegion = nil
+        // 在地图上查看： a pending station focus wins over
+        // the full-city framing (onAppear / dataVersion both
+        // land here, and either would otherwise override a
+        // focus applied before this view existed).
+        if let c = store.consumePendingCameraFocus() {
+            position = .region(MKCoordinateRegion(
+                center: c,
+                span: MKCoordinateSpan(latitudeDelta: 0.02,
+                                       longitudeDelta: 0.02)))
+            return
+        }
         if let r = store.cityRegion() {
             position = .region(r)
         }
@@ -1174,7 +1259,8 @@ struct RealMap16View: UIViewRepresentable {
     func updateUIView(_ map: MKMapView, context: Context) {
         if context.coordinator.seenCenterVersion != store.centerVersion {
             context.coordinator.seenCenterVersion = store.centerVersion
-            if let c = store.centerCoord {
+            if let c = store.consumePendingCameraFocus()
+                ?? store.centerCoord {
                 map.setRegion(MKCoordinateRegion(center: c,
                     span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)), animated: true)
             }
@@ -1241,9 +1327,19 @@ struct RealMap16View: UIViewRepresentable {
             }
             // Re-fit only on data (city/language) reloads —
             // a route-only change must not yank the camera
-            // away from where the user is looking.
-            if dataChanged, let r = store.cityRegion() {
-                map.setRegion(r, animated: false)
+            // away from where the user is looking. A pending
+            // 在地图上查看 station focus wins over the
+            // full-city framing.
+            if dataChanged {
+                if let c = store.consumePendingCameraFocus() {
+                    map.setRegion(MKCoordinateRegion(
+                        center: c,
+                        span: MKCoordinateSpan(latitudeDelta: 0.02,
+                                               longitudeDelta: 0.02)),
+                        animated: false)
+                } else if let r = store.cityRegion() {
+                    map.setRegion(r, animated: false)
+                }
             }
         }
 

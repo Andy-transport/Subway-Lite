@@ -414,6 +414,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // segment tap; tapping it returns to the detail page.
     var mapExitButton: UIButton!
     var mapJumpMode = false
+    /// Station-detail 「在地图上查看」 jump (rebuilt
+    /// 2026-12-13): non-nil while the 线网地图 tab's 地图
+    /// (MapKit/高德） mode is showing that station centred
+    /// with pin + card, entered from the station detail.
+    /// The top-left X shows for it (same button as the
+    /// route-detail jump) and returns to the detail page;
+    /// the tab bar hides while it is up.
+    var stationMapJumpName: String?
     // 26A18: cancel-trip button (user 2026-12-05 "左上角加一个
     // 取消行程按钮…按钮大小和右边保持一致", title just 「取消」):
     // floating glass capsule under the city pill, shown only while
@@ -423,6 +431,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // holding the my-location arrow + station search, matching the Apple
     // UI reference the user sent. The two icon buttons live inside it.
     var mapToolsPill: UIView!
+    /// iOS 26 native glass container merging the three tool
+    /// buttons into one toolbar-style capsule (user
+    /// 2026-12-13 「改原生」); nil below iOS 26, where the
+    /// solid capsule + dividers stay.
+    var mapToolsGlassContainer: UIVisualEffectView?
+    var mapToolsDividers: [UIView] = []
     var locateButton: UIButton!
     var resetZoomButton: UIButton!
     var searchPill: UIButton!
@@ -3199,11 +3213,35 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let divider = UIView()
         divider.translatesAutoresizingMaskIntoConstraints = false
         divider.backgroundColor = .separator // 26F130 (fold-in 3): visible on the solid pill in both modes
-        mapToolsPill.addSubview(locateButton)
-        mapToolsPill.addSubview(divider)
-        mapToolsPill.addSubview(resetZoomButton)
-        mapToolsPill.addSubview(divider2)
-        mapToolsPill.addSubview(searchPill)
+        mapToolsDividers = [divider, divider2]
+        // Native toolbar glass (user 2026-12-13 「改原生」):
+        // on iOS 26 the three buttons are system glass
+        // buttons inside a UIGlassContainerEffect, which
+        // merges them into one capsule like a system
+        // toolbar group — replacing the hand-built clear-
+        // glass plate + dividers. Below iOS 26 the solid
+        // capsule with dividers stays.
+        var toolsHost = mapToolsPill!
+        if #available(iOS 26.0, *) {
+            let containerEffect = UIGlassContainerEffect()
+            containerEffect.spacing = 12
+            let container = UIVisualEffectView(effect: containerEffect)
+            container.translatesAutoresizingMaskIntoConstraints = false
+            mapToolsPill.addSubview(container)
+            NSLayoutConstraint.activate([
+                container.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
+                container.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
+                container.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
+                container.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
+            ])
+            mapToolsGlassContainer = container
+            toolsHost = container.contentView
+        }
+        toolsHost.addSubview(locateButton)
+        toolsHost.addSubview(divider)
+        toolsHost.addSubview(resetZoomButton)
+        toolsHost.addSubview(divider2)
+        toolsHost.addSubview(searchPill)
         cityPill.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(cityPill)
         view.addSubview(mapToolsPill)
@@ -3628,37 +3666,58 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     func updateSearchPill() {
-        // 26F132 (user 2026-11-27 "改成Apple UI SDK27.2 液态玻璃"):
-        // the tools pill is Liquid Glass on iOS 26+ (reversing
-        // 26F130 fold-in 3's solid capsule); below 26 it keeps the
-        // solid capsule. The three icon buttons inside take the
-        // city accent colour either way. Idempotent — this runs on
-        // every theme refresh, so the glass view is added once.
-        // 26G134: clear glass, matching the station tap card
-        // (same helper as before, more translucent — user
-        // "通透度太低").
+        // Native toolbar glass (user 2026-12-13 「改原生」,
+        // screenshot: the hand-built clear-glass plate read
+        // as a flat tinted capsule next to the city pill's
+        // system glass): on iOS 26 each tool is a system
+        // glass button (UIButton.Configuration.glass) inside
+        // the UIGlassContainerEffect from setupNativePills,
+        // merged into one capsule by the system — no plate,
+        // no dividers, no slider tint. Below iOS 26 the
+        // solid capsule + dividers stay. Idempotent — this
+        // runs on every theme refresh.
+        let locateImg = UIImage(named: "NavArrowIcon")?.withRenderingMode(.alwaysTemplate)
+            ?? UIImage(systemName: "location.fill")
+        let resetImg = UIImage(systemName: "arrow.counterclockwise")
+        let searchImg = UIImage(systemName: "magnifyingglass")
+        // Pin to the app theme like the city pill / exit X,
+        // so the glass variant matches the page when app and
+        // system appearances differ.
+        mapToolsPill.overrideUserInterfaceStyle =
+            effectiveDarkResolved() ? .dark : .light
         if #available(iOS 26.0, *) {
-            if !mapToolsPill.subviews.contains(where: { $0 is UIVisualEffectView }) {
-                let glass = makeClearGlassEffectView()
-                glass.translatesAutoresizingMaskIntoConstraints = false
-                mapToolsPill.insertSubview(glass, at: 0)
-                NSLayoutConstraint.activate([
-                    glass.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
-                    glass.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
-                    glass.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
-                    glass.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
-                ])
-            }
             mapToolsPill.backgroundColor = .clear
+            // No corner clip: the container's merged glass
+            // shape (and its specular edge) is the capsule.
+            mapToolsPill.clipsToBounds = false
+            for d in mapToolsDividers { d.isHidden = true }
+            for (btn, img) in [(locateButton, locateImg),
+                               (resetZoomButton, resetImg),
+                               (searchPill, searchImg)] {
+                guard let btn = btn else { continue }
+                var config = UIButton.Configuration.glass()
+                config.image = img
+                config.baseForegroundColor = accentColor()
+                config.cornerStyle = .capsule
+                config.contentInsets = NSDirectionalEdgeInsets(
+                    top: 0, leading: 0, bottom: 0, trailing: 0)
+                btn.configuration = config
+                btn.tintColor = accentColor()
+            }
         } else {
-            mapToolsPill.subviews.filter { $0 is UIVisualEffectView }.forEach { $0.removeFromSuperview() }
             mapToolsPill.backgroundColor = solidCardColor()
+            mapToolsPill.applyAppleCorner(radius: 18)
+            mapToolsPill.clipsToBounds = true
+            for d in mapToolsDividers { d.isHidden = false }
+            for (btn, img) in [(locateButton, locateImg),
+                               (resetZoomButton, resetImg),
+                               (searchPill, searchImg)] {
+                guard let btn = btn else { continue }
+                btn.configuration = nil
+                btn.setImage(img, for: .normal)
+                btn.tintColor = accentColor()
+            }
         }
-        mapToolsPill.applyAppleCorner(radius: 18)
-        mapToolsPill.clipsToBounds = true
-        locateButton.tintColor = accentColor()
-        resetZoomButton.tintColor = accentColor()
-        searchPill.tintColor = accentColor()
     }
 
     // 26E126 J: maps on demand. The city pill menu lists all 16
@@ -6865,7 +6924,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // re-runs this pass right after flipping the flag —
         // 26G135's killer was the stale backUp term, not the
         // jump signal itself.
-        let show = routeDetailOpenNative && mapJumpMode && currentTab == "map" && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing
+        let show = ((routeDetailOpenNative && mapJumpMode)
+            || stationMapJumpName != nil)
+            && currentTab == "map" && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing
         if let btn = mapExitButton {
             btn.isHidden = !show
             if show {
@@ -6891,6 +6952,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     @objc func mapExitTapped() {
+        // Station-detail jump （在地图上查看）: X returns to
+        // the station detail page it came from.
+        if stationMapJumpName != nil {
+            exitStationMapJump()
+            return
+        }
         // Geo 地图 jump (entered from the route detail's 地图
         // button, user 2026-12-13): the web never entered jump
         // mode, so exit natively — drop the real map, clear
@@ -6918,6 +6985,60 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         mapJumpMode = false
         dismissNativeRealMap()
         if let idx = tabKeys.firstIndex(of: "transfer") {
+            syncTabSelection(idx)
+            setWebTab(index: idx)
+        }
+        refreshMapTopChrome()
+        refreshTripCancelButton()
+        updateSideBarLayout()
+    }
+
+    // MARK: Station-detail → 地图 jump （在地图上查看， rebuilt
+    // 2026-12-13, user 「重新做」)
+    //
+    // Full chain, no web line-map locate in between: switch
+    // to the 线网地图 tab in 地图 (MapKit/高德 basemap) mode,
+    // centre the station's coordinate, highlight its pin
+    // (selected) and open the station card; the top-left X
+    // returns to the station detail (its stack state is
+    // untouched in StationsSearchStore). A station with no
+    // coordinate falls back through realMapFocusFailed to
+    // the web line-map locate / no-coordinate message.
+    func enterStationMapJump(_ name: String) {
+        stationMapJumpName = name
+        mapGeoMode = true
+        UserDefaults.standard.set(true, forKey: "metro-map-geo")
+        syncMapGeoModeToWeb()
+        if let idx = tabKeys.firstIndex(of: "map") {
+            syncTabSelection(idx)
+            setWebTab(index: idx)
+        }
+        // setWebTab presents the real map when geo mode is
+        // remembered; make sure it is up and synced either
+        // way before recording the focus.
+        if realMapActive {
+            realMapStore?.syncFromShell()
+        } else {
+            presentNativeRealMap()
+        }
+        cityPill.menu = cityMenu()
+        updatePillVisibility()
+        refreshMapTopChrome()
+        refreshTripCancelButton()
+        updateSideBarLayout()
+        guard let store = realMapStore else {
+            realMapFocusFailed(stationName: name)
+            return
+        }
+        if !store.focusStation(name) {
+            realMapFocusFailed(stationName: name)
+        }
+    }
+
+    func exitStationMapJump() {
+        stationMapJumpName = nil
+        dismissNativeRealMap()
+        if let idx = tabKeys.firstIndex(of: "stations") {
             syncTabSelection(idx)
             setWebTab(index: idx)
         }
@@ -6996,7 +7117,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // button is already up at top-left — the 取消
         // trip-cancel capsule under the city pill duplicates
         // it, so it hides while the X shows (keep X only).
-        let mapExitShown = routeDetailOpenNative && mapJumpMode
+        let mapExitShown = (routeDetailOpenNative && mapJumpMode) || stationMapJumpName != nil
         let show = transferStore?.tripActive == true && currentTab == "map" && !mapRouteShown && !mapExitShown && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing
         btn.isHidden = !show
         if show {
@@ -7999,6 +8120,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // skip the web call). Without this a stuck-true flag
         // would keep the bar hidden off the map.
         if key != "map" && mapJumpMode { setMapJumpMode(false) }
+        if key != "map" { stationMapJumpName = nil }
         setTopChromeHidden(false) // 26E126 R: a tab switch always re-shows the top chrome.
         // 26F128 F: sub-view chrome (back button + strip) belongs to
         // the more/timetable tabs only. The re-show above can unhide
@@ -8201,6 +8323,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Map pill cut-out logo halo is baked per appearance, so
         // re-render it with every theme refresh.
         if cityPill != nil { updateCityPill() }
+        // Native glass tools capsule: re-pin its trait to the
+        // app theme with the same refresh.
+        if mapToolsPill != nil { updateSearchPill() }
         // 2026-12-13: the sub-page chrome (back disc + header
         // glass/title) sits above the Appearance picker; like
         // the city pill it must follow the APP theme, not the
@@ -8262,7 +8387,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // current, so leaving the tab always restores the bar.
     func updateSideBarLayout() {
         guard tabBar != nil else { return }
-        let detailHidesBar = routeDetailOpenNative && mapJumpMode
+        let detailHidesBar = (routeDetailOpenNative && mapJumpMode) || (stationMapJumpName != nil && currentTab == "map")
         let settingsHidesBar = settingsSubPageOpen && currentTab == "more"
         let searchHidesBar = searchSubPageOpen && currentTab == "stations"
         let transferPickerHidesBar = transferCityPickerOpen && currentTab == "transfer"
@@ -8574,6 +8699,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             currentTab = tab
             // 26H08: same jump-mode backstop as setWebTab.
             if tab != "map" && mapJumpMode { setMapJumpMode(false) }
+            if tab != "map" { stationMapJumpName = nil }
             // Native Transfer page (26H08): web-initiated switches
             // INTO transfer (map-card endpoint set, stations-tab
             // pick, map-jump exit) present the native page and pull

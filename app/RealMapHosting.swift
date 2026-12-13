@@ -161,6 +161,29 @@ extension MapViewController: RealMapBridge {
         transferStore?.exitPageTrip()
     }
 
+    /// 在地图上查看 focus failed (station has no lat/lng):
+    /// leave 地图 mode and fall back to the web line-map
+    /// locate, which centres the station on the schematic
+    /// map or posts the no-coordinate message — never a
+    /// silent unfocused real map.
+    func realMapFocusFailed(stationName: String) {
+        stationMapJumpName = nil
+        if mapGeoMode {
+            mapGeoMode = false
+            mapPlanGeoMode = false
+            UserDefaults.standard.set(false, forKey: "metro-map-geo")
+            UserDefaults.standard.set(false, forKey: "metro-map-plangeo")
+            syncMapGeoModeToWeb()
+        }
+        dismissNativeRealMap()
+        cityPill.menu = cityMenu()
+        let js = "window.metroApp && window.metroApp.goStationByName(\(jsString(stationName)))"
+        webView.evaluateJavaScript(js, completionHandler: nil)
+        refreshMapTopChrome()
+        refreshTripCancelButton()
+        updateSideBarLayout()
+    }
+
     func realMapSetEndpoint(isFrom: Bool, stationName: String) {
         let which = isFrom ? "from" : "to"
         let js = "(function(){var a=window.metroApp;if(!a)return;"
@@ -231,6 +254,7 @@ extension MapViewController: RealMapBridge {
         // a kept `selected` would re-open the card on the next
         // map-tab entry. Close-on-leave, same as the web card.
         realMapStore?.selected = nil
+        realMapStore?.clearPendingFocus()
         host.willMove(toParent: nil)
         host.view.removeFromSuperview()
         host.removeFromParent()

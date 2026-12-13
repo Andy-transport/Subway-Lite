@@ -138,11 +138,24 @@ extension MapViewController: StationsSearchBridge {
         webView.evaluateJavaScript(js) { result, _ in completion?(result) }
     }
 
-    /// Web goStation(st): pick mode sets the endpoint and switches
-    /// to the transfer tab; plain mode switches to the map tab and
-    /// locates the station (or posts the no-coordinate error). The
-    /// resulting tabChanged presents/dismisses the native pages.
-    func stationsGoStation(_ name: String) {
+    /// Station-detail action button. Pick mode (set-from /
+    /// set-to) keeps the web goStation endpoint chain.
+    /// Plain mode is 「在地图上查看」, rebuilt 2026-12-13
+    /// (user 「重新做」; 积水潭 could not be located): enter
+    /// the 线网地图 tab's 地图 (MapKit/高德） mode centred on
+    /// the station with pin + card and an X back to this
+    /// detail — enterStationMapJump. Construction-only
+    /// stations keep the web 建设图 locate (they are not on
+    /// the plain real map; in 建设地图 mode they focus
+    /// there like operating stations).
+    func stationsGoStation(_ name: String, pickFor: String?) {
+        let constructionOnly = currentCity == "bj"
+            && BjPlanData.planOnlyStationNames.contains(name)
+            && !mapPlanGeoMode
+        if pickFor == nil && !constructionOnly {
+            enterStationMapJump(name)
+            return
+        }
         // goStationByName also resolves construction-map
         // stations （芙蓉西路 etc.) and never fails silently.
         let js = "window.metroApp && window.metroApp.goStationByName(\(jsString(name)))"

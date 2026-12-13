@@ -1779,6 +1779,13 @@ struct TransferActionButtonStyle: ViewModifier {
     // rendered as a deep-blue solid capsule. Below iOS 26
     // the counterpart is .borderedProminent (blue fill,
     // white label).
+    // Deep blue tint (user 2026-12-13 "染色按钮能做成深蓝
+    // 色吗？"): system .blue rendered bright sky-blue on
+    // device; #0B3D91 keeps the tinted-glass look deep
+    // with a white label in both appearances.
+    static let deepBlue = Color(red: 0x0B / 255,
+                                green: 0x3D / 255,
+                                blue: 0x91 / 255)
     var prominentBlue: Bool = false
 
     func body(content: Content) -> some View {
@@ -1787,7 +1794,7 @@ struct TransferActionButtonStyle: ViewModifier {
                 content
                     .buttonStyle(.glassProminent)
                     .buttonBorderShape(.capsule)
-                    .tint(.blue)
+                    .tint(Self.deepBlue)
             } else if nativeCircle {
                 content
                     .buttonStyle(.glass)
@@ -1800,7 +1807,7 @@ struct TransferActionButtonStyle: ViewModifier {
         } else if prominentBlue {
             content
                 .buttonStyle(.borderedProminent)
-                .tint(.blue)
+                .tint(Self.deepBlue)
         } else {
             content.buttonStyle(.bordered)
         }
@@ -2363,11 +2370,20 @@ struct TransferHomeView: View {
         // B09: 40pt row in compact landscape, 48pt otherwise.
         let rowH: CGFloat = compactHeight ? 40 : 48
         return VStack(spacing: 6) {
-            // Fixed-height row, top-aligned (user 2026-12-05
-            // "取消跳" still in 26A17): both buttons are pinned
-            // to the same height/top so the cancel capsule can
-            // never sit lower than Search mid-animation.
-            HStack(alignment: .top, spacing: 8) {
+            // Equal size, same row (user 2026-12-13 26A78
+            // bug screenshot: Search sat top-left, Cancel
+            // bottom-right, hint capsule hidden behind
+            // Search): the old maxWidth/maxHeight .infinity
+            // frames let .glassProminent and plain .glass
+            // centre their different intrinsic heights
+            // inside the row, staggering the capsules and
+            // overflowing over the hint above. Measured
+            // fixed width/height per button — the same
+            // treatment as actionsRow below, which renders
+            // level — pins both capsules to one row.
+            GeometryReader { geo in
+            let buttonWidth = max(0, (geo.size.width - 8) / 2)
+            HStack(spacing: 8) {
                 Button {
                     // No-animation transaction: results/tabs
                     // appearing must apply instantly, not slide
@@ -2392,7 +2408,7 @@ struct TransferHomeView: View {
                 .modifier(TransferActionButtonStyle(nativeGlass: true,
                                                     prominentBlue: true))
                 .disabled(store.noServiceBlocked)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(width: buttonWidth, height: rowH)
                 Button {
                     // No-animation transaction, same reason as the
                     // Search button above.
@@ -2407,7 +2423,8 @@ struct TransferHomeView: View {
                         .frame(height: rowH - 14)
                 }
                 .modifier(TransferActionButtonStyle(nativeGlass: true))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(width: buttonWidth, height: rowH)
+            }
             }
             .frame(height: rowH)
             if store.noServiceBlocked {
