@@ -966,7 +966,9 @@ struct LineDiagramContentView: View {
     /// colour from the main line in the 霸州开发区–雄安 gap
     /// (row edge nearest 霸州开发区） down-right to a dashed
     /// deferred-opening dot （建设图 open=false, user
-    /// 2026-12-13) with 昝岗 / Zangang / 支线 · 暂缓开通
+    /// 2026-12-13) with 昝岗 / Zangang / 暂缓开通
+    /// (no 支线 label, dashed dot normal-station size,
+    /// user 2026-12-13)
     /// beside it. Geometry is fixed like stationRow's dot
     /// column: main line x = 16 padding + 128 name + 10
     /// spacing + 17 dot centre = 171; branch dot 56pt right
@@ -991,9 +993,9 @@ struct LineDiagramContentView: View {
                 store.openStation("昝岗")
             } label: {
                 ZStack(alignment: .topLeading) {
-                    stationDot(isTerminus: true, isInterchange: false,
+                    stationDot(isTerminus: false, isInterchange: false,
                                isDeferred: true)
-                        .offset(x: 0, y: 21)
+                        .offset(x: 0, y: 23)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(labels.primary)
                             .font(.body.weight(.semibold))
@@ -1007,18 +1009,18 @@ struct LineDiagramContentView: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                         }
-                        Text("\(store.t("ld.branch")) · \(store.t("tt.deferred"))")
+                        Text(store.t("tt.deferred"))
                             .font(.caption)
                             .foregroundColor(.secondary)
                             .lineLimit(1)
                     }
-                    .offset(x: 30, y: 4)
+                    .offset(x: 26, y: 4)
                 }
                 .frame(width: 170, height: 64, alignment: .topLeading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .offset(x: dotX - 11, y: dotY - 32)
+            .offset(x: dotX - 9, y: dotY - 32)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: 64)

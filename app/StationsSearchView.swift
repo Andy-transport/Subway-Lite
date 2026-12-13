@@ -641,14 +641,6 @@ struct StationsSearchHomeView: View {
                             if lineKey == "DAX", st.n == "雄安", !lineSearching,
                                e.data.lines["JXB"] != nil,
                                let branch = e.data.stationByName["昝岗"] {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "arrow.turn.down.right")
-                                        .font(.footnote).foregroundColor(.secondary)
-                                    Text(store.t("ld.branch"))
-                                        .font(.footnote).foregroundColor(.secondary)
-                                }
-                                .padding(.leading, 16)
-                                .padding(.top, 8)
                                 stationRow(engine: e, st: branch, lineKey: "JXB")
                                     .padding(.leading, 24)
                             }
