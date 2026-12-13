@@ -1282,7 +1282,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "alerts.source": ["来源：{s}", "來源：{s}", "Source: {s}"],
         "tr.tab.rec": ["推荐", "推薦", "Best"],
         "tr.tab.early": ["耗时最短", "耗時最短", "Fastest"],
-        "tr.tab.fewest": ["路径最短", "路徑最短", "Shortest"],
+        "tr.tab.fewest": ["经过站最少", "經過站最少", "Min stops"],
         "tr.tab.cheap": ["节省票价", "節省票價", "Cheapest"],
         "more.theme.system": ["跟随系统", "跟隨系統", "System"],
         "more.theme.light": ["浅色", "淺色", "Light"],
@@ -4615,7 +4615,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     // MARK: - Native Liquid Glass route-sort tabs
 
-    // The four route-sort tabs (推荐/耗时最短/路径最短/节省票价) are a
+    // The four route-sort tabs (推荐/耗时最短/经过站最少/节省票价) are a
     // native UISegmentedControl, which renders with Apple's Liquid Glass
     // on iOS 26+. The web page hides its own tab row in the native app
     // (visibility:hidden, space kept) and reports the row's frame, so
@@ -7293,6 +7293,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     /// new ones. The first successful check only seeds the seen
     /// set — the existing backlog is not "new".
     func checkNewServiceNotices() {
+        // 资讯自动刷新 off: no automatic notice fetch on entry
+        // (the 信息通知 page's manual refresh still works).
+        guard SettingsStore.infoRefreshEnabled else { return }
         guard !splashShowing, !whatsNewShowing, !PrivacyGate.shared.isShowing,
               noticeCardView == nil, !noticeCheckInFlight else { return }
         if let last = noticeLastCheckAt, Date().timeIntervalSince(last) < 60 { return }
@@ -8370,11 +8373,24 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let destLine = dict["destLine"] as? String ?? line
         let destTheme = dict["destHex"] as? String ?? theme
         let arrival = Date(timeIntervalSince1970: arrivalMs / 1000)
-        // End any running activity first (never two at once).
-        if let old = tripActivity as? Activity<TripAttributes> {
-            Task { await old.end(nil, dismissalPolicy: .immediate) }
-            tripActivity = nil
+        // End EVERY running activity first (never two at
+        // once, B06): the stored reference is nil after a
+        // relaunch while the activity itself survives, so
+        // ending only the stored one let a repeated start
+        // stack a second island next to the orphan. Snapshot
+        // synchronously so the activity requested below is
+        // not caught by the Task (same pattern as
+        // endTripActivity). The arrival reminder likewise
+        // reuses one identifier, so it replaces, never stacks.
+        let olds = Activity<TripAttributes>.activities
+        if !olds.isEmpty {
+            Task {
+                for old in olds {
+                    await old.end(nil, dismissalPolicy: .immediate)
+                }
+            }
         }
+        tripActivity = nil
         let attrs = TripAttributes(
             fromName: from, toName: to,
             // Origin badge (26H08 island redesign): at trip start

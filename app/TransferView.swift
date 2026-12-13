@@ -81,6 +81,12 @@ final class TransferStore: ObservableObject {
     }
     @Published var routeResultIdx: Int = -1
     @Published var routeError: String = ""
+    // B11: which endpoint failed validation on the last search
+    // (nil = none). invalidToken increments on every failed
+    // search so the view re-focuses that field even when the
+    // same end fails twice in a row.
+    @Published var invalidField: TransferField?
+    @Published var invalidToken: Int = 0
     @Published var routeTab: String = "rec"
     // Pre-search operating-hours gate: true when both endpoints are
     // picked but no candidate route has service at the chosen
@@ -154,6 +160,13 @@ final class TransferStore: ObservableObject {
     private var tripEtaMs: Double = 0
     private var tripTimer: Timer?
     private var tripLastPostedKey: String = ""
+    // B07: endpoint snapshot taken at startTrip. Editing or
+    // clearing the search fields afterwards must not rewrite
+    // the running trip's island/reminder payload (an empty
+    // from/to would also make AppDelegate skip rescheduling
+    // the arrival reminder on update).
+    private var tripFromName: String = ""
+    private var tripToName: String = ""
 
     // Nearby (web nearbyList/smartList/nearbyMsg/nearbyNote/nearbyLoading/userLat)
     @Published var nearbyList: [TransferEngine.NearbyItem] = []
@@ -296,9 +309,14 @@ final class TransferStore: ObservableObject {
         let routeValid = !invalidated
             && routeList.allSatisfy(routeIsValid)
             && (routeResult.map(routeIsValid) ?? true)
-            && (tripRoute.map(routeIsValid) ?? true)
         if !routeValid {
-            endTripIfRouteInvalidated()
+            // B07: a 建设图 flip that only invalidates the
+            // browsed endpoints/results must not kill a trip
+            // whose own route is still valid in this data set.
+            if tripActive, let tr = tripRoute, !routeIsValid(tr) {
+                pageTripIdx = nil
+                endTrip()
+            }
             routeResult = nil; routeResultIdx = -1; routeList = []; routeError = ""
             detailOpen = false
             pickedTrains = [:]; expandedTrains = -1; fullTrainsFor = -1
@@ -421,23 +439,33 @@ final class TransferStore: ObservableObject {
         }
     }
 
-    /// Clearing/editing the endpoints invalidates the planned
-    /// route, so a running trip on that route must end too —
-    /// otherwise the Live Activity (灵动岛) stays up after the
-    /// user cleared/cancelled the route (user 2026-12-08:
-    /// 退出行程，取消灵动岛). No-op when no trip is running,
-    /// so typing in a field never posts spurious "end"s.
+    /// B07: browsing/editing/clearing the search fields is NOT
+    /// ending the trip. The running trip keeps its own route +
+    /// endpoint snapshot (tripRoute / tripFromName /
+    /// tripToName), its 10 s timer, the Live Activity and the
+    /// arrival reminder. Only an explicit action replaces or
+    /// ends it: exitPageTrip （结束行程）, startTrip on a new
+    /// route, arrival, or a city switch. Kept as a named no-op
+    /// so every field-edit call site documents that decision
+    /// (supersedes the 2026-12-08 clear-ends-trip behaviour).
     private func endTripIfRouteInvalidated() {
-        if tripActive || pageTripIdx != nil {
-            pageTripIdx = nil
-            endTrip()
-        }
+    }
+
+    /// B07: is `r` the route the running trip is on? Compared
+    /// by station sequence + segments, not identity (a
+    /// re-search rebuilds route objects). Lets a browsed
+    /// second route show its own 开始行程 button instead of
+    /// the old trip's bar.
+    func isActiveTripRoute(_ r: RouteOption) -> Bool {
+        guard tripActive, let t = tripRoute else { return false }
+        return t.stations == r.stations && t.segments == r.segments
     }
 
     // MARK: Field actions (web onQueryInput/clearStation/clearLine/pinLine/swapStations)
 
     func onQueryInput(_ which: TransferField) {
         viaStations = []
+        invalidField = nil
         switch which {
         case .from:
             if fromQuery.isEmpty || (fromStation != nil && fromQuery != fromStation!.n) {
@@ -631,54 +659,100 @@ final class TransferStore: ObservableObject {
 
     func doSearch() {
         guard let e = engine else { return }
-        endTrip()
-        pageTripIdx = nil
-        pickedTrains = [:]
-        expandedTrains = -1
-        fullTrainsFor = -1
-        latestBoarding = ""
-        routeError = ""
-        routeResult = nil; routeResultIdx = -1
-        routeList = []
-        suggestFor = nil
-        if let fs = e.resolveStation(fromQuery) {
-            fromStation = fs; fromQuery = e.stName(fs)
-        }
-        if let ts = e.resolveStation(toQuery) {
-            toStation = ts; toQuery = e.stName(ts)
-        }
-        guard let fs = fromStation, let ts = toStation else {
-            routeError = t("tr.err.nostation")
+        // B07: validate FIRST, mutate after. An invalid search
+        // (unresolved / same station / no route / outside
+        // operating hours / bad via chain) only sets
+        // routeError — it must not end a running trip, cancel
+        // its Live Activity or arrival reminder, or wipe the
+        // browsed results. A valid search only replaces the
+        // browsed results; the trip is replaced solely by
+        // 开始行程 (startTrip) or ended by 结束行程.
+        let fs = e.resolveStation(fromQuery) ?? fromStation
+        let ts = e.resolveStation(toQuery) ?? toStation
+        guard let fs = fs, let ts = ts else {
+            // B11: name the end that is actually wrong instead
+            // of always asking for both. A resolved end is
+            // kept untouched; only the failing end is
+            // reported and re-focused, with its candidate
+            // list reopened. Empty and unresolvable (unknown
+            // name, or a partial/pinyin query matching several
+            // stations) read differently; both ends failing
+            // names both.
+            let fromEmpty = fromQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let toEmpty = toQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let fromBad = fs == nil
+            let toBad = ts == nil
+            if fromBad && toBad && fromEmpty && toEmpty {
+                routeError = t("tr.err.nostation")
+            } else if fromBad && toBad && !fromEmpty && !toEmpty {
+                routeError = t("tr.err.noBoth")
+            } else {
+                var parts: [String] = []
+                if fromBad { parts.append(t(fromEmpty ? "tr.err.emptyFrom" : "tr.err.noFrom")) }
+                if toBad { parts.append(t(toEmpty ? "tr.err.emptyTo" : "tr.err.noTo")) }
+                routeError = parts.joined(separator: "；")
+            }
+            invalidField = fromBad ? .from : .to
+            invalidToken += 1
+            suggestFor = invalidField
             return
         }
+        invalidField = nil
         if fs.n == ts.n {
             routeError = t("tr.err.same")
             return
         }
         // 规划途径车站 deep link: plan leg by leg through the
         // via stations (Notes chain semantics) and show the
-        // merged route as the single result.
+        // merged route as the single result. doViaSearch
+        // commits results only on success.
         if !viaStations.isEmpty {
-            saveSearchHistory()
-            doViaSearch(e, chain: [fs.n] + viaStations + [ts.n])
+            guard doViaSearch(e, chain: [fs.n] + viaStations + [ts.n]) else { return }
+            commitSearchEndpoints(e, fs: fs, ts: ts)
+            pushEndpointsToWeb()
             return
         }
-        if noServiceBlocked {
-            routeError = t("tr.op.noService")
-            return
-        }
-        saveSearchHistory()
         let list = e.findRoutes(fromName: fs.n, toName: ts.n)
         if list.isEmpty {
             routeError = (fs.n == "潞阳" || ts.n == "潞阳") ? t("tr.err.luyang") : t("tr.err.noroute")
             return
         }
+        // Operating-hours gate on the actual candidate list
+        // (same strict check refreshServiceGate caches), so a
+        // typed-but-uncommitted endpoint is judged correctly
+        // and a blocked search leaves trip + results intact.
+        if e.noOperableRouteStrict(list) {
+            routeError = t("tr.op.noService")
+            return
+        }
+        commitSearchEndpoints(e, fs: fs, ts: ts)
         routeList = list
-        routeResult = list[0]
-        routeResultIdx = 0
+        // Select the sorted (service-grouped) first route,
+        // not the raw candidate order (B04).
+        let first = e.sortedRoutes(list, tab: routeTab).first ?? list[0]
+        routeResult = first
+        routeResultIdx = list.firstIndex(of: first) ?? 0
         pushEndpointsToWeb()
         if arriveTarget != nil, applyArriveTarget() { doSearch(); return }
         if pendingCond != nil, applyFirstLast() { doSearch(); return }
+    }
+
+    /// Commit a validated search's endpoints + reset the
+    /// browsed-result chrome. Never touches trip state: a
+    /// running trip keeps pageTripIdx/timer/island/reminder
+    /// until 开始行程 replaces it or 结束行程 ends it (B07).
+    private func commitSearchEndpoints(_ e: TransferEngine,
+                                       fs: TransferStation, ts: TransferStation) {
+        fromStation = fs; fromQuery = e.stName(fs)
+        toStation = ts; toQuery = e.stName(ts)
+        if !tripActive { pageTripIdx = nil }
+        pickedTrains = [:]
+        expandedTrains = -1
+        fullTrainsFor = -1
+        latestBoarding = ""
+        routeError = ""
+        suggestFor = nil
+        saveSearchHistory()
     }
 
     /// Via-chain search (规划途径车站， 2026-12-06): plan leg by
@@ -690,12 +764,13 @@ final class TransferStore: ObservableObject {
     /// no route at all fails with tr.err.noroute; routes exist
     /// but none is running at that leg's departure time fails
     /// with 不在运营时间 (the strict gate), never invented times.
-    private func doViaSearch(_ e: TransferEngine, chain rawChain: [String]) {
+    @discardableResult
+    private func doViaSearch(_ e: TransferEngine, chain rawChain: [String]) -> Bool {
         var chain: [String] = []
         for n in rawChain where chain.last != n { chain.append(n) }
         guard chain.count >= 2 else {
             routeError = t("tr.err.same")
-            return
+            return false
         }
         // Every via must resolve in this city; an unresolvable
         // name fails the whole chain instead of being silently
@@ -703,7 +778,7 @@ final class TransferStore: ObservableObject {
         // station).
         for n in chain where e.resolveStation(n) == nil {
             routeError = t("tr.err.noroute")
-            return
+            return false
         }
         func nearer(_ a: RouteOption, _ b: RouteOption) -> Bool {
             if a.minutes != b.minutes { return a.minutes < b.minutes }
@@ -719,7 +794,7 @@ final class TransferStore: ObservableObject {
             guard let leg = list.filter({ e.routeOperableStrict($0) }).min(by: nearer) else {
                 e.departTime = savedDepart
                 routeError = list.isEmpty ? t("tr.err.noroute") : t("tr.op.noService")
-                return
+                return false
             }
             legs.append(leg)
             depart = leg.arrive
@@ -729,7 +804,7 @@ final class TransferStore: ObservableObject {
         routeList = [merged]
         routeResult = merged
         routeResultIdx = 0
-        pushEndpointsToWeb()
+        return true
     }
 
     /// Merge leg routes into one (mirrors NotesStore.merge):
@@ -818,7 +893,8 @@ final class TransferStore: ObservableObject {
         guard let d = e.parseDateTime(at.date, at.time) else { return false }
         let legs = e.anchoredLegs(route: r, anchor: .arrive(d))
         arriveTarget = nil
-        if let first = legs.first?.train, let last = legs.last?.train {
+        if !legs.isEmpty, legs.allSatisfy({ $0.train != nil }),
+           let first = legs.first?.train, let last = legs.last?.train {
             let dep = e.dateFromSvcMin(first.departMin, serviceDayOf: d)
             searchDate = e.fmtDate(dep)
             departTime = e.fmtTime(dep)
@@ -836,7 +912,8 @@ final class TransferStore: ObservableObject {
                 if let dd = at.date { searchDate = dd }
                 departTime = ft
                 let fwd = e.anchoredLegs(route: r, anchor: .depart(e.departBase()))
-                if let arr = fwd.last?.train {
+                if !fwd.isEmpty, fwd.allSatisfy({ $0.train != nil }),
+                   let arr = fwd.last?.train {
                     latestBoarding = t("tr.arriveTooEarly", [
                         "a": e.fmtSvcMin(arr.arriveMin),
                     ])
@@ -887,12 +964,13 @@ final class TransferStore: ObservableObject {
     func pickRoute(index: Int) {
         guard index >= 0, index < routeList.count else { return }
         let r = routeList[index]
-        if tripActive, tripRoute?.segments != r.segments { endTrip() }
+        // B07: picking/browsing another route does not end
+        // the running trip; only 开始行程 on it replaces it.
         routeResult = r
         routeResultIdx = index
         transferFocus = -1
         detailOpen = true
-        pageTripIdx = nil
+        if !tripActive { pageTripIdx = nil }
         editAltFor = -1
         editMsg = ""
         showAirMenu = false
@@ -946,11 +1024,13 @@ final class TransferStore: ObservableObject {
         transferFocus = -1
         editAltFor = -1
         editMsg = ""
-        pageTripIdx = nil
+        // B07: editing the browsed route does not end a
+        // running trip (it keeps its route snapshot);
+        // 开始行程 on the edited route replaces it.
+        if !tripActive { pageTripIdx = nil }
         pickedTrains = [:]
         expandedTrains = -1
         fullTrainsFor = -1
-        endTrip()
         e.refreshRouteBadges(&routeList)
         if routeResultIdx >= 0, routeResultIdx < routeList.count {
             routeResult = routeList[routeResultIdx]
@@ -968,10 +1048,13 @@ final class TransferStore: ObservableObject {
     // the same state on every change.
 
     func startPageTrip() {
-        if routeResult != nil {
-            pageTripIdx = 0
-            startTrip()
-        }
+        // No trip/ETA promise on an unknown or after-last
+        // route (B03): the live estimate would invent times
+        // the timetable cannot back.
+        guard let r = routeResult, let e = engine,
+              e.routeServiceRank(r) <= 1 else { return }
+        pageTripIdx = 0
+        startTrip()
     }
 
     /// 确认上车 at a transfer: re-anchor the pending line's
@@ -994,8 +1077,14 @@ final class TransferStore: ObservableObject {
         guard let e = engine, let r = routeResult, !r.stations.isEmpty,
               fromStation != nil, toStation != nil,
               let firstRide = e.tripNextRideSeg(r, from: 0) else { return }
+        // Explicit replacement: starting a new trip is the
+        // action that ends the previous one (B07). The trip
+        // timer is always invalidated before re-creation in
+        // endTrip/below, so repeats never stack (B06).
         if tripActive { endTrip() }
         tripRoute = r
+        tripFromName = e.stName(fromStation)
+        tripToName = e.stName(toStation)
         tripSegIdx = firstRide
         tripSegStartMs = Date().timeIntervalSince1970 * 1000
         // A leading virtual walk means the first boarding is
@@ -1031,6 +1120,8 @@ final class TransferStore: ObservableObject {
         tripRemainMin = 0
         tripEtaText = ""
         tripLastPostedKey = ""
+        tripFromName = ""
+        tripToName = ""
         bridge?.transferTripPost(["action": "end"])
         // Trip over: the selected-route trace falls back to
         // the picked route only while its detail is open
@@ -1099,8 +1190,8 @@ final class TransferStore: ObservableObject {
         let awaiting = p.awaitingBoarding
         var payload: [String: Any] = [
             "action": action,
-            "from": e.stName(fromStation),
-            "to": e.stName(toStation),
+            "from": tripFromName.isEmpty ? e.stName(fromStation) : tripFromName,
+            "to": tripToName.isEmpty ? e.stName(toStation) : tripToName,
             "line": seg.map { e.lineName($0.name, $0.line) } ?? "",
             "themeHex": e.tripThemeHex(seg, route: r),
             "destLine": destSeg.map { e.lineName($0.name, $0.line) } ?? "",
@@ -1150,10 +1241,19 @@ final class TransferStore: ObservableObject {
     /// nil otherwise — leaving the detail with no trip, a
     /// new search, an endpoint clear or a city switch all
     /// clear the marking through the sync calls.
-    var mapSelectedRoute: RouteOption? { (detailOpen || tripActive) ? routeResult : nil }
+    var mapSelectedRoute: RouteOption? {
+        // B07: while a trip runs the map traces the trip route,
+        // not a browsed second route.
+        if tripActive, let t = tripRoute { return t }
+        return detailOpen ? routeResult : nil
+    }
 
     var currentTripInfo: TransferEngine.TripInfo? {
-        guard let e = engine, let r = routeResult, let idx = pageTripIdx else { return nil }
+        // B07: an active trip reads its snapshot route; the
+        // arrived card (trip ended itself) reads routeResult.
+        guard let e = engine,
+              let r = tripActive ? tripRoute : routeResult,
+              let idx = pageTripIdx else { return nil }
         if !tripActive {
             // Auto-arrived card (trip ended itself at the last
             // station; pageTripIdx kept for 已到达目的地).
@@ -1734,6 +1834,21 @@ struct TransferHomeView: View {
     // "页面会弹一下").
     @State private var fieldsCardHeight: CGFloat = 0
     @State private var suggestContentHeight: CGFloat = 0
+    // B09: measured page size drives the compact layout.
+    // compactHeight = landscape phone (390pt tall): with
+    // results up, the header and the auxiliary action row
+    // fold away and the fields card drops its badge rows, so
+    // the results scroller keeps room for at least one full
+    // route card instead of the ~36pt sliver the fixed top
+    // block used to leave. tightHeight = short portrait
+    // (e.g. 320x568): only spacing tightens, nothing folds.
+    @State private var pageHeight: CGFloat = 0
+    @State private var pageWidth: CGFloat = 0
+    private var compactHeight: Bool { pageHeight > 0 && pageHeight < 500 }
+    private var tightHeight: Bool { pageHeight > 0 && pageHeight < 650 }
+    private var foldChrome: Bool {
+        compactHeight && !store.routeList.isEmpty
+    }
 
     var body: some View {
         // Fixed top block + scrolling results (user 2026-12-06
@@ -1750,7 +1865,8 @@ struct TransferHomeView: View {
         // area scrolls, so results appearing/disappearing and
         // keyboard show/hide can never move them.
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: tightHeight ? 8 : 12) {
+                if !foldChrome || store.cityPickerOpen {
                 header
                     // City-picker destination on its own entry
                     // view (see the note at detailOpen below:
@@ -1759,6 +1875,7 @@ struct TransferHomeView: View {
                     .navigationDestination(isPresented: $store.cityPickerOpen) {
                         TransferCityPickerView()
                     }
+                }
                 // zIndex: the suggestion panel overlays BELOW the
                 // fields card, over the search/actions/meeting
                 // rows. Later VStack siblings draw on top by
@@ -1785,11 +1902,13 @@ struct TransferHomeView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
                 searchButton
-                actionsRow
+                if !foldChrome || store.meetingOpen {
+                    actionsRow
+                }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 12)
+            .padding(.top, tightHeight ? 4 : 8)
+            .padding(.bottom, tightHeight ? 8 : 12)
             // Above the results ScrollView so the suggestion
             // overlay (anchored to the fields card) draws over
             // the results, as before.
@@ -1798,7 +1917,7 @@ struct TransferHomeView: View {
                 ScrollView {
                     scrollContent
                         .padding(.horizontal, 16)
-                        .padding(.bottom, 24)
+                        .padding(.bottom, compactHeight ? 12 : 24)
                         .id("transferTop")
                 }
                 .onChange(of: store.detailOpen) { open in
@@ -1810,6 +1929,12 @@ struct TransferHomeView: View {
                 }
             }
         }
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { pageHeight = g.size.height; pageWidth = g.size.width }
+                .onChange(of: g.size.height) { pageHeight = $0 }
+                .onChange(of: g.size.width) { pageWidth = $0 }
+        })
         .background(transferPageBackground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
@@ -1829,6 +1954,14 @@ struct TransferHomeView: View {
                 message: Text(store.engine?.fastNoteText(item.entry) ?? ""),
                 dismissButton: .default(Text(store.t("tr.fastOk")))
             )
+        }
+        .onChange(of: store.invalidToken) { _ in
+            // B11: put the cursor back in the failing field
+            // (the search button resigns focus first).
+            if let bad = store.invalidField {
+                focused = bad
+                store.suggestFor = bad
+            }
         }
         .onChange(of: focused) { f in
             if let f = f {
@@ -1927,9 +2060,9 @@ struct TransferHomeView: View {
             }
             .modifier(TransferActionButtonStyle(nativeGlass: true, nativeCircle: true))
             .modifier(CircleButtonShape())
-            .frame(width: 40, height: 40)
+            .frame(width: 44, height: 44)
             .contentShape(Rectangle())
-            .padding(.trailing, 10)
+            .padding(.trailing, 8)
             .accessibilityLabel(store.t("tr.swap"))
         }
     }
@@ -1959,6 +2092,10 @@ struct TransferHomeView: View {
         let station = isFrom ? store.fromStation : store.toStation
         let pinned = isFrom ? store.fromLineKey : store.toLineKey
         let badgeItems: [TransferBadgeRows.Item] = {
+            // B09: folded landscape results state drops the
+            // badge rows (pinning stays available in portrait
+            // / before searching); the endpoints stay editable.
+            if foldChrome { return [] }
             guard let st = station, let e = store.engine else { return [] }
             return e.searchStationLines(st.n).map { ln in
                 TransferBadgeRows.Item(key: ln.key, parts: e.badgeParts(ln),
@@ -2013,8 +2150,16 @@ struct TransferHomeView: View {
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .foregroundColor(.secondary)
+                                // B10: 44x44 touch area around the
+                                // unchanged glyph; the negative
+                                // vertical padding keeps the row
+                                // at its previous layout height.
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .padding(.vertical, -11)
+                        .accessibilityLabel(store.t(isFrom ? "tr.clearFrom" : "tr.clearTo"))
                     }
                 }
                 // Badge rows: card at original height by
@@ -2034,7 +2179,7 @@ struct TransferHomeView: View {
             Spacer(minLength: 44)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.vertical, foldChrome ? 6 : 10)
     }
 
     // Hint text when the suggestion list is empty (typing hint
@@ -2190,15 +2335,17 @@ struct TransferHomeView: View {
         .pickerStyle(.segmented)
     }
 
-    // Search + Cancel row (user 2026-12-05): left = Search (web
-    // .tr-search, city accent capsule, original behaviour), right =
-    // Cancel (grey capsule, same grey as the solid cards; clears
+    // Search + Cancel row (user 2026-12-05; system native
+    // glass 2026-12-13): left = Search (accent-tinted glass),
+    // right = Cancel (plain glass; clears
     // both endpoints and the picked route results). When the picked
     // route has no service at the chosen departure time the Search
     // button is disabled (grey) and a 不在运营时间 note shows below.
     private var searchButton: some View {
-        VStack(spacing: 6) {
-            // Fixed 48pt row, top-aligned (user 2026-12-05
+        // B09: 40pt row in compact landscape, 48pt otherwise.
+        let rowH: CGFloat = compactHeight ? 40 : 48
+        return VStack(spacing: 6) {
+            // Fixed-height row, top-aligned (user 2026-12-05
             // "取消跳" still in 26A17): both buttons are pinned
             // to the same height/top so the cancel capsule can
             // never sit lower than Search mid-animation.
@@ -2216,14 +2363,14 @@ struct TransferHomeView: View {
                 } label: {
                     Text(store.t("tr.search"))
                         .font(.headline)
-                        .foregroundColor(store.noServiceBlocked ? Color.secondary : searchButtonTextColor)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 48)
-                        .background(store.noServiceBlocked ? Color.secondary.opacity(0.25)
-                                                            : Color(uiColor: store.accentColor),
-                                    in: Capsule())
+                        .frame(height: rowH - 14)
                 }
-                .buttonStyle(.plain)
+                // System native glass (user 2026-12-13):
+                // accent-tinted glass primary, plain glass
+                // cancel, equal size; .bordered below iOS 26.
+                .modifier(TransferActionButtonStyle(nativeGlass: true))
+                .tint(Color(uiColor: store.accentColor))
                 .disabled(store.noServiceBlocked)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Button {
@@ -2236,16 +2383,13 @@ struct TransferHomeView: View {
                 } label: {
                     Text(store.t("search.cancel"))
                         .font(.headline)
-                        .foregroundColor(.primary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 48)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground),
-                                    in: Capsule())
+                        .frame(height: rowH - 14)
                 }
-                .buttonStyle(.plain)
+                .modifier(TransferActionButtonStyle(nativeGlass: true))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(height: 48)
+            .frame(height: rowH)
             if store.noServiceBlocked {
                 Text(store.t("tr.op.noService"))
                     .font(.footnote)
@@ -2258,18 +2402,6 @@ struct TransferHomeView: View {
         // animation otherwise leaks into these layout changes
         // and the buttons slide (user 2026-12-05 "取消跳").
         .transaction { $0.animation = nil }
-    }
-
-    private var searchButtonTextColor: Color {
-        // Same luminance rule as SearchConditionsViewController:
-        // light accents (Shenyang gold) get black text.
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard store.accentColor.getRed(&r, green: &g, blue: &b, alpha: &a) else { return .white }
-        func lin(_ c: CGFloat) -> CGFloat {
-            c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
-        }
-        let lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-        return lum > 0.35 ? .black : .white
     }
 
     // 一卡通 / 附近车站 / Apple Pay / 集结点 row (web
@@ -2294,8 +2426,9 @@ struct TransferHomeView: View {
                     TransitAppIcon(city: store.city, size: 18)
                     Text(settings.t("transit." + store.city))
                         .font(.subheadline)
-                        .lineLimit(1)
+                        .lineLimit(pageWidth > 0 && pageWidth < 360 ? 2 : 1)
                         .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: 36)
@@ -2310,8 +2443,9 @@ struct TransferHomeView: View {
                         .font(.system(size: 12))
                     Text(store.t("tr.nearby"))
                         .font(.subheadline)
-                        .lineLimit(1)
+                        .lineLimit(pageWidth > 0 && pageWidth < 360 ? 2 : 1)
                         .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
                     if store.nearbyLoading {
                         Text(store.t("tr.nearby.locating"))
                             .font(.caption)
@@ -2327,8 +2461,9 @@ struct TransferHomeView: View {
             } label: {
                 Text(store.t("tr.applepay"))
                     .font(.subheadline)
-                    .lineLimit(1)
+                    .lineLimit(pageWidth > 0 && pageWidth < 360 ? 2 : 1)
                     .minimumScaleFactor(0.6)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .frame(height: 36)
             }
@@ -2346,8 +2481,9 @@ struct TransferHomeView: View {
                         .font(.system(size: 12))
                     Text(store.t("meet.title"))
                         .font(.subheadline)
-                        .lineLimit(1)
+                        .lineLimit(pageWidth > 0 && pageWidth < 360 ? 2 : 1)
                         .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: 36)
@@ -2364,7 +2500,7 @@ struct TransferHomeView: View {
 
     // Scroll content (web .tr-scroll).
     private var scrollContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: compactHeight ? 8 : 12) {
             if settings.nearbySmart, (store.userLat != nil || !store.nearbyList.isEmpty || !store.nearbyMsg.isEmpty) {
                 smartCard
             }
@@ -2667,7 +2803,10 @@ struct RouteCardView: View {
                         Text(timeText)
                             .font(.headline)
                             .foregroundColor(.primary)
-                        Text(store.t("tr.minutes", ["n": String(displayMinutes)]))
+                        Text(anchoredSpan != nil
+                             ? store.t("tr.minutes", ["n": String(displayMinutes)])
+                             : (store.engine?.approxMinutesText(displayMinutes)
+                                ?? store.t("tr.minutes", ["n": String(displayMinutes)])))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
@@ -2680,6 +2819,12 @@ struct RouteCardView: View {
                             Text("⚠ \(warn)")
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(.orange)
+                        }
+                        let demote = e.routeDemoteText(route)
+                        if !demote.isEmpty {
+                            Text("⚠ \(demote)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(.red)
                         }
                         let tradeoff = e.walkTradeoffText(route, in: store.routeList)
                         if !tradeoff.isEmpty {
@@ -2718,11 +2863,13 @@ struct RouteCardView: View {
     }
 
     /// Anchored first/last trains for the card times
-    /// （确定的班次）; nil when any leg has no usable train —
-    /// the card then keeps the model times.
+    /// （确定的班次）; nil unless EVERY leg anchored — the
+    /// card then shows 时刻待确认， never model clock times
+    /// dressed as a definite arrival (B03).
     private var anchoredSpan: (depart: Int, arrive: Int)? {
         let legs = store.anchoredLegsFor(route)
-        guard let f = legs.first?.train, let l = legs.last?.train else { return nil }
+        guard !legs.isEmpty, legs.allSatisfy({ $0.train != nil }),
+              let f = legs.first?.train, let l = legs.last?.train else { return nil }
         return (f.departMin, l.arriveMin)
     }
 
@@ -2730,7 +2877,7 @@ struct RouteCardView: View {
         if let s = anchoredSpan, let e = store.engine {
             return "\(e.fmtSvcMin(s.depart)) → \(e.fmtSvcMin(s.arrive))"
         }
-        return "\(route.depart) → \(route.arrive)"
+        return store.engine?.unknownTimeText() ?? "时刻待确认"
     }
 
     private var displayMinutes: Int {
@@ -2988,7 +3135,7 @@ struct RouteDetailView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(summaryTimeText(r, e))
                             .font(.headline)
-                        Text(store.t("tr.minutes", ["n": String(summaryMinutes(r, e))]))
+                        Text(summaryMinutesText(r, e))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
@@ -3183,28 +3330,45 @@ struct RouteDetailView: View {
 
     /// Anchored summary times （确定的班次）: first leg's train
     /// departure → last leg's train arrival, honouring picks.
+    /// Every leg must anchor; otherwise 时刻待确认 (B03).
     private func summaryTimeText(_ r: RouteOption, _ e: TransferEngine) -> String {
         let legs = store.anchoredLegsFor(r)
-        if let f = legs.first?.train, let l = legs.last?.train {
+        if !legs.isEmpty, legs.allSatisfy({ $0.train != nil }),
+           let f = legs.first?.train, let l = legs.last?.train {
             return "\(e.fmtSvcMin(f.departMin)) → \(e.fmtSvcMin(l.arriveMin))"
         }
-        return "\(r.depart) → \(r.arrive)"
+        return e.unknownTimeText()
     }
 
     private func summaryMinutes(_ r: RouteOption, _ e: TransferEngine) -> Int {
         let legs = store.anchoredLegsFor(r)
-        if let f = legs.first?.train, let l = legs.last?.train {
+        if !legs.isEmpty, legs.allSatisfy({ $0.train != nil }),
+           let f = legs.first?.train, let l = legs.last?.train {
             return max(0, l.arriveMin - f.departMin)
         }
         return r.minutes
     }
 
+    private func summaryMinutesText(_ r: RouteOption, _ e: TransferEngine) -> String {
+        let legs = store.anchoredLegsFor(r)
+        if !legs.isEmpty, legs.allSatisfy({ $0.train != nil }) {
+            return store.t("tr.minutes", ["n": String(summaryMinutes(r, e))])
+        }
+        return e.approxMinutesText(summaryMinutes(r, e))
+    }
+
     private func badgePill(_ text: String, bg: Color, fg: Color) -> some View {
+        // Capsule with a 24pt minimum (same as badgeCircle):
+        // the B08 badge reads 少/Few, and longer words in
+        // other languages must grow instead of clipping.
         Text(text)
             .font(.system(size: 12, weight: .bold))
             .foregroundColor(fg)
-            .frame(width: 24, height: 24)
-            .background(bg, in: Circle())
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 5)
+            .frame(minWidth: 24, minHeight: 24)
+            .background(bg, in: Capsule())
     }
 
     // Route-detail action button label: icon over a single-line
@@ -3226,7 +3390,7 @@ struct RouteDetailView: View {
     // Trip start / trip bar (web .trd-trip-start / .trd-tripbar).
     @ViewBuilder
     private func tripBar(_ r: RouteOption, _ e: TransferEngine) -> some View {
-        if store.pageTripIdx == nil {
+        if store.pageTripIdx == nil || (store.tripActive && !store.isActiveTripRoute(r)) {
             VStack(spacing: 6) {
                 Button {
                     store.startPageTrip()
@@ -3236,9 +3400,11 @@ struct RouteDetailView: View {
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
-                        .background(Color.accentColor, in: Capsule())
+                        .background(e.routeServiceRank(r) <= 1
+                                    ? Color.accentColor : Color.gray, in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .disabled(e.routeServiceRank(r) > 1)
                 // Next train at the departure station (estimated,
                 // same grid as the timetable page).
                 if let seg = r.segments.first(where: { !$0.virtual }),
@@ -3247,7 +3413,7 @@ struct RouteDetailView: View {
                                   next: r.stations.dropFirst().first, e: e)
                 }
             }
-        } else if let info = store.currentTripInfo {
+        } else if let info = store.currentTripInfo, !store.tripActive || store.isActiveTripRoute(r) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     if info.arrived {
@@ -3377,7 +3543,7 @@ struct RouteDetailView: View {
     }
 
     private func sumText(_ r: RouteOption, _ e: TransferEngine) -> String {
-        var s = store.t("tr.minutes", ["n": String(summaryMinutes(r, e))])
+        var s = summaryMinutesText(r, e)
         // Total walking metres across every boundary
         // (2026-12-06); falls back to the old virtual-only
         // total when no boundary has data.
@@ -3460,8 +3626,11 @@ struct RouteDetailView: View {
 
     private func segRow(_ r: RouteOption, _ e: TransferEngine, i: Int) -> some View {
         let seg = r.segments[i]
-        let isNow = store.pageTripIdx != nil && e.tripSegIndex(route: r, pageTripIdx: store.pageTripIdx!) == i
-        let isDone = store.pageTripIdx != nil && e.tripSegIndex(route: r, pageTripIdx: store.pageTripIdx!) > i
+        // B07: trip progress highlights only the trip route,
+        // never a browsed second route's detail.
+        let onTripRoute = !store.tripActive || store.isActiveTripRoute(r)
+        let isNow = onTripRoute && store.pageTripIdx != nil && e.tripSegIndex(route: r, pageTripIdx: store.pageTripIdx!) == i
+        let isDone = onTripRoute && store.pageTripIdx != nil && e.tripSegIndex(route: r, pageTripIdx: store.pageTripIdx!) > i
         let leg = store.anchoredLegsFor(r).first(where: { $0.segIndex == i })
         let dir = e.segDirection(seg)
         // Wide merged badge （大兴机场线-京雄快线）: direction
@@ -3534,9 +3703,21 @@ struct RouteDetailView: View {
     @ViewBuilder
     private func anchoredTrainBlock(_ r: RouteOption, _ e: TransferEngine,
                                     i: Int, leg: AnchoredLeg?) -> some View {
-        if let leg = leg, leg.hasData {
+        if let leg = leg, !leg.hasData {
+            // Unknown segment: say so per segment (B03/B05),
+            // no train times invented for it.
+            Text(e.legReasonText(leg, seg: r.segments[i], isFirst: i == 0))
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.orange)
+                .padding(.leading, 14)
+        } else if let leg = leg, leg.hasData {
             if let tr = leg.train {
                 VStack(alignment: .leading, spacing: 4) {
+                    if leg.state == .beforeFirst {
+                        Text(e.legReasonText(leg, seg: r.segments[i], isFirst: i == 0))
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.orange)
+                    }
                     HStack(spacing: 6) {
                         Text(trainLineText(tr, seg: r.segments[i], e: e, current: true))
                             .font(.subheadline.weight(.semibold))
@@ -3563,13 +3744,14 @@ struct RouteDetailView: View {
                     }
                 }
                 .padding(.leading, 14)
-            } else if leg.missed {
-                Text(store.t("trd.segMissed", [
-                    "t": leg.lastTrainMin.map { e.fmtSvcMin($0) } ?? "",
-                ]))
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(.red)
-                .padding(.leading, 14)
+            } else if leg.state != .rideable {
+                // 未到首班 / 已过末班 per segment, with the
+                // next train named (B05) — not a blanket
+                // 已过末班 for a pre-first segment.
+                Text(e.legReasonText(leg, seg: r.segments[i], isFirst: i == 0))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(leg.state == .afterLast ? .red : .orange)
+                    .padding(.leading, 14)
             }
         }
     }

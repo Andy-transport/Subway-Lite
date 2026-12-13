@@ -567,19 +567,97 @@ extension TransferEngine {
     }
 
     func lineDirection(_ lineKey: String, _ from: String, _ to: String) -> String? {
-        guard let l = data.lines[lineKey], !l.loop else { return nil }
+        guard let l = data.lines[lineKey], !isLoopLineKey(lineKey) else { return nil }
         let ch = l.stations
         guard let a = ch.firstIndex(of: from), let b = ch.firstIndex(of: to), a != b else { return nil }
         return b > a ? ch[ch.count - 1] : ch[0]
     }
 
+    // MARK: Loop / branch direction resolution (B01/B02)
+    //
+    // One resolver for every direction judgement (operating
+    // state, anchored trains, next-train estimate, first/last
+    // lookup). Two data facts drive it:
+    //
+    // 1. Loop lines are NOT all flagged `loop` in routes.json
+    //    (only Beijing 2/10 and Chengdu 7 are); Shanghai 4,
+    //    Chongqing 环线， Guangzhou 11, Harbin 3, Wuhan 12,
+    //    Xi'an 8 and Zhengzhou 5 close the ring with a
+    //    wrap edge instead, and their timetable directions
+    //    are 内环/外环. isLoopLine (wrap-edge test) therefore
+    //    decides, not the flag alone.
+    // 2. The station-array order is NOT uniformly the 内环
+    //    direction: Beijing 2, Chengdu 7, Guangzhou 11 and
+    //    Xi'an 8 run 内环 against the array order, the other
+    //    six with it. The table below is read off the bundled
+    //    timetable itself — 内环 first/last times increase
+    //    station by station in the travel direction (checked
+    //    by web/regression_b01_b05.py) — never assumed.
+    //    An unlisted loop line resolves to nil (unknown),
+    //    never to a guessed ring or the first timetable row.
+    static let ringForwardIsInner: [String: [String: Bool]] = [
+        "bj": ["2": false, "10": true],
+        "sh": ["4": true],
+        "cd": ["7": false],
+        "cq": ["0": true],
+        "gz": ["11": false],
+        "hb": ["3": true],
+        "wh": ["12": true],
+        "xa": ["8": false],
+        "zz": ["5": true],
+    ]
+
+    func isLoopLineKey(_ lineKey: String) -> Bool {
+        (data.lines[lineKey]?.loop ?? false) || isLoopLine(lineKey)
+    }
+
+    /// Ring ridden from `from` to the ADJACENT station `to`
+    /// on a loop line; nil when not adjacent / not a known
+    /// loop orientation.
     func loopRing(_ lineKey: String, _ from: String, _ to: String) -> String? {
-        guard let l = data.lines[lineKey], l.loop else { return nil }
+        guard let l = data.lines[lineKey], isLoopLineKey(lineKey),
+              let forwardInner = Self.ringForwardIsInner[city]?[lineKey]
+        else { return nil }
         let ch = l.stations, n = ch.count
         guard let a = ch.firstIndex(of: from), let b = ch.firstIndex(of: to), a != b else { return nil }
-        if (a + 1) % n == b { return "内环" }
-        if (a - 1 + n) % n == b { return "外环" }
+        if (a + 1) % n == b { return forwardInner ? "内环" : "外环" }
+        if (a - 1 + n) % n == b { return forwardInner ? "外环" : "内环" }
         return nil
+    }
+
+    /// Shanghai branch lines (B02): routes.json keys the
+    /// branches 5B/10B/11B, timetable/headway data keys them
+    /// under the main line with the branch terminus as a
+    /// direction. The mapping is explicit per branch and
+    /// orientation — stripping the B and indexing the main
+    /// station list cannot work (branch stations are not on
+    /// it) and would confuse main-line windows with branch
+    /// ones. forward = riding towards the branch list's
+    /// last station; the direction named is the timetable
+    /// direction a train ridden that way actually carries
+    /// (e.g. 11B 花桥→嘉定新城 trains run 往迪士尼；
+    /// 5B 闵行开发区→东川路 trains run 往莘庄， not 往奉贤新城）.
+    struct BranchTimetable {
+        var ttKey: String
+        var forwardDir: String
+        var backwardDir: String
+    }
+    static let branchTimetables: [String: [String: BranchTimetable]] = [
+        "sh": [
+            "5B": BranchTimetable(ttKey: "5", forwardDir: "闵行开发区", backwardDir: "莘庄"),
+            "10B": BranchTimetable(ttKey: "10", forwardDir: "基隆路", backwardDir: "航中路"),
+            "11B": BranchTimetable(ttKey: "11", forwardDir: "迪士尼", backwardDir: "花桥"),
+        ],
+    ]
+
+    func branchTimetable(_ lineKey: String) -> BranchTimetable? {
+        Self.branchTimetables[city]?[lineKey]
+    }
+
+    /// Key under which timetable / headway / full-table data
+    /// for `lineKey` is stored (branch → main line).
+    func timetableLineKey(_ lineKey: String) -> String {
+        branchTimetable(lineKey)?.ttKey ?? lineKey
     }
 
     func guideDirMatches(_ en: TransferJSON, _ n: TransferNodeSegs) -> Bool {
@@ -591,7 +669,8 @@ extension TransferEngine {
         guard let seg = seg else { return false }
         let dir = en["dir"]?.str ?? ""
         if dir == "内环" || dir == "外环" {
-            return loopRing(dirLine, seg.from, seg.to) == dir
+            guard let l = data.lines[dirLine] else { return false }
+            return segRingDirection(seg, l) == dir
         }
         return lineDirection(dirLine, seg.from, seg.to) == dir
     }
@@ -628,7 +707,8 @@ extension TransferEngine {
             return t("tr.carriageText", carVars(e))
         }
         if d["内环"] != nil || d["外环"] != nil {
-            guard let ring = loopRing(n.next.line, n.next.from, n.next.to) else { return [] }
+            guard let nl = data.lines[n.next.line],
+                  let ring = segRingDirection(n.next, nl) else { return [] }
             guard let re = d[ring] else { return [] }
             var v = carVars(re)
             v["ring"] = t(ring == "内环" ? "tr.carriageRingInner" : "tr.carriageRingOuter")
@@ -671,12 +751,14 @@ extension TransferEngine {
         var keys: [String] = []
         if let line = data.lines[seg.line] {
             let sts = line.stations
-            if line.loop {
+            if isLoopLineKey(seg.line) {
                 if let ring = segRingDirection(seg, line) {
                     keys.append(ring)
-                    if let ti = sts.firstIndex(of: station) {
+                    if let ti = sts.firstIndex(of: station),
+                       let forwardInner = Self.ringForwardIsInner[city]?[seg.line] {
                         let n = sts.count
-                        keys.append(ring == "内环" ? sts[(ti + 1) % n] : sts[(ti - 1 + n) % n])
+                        let forward = (ring == "内环") == forwardInner
+                        keys.append(forward ? sts[(ti + 1) % n] : sts[(ti - 1 + n) % n])
                     }
                 }
             } else {
@@ -775,33 +857,196 @@ extension TransferEngine {
         return ""
     }
 
-    // MARK: Operating hours
+    // MARK: Operating hours / service state (B01-B05)
+    //
+    // Every segment is in exactly one state at its boarding
+    // moment: rideable (a train window covers it), beforeFirst
+    // (known first train still ahead — waiting is possible and
+    // counted), afterLast (known last train gone), or unknown
+    // (no timetable entry resolves for the ridden direction).
+    // Unknown is never silently rideable (the old anyData=false
+    // shortcut made loop lines, Shanghai branches and
+    // timetable-less stations all "operating" at 03:00), and
+    // never silently停运 either: it renders as 时刻待确认 with
+    // no definite arrival. Direction resolution is shared by
+    // the operating check, anchored trains, next-train
+    // estimate and first/last lookup — one resolver, no
+    // first-row fallback anywhere.
 
-    func segOperatingAt(_ seg: RouteSegment, _ tMin: Int) -> Bool {
-        guard let line = data.lines[seg.line] else { return true }
+    enum SegServiceState: Equatable {
+        case rideable, beforeFirst, afterLast, unknown
+    }
+
+    struct SegService: Equatable {
+        var state: SegServiceState = .unknown
+        var nextMin: Int? = nil    // next usable departure (service-day minute)
+        var firstMin: Int? = nil
+        var lastMin: Int? = nil
+    }
+
+    /// Timetable direction entries that a train ridden on
+    /// `seg` (boarding at seg.from, next station
+    /// `nextStation` when known) can carry. Empty = no data
+    /// resolves for this direction (unknown state).
+    func segDirCandidates(_ seg: RouteSegment, nextStation: String?) -> [TimetableDir] {
+        guard !seg.virtual, let line = data.lines[seg.line] else { return [] }
         let sts = line.stations
-        guard let fi = sts.firstIndex(of: seg.from), let ti = sts.firstIndex(of: seg.to), fi != ti else { return true }
-        guard let dirs = data.timetable[seg.from]?[seg.line] else { return true }
-        var anyData = false
-        for d in dirs {
-            guard let di = sts.firstIndex(of: d.dir) else { continue }
-            if ti > fi ? di <= fi : di >= fi { continue }
-            guard let f = toMin(d.first), var l = toMin(d.last) else { return true }
-            if let sd = d.shortDir, let sl = toMin(d.shortLast),
+        if let branch = branchTimetable(seg.line) {
+            // Orientation inside the branch station list; the
+            // junction edge can leave the list (10B 龙柏新村→
+            // 龙溪路）, where the end the segment exits/enters
+            // pins the orientation.
+            let fi = sts.firstIndex(of: seg.from)
+            let ti = sts.firstIndex(of: seg.to)
+            let forward: Bool?
+            if let fi = fi, let ti = ti, fi != ti {
+                forward = ti > fi
+            } else if let fi = fi {
+                forward = fi == sts.count - 1 ? true : (fi == 0 ? false : nil)
+            } else if let ti = ti {
+                forward = ti == 0 ? true : (ti == sts.count - 1 ? false : nil)
+            } else {
+                forward = nil
+            }
+            guard let fwd = forward else { return [] }
+            let dir = fwd ? branch.forwardDir : branch.backwardDir
+            return (data.timetable[seg.from]?[branch.ttKey] ?? [])
+                .filter { $0.dir == dir && ($0.first != nil || $0.last != nil) }
+        }
+        if isLoopLineKey(seg.line) {
+            let ring = nextStation.flatMap { loopRing(seg.line, seg.from, $0) }
+                ?? segRingDirection(seg, line)
+            guard let ring = ring else { return [] }
+            return (data.timetable[seg.from]?[seg.line] ?? [])
+                .filter { $0.dir == ring && ($0.first != nil || $0.last != nil) }
+        }
+        guard let fi = sts.firstIndex(of: seg.from) else { return [] }
+        // Travel side from seg.to, or from the adjacent next
+        // station when seg.to sits off this line's list
+        // (through segment into a branch).
+        let ti = sts.firstIndex(of: seg.to)
+            ?? nextStation.flatMap { sts.firstIndex(of: $0) }
+        guard let ti = ti, ti != fi else { return [] }
+        let dirs = data.timetable[seg.from]?[seg.line] ?? []
+        let sameSide = dirs.filter { d in
+            guard d.first != nil || d.last != nil,
+                  let di = sts.firstIndex(of: d.dir) else { return false }
+            return ti > fi ? di > fi : di < fi
+        }
+        if !sameSide.isEmpty { return sameSide }
+        // Terminus off the station list (through/branch
+        // terminus: 房山线往燕山， 杭州3号线往吴山前村，
+        // 苏州3号线往花桥， 上海市域机场线往浦东1号2号航站楼）:
+        // when every in-list entry points the other way and
+        // exactly one external entry remains, elimination —
+        // not row order — identifies it. Two or more external
+        // entries stay unknown rather than guessed.
+        let external = dirs.filter {
+            ($0.first != nil || $0.last != nil)
+                && $0.dir != seg.from && !sts.contains($0.dir)
+        }
+        return external.count == 1 ? external : []
+    }
+
+    /// The single direction entry anchoring `seg`: the
+    /// candidate whose terminus is seg.to, else the nearest
+    /// terminus at-or-beyond seg.to, else the first candidate
+    /// (shared-section entries all serve the ridden stretch).
+    func segDirEntry(_ seg: RouteSegment, nextStation: String?) -> TimetableDir? {
+        let cands = segDirCandidates(seg, nextStation: nextStation)
+        guard !cands.isEmpty else { return nil }
+        if let exact = cands.first(where: { $0.dir == seg.to }) { return exact }
+        if let line = data.lines[seg.line] {
+            let sts = line.stations
+            if let fi = sts.firstIndex(of: seg.from),
+               let ti = sts.firstIndex(of: seg.to), fi != ti {
+                let beyond = cands.compactMap { d -> (TimetableDir, Int)? in
+                    guard let di = sts.firstIndex(of: d.dir) else { return nil }
+                    return (ti > fi ? di >= ti : di <= ti) ? (d, abs(di - ti)) : nil
+                }
+                if let best = beyond.min(by: { $0.1 < $1.1 }) { return best.0 }
+            }
+        }
+        return cands[0]
+    }
+
+    /// First/last window of one direction entry in
+    /// service-day minutes (04:00 rule; short-turn last
+    /// extends it only when the short working reaches
+    /// seg.to). Nil when either end is missing.
+    func dirWindow(_ d: TimetableDir, seg: RouteSegment) -> (first: Int, last: Int)? {
+        guard let f0 = toMin(d.first), let l0 = toMin(d.last) else { return nil }
+        func svc(_ m: Int) -> Int { m < 240 ? m + 1440 : m }
+        let f = svc(f0)
+        var l = svc(l0)
+        if l < f { l += 1440 }
+        if let sd = d.shortDir, let sl0 = toMin(d.shortLast),
+           let line = data.lines[seg.line], !isLoopLineKey(seg.line),
+           branchTimetable(seg.line) == nil {
+            let sts = line.stations
+            if let fi = sts.firstIndex(of: seg.from),
+               let ti = sts.firstIndex(of: seg.to),
                let si = sts.firstIndex(of: sd),
                ti > fi ? si >= ti : si <= ti {
+                var sl = svc(sl0)
+                if sl < f { sl += 1440 }
                 l = max(l, sl)
             }
-            anyData = true
-            let running = (l < f) ? (tMin >= f || tMin <= l) : (tMin >= f && tMin <= l)
-            if running { return true }
         }
-        return !anyData
+        return (f, l)
+    }
+
+    /// Service state of `seg` boarded at service-day minute
+    /// `atSvc` (04:00 rule: 03:00 is 1620, the previous
+    /// service day's small hours).
+    func segService(_ seg: RouteSegment, atSvc: Double,
+                    nextStation: String? = nil) -> SegService {
+        let windows = segDirCandidates(seg, nextStation: nextStation)
+            .compactMap { dirWindow($0, seg: seg) }
+        guard let firstMin = windows.map({ $0.first }).min(),
+              let lastMin = windows.map({ $0.last }).max() else {
+            return SegService(state: .unknown)
+        }
+        var out = SegService(state: .unknown, firstMin: firstMin, lastMin: lastMin)
+        if windows.contains(where: { Double($0.first) <= atSvc && atSvc <= Double($0.last) }) {
+            out.state = .rideable
+            return out
+        }
+        // A later first train today (shared-section windows
+        // can gap) is a wait, not a missed last train.
+        if let next = windows.map({ $0.first }).filter({ Double($0) > atSvc }).min() {
+            out.state = .beforeFirst
+            out.nextMin = next
+            return out
+        }
+        // Past the last train but before opening clock time:
+        // the next train is today's first (03:00 search) —
+        // 未到首班 with that time, not 已过末班. After an
+        // evening last train (23:59) it stays 已过末班， with
+        // the next first train still named.
+        let clock = Int(atSvc) % 1440
+        if clock < firstMin % 1440 {
+            out.state = .beforeFirst
+            out.nextMin = firstMin + 1440
+        } else {
+            out.state = .afterLast
+            out.nextMin = firstMin + 1440
+        }
+        return out
+    }
+
+    /// Clock-minute wrapper kept for existing callers:
+    /// rideable only — unknown and not-yet/over all read as
+    /// not operating here; callers that must tell them apart
+    /// use segService / routeServiceRank.
+    func segOperatingAt(_ seg: RouteSegment, _ tMin: Int) -> Bool {
+        let svc = tMin < 240 ? tMin + 1440 : tMin
+        return segService(seg, atSvc: Double(svc)).state == .rideable
     }
 
     func routeOperable(_ r: RouteOption) -> Bool {
-        if r.segments.isEmpty || r.depart.isEmpty { return true }
-        guard let dep = toMin(r.depart) else { return true }
+        if r.segments.isEmpty || r.depart.isEmpty { return false }
+        guard let dep = toMin(r.depart) else { return false }
         var elapsed = 0
         for (k, seg) in r.segments.enumerated() {
             if seg.virtual {
@@ -816,139 +1061,168 @@ extension TransferEngine {
         return true
     }
 
-    /// Per-segment last-train warning (2026-12-06 末班逐段）:
-    /// every ride segment is anchored to a real train from
-    /// the search base time; the first segment that cannot
-    /// be ridden is named. Replaces the old check that only
-    /// looked at segments[0] — catching the first last train
-    /// never implied the post-transfer legs were catchable.
-    /// Legs without timetable data never warn.
+    /// Route-level service rank for sorting/badges (B04):
+    /// 0 rideable now, 1 wait-for-first (arrival includes
+    /// the wait), 2 unknown （时刻待确认）, 3 after last.
+    /// The worst leg decides.
+    func routeServiceRank(_ r: RouteOption) -> Int {
+        let legs = anchoredLegs(route: r, anchor: .depart(departBase()))
+        guard !legs.isEmpty else { return 2 }
+        return legs.map { leg in
+            switch leg.state {
+            case .rideable: return 0
+            case .beforeFirst: return 1
+            case .unknown: return 2
+            case .afterLast: return 3
+            }
+        }.max() ?? 2
+    }
+
+    /// Anchored arrival (service-day minute) when every leg
+    /// anchored to a train; nil for unknown/after-last
+    /// routes, which must not show a definite arrival (B03).
+    func routeAnchoredArriveMin(_ r: RouteOption) -> Int? {
+        let legs = anchoredLegs(route: r, anchor: .depart(departBase()))
+        guard !legs.isEmpty, legs.allSatisfy({ $0.train != nil }) else { return nil }
+        return legs.last?.train?.arriveMin
+    }
+
+    /// Per-leg reason text (B05): 未到首班 / 已过末班 /
+    /// 时刻待确认， with the next train time when data
+    /// carries one. "" for a rideable leg.
+    func legReasonText(_ leg: AnchoredLeg, seg: RouteSegment, isFirst: Bool) -> String {
+        let line = lineNameByKey(seg.line)
+        let st = stNameStr(seg.from)
+        switch leg.state {
+        case .rideable:
+            return ""
+        case .beforeFirst:
+            let t = leg.nextTrainMin.map { fmtSvcMin($0) } ?? ""
+            if isFirst { return t.isEmpty ? li(["未到首班", "未到首班", "Before first train"])
+                                          : self.t("tr.op.notyet", ["t": t]) }
+            return li(["{line}在{st}未到首班 · 首班 {t}",
+                       "{line}在{st}未到首班 · 首班 {t}",
+                       "{line} at {st}: before first train · first {t}"])
+                .replacingOccurrences(of: "{line}", with: line)
+                .replacingOccurrences(of: "{st}", with: st)
+                .replacingOccurrences(of: "{t}", with: t)
+        case .afterLast:
+            var s = isFirst ? self.t("tr.op.over")
+                : self.t("tr.op.segOver", [
+                    "line": line, "st": st,
+                    "t": leg.lastTrainMin.map { fmtSvcMin($0) } ?? "",
+                ])
+            if let n = leg.nextTrainMin {
+                s += li([" · 下一班 {t}", " · 下一班 {t}", " · next {t}"])
+                    .replacingOccurrences(of: "{t}", with: fmtSvcMin(n))
+            }
+            return s
+        case .unknown:
+            return li(["{line}在{st}时刻待确认",
+                       "{line}在{st}時刻待確認",
+                       "{line} at {st}: timetable to be confirmed"])
+                .replacingOccurrences(of: "{line}", with: line)
+                .replacingOccurrences(of: "{st}", with: st)
+        }
+    }
+
+    /// Card/detail time slot for a route with no definite
+    /// anchored arrival (unknown or after-last): a label,
+    /// never a fabricated clock time (B03).
+    func unknownTimeText() -> String {
+        li(["时刻待确认", "時刻待確認", "Timetable to be confirmed"])
+    }
+
+    func approxMinutesText(_ n: Int) -> String {
+        li(["约{n}分钟", "約{n}分鐘", "approx. {n} min"])
+            .replacingOccurrences(of: "{n}", with: String(n))
+    }
+
+    /// First non-rideable leg's reason (card/detail warning).
+    /// Unknown legs warn too (B03) instead of passing silent.
     func routeOpWarning(_ r: RouteOption) -> String {
         if r.segments.isEmpty || r.depart.isEmpty { return "" }
         let legs = anchoredLegs(route: r, anchor: .depart(departBase()))
-        guard let first = legs.first else { return "" }
-        if first.hasData, first.beforeFirst, let tr = first.train {
-            return t("tr.op.notyet", ["t": fmtSvcMin(tr.departMin)])
-        }
-        for leg in legs where leg.missed && leg.hasData {
-            if leg.segIndex == first.segIndex { return t("tr.op.over") }
-            let seg = r.segments[leg.segIndex]
-            return t("tr.op.segOver", [
-                "line": lineNameByKey(seg.line),
-                "st": stNameStr(seg.from),
-                "t": leg.lastTrainMin.map { fmtSvcMin($0) } ?? "",
-            ])
+        for (i, leg) in legs.enumerated() where leg.state != .rideable {
+            guard r.segments.indices.contains(leg.segIndex) else { continue }
+            return legReasonText(leg, seg: r.segments[leg.segIndex], isFirst: i == 0)
         }
         return ""
     }
 
+    /// Pre-search gate: block only when every candidate is
+    /// KNOWN not rideable at the departure time (before
+    /// first / after last). An unknown route still shows as
+    /// a线路参考 with 时刻待确认 (B03), so it never blocks.
     func noOperableRoute(_ list: [RouteOption]) -> Bool {
-        !list.isEmpty && list.allSatisfy { !routeOperable($0) }
+        !list.isEmpty && list.allSatisfy {
+            let rank = routeServiceRank($0)
+            return rank == 1 || rank == 3
+        }
     }
 
-    // MARK: Operating hours (strict, pre-search gate only)
-    //
-    // segOperatingAt above treats loop lines as always running:
-    // their timetable dirs are 内环/外环， not station names, so no
-    // entry ever matches the travel-side test and anyData stays
-    // false. That shortcut is fine for the route-detail warning
-    // (routeOpWarning keeps its own logic), but the pre-search
-    // gate must not let a loop-line trip through after the last
-    // train. The strict variants below judge the boarding
-    // station's own first/last entry for the ridden direction —
-    // 内环/外环 for loop lines. Missing data still counts as
-    // operating, so the gate never blocks on absent data.
+    // Strict names kept for existing callers; the unified
+    // resolver above is the strict logic now (loop/branch
+    // directions included), so these are plain aliases.
+    func segOperatingStrict(_ seg: RouteSegment, _ tMin: Int) -> Bool {
+        segOperatingAt(seg, tMin)
+    }
 
-    /// 内环/外环 for riding `seg` on a loop line. The segment's
-    /// stop count pins the direction exactly; without it the
-    /// shorter arc wins (the engine routes loops that way).
-    /// Returns nil only for an exact half-loop ride, where both
-    /// directions cover the same stop count.
+    func routeOperableStrict(_ r: RouteOption) -> Bool {
+        routeOperable(r)
+    }
+
+    func noOperableRouteStrict(_ list: [RouteOption]) -> Bool {
+        noOperableRoute(list)
+    }
+
+    /// 内环/外环 for riding `seg` on a loop line, by actual
+    /// travel direction: the segment's stop count pins the
+    /// arc exactly (crossing the array seam included);
+    /// without it the shorter arc wins. Nil only for an
+    /// exact half-loop ride or an unlisted loop orientation.
     func segRingDirection(_ seg: RouteSegment, _ line: TransferLine) -> String? {
+        guard let forwardInner = Self.ringForwardIsInner[city]?[seg.line]
+        else { return nil }
         let sts = line.stations, n = sts.count
         guard n > 1, let fi = sts.firstIndex(of: seg.from),
               let ti = sts.firstIndex(of: seg.to), fi != ti else { return nil }
+        func ring(forward: Bool) -> String {
+            forward == forwardInner ? "内环" : "外环"
+        }
         if seg.stops > 0 {
             let fwdHit = (fi + seg.stops) % n == ti
             let bwdHit = (fi - seg.stops % n + n) % n == ti
             if fwdHit && bwdHit { return nil }
-            if fwdHit { return "内环" }
-            if bwdHit { return "外环" }
+            if fwdHit { return ring(forward: true) }
+            if bwdHit { return ring(forward: false) }
         }
         let fwd = (ti - fi + n) % n, bwd = (fi - ti + n) % n
         if fwd == bwd { return nil }
-        return fwd < bwd ? "内环" : "外环"
+        return ring(forward: fwd < bwd)
     }
 
-    func segOperatingStrict(_ seg: RouteSegment, _ tMin: Int) -> Bool {
-        guard let line = data.lines[seg.line] else { return true }
-        guard let dirs = data.timetable[seg.from]?[seg.line] else { return true }
-        if line.loop {
-            // Half-loop ambiguity (ring nil): judge both rings and
-            // allow when either is running — never false-block.
-            let rings = segRingDirection(seg, line).map { [$0] } ?? ["内环", "外环"]
-            var anyData = false
-            for ring in rings {
-                guard let d = dirs.first(where: { $0.dir == ring }),
-                      let f = toMin(d.first), let l = toMin(d.last) else { continue }
-                anyData = true
-                if (l < f) ? (tMin >= f || tMin <= l) : (tMin >= f && tMin <= l) { return true }
-            }
-            return !anyData
-        }
-        return segOperatingAt(seg, tMin)
-    }
-
-    func routeOperableStrict(_ r: RouteOption) -> Bool {
-        if r.segments.isEmpty || r.depart.isEmpty { return true }
-        guard let dep = toMin(r.depart) else { return true }
-        var elapsed = 0
-        for (k, seg) in r.segments.enumerated() {
-            if seg.virtual {
-                let w = walkMinutesAt(r, k)
-                elapsed += w == 0 ? 5 : w
-                continue
-            }
-            if k > 0, !r.segments[k - 1].virtual { elapsed += 5 }
-            if !segOperatingStrict(seg, (dep + elapsed) % 1440) { return false }
-            elapsed += seg.stops * 2
-        }
-        return true
-    }
-
-    func noOperableRouteStrict(_ list: [RouteOption]) -> Bool {
-        !list.isEmpty && list.allSatisfy { !routeOperableStrict($0) }
-    }
-
+    /// First/last train at `from` riding towards `to`, via
+    /// the shared resolver. No entry resolves → "" — the
+    /// old first-row fallback （环线反向也取首行） is gone.
     func firstLastAt(from: String, line: String, to: String, mode: String) -> String {
-        guard let rows = data.timetable[from]?[line] else { return "" }
-        var dirName = ""
-        if let l = data.lines[line],
+        let seg = RouteSegment(line: line, name: "", color: "", text: "",
+                               from: from, to: to, stops: 0, virtual: false)
+        guard let entry = segDirEntry(seg, nextStation: nil) else { return "" }
+        if mode == "first" { return entry.first ?? "" }
+        var last = entry.last ?? ""
+        // Short-turn last counts when it reaches `to`
+        // （红庙→燕郊 23:00, not the 21:30 full last).
+        if let sd = entry.shortDir, let sl = entry.shortLast,
+           let l = data.lines[line], !isLoopLineKey(line),
+           branchTimetable(line) == nil,
            let fi = l.stations.firstIndex(of: from),
-           let ti = l.stations.firstIndex(of: to) {
-            dirName = l.stations[ti > fi ? l.stations.count - 1 : 0]
+           let ti = l.stations.firstIndex(of: to),
+           let si = l.stations.firstIndex(of: sd),
+           ti > fi ? si >= ti : si <= ti, sl > last {
+            last = sl
         }
-        for row in rows {
-            if dirName.isEmpty || row.dir == dirName || row.dir == to {
-                if mode == "first" { return row.first ?? "" }
-                var last = row.last ?? ""
-                // Short-turn last counts when it reaches `to`
-                // （红庙→燕郊 23:00, not the 21:30 full last).
-                if let sd = row.shortDir, let sl = row.shortLast,
-                   let l = data.lines[line],
-                   let fi = l.stations.firstIndex(of: from),
-                   let ti = l.stations.firstIndex(of: to),
-                   let si = l.stations.firstIndex(of: sd),
-                   ti > fi ? si >= ti : si <= ti, sl > last {
-                    last = sl
-                }
-                return last
-            }
-        }
-        if let first = rows.first {
-            return mode == "first" ? (first.first ?? "") : (first.last ?? "")
-        }
-        return ""
+        return last
     }
 
     // MARK: Trip math
@@ -1166,42 +1440,27 @@ extension TransferEngine {
     }
 
     /// Pick the timetable direction entry for riding `seg` from
-    /// `station` towards `nextStation`. Loop lines resolve by
-    /// 内环/外环 (loopRing on the adjacent station pair); other
-    /// lines by the entry whose terminal sits on the travel side
-    /// of the boarding station (same rule as segOperatingAt —
-    /// the chain end is not always the timetable terminal).
-    /// Returns nil when the station/line has no usable data:
-    /// never guess.
+    /// `station` towards `nextStation`, via the shared
+    /// resolver (loop ring / branch map / travel-side /
+    /// external-terminus elimination). Returns nil when the
+    /// station/line/direction has no usable data: never guess.
     func nextTrainEstimate(station: String, seg: RouteSegment,
                            nextStation: String?, now: Date = Date()) -> NextTrainEstimate? {
-        guard !seg.virtual, let dirs = data.timetable[station]?[seg.line],
-              !dirs.isEmpty, let line = data.lines[seg.line] else { return nil }
-        var entry: TimetableDir?
-        if line.loop {
-            guard let next = nextStation,
-                  let ring = loopRing(seg.line, station, next) else { return nil }
-            entry = dirs.first(where: { $0.dir == ring })
-        } else {
-            let sts = line.stations
-            guard let fi = sts.firstIndex(of: seg.from),
-                  let ti = sts.firstIndex(of: seg.to), fi != ti else { return nil }
-            for d in dirs {
-                guard let di = sts.firstIndex(of: d.dir) else { continue }
-                if ti > fi ? di <= fi : di >= fi { continue }
-                if d.first != nil || d.last != nil { entry = d; break }
-            }
-        }
-        guard let entry0 = entry else { return nil }
+        guard !seg.virtual else { return nil }
+        var boardSeg = seg
+        boardSeg.from = station
+        guard let entry0 = segDirEntry(boardSeg, nextStation: nextStation)
+        else { return nil }
+        let ttKey = timetableLineKey(seg.line)
         // Fri/Sat extended last where one applies (Shanghai
         // lastExt) — the grid below must not stop at the
         // standard last on extended-operation nights.
-        let d = effectiveDir(entry0, line: seg.line, station: station, now: now)
+        let d = effectiveDir(entry0, line: ttKey, station: station, now: now)
         // Beijing directions with a harvested full-day table
         // answer from real departures (no 预估 label, 区间车
         // flagged); the grid estimate below remains the
         // fallback for everything else.
-        if let fn = fullNext(station: station, line: seg.line, dir: d.dir, now: now) {
+        if let fn = fullNext(station: station, line: ttKey, dir: d.dir, now: now) {
             switch fn.kind {
             case .before:
                 return NextTrainEstimate(kind: .beforeFirst, time: fn.first,
@@ -1223,7 +1482,7 @@ extension TransferEngine {
         guard let f = toMin(d.first), let l = toMin(d.last) else { return nil }
         // Shanghai directions use the official period headways
         // (sh-headway.json); elsewhere the assumed 6-minute grid.
-        let hwAt = shHeadwayContext(line: seg.line, station: station,
+        let hwAt = shHeadwayContext(line: ttKey, station: station,
                                     dir: d.dir, now: now)
         let headway = 6.0   // assumed minutes between trains (no data)
         let cal = Calendar.current
@@ -1367,6 +1626,17 @@ extension TransferEngine {
     func segDirection(_ seg: RouteSegment) -> String {
         if seg.virtual { return "" }
         guard let l = data.lines[seg.line] else { return "" }
+        // Loop lines have no chain-end terminus: the ring
+        // name is the direction (开往内环/外环）, resolved by
+        // actual travel direction. Branch lines carry the
+        // main-line direction a through train shows
+        // (11B 往迪士尼/花桥）, not the branch list end.
+        if isLoopLineKey(seg.line) {
+            return segRingDirection(seg, l) ?? ""
+        }
+        if branchTimetable(seg.line) != nil {
+            return segDirEntry(seg, nextStation: nil)?.dir ?? ""
+        }
         guard let a = l.stations.firstIndex(of: seg.from),
               let b = l.stations.firstIndex(of: seg.to), a != b else { return "" }
         return b > a ? l.stations[l.stations.count - 1] : l.stations[0]
@@ -1462,7 +1732,7 @@ extension TransferEngine {
     func fareText(_ r: RouteOption?) -> String {
         let amt = fareAmount(r)
         var reasons: [String] = []
-        if hasVirtual(r), city != "nj", city != "wh", city != "hz", city != "tj" {
+        if hasVirtual(r), city != "bj", city != "sh", city != "nj", city != "wh", city != "hz", city != "tj" {
             reasons.append(t("tr.fare.virtual"))
         }
         if hasAirportLine(r) { reasons.append(t("tr.fare.airport")) }
@@ -1482,6 +1752,14 @@ extension TransferEngine {
         return t("tr.fare.est", ["n": fareRangeNum(amt)]) + " · " + cont
     }
 
+    func routeDemoteText(_ r: RouteOption) -> String {
+        switch routeDemoteTier(r) {
+        case 2: return t("tr.route.deferred")
+        case 1: return t("tr.route.airportDetour")
+        default: return ""
+        }
+    }
+
     func fareWarn(_ r: RouteOption?) -> Bool {
         hasVirtual(r) || hasAirportLine(r) || hasTramLine(r)
     }
@@ -1493,12 +1771,24 @@ extension TransferEngine {
         func pinFirst(_ a: RouteOption, _ b: RouteOption) -> Int {
             (b.pinMatch ? 1 : 0) - (a.pinMatch ? 1 : 0)
         }
+        // Effective duration from the search base time,
+        // waiting for the first train included (B04); the
+        // model minutes alone erased the wait and let a
+        // not-yet-running route outrank a rideable one.
+        let baseSvc = svcContext(for: departBase()).svcMin
+        func effMinutes(_ r: RouteOption) -> Int {
+            if let arr = routeAnchoredArriveMin(r) {
+                return max(r.minutes, arr - Int(baseSvc))
+            }
+            return r.minutes
+        }
         switch tab {
         case "early":
             list.sort { a, b in
                 let p = pinFirst(a, b)
                 if p != 0 { return p < 0 }
-                if a.minutes != b.minutes { return a.minutes < b.minutes }
+                let ea = effMinutes(a), eb = effMinutes(b)
+                if ea != eb { return ea < eb }
                 return a.transfers < b.transfers
             }
         case "fewest":
@@ -1525,17 +1815,17 @@ extension TransferEngine {
             // minutes key (virtual +3.5 min) so the comparator
             // stays transitive.
             func minKey(_ r: RouteOption) -> Int {
-                r.minutes * 2 + (r.hasVirtual ? 7 : 0)
+                effMinutes(r) * 2 + (r.hasVirtual ? 7 : 0)
             }
             list.sort { a, b in
                 let p = pinFirst(a, b)
                 if p != 0 { return p < 0 }
-                let ga = Double(a.minutes) <= Double(minMin) * 2 ? 0 : 1
-                let gb = Double(b.minutes) <= Double(minMin) * 2 ? 0 : 1
+                let ga = Double(effMinutes(a)) <= Double(minMin) * 2 ? 0 : 1
+                let gb = Double(effMinutes(b)) <= Double(minMin) * 2 ? 0 : 1
                 if ga != gb { return ga < gb }
                 if a.transfers != b.transfers { return a.transfers < b.transfers }
                 if minKey(a) != minKey(b) { return minKey(a) < minKey(b) }
-                if a.minutes != b.minutes { return a.minutes < b.minutes }
+                if effMinutes(a) != effMinutes(b) { return effMinutes(a) < effMinutes(b) }
                 return a.stops < b.stops
             }
             // 2026-12-02: strict-dominance correction (see
@@ -1543,22 +1833,28 @@ extension TransferEngine {
             // only; the other tabs keep their own keys.
             list = TransferEngine.dominanceCorrected(list)
         }
-        // Demotions (2026-12-06), stable partition applied to
-        // every tab: routes that miss a segment's last train
-        // sink last (末班逐段）; with 「避开出站换乘」 on,
-        // out-of-station routes sink just above them. Routes
-        // are demoted, never deleted.
-        let anchor = AnchorMode.depart(departBase())
-        func rank(_ r: RouteOption) -> Int {
-            if !routeMissedSegs(r, anchor: anchor).isEmpty { return 2 }
-            if avoidOutTransfers && r.hasVirtual { return 1 }
-            return 0
+        // Service-state grouping first (B04), stable
+        // partition applied to every tab: rideable routes,
+        // then wait-for-first, then 时刻待确认， then
+        // after-last. A not-yet-running route can no longer
+        // take the recommended slot (or, via findRoutes'
+        // badge pass, the 早 badge) from a rideable one.
+        // 「避开出站换乘」 demotes within each group only.
+        // Routes are demoted, never deleted.
+        // Demotion tier (deferred stop / airport detour,
+        // user 2026-12-13 「不予推荐」) partitions every
+        // tab incl. 节省票价， within the service group.
+        func rank(_ r: RouteOption) -> (Int, Int, Int) {
+            (routeServiceRank(r), routeDemoteTier(r),
+             avoidOutTransfers && r.hasVirtual ? 1 : 0)
         }
         let ranks = list.map(rank)
-        if ranks.contains(where: { $0 > 0 }) {
+        if ranks.contains(where: { $0.0 > 0 || $0.1 > 0 || $0.2 > 0 }) {
             list = zip(list, ranks).enumerated()
                 .sorted { a, b in
-                    if a.element.1 != b.element.1 { return a.element.1 < b.element.1 }
+                    if a.element.1.0 != b.element.1.0 { return a.element.1.0 < b.element.1.0 }
+                    if a.element.1.1 != b.element.1.1 { return a.element.1.1 < b.element.1.1 }
+                    if a.element.1.2 != b.element.1.2 { return a.element.1.2 < b.element.1.2 }
                     return a.offset < b.offset
                 }
                 .map { $0.element.0 }
