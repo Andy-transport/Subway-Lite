@@ -56,15 +56,15 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>26.1.59</string>
+	<string>26.1.60</string>
 	<!-- Train build for in-app display/whatsnew/version.json compare.
 	     CFBundleVersion must be digits and dots only, so it carries the
-	     numeric form of the train string: 26A59 -> 26.1.59
+	     numeric form of the train string: 26A60 -> 26.1.60
 	     (year.train-letter-index.number; A=1, future B=2, C=3, ...,
 	     e.g. 26B01 -> 26.2.1). Bump both keys together, and keep the
 	     Watch/extension CFBundleVersion values equal to this one. -->
 	<key>MetroTrainBuild</key>
-	<string>26A59</string>
+	<string>26A60</string>
 	<key>INAlternativeAppNames</key>
 	<array>
 		<dict>
@@ -107,6 +107,14 @@
 			</array>
 		</dict>
 	</dict>
+	<!-- 车站通长 diagram fonts (user 2026-12-13): 思源黑体
+	     subset (QingMetroSansSC, SIL OFL 1.1) for Chinese;
+	     Arial is called from the system, never bundled. -->
+	<key>UIAppFonts</key>
+	<array>
+		<string>DiagramSans-Regular.otf</string>
+		<string>DiagramSans-Bold.otf</string>
+	</array>
 	<key>UIDeviceFamily</key>
 	<array>
 		<integer>1</integer>
