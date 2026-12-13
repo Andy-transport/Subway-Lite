@@ -2715,7 +2715,7 @@
 							<div class="sp-count">{{ t('tt.stationSection') }}</div>
 							<div class="sp-row" v-for="st in ttStationFiltered" :key="'ttst-' + st.n" @click="pickTtStation(st)">
 								<div class="sp-name"><span class="deferred-dot" v-if="isDeferred(st.n)"></span>{{ stName(st) }}<span :class="isConstructionClosed(st.n) ? 'closed-tag' : 'deferred-tag'" v-if="isDeferred(st.n)">{{ t(isConstructionClosed(st.n) ? 'tt.constructionClosed' : 'tt.deferred') }}</span></div>
-								<div class="sp-py tt-st-badges"><span class="tt-badge ln-badge" v-for="ln in stationLines(st.n)" :key="ln.key" :class="{ named: badgeParts(ln).named }" :style="{ background: '#' + ln.color, color: ln.text }"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></div>
+								<div class="sp-py tt-st-badges"><span class="tt-badge ln-badge" v-for="ln in searchStationLines(st.n)" :key="ln.key" :class="{ named: badgeParts(ln).named }" :style="{ background: '#' + ln.color, color: ln.text }"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></div>
 							</div>
 						</template>
 					</div>
@@ -2800,8 +2800,8 @@
 								<input class="tr-input" type="text" v-model="fromQuery" @focus="suggestFor = 'from'" @input="onQueryInput('from', $event)" @blur="hideSuggest" :placeholder="t('tr.phFrom')" autocomplete="off" autocapitalize="off" spellcheck="false">
 								<button class="tr-clear" v-if="fromQuery" @click="clearStation('from')">✕</button>
 							</span>
-							<span class="tr-field-lines" v-if="fromStation && (nativeApp || fromLine)" :class="{ many: stationLines(fromStation.n).length >= 3 }">
-								<template v-if="nativeApp"><span class="tr-line-pick ln-badge" v-for="ln in stationLines(fromStation.n)" :key="ln.key" :class="{ named: badgeParts(ln).named, locked: fromLine && fromLine.key === ln.key }" :style="{ background: '#' + ln.color, color: ln.text }"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></template>
+							<span class="tr-field-lines" v-if="fromStation && (nativeApp || fromLine)" :class="{ many: searchStationLines(fromStation.n).length >= 3 }">
+								<template v-if="nativeApp"><span class="tr-line-pick ln-badge" v-for="ln in searchStationLines(fromStation.n)" :key="ln.key" :class="{ named: badgeParts(ln).named, locked: fromLine && fromLine.key === ln.key }" :style="{ background: '#' + ln.color, color: ln.text }"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></template>
 								<span class="tr-line-pick ln-badge" v-else :class="{ named: badgeParts(fromLine).named, locked: true }" :style="{ background: '#' + fromLine.color, color: fromLine.text }" @click="clearLine('from')"><span class="ln-num">{{ badgeParts(fromLine).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(fromLine).top }}</span><span class="ln-en">{{ badgeParts(fromLine).bottom }}</span></span></span>
 							</span>
 						</span>
@@ -2814,8 +2814,8 @@
 								<input class="tr-input" type="text" v-model="toQuery" @focus="suggestFor = 'to'" @input="onQueryInput('to', $event)" @blur="hideSuggest" :placeholder="t('tr.phTo')" autocomplete="off" autocapitalize="off" spellcheck="false">
 								<button class="tr-clear" v-if="toQuery" @click="clearStation('to')">✕</button>
 							</span>
-							<span class="tr-field-lines" v-if="toStation && (nativeApp || toLine)" :class="{ many: stationLines(toStation.n).length >= 3 }">
-								<template v-if="nativeApp"><span class="tr-line-pick ln-badge" v-for="ln in stationLines(toStation.n)" :key="ln.key" :class="{ named: badgeParts(ln).named, locked: toLine && toLine.key === ln.key }" :style="{ background: '#' + ln.color, color: ln.text }"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></template>
+							<span class="tr-field-lines" v-if="toStation && (nativeApp || toLine)" :class="{ many: searchStationLines(toStation.n).length >= 3 }">
+								<template v-if="nativeApp"><span class="tr-line-pick ln-badge" v-for="ln in searchStationLines(toStation.n)" :key="ln.key" :class="{ named: badgeParts(ln).named, locked: toLine && toLine.key === ln.key }" :style="{ background: '#' + ln.color, color: ln.text }"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></template>
 								<span class="tr-line-pick ln-badge" v-else :class="{ named: badgeParts(toLine).named, locked: true }" :style="{ background: '#' + toLine.color, color: toLine.text }" @click="clearLine('to')"><span class="ln-num">{{ badgeParts(toLine).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(toLine).top }}</span><span class="ln-en">{{ badgeParts(toLine).bottom }}</span></span></span>
 							</span>
 						</span>
@@ -6278,7 +6278,17 @@ function titlePy(py) {
 						this.bjMapType = 'track';
 						try { window.localStorage.setItem('metro-bj-maptype', 'track'); } catch (e) {}
 					}
+					// Restore the operating data set whenever plan
+					// routes/stations are installed, not only when the
+					// map type is 'plan' — via 建设地图 (geo overlay) the
+					// plan set can be live with bjMapType 'track', and
+					// closing the switch then leaked construction
+					// badges into ordinary stations （丽泽商务区，
+					// user 2026-12-13).
+					var planInstalled = (this.stations === this.bjPlanStations) ||
+						(this._bjPlanRoutes && this.routes === this._bjPlanRoutes);
 					if (this.city === 'bj' && wasPlan) this.switchCity('bj', true, true);
+					else if (this.city === 'bj' && !this.planSearchOn && planInstalled) this.setMapGeoMode(!!window._metroMapGeoMode, false);
 				},
 				// 地图 (geo) overlay on/off. In Beijing 建设图 mode
 				// this swaps the transfer/search/notes data set:
@@ -9008,15 +9018,46 @@ function titlePy(py) {
 						var out = [];
 						var R = this.routes;
 						if (!R || !R.lines) return out;
+						// Construction gating at the badge source (native
+						// mirror; user 2026-12-13 丽泽商务区 circled
+						// 大兴机场线-京雄快线 badge 「不显示」): with 建设图检索
+						// inactive, 22号线/京雄快线 badges never render even
+						// if plan routes are still installed. DAX is an
+						// operating line: only 草桥/大兴新城/大兴机场 keep the
+						// plain 大兴机场线 badge.
+						var planInactive = (this.city === 'bj' && !this.planSearchActive());
 						for (var k in R.lines) {
 							var L = R.lines[k];
 							if (L.stations && L.stations.indexOf(name) >= 0) {
-								if (out.some(function(x) { return x.name === L.name; })) continue; // merged branch （昝岗 JXB) one badge
+								if (planInactive && (k === '22' || k === 'JXB')) continue;
+								if (planInactive && k === 'DAX' && ['草桥', '大兴新城', '大兴机场'].indexOf(name) < 0) continue;
+								var dispName = (planInactive && k === 'DAX') ? '大兴机场线' : L.name;
+								if (out.some(function(x) { return x.name === dispName; })) continue; // merged branch （昝岗 JXB) one badge
 								var hex = L.color;
-								out.push({ key: k, name: L.name, color: hex, text: this.lineTextColor(hex, k) });
+								out.push({ key: k, name: dispName, color: hex, text: this.lineTextColor(hex, k) });
 							}
 						}
 						return out;
+					},
+					// Search-scene badges (native mirror; user
+					// 2026-12-13 「就搜索里边不显示」): transfer
+					// from/to badge rows + suggestion/search
+					// candidate rows hide construction-line
+					// badges even with plan search on （丽泽商务区
+					// 14/16 only). Operating DAX stations keep
+					// plain 大兴机场线； construction-only
+					// stations （平谷/雄安城际） keep their badge.
+					searchStationLines(name) {
+						var all = this.stationLines(name);
+						if (this.city !== 'bj') return all;
+						var daxOp = ['草桥', '大兴新城', '大兴机场'].indexOf(name) >= 0;
+						var kept = all.filter(function(ln) {
+							return ln.key !== '22' && ln.key !== 'JXB' && !(ln.key === 'DAX' && !daxOp);
+						}).map(function(ln) {
+							return (ln.key === 'DAX' && ln.name !== '大兴机场线')
+								? { key: ln.key, name: '大兴机场线', color: ln.color, text: ln.text } : ln;
+						});
+						return kept.length ? kept : all;
 					},
 					isDeferred(name, lineKey) { // 暂缓开通 + 虚线圆形 (user 2026-12-12; native mirror)
 						if (this.city !== 'bj') return false;
@@ -9134,7 +9175,7 @@ function titlePy(py) {
 					},
 					postStationPicked(which, st, ln) {
 						var hp = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.stationPicked;
-						if (hp) hp.postMessage({ which: which, name: st.n, line: ln ? { key: ln.key, name: ln.name, color: ln.color, text: ln.text } : null, lines: this.stationLines(st.n).map(function(x) { return { key: x.key, name: x.name, color: x.color, text: x.text }; }) });
+						if (hp) hp.postMessage({ which: which, name: st.n, line: ln ? { key: ln.key, name: ln.name, color: ln.color, text: ln.text } : null, lines: this.searchStationLines(st.n).map(function(x) { return { key: x.key, name: x.name, color: x.color, text: x.text }; }) });
 					},
 					// 26E121 G: tapping one line badge on a merged
 					// suggestion row picks the station AND pins that
@@ -13320,8 +13361,8 @@ function titlePy(py) {
 							toLine: this.toLine ? { key: this.toLine.key, name: this.toLine.name, color: this.toLine.color, text: this.toLine.text } : null,
 							// 26E110 P: all lines of the picked stations
 							// (native renders one pill per line).
-							fromLines: this.fromStation ? this.stationLines(this.fromStation.n).map(function(x) { return { key: x.key, name: x.name, color: x.color, text: x.text }; }) : [],
-							toLines: this.toStation ? this.stationLines(this.toStation.n).map(function(x) { return { key: x.key, name: x.name, color: x.color, text: x.text }; }) : [],
+							fromLines: this.fromStation ? this.searchStationLines(this.fromStation.n).map(function(x) { return { key: x.key, name: x.name, color: x.color, text: x.text }; }) : [],
+							toLines: this.toStation ? this.searchStationLines(this.toStation.n).map(function(x) { return { key: x.key, name: x.name, color: x.color, text: x.text }; }) : [],
 							transitLabel: this.transitLabel, nearbyLoading: this.nearbyLoading
 						};
 						if (window._lastTrIcon !== this.transitIcon) { window._lastTrIcon = this.transitIcon; msg.transitIcon = this.transitIcon; }
@@ -15010,8 +15051,17 @@ function titlePy(py) {
 					filteredStations() {
 						var q = this.query.trim().toLowerCase();
 						var list;
-						if (!q) list = this.stations;
-						else list = this.stations.filter(function(st) {
+						// Construction gating (native mirror): plan-only
+						// stations never list while 建设图检索 is inactive,
+						// even if the plan station set is still installed.
+						var src = this.stations;
+						if (this.city === 'bj' && !this.planSearchActive() && window.METRO_STATIONS) {
+							var opNames = {};
+							window.METRO_STATIONS.forEach(function(x) { opNames[x.n] = true; });
+							src = src.filter(function(st) { return opNames[st.n]; });
+						}
+						if (!q) list = src;
+						else list = src.filter(function(st) {
 							return st.n.indexOf(q) !== -1 || toHant(st.n).indexOf(q) !== -1 || st.py.indexOf(q) !== -1 || st.ini.indexOf(q) !== -1 || stationAliasMatch(st, q);
 						}).slice(0, 200);
 						// Order by line number, then along the line
@@ -15389,7 +15439,7 @@ function titlePy(py) {
 						// set is installed but inactive (geo overlay /
 						// switch off), guard them out; normal modes
 						// install the operating station set anyway.
-						var planGuard = (this.city === 'bj' && this.bjMapType === 'plan' && !planActive)
+						var planGuard = (this.city === 'bj' && !planActive)
 							? (window.METRO_STATIONS || []) : null;
 						for (var i = 0; i < this.stations.length; i++) {
 							var st0 = this.stations[i];
@@ -15411,7 +15461,7 @@ function titlePy(py) {
 						// every line serving it.
 						var out = [];
 						for (var k = 0; k < matched.length && out.length < 8; k++) {
-							out.push({ st: matched[k], lines: this.stationLines(matched[k].n) });
+							out.push({ st: matched[k], lines: this.searchStationLines(matched[k].n) });
 						}
 						return out;
 					},
