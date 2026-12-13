@@ -567,6 +567,11 @@ for _l in en zh-Hans zh-Hant es-MX ja de pt-BR; do cp -r "app/${_l}.lproj" "buil
 xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26A73.storyboardc" --sdk iphoneos app/LaunchScreen26A73.storyboard
 cp web/offline/index.html "build/Payload/Subway Tools.app/web/index.html"
 cp web/offline/vue.global.prod.js web/offline/hammer.min.js web/offline/svg-pan-zoom.js "build/Payload/Subway Tools.app/web/"
+# Full MIT/BSD licence texts for the three bundled JS libs
+# (2026-12-13, 26A71 report: only Hammer's banner shipped
+# before; Vue/svg-pan-zoom had no licence text in the bundle).
+cp web/offline/THIRD-PARTY-LICENSES.txt "build/Payload/Subway Tools.app/web/THIRD-PARTY-LICENSES.txt"
+test -s "build/Payload/Subway Tools.app/web/THIRD-PARTY-LICENSES.txt" || { echo "ERROR: web/THIRD-PARTY-LICENSES.txt missing/empty" >&2; exit 1; }
 cp web/offline/MTR2.8.0.pdf "build/Payload/Subway Tools.app/web/MTR2.8.0.pdf"
 # Open-source component library only (user 2026-12-07): the
 # Central Go designer package was removed for copyright reasons;
@@ -675,6 +680,16 @@ test -f "$APP_ROOT/timetable/bj-full.json" || { echo "ERROR: timetable/bj-full.j
 mkdir -p "$APP_ROOT/station-info"
 for f in web/station-info/*.json; do cp "$f" "$APP_ROOT/station-info/"; done
 test -f "$APP_ROOT/station-info/bj.json" || { echo "ERROR: station-info/bj.json missing - map card would show 暂无数据" >&2; exit 1; }
+# Real track geometry for the real map (Beijing + Shanghai only,
+# user 2026-12-13; web/gen_track_geo.py from OpenStreetMap route
+# relations, ODbL — attribution in RealMapView + third-party
+# list). ~218 KB raw for both cities, so it rides in the bundle
+# like station-info instead of a cloud download; other cities
+# have no file and keep the Catmull-Rom smoothing.
+mkdir -p "$APP_ROOT/track"
+for f in web/track/*.json; do cp "$f" "$APP_ROOT/track/"; done
+test -f "$APP_ROOT/track/track-bj.json" || { echo "ERROR: track/track-bj.json missing - Beijing real map would fall back to smoothing" >&2; exit 1; }
+test -f "$APP_ROOT/track/track-sh.json" || { echo "ERROR: track/track-sh.json missing - Shanghai real map would fall back to smoothing" >&2; exit 1; }
 # Featured stations (user 2026-12-06 「都加」): station-page
 # 「特色站」 label + description and line-map star marks.
 # Native reads featured/<city>.json; the web build inlines
@@ -1173,12 +1188,53 @@ codesign -f -s - --entitlements app/LiveActivity/LiveActivity.entitlements "$APP
 # best-effort for this appex, load-bearing only for the
 # app/widget pair.)
 codesign -f -s - --entitlements app/LiveActivity/LiveActivity.entitlements "$INTENTS_APPEX_DIR/WidgetIntents"
-codesign -f -s - --entitlements app/SubwayTools.entitlements "$APP_DIR/Subway Tools"
-# Watch companion binary: same App Group entitlements, same
-# ad-hoc recipe, so a re-signing tool sees and can keep them.
-# (Whether the user's signing tool preserves/signs the Watch
-# bundle at all is unverified — see the 2e notes.)
+# Watch companion binary BEFORE the main binary (2026-12-13,
+# 26A71 report): signing a bundle's main executable seals the
+# bundle and writes _CodeSignature/CodeResources hashing every
+# nested file, including the Watch binary. The Watch binary
+# used to be signed AFTER the main one, so its embedded
+# signature mutated it after the outer seal was computed and
+# the outer CodeResources hash for
+# Watch/Subway Pulse Watch.app/Subway Pulse Watch was stale
+# (the one mismatch in 690 entries; the appex binaries, signed
+# before the main binary, matched). Nested bundles first,
+# main binary LAST — nothing may mutate the bundle after it.
+# Same App Group entitlements, same ad-hoc recipe, so a
+# re-signing tool sees and can keep them. (Whether the user's
+# signing tool preserves/signs the Watch bundle at all is
+# unverified — see the 2e notes.)
 codesign -f -s - --entitlements app/Watch/Watch.entitlements "$WATCH_DIR/Subway Pulse Watch"
+codesign -f -s - --entitlements app/SubwayTools.entitlements "$APP_DIR/Subway Tools"
+# Guard the ordering above: if the outer seal exists, its
+# recorded SHA-256 for the Watch binary must match the file
+# on disk. (Unsigned/ad-hoc test package: empty CMS payload
+# is expected and is NOT checked here — only seal freshness.)
+APP_DIR="$APP_DIR" python3 - <<'PYEOF'
+import hashlib, os, plistlib, sys
+app = os.environ.get("APP_DIR", "build/Payload/Subway Tools.app")
+cr_path = os.path.join(app, "_CodeSignature", "CodeResources")
+if not os.path.exists(cr_path):
+    print("no outer CodeResources (unsealed bundle) - seal check skipped")
+    sys.exit(0)
+with open(cr_path, "rb") as f:
+    cr = plistlib.load(f)
+rel = "Watch/Subway Pulse Watch.app/Subway Pulse Watch"
+entry = (cr.get("files2") or {}).get(rel)
+if entry is None:
+    print("ERROR: outer CodeResources has no entry for " + rel, file=sys.stderr)
+    sys.exit(1)
+recorded = entry.get("hash2") if isinstance(entry, dict) else None
+if recorded is None:
+    print("outer CodeResources entry has no SHA-256 - seal check skipped")
+    sys.exit(0)
+with open(os.path.join(app, rel), "rb") as f:
+    actual = hashlib.sha256(f.read()).digest()
+if actual != recorded:
+    print("ERROR: outer CodeResources SHA-256 for the Watch binary is stale "
+          "(nested bundle mutated after the main binary was signed)", file=sys.stderr)
+    sys.exit(1)
+print("outer CodeResources Watch-binary SHA-256 verified fresh")
+PYEOF
 for bin in "$APPEX_DIR/LiveActivityWidget" "$APP_DIR/Subway Tools" "$WATCH_DIR/Subway Pulse Watch"; do
   codesign -d --entitlements - "$bin" 2>/dev/null | grep -q "group.com.subwaytools.pt" || { echo "ERROR: $bin lacks the App Group entitlement after ad-hoc signing" >&2; exit 1; }
   echo "verified App Group entitlement embedded in: $bin"
