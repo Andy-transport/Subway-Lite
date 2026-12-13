@@ -1324,6 +1324,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "map.downloadingCount": ["正在下载 {done}/{total}", "正在下載 {done}/{total}", "Downloading {done}/{total}"],
         "map.download": ["下载", "下載", "Download"],
         "map.delete": ["删除", "刪除", "Delete"],
+        "map.deleteAll": ["删除所有线路图", "刪除所有線路圖", "Delete all line maps"],
         "map.retry": ["重试", "重試", "Retry"],
         "map.downloadingShort": ["下载中", "下載中", "Downloading…"],
         "common.ok": ["知道了", "知道了", "OK"],
@@ -3676,12 +3677,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // type is always 'line' — switching away from Beijing
     // while the track layout shows lands on that city's line
     // map by construction (web switchCity installs it).
-    /// 建设图检索 switch （通用， default on). Off also hides
+    /// 建设图检索 switch （通用， default off, BETA — user
+    /// 2026-12-13). Off also hides
     /// the 建设图 entry in this map-type menu (user
     /// 2026-12-10: menu entry follows the Settings switch).
     var planSearchOn: Bool {
         if let store = settingsStore { return store.planSearch }
-        return (UserDefaults.standard.object(forKey: "metro-plan-search") as? Bool) ?? true
+        return (UserDefaults.standard.object(forKey: "metro-plan-search") as? Bool) ?? false
     }
 
     func currentMapType() -> String {

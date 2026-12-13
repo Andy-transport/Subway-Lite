@@ -233,7 +233,7 @@ final class RealMapStore: ObservableObject {
         let c = bridge.realMapCurrentCity
         let d = UserDefaults.standard
         planOverlay = c == "bj" && d.bool(forKey: "metro-map-plangeo")
-            && ((d.object(forKey: "metro-plan-search") as? Bool) ?? true)
+            && ((d.object(forKey: "metro-plan-search") as? Bool) ?? false)
         if c != city || engine == nil || planOverlay != loadedPlanOverlay {
             city = c
             selected = nil

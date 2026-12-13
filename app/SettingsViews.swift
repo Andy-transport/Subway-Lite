@@ -333,6 +333,7 @@ struct LanguagePickerView: View {
 struct CityView: View {
     @EnvironmentObject var store: SettingsStore
     @State private var soonNote: String? = nil
+    @State private var confirmDeleteAllMaps = false
     @State private var pollTimer: Timer? = nil
 
     var body: some View {
@@ -352,6 +353,15 @@ struct CityView: View {
                     }
                 }
                 .disabled(store.mapDownloadingAll)
+                // 删除所有线路图 (user 2026-12-13): red row under
+                // 下载全部， confirmation first; hidden when
+                // nothing is downloaded.
+                if store.downloadedMapCount() > 0 {
+                    Button(role: .destructive) { confirmDeleteAllMaps = true } label: {
+                        Text(store.t("map.deleteAll")).foregroundColor(.red)
+                    }
+                    .disabled(store.mapDownloadingAll)
+                }
                 Text(store.t("map.downloadedCount", vars: ["n": "\(store.downloadedMapCount())"]))
                     .font(.footnote).foregroundColor(.secondary)
             }
@@ -409,6 +419,10 @@ struct CityView: View {
         }
         .navigationTitle(store.t("more.switchCity"))
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(store.t("map.deleteAllConfirm"), isPresented: $confirmDeleteAllMaps, titleVisibility: .visible) {
+            Button(store.t("map.deleteAll"), role: .destructive) { store.deleteAllMaps() }
+            Button(store.t("native.cancel"), role: .cancel) {}
+        }
         .onAppear {
             store.fetchMapState()
             // Keep download states fresh while this page is up.
@@ -616,13 +630,23 @@ struct GeneralView: View {
                 // with this switch on does plan-map mode add
                 // the unopened 22号线/京雄快线 stations to
                 // Transfer/Search/Notes; off = operating
-                // network only.
+                // network only. Default off + BETA badge on
+                // the row (2026-12-13, user 「默认关闭挂Beta
+                // 图标」); badge sits beside the title inside
+                // the Toggle label so the switch keeps its
+                // place and the row height is unchanged.
                 HStack(spacing: 12) {
                     SetIcon(name: "SetIconPlanMap")
-                    Toggle(store.t("more.plansearch"), isOn: Binding(
+                    Toggle(isOn: Binding(
                         get: { store.planSearch },
                         set: { store.setPlanSearch($0) }
-                    ))
+                    )) {
+                        HStack(spacing: 6) {
+                            Text(store.t("more.plansearch"))
+                                .foregroundColor(.primary)
+                            BetaBadge().fixedSize()
+                        }
+                    }
                 }
                 // 信息通知 (2026-12-06, user): service notices
                 // list (same service-alerts.json as the timetable

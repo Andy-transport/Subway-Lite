@@ -227,11 +227,15 @@ final class SettingsStore: ObservableObject {
     // Download switches live in the web (localStorage), mirrored here.
     @Published var allowCellular: Bool = true
     @Published var allowWifi: Bool = true
-    // 建设图检索 switch （通用， default on): plan-map mode
+    // 建设图检索 switch （通用， default off, BETA — user
+    // 2026-12-13 「默认关闭挂Beta图标」): plan-map mode
     // transfer/search/notes include 22号线/京雄快线. Native owns the
     // value in UserDefaults ('metro-plan-search'); web
-    // mirrors it in localStorage under the same key.
-    @Published var planSearch: Bool = true
+    // mirrors it in localStorage under the same key. Only the
+    // no-saved-value default is off: a stored value (user
+    // turned it on by hand) is read back in reloadFromDefaults
+    // and kept.
+    @Published var planSearch: Bool = false
     /// China-mainland App Store storefront (CHN): Siri entry
     /// hidden and intents disabled outright (2026-12-11 user).
     /// Cached in UserDefaults so AppIntents can gate synchronously;
@@ -369,7 +373,7 @@ final class SettingsStore: ObservableObject {
         }
         bridge?.settingsEvaluateJS("window.metroApp ? window.metroApp.bjMapType : null") { [weak self] result in
             if let v = result as? String, ["track", "line", "plan"].contains(v),
-               !(v == "plan" && !(self?.planSearch ?? true)) {
+               !(v == "plan" && !(self?.planSearch ?? false)) {
                 DispatchQueue.main.async {
                     self?.bjMapType = v
                     UserDefaults.standard.set(v, forKey: "metro-bj-maptype")
@@ -520,6 +524,14 @@ final class SettingsStore: ObservableObject {
     func deleteCityMap(_ key: String) {
         bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.deleteCityMap('\(key)')", completion: nil)
         mapState[key] = ""
+    }
+
+    /// Delete every downloaded line map (Switch City 删除所有
+    /// 线路图， user 2026-12-13): web clears each city's cache,
+    /// rows flip back to 下载 and the count returns to zero.
+    func deleteAllMaps() {
+        bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.deleteAllMaps()", completion: nil)
+        for key in mapState.keys where mapState[key] == "ready" { mapState[key] = "" }
     }
 
     func downloadAllMaps() {
