@@ -9011,7 +9011,8 @@ function titlePy(py) {
 					},
 					isDeferred(name, lineKey) { // 暂缓开通 + 虚线圆形 (user 2026-12-12; native mirror)
 						if (this.city !== 'bj') return false;
-						var table = { '红庙': ['14'], '陶然桥': ['14'], '八角游乐园': ['1'], '九号村': ['T1'], '老观里': ['T1'], '台湖西': ['YZ'], '安贞门': ['8'], '经海路': ['T1'], '同济南路': ['T1'], '荣京东街': ['T1'], '龙泽西': ['18'], '昝岗': ['JXB', 'DAX'], '雄州': ['DAX'], '大学': ['DAX'], '金融岛': ['DAX'], '丽泽商务区': ['DAX'] }; // +建设图 open=false 四站 (user 2026-12-13)
+						// 红庙 removed 2026-12-13: opens with 22号线 in construction mode, no deferred label
+						var table = { '陶然桥': ['14'], '八角游乐园': ['1'], '九号村': ['T1'], '老观里': ['T1'], '台湖西': ['YZ'], '安贞门': ['8'], '经海路': ['T1'], '同济南路': ['T1'], '荣京东街': ['T1'], '龙泽西': ['18'], '昝岗': ['JXB', 'DAX'], '雄州': ['DAX'], '大学': ['DAX'], '金融岛': ['DAX'], '丽泽商务区': ['DAX'] }; // +建设图 open=false 四站 (user 2026-12-13)
 						var keys = table[name];
 						if (!keys) return false;
 						return lineKey ? keys.indexOf(lineKey) >= 0 : true;
