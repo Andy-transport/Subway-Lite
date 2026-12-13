@@ -17,6 +17,17 @@ extension TransferEngine {
         return 6 + Int(ceil((km - 32) / 20))
     }
 
+    /// 大兴机场线 ordinary-class interval fare (official
+    /// 2019 pricing: 丽泽商务区/草桥/大兴新城 mutual ¥10,
+    /// 大兴新城-大兴机场 ¥25, 丽泽商务区/草桥-大兴机场
+    /// ¥35). The old flat 25/35 overcharged 草桥-大兴新城.
+    func daxFare(from: String, to: String) -> Int {
+        if from == "大兴机场" || to == "大兴机场" {
+            return (from == "大兴新城" || to == "大兴新城") ? 25 : 35
+        }
+        return 10
+    }
+
     /// Shanghai bands with the 2026-12-01 revision switch (web
     /// fareForKmSh; the ¥15 cap is kept on both sides).
     func fareForKmSh(_ km: Double, dateStr: String?) -> Int {
@@ -83,9 +94,9 @@ extension TransferEngine {
             if let f = BjPlanData.jingxiongFare(from: from, to: to) {
                 return f
             }
-            let airport: Set<String> = ["草桥", "大兴新城", "大兴机场"]
+            let airport: Set<String> = ["丽泽商务区", "草桥", "大兴新城", "大兴机场"]
             if airport.contains(from), airport.contains(to) {
-                return (from == "大兴机场" || to == "大兴机场") ? 35 : 25
+                return daxFare(from: from, to: to)
             }
             return nil
         }
@@ -693,10 +704,16 @@ extension TransferEngine {
             }
         }
         for (i, seg) in r.segments.enumerated() {
+            // Beijing/Shanghai virtual transfers bill
+            // continuously within 30 min (official rule):
+            // no leg split, and the walk itself is not
+            // rail km. Splitting here priced 木樨地->牛街
+            // as 3+3=¥6 (2026-12-13).
+            if seg.virtual, city == "bj" || city == "sh" { continue }
             if seg.line == "AP" { closeLeg(); total += 25; continue }
             if seg.line == "DAX" {
                 closeLeg()
-                total += (seg.to == "大兴机场" || seg.from == "大兴机场") ? 35 : 25
+                total += daxFare(from: seg.from, to: seg.to)
                 continue
             }
             if seg.line == "XJ" || seg.line == "T1" {
@@ -704,7 +721,7 @@ extension TransferEngine {
                 tramKm[seg.line] = (tramKm[seg.line] ?? 0) + td
                 continue
             }
-            if i > 0, !virtualInfoFor(r, i).isEmpty { closeLeg() }
+            if i > 0, city != "bj", city != "sh", !virtualInfoFor(r, i).isEmpty { closeLeg() }
             guard let d = segKm(seg), d >= 0 else { return nil }
             legKm += d
         }
@@ -732,10 +749,16 @@ extension TransferEngine {
             if legKm > 0 { metro += fareForKm(legKm); legKm = 0 }
         }
         for (i, seg) in r.segments.enumerated() {
+            // Beijing/Shanghai virtual transfers bill
+            // continuously within 30 min (official rule):
+            // no leg split, and the walk itself is not
+            // rail km. Splitting here priced 木樨地->牛街
+            // as 3+3=¥6 (2026-12-13).
+            if seg.virtual, city == "bj" || city == "sh" { continue }
             if seg.line == "AP" { closeLeg(); metro += 25; continue }
             if seg.line == "DAX" {
                 closeLeg()
-                metro += (seg.to == "大兴机场" || seg.from == "大兴机场") ? 35 : 25
+                metro += daxFare(from: seg.from, to: seg.to)
                 continue
             }
             if seg.line == "XJ" || seg.line == "T1" {
@@ -744,7 +767,7 @@ extension TransferEngine {
                 hasTram = true
                 continue
             }
-            if i > 0, !virtualInfoFor(r, i).isEmpty { closeLeg() }
+            if i > 0, city != "bj", city != "sh", !virtualInfoFor(r, i).isEmpty { closeLeg() }
             guard let d = segKm(seg), d >= 0 else { return nil }
             legKm += d
         }

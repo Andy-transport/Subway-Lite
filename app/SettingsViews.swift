@@ -278,7 +278,7 @@ struct SettingsHomeView: View {
         .navigationTitle(store.t("app.name"))
         .onAppear {
             store.refreshFromWeb()
-            briefing.refresh()
+            if store.infoRefresh { briefing.refresh() }
         }
     }
 }
@@ -622,6 +622,19 @@ struct GeneralView: View {
                         set: { store.setAllowWifi($0) }
                     ))
                 }
+                // 资讯自动刷新 (2026-12-13): the two switches above
+                // cover line-map downloads only; automatic
+                // briefing / notice / ridership refresh is this
+                // separate switch. Manual refresh stays available.
+                HStack(spacing: 12) {
+                    SetIcon(name: "SetIconBriefing", fallbackGlyph: "SettingsIconBriefing")
+                    Toggle(store.t("more.infoRefresh"), isOn: Binding(
+                        get: { store.infoRefresh },
+                        set: { store.setInfoRefresh($0) }
+                    ))
+                }
+            } footer: {
+                Text(store.t("more.download.desc") + " " + store.t("more.infoRefresh.desc"))
             }
             Section {
                 // Appearance reuses the existing native AppearanceView
@@ -1424,7 +1437,7 @@ struct FlowView: View {
             Button(store.t("native.done")) {}
         }
         .onAppear {
-            flow.refreshDaily()
+            if store.infoRefresh { flow.refreshDaily() }
             NativeCityDataCache.shared.load(store.city) { data in
                 if let data = data {
                     engine = TransferEngine(data: data, lang: store.effectiveLanguage)
@@ -1943,7 +1956,7 @@ struct BriefingView: View {
                 .accessibilityLabel(store.t("flow.refresh"))
             }
         }
-        .onAppear { briefing.refresh() }
+        .onAppear { if store.infoRefresh { briefing.refresh() } }
     }
 }
 
@@ -3145,7 +3158,9 @@ struct NoticeView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
                 if Task.isCancelled { break }
-                if scenePhase == .active {
+                // 资讯自动刷新 off: no 60s polling (initial load
+                // and manual refresh above still work).
+                if scenePhase == .active && store.infoRefresh {
                     await load(forceRefresh: true)
                 }
             }
@@ -3196,7 +3211,9 @@ struct FareTipView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
                 if Task.isCancelled { break }
-                if scenePhase == .active {
+                // 资讯自动刷新 off: no 60s polling (initial load
+                // and manual refresh above still work).
+                if scenePhase == .active && store.infoRefresh {
                     await load(forceRefresh: true)
                 }
             }

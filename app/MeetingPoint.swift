@@ -279,8 +279,16 @@ struct MeetingPointView: View {
         guard !prefilled else { return }
         prefilled = true
         guard let e = store.engine else { return }
-        if let fs = store.fromStation { stations[0] = fs; queries[0] = e.stName(fs) }
-        if let ts = store.toStation { stations[1] = ts; queries[1] = e.stName(ts) }
+        // Typed-but-unpicked endpoints on the transfer page
+        // (query text filled, station nil — the screenshot bug:
+        // origin rows showed the name with no badge row) resolve
+        // here too, same as doSearch's resolveStation fallback.
+        if let fs = store.fromStation ?? e.resolveStation(store.fromQuery) {
+            stations[0] = fs; queries[0] = e.stName(fs)
+        }
+        if let ts = store.toStation ?? e.resolveStation(store.toQuery) {
+            stations[1] = ts; queries[1] = e.stName(ts)
+        }
     }
 
     // MARK: Fields
@@ -337,7 +345,14 @@ struct MeetingPointView: View {
                                 get: { queries[index] },
                                 set: { v in
                                     queries[index] = v
-                                    if let st = stations[index],
+                                    // Typing the full exact station
+                                    // name binds the station (badge
+                                    // row appears) without needing
+                                    // a suggestion tap; anything
+                                    // else unbinds as before.
+                                    if let exact = exactStation(v) {
+                                        stations[index] = exact
+                                    } else if let st = stations[index],
                                        v != (store.engine?.stName(st) ?? st.n) {
                                         stations[index] = nil
                                     }
@@ -419,6 +434,20 @@ struct MeetingPointView: View {
         }
     }
 
+    /// Exact-name match only (full station name / display name /
+    /// alias) — resolveStation's unique-partial match must not
+    /// lock a field while the user is still typing.
+    private func exactStation(_ q: String) -> TransferStation? {
+        guard let e = store.engine else { return nil }
+        let t = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, let st = e.resolveStation(t) else { return nil }
+        if st.n == t || e.stName(st) == t
+            || st.aliases.contains(where: { $0.n == t }) {
+            return st
+        }
+        return nil
+    }
+
     private func pick(_ st: TransferStation, index: Int) {
         guard let e = store.engine else { return }
         stations[index] = st; queries[index] = e.stName(st)
@@ -430,38 +459,50 @@ struct MeetingPointView: View {
     // MARK: Find button + compute
 
     private var findButton: some View {
+        // System native glass (user 2026-12-13), same
+        // TransferActionButtonStyle as the transfer-page
+        // buttons: .glass capsule on iOS 26+, bordered below;
+        // accent tint keeps it the primary action.
         Button {
             compute()
         } label: {
             Text(store.t("meet.find"))
                 .font(.headline)
-                .foregroundColor(computing ? Color.secondary : findButtonTextColor)
                 .frame(maxWidth: .infinity)
-                .frame(height: 48)
-                .background(computing ? Color.secondary.opacity(0.25)
-                                      : Color(uiColor: store.accentColor),
-                            in: Capsule())
+                .frame(height: 34)
         }
-        .buttonStyle(.plain)
+        .modifier(TransferActionButtonStyle(nativeGlass: true))
+        .tint(Color(uiColor: store.accentColor))
+        .frame(height: 48)
         .disabled(computing)
-    }
-
-    private var findButtonTextColor: Color {
-        // Same luminance rule as the home search button.
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard store.accentColor.getRed(&r, green: &g, blue: &b, alpha: &a) else { return .white }
-        func lin(_ c: CGFloat) -> CGFloat {
-            c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
-        }
-        let lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-        return lum > 0.35 ? .black : .white
     }
 
     private func compute() {
         guard let e = store.engine else { return }
+        // Resolve typed-but-unpicked fields first (exact or
+        // unique match, same fallback as the transfer page's
+        // doSearch) and commit them so badge rows appear —
+        // four filled fields must never read as unpicked.
+        for i in 0..<4 where stations[i] == nil {
+            if let st = e.resolveStation(queries[i]) {
+                stations[i] = st
+                queries[i] = e.stName(st)
+            }
+        }
         guard let s0 = stations[0], let s1 = stations[1],
               let s2 = stations[2], let s3 = stations[3] else {
-            errorText = store.t("meet.pickAll")
+            // Name the missing field(s) instead of asking for
+            // all four, and focus the first one.
+            let names = ["meet.person1", "meet.person1",
+                         "meet.person2", "meet.person2"]
+            let roles = ["meet.from", "meet.to", "meet.from", "meet.to"]
+            let missing = (0..<4).filter { stations[$0] == nil }
+            let latin = settings.effectiveLanguage.usesLatinNames
+            let fields = missing.map {
+                store.t(names[$0]) + (latin ? " " : "") + store.t(roles[$0])
+            }.joined(separator: latin ? ", " : "、")
+            errorText = store.t("meet.missing", ["fields": fields])
+            focused = missing.first
             result = nil
             return
         }

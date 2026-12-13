@@ -59,6 +59,11 @@ struct AnchoredLeg: Equatable {
     var through: Bool = false       // boarded without a transfer (through running)
     var lastTrainMin: Int?          // last usable departure (for warnings)
     var alternatives: [AnchoredTrain] = []  // window around the chosen train
+    /// B03/B05 service state at the ready moment, with the
+    /// next departure when known. Unknown legs carry no
+    /// train and must not promise an arrival or a reminder.
+    var state: TransferEngine.SegServiceState = .unknown
+    var nextTrainMin: Int? = nil
 }
 
 enum AnchorMode {
@@ -146,27 +151,8 @@ extension TransferEngine {
         return start.addingTimeInterval(Double(m) * 60)
     }
 
-    /// The timetable direction entry ridden by `seg` (same
-    /// resolution as nextTrainEstimate: loop via the adjacent
-    /// pair's ring, else the travel-side terminal entry).
-    func segDirEntry(_ seg: RouteSegment, nextStation: String?) -> TimetableDir? {
-        guard !seg.virtual, let dirs = data.timetable[seg.from]?[seg.line],
-              !dirs.isEmpty, let line = data.lines[seg.line] else { return nil }
-        if line.loop {
-            guard let next = nextStation,
-                  let ring = loopRing(seg.line, seg.from, next) else { return nil }
-            return dirs.first(where: { $0.dir == ring })
-        }
-        let sts = line.stations
-        guard let fi = sts.firstIndex(of: seg.from),
-              let ti = sts.firstIndex(of: seg.to), fi != ti else { return nil }
-        for d in dirs {
-            guard let di = sts.firstIndex(of: d.dir) else { continue }
-            if ti > fi ? di <= fi : di >= fi { continue }
-            if d.first != nil || d.last != nil { return d }
-        }
-        return nil
-    }
+    // segDirEntry lives in TransferLabels.swift with the
+    // shared loop/branch/travel-side resolver (B01/B02).
 
     /// Whether a train terminating at `terminus` reaches
     /// `seg.to`. Unknown terminus (nil) counts as reaching —
@@ -178,11 +164,14 @@ extension TransferEngine {
         guard let fi = sts.firstIndex(of: seg.from),
               let ti = sts.firstIndex(of: seg.to),
               let xi = sts.firstIndex(of: term) else { return true }
-        if line.loop {
-            guard let ring = segRingDirection(seg, line) else { return true }
+        if isLoopLineKey(seg.line) {
+            guard let ring = segRingDirection(seg, line),
+                  let forwardInner = Self.ringForwardIsInner[city]?[seg.line]
+            else { return true }
+            let forward = (ring == "内环") == forwardInner
             let n = sts.count
-            let distTo = ring == "内环" ? (ti - fi + n) % n : (fi - ti + n) % n
-            let distTerm = ring == "内环" ? (xi - fi + n) % n : (fi - xi + n) % n
+            let distTo = forward ? (ti - fi + n) % n : (fi - ti + n) % n
+            let distTerm = forward ? (xi - fi + n) % n : (fi - xi + n) % n
             return distTerm >= distTo
         }
         return ti > fi ? xi >= ti : xi <= ti
@@ -209,11 +198,12 @@ extension TransferEngine {
     func anchoredDeps(_ seg: RouteSegment, nextStation: String?, now: Date)
         -> (deps: [DepCandidate], direction: String)? {
         guard let entry0 = segDirEntry(seg, nextStation: nextStation) else { return nil }
-        let d = effectiveDir(entry0, line: seg.line, station: seg.from, now: now)
+        let ttKey = timetableLineKey(seg.line)
+        let d = effectiveDir(entry0, line: ttKey, station: seg.from, now: now)
         let (weekend, _) = svcContext(for: now)
         func svc(_ m: Int) -> Int { m < 240 ? m + 1440 : m }
 
-        if let ft = fullTimes(station: seg.from, line: seg.line, dir: d.dir) {
+        if let ft = fullTimes(station: seg.from, line: ttKey, dir: d.dir) {
             var raw = weekend ? ft.weekend : ft.weekday
             var short = weekend ? ft.shortWeekend : ft.shortWeekday
             var term = weekend ? ft.terminusWeekend : ft.terminusWeekday
@@ -285,7 +275,7 @@ extension TransferEngine {
             if sl < f { sl += 1440 }
             last = max(last, sl)
         }
-        let hwAt = shHeadwayContext(line: seg.line, station: seg.from,
+        let hwAt = shHeadwayContext(line: ttKey, station: seg.from,
                                     dir: d.dir, now: now)
         var byMin: [Int: DepCandidate] = [:]
         var t = Double(f)
@@ -503,6 +493,7 @@ extension TransferEngine {
                 guard let got = anchoredDeps(seg, nextStation: nextStation(k), now: anchorDate),
                       !got.deps.isEmpty else {
                     leg.hasData = false
+                    leg.state = .unknown
                     legs[k] = leg
                     prevRide = k
                     pendingThroughDep = nil
@@ -535,7 +526,12 @@ extension TransferEngine {
                                           first: deps.first?.min, last: deps.last?.min)
                     if thru { train.through = true }
                     leg.train = train
-                    leg.beforeFirst = ready < Double(deps.first?.min ?? 0)
+                    let firstUsable = deps.first(where: {
+                        trainCovers(seg, terminus: $0.terminus)
+                    })?.min ?? deps.first?.min ?? c.min
+                    leg.beforeFirst = ready < Double(firstUsable)
+                    leg.state = leg.beforeFirst ? .beforeFirst : .rideable
+                    leg.nextTrainMin = leg.beforeFirst ? c.min : nil
                     leg.alternatives = alternatives(seg, got, around: c.min)
                     ready = Double(train.arriveMin)
                     // Arm the FS-9 pairing for the next leg —
@@ -550,7 +546,18 @@ extension TransferEngine {
                         leg.train?.through = pendingThroughDep != nil
                     }
                 } else {
-                    leg.missed = true
+                    // No usable train at/after ready: tell
+                    // 未到首班 (pre-opening, next train is
+                    // today's first) from 已过末班 (B05) via
+                    // the shared window state, and name the
+                    // next departure either way.
+                    let svc = segService(seg, atSvc: ready,
+                                         nextStation: nextStation(k))
+                    leg.state = svc.state == .rideable ? .afterLast : svc.state
+                    leg.missed = leg.state == .afterLast
+                    leg.beforeFirst = leg.state == .beforeFirst
+                    leg.nextTrainMin = svc.nextMin
+                    if leg.lastTrainMin == nil { leg.lastTrainMin = svc.lastMin }
                     leg.alternatives = alternatives(seg, got, around: deps.last?.min ?? 0)
                     ready += Double(seg.stops * 2)
                     pendingThroughDep = nil
@@ -585,10 +592,13 @@ extension TransferEngine {
                 if let c = chosen {
                     leg.train = makeTrain(seg, c, direction: got.direction,
                                           first: deps.first?.min, last: deps.last?.min)
+                    leg.state = .rideable
                     leg.alternatives = alternatives(seg, got, around: c.min)
                     ready = Double(c.min)
                 } else {
                     leg.missed = true
+                    leg.state = .afterLast
+                    leg.nextTrainMin = deps.first?.min
                     leg.alternatives = alternatives(seg, got, around: deps.first?.min ?? 0)
                     ready -= Double(seg.stops * 2)
                 }
@@ -639,7 +649,11 @@ extension TransferEngine {
     func anchoredSummary(_ r: RouteOption, anchor: AnchorMode,
                          picks: [Int: Int] = [:]) -> (depart: String, arrive: String)? {
         let legs = anchoredLegs(route: r, anchor: anchor, picks: picks)
-        guard let first = legs.first?.train, let last = legs.last?.train else { return nil }
+        // Every leg must anchor: a middle unknown/missed leg
+        // voids the definite arrival (B03), even when the
+        // first and last legs have trains.
+        guard !legs.isEmpty, legs.allSatisfy({ $0.train != nil }),
+              let first = legs.first?.train, let last = legs.last?.train else { return nil }
         return (fmtSvcMin(first.departMin), fmtSvcMin(last.arriveMin))
     }
 

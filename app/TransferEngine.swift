@@ -257,6 +257,55 @@ final class TransferEngine {
         return true
     }
 
+    /// Route boards/alights/transfers at a deferred-opening
+    /// station on the deferred line （丽泽商务区 on DAX,
+    /// user 2026-12-13 「大兴机场线丽泽商务区也没开」):
+    /// passing through mid-segment is fine, using it as a
+    /// segment endpoint is not rideable today.
+    func routeUsesDeferredStop(_ r: RouteOption) -> Bool {
+        r.segments.contains { seg in
+            !seg.virtual
+                && (isDeferred(station: seg.from, lineKey: seg.line)
+                    || isDeferred(station: seg.to, lineKey: seg.line))
+        }
+    }
+
+    /// Airport-line detour (user 2026-12-13 「不予推荐」):
+    /// a route riding AP/DAX/JXB although neither endpoint
+    /// is an airport-line station and the user did not pin
+    /// that line — e.g. 木樨地->牛街 via 丽泽商务区-草桥.
+    func routeAirportDetour(_ r: RouteOption) -> Bool {
+        guard let first = r.segments.first, let last = r.segments.last else { return false }
+        let airportLines: Set<String> = ["AP", "DAX", "JXB"]
+        guard r.segments.contains(where: { airportLines.contains($0.line) }) else { return false }
+        if let fl = fromLineKey, airportLines.contains(fl) { return false }
+        if let tl = toLineKey, airportLines.contains(tl) { return false }
+        let airportStations: Set<String> = [
+            "丽泽商务区", "草桥", "大兴新城", "大兴机场",
+            "2号航站楼", "3号航站楼", "永清临空", "霸州开发区",
+            "雄安", "雄州", "大学", "金融岛", "雄安城际", "昝岗"]
+        return !airportStations.contains(first.from)
+            && !airportStations.contains(last.to)
+    }
+
+    /// Garbage-route tier (user 2026-12-13 「把这种特别
+    /// 垃圾的方案去掉」, superseding the same-day
+    /// 「不予推荐」 demotion): tier > 0 routes are not
+    /// shown at all — findRoutes' add() drops them, so
+    /// they never occupy a candidate slot. Tier 2 boards/
+    /// alights/transfers at a deferred-opening station
+    /// (not rideable); tier 1 detours via an airport line
+    /// although neither endpoint is an airport-line
+    /// station and the user did not pin that line. The
+    /// tier/text/sort plumbing stays as a safety net for
+    /// user-specified merged/custom routes that bypass
+    /// findRoutes.
+    func routeDemoteTier(_ r: RouteOption) -> Int {
+        if routeUsesDeferredStop(r) { return 2 }
+        if routeAirportDetour(r) { return 1 }
+        return 0
+    }
+
     func lineNameByKey(_ key: String) -> String {
         if let ln = data.lines[key] { return ln.name.isEmpty ? key : ln.name }
         return key
@@ -658,17 +707,11 @@ final class TransferEngine {
                 if cur.ln == nil, let fl = fromLine, nb.1 != fl { continue }
                 // Ring-direction pin （备忘录 10内环/10外环）: on a
                 // pinned loop line only edges running in the
-                // pinned ring may be taken. Stations-array
-                // forward = 内环 (segRingDirection's rule).
-                if let pin = ringPin?[nb.1], let ln = data.lines[nb.1], ln.loop {
-                    let sts = ln.stations, n = sts.count
-                    if let fi = sts.firstIndex(of: cur.st),
-                       let ti = sts.firstIndex(of: nb.0) {
-                        let fwd = ti == (fi + 1) % n
-                        let bwd = ti == (fi - 1 + n) % n
-                        if pin == "内环", !fwd { continue }
-                        if pin == "外环", !bwd { continue }
-                    }
+                // pinned ring may be taken, by the shared
+                // per-line orientation table (array order is
+                // 内环 on some loops, 外环 on others — B01).
+                if let pin = ringPin?[nb.1], isLoopLineKey(nb.1) {
+                    if loopRing(nb.1, cur.st, nb.0) != pin { continue }
                 }
                 let isWalk = walkKeys.contains(cur.st + "|" + nb.0 + "|" + nb.1)
                 var isTransfer = isWalk || (cur.ln != nil && nb.1 != cur.ln)
@@ -772,6 +815,14 @@ final class TransferEngine {
         }
         func add(_ r: RouteOption?) {
             guard let r = r else { return }
+            // Garbage routes are dropped, not demoted
+            // (user 2026-12-13 「把这种特别垃圾的方案
+            // 去掉」): deferred-stop and airport-detour
+            // candidates never enter the list, so ordinary
+            // candidates fill the slots instead. An empty
+            // result surfaces as tr.err.noroute upstream,
+            // never a blank list.
+            if routeDemoteTier(r) > 0 { return }
             let k = keyOf(r)
             if seen.contains(k) { return }
             seen.insert(k)
@@ -789,6 +840,44 @@ final class TransferEngine {
                 add(findRoute(fromName: fromName, toName: toName, mode: .time, fromLine: a, toLine: b, ringPin: ringPin))
                 add(findRoute(fromName: fromName, toName: toName, mode: .fewest, fromLine: a, toLine: b, ringPin: ringPin))
             }
+        }
+        // Out-of-station option (user 2026-12-13 「把出站
+        // 换成方案也加上」): explicitly build the best
+        // route through each routable walk link, so a
+        // virtual-transfer option exists even when the
+        // time/fewest/shortest optima never pick it. The
+        // filter below keeps the best virtual route even
+        // when an in-station route dominates it.
+        if !list.contains(where: { routeHasVirtual($0) }) {
+            let baseMin = list.map { $0.minutes }.min() ?? Int.max
+            var bestWalk: RouteOption?
+            for link in virtualLinks() {
+                for (a, b) in [(link.a, link.b), (link.b, link.a)] {
+                    guard a != fromName, b != toName,
+                          let leg1 = findRoute(fromName: fromName, toName: a, mode: .time, ringPin: ringPin),
+                          let leg2 = findRoute(fromName: b, toName: toName, mode: .time, ringPin: ringPin),
+                          !leg1.segments.isEmpty, !leg2.segments.isEmpty,
+                          !leg1.segments.contains(where: { $0.virtual }),
+                          !leg2.segments.contains(where: { $0.virtual })
+                    else { continue }
+                    let walk = RouteSegment(line: "VT", name: "", color: "8a8a8a",
+                                            text: "#ffffff", from: a, to: b,
+                                            stops: 0, virtual: true)
+                    let merged = RouteOption(
+                        stops: leg1.stops + leg2.stops,
+                        transfers: leg1.transfers + leg2.transfers + 1,
+                        segments: leg1.segments + [walk] + leg2.segments,
+                        minutes: leg1.minutes + leg2.minutes
+                            + max(5, walkMinutesFor(a, b)),
+                        stations: leg1.stations + leg2.stations)
+                    if routeDemoteTier(merged) == 0,
+                       merged.minutes <= baseMin * 3 / 2 + 20,
+                       bestWalk == nil || merged.minutes < bestWalk!.minutes {
+                        bestWalk = merged
+                    }
+                }
+            }
+            add(bestWalk)
         }
         var tried = Set<String>()
         var ri = 0
@@ -845,8 +934,14 @@ final class TransferEngine {
             func dominatedByInStation(_ r: RouteOption) -> Bool {
                 inStationRoutes.contains { $0.minutes <= r.minutes && $0.transfers <= r.transfers }
             }
+            // Best out-of-station option survives dominance
+            // (user 2026-12-13): it is shown and labelled
+            // 出站换乘, just not recommended over in-station.
+            let bestVirtual = list.filter { $0.hasVirtual && !$0.hasRepeat }
+                .min { $0.minutes < $1.minutes }
             var kept = list.filter { r in
-                if r.hasVirtual, !inStationRoutes.isEmpty, dominatedByInStation(r) { return false }
+                if r.hasVirtual, !inStationRoutes.isEmpty, dominatedByInStation(r),
+                   r != bestVirtual { return false }
                 if r.hasRepeat { return false }
                 var capRatio = 1.5, capAbs = 20
                 if let f = fastest, r.transfers < f.transfers { capRatio = 1.75; capAbs = 30 }
@@ -908,34 +1003,60 @@ final class TransferEngine {
             }
             list = kept
         }
-        var minMin2 = Int.max, minStops2 = Int.max
-        var minFare2 = Int.max, maxFare2 = Int.min
-        for r in list {
-            minMin2 = min(minMin2, r.minutes)
-            minStops2 = min(minStops2, r.stops)
-            if let f = r.fare { minFare2 = min(minFare2, f); maxFare2 = max(maxFare2, f) }
-        }
-        for i in list.indices {
-            list[i].isEarly = list[i].minutes == minMin2
-            list[i].isShortest = list[i].stops == minStops2
-            list[i].isCheap = list[i].fare != nil && list[i].fare == minFare2 && minFare2 < maxFare2
+        applyServiceBadges(&list)
+        // Service-state grouping before every other key
+        // (B04): rideable, wait-for-first, unknown,
+        // after-last; waiting time counts in the duration
+        // keys, so a not-yet-running route cannot take the
+        // recommended slot from a rideable one.
+        let baseSvc = svcContext(for: departBase()).svcMin
+        func effMinutes(_ r: RouteOption) -> Int {
+            if let arr = routeAnchoredArriveMin(r) {
+                return max(r.minutes, arr - Int(baseSvc))
+            }
+            return r.minutes
         }
         var recMin = Int.max
-        for r in list { recMin = min(recMin, r.minutes) }
+        for r in list { recMin = min(recMin, effMinutes(r)) }
+        let ranks = list.map { routeServiceRank($0) }
+        var rankOf: [String: Int] = [:]
+        for (i, r) in list.enumerated() {
+            rankOf[r.segments.map { $0.line + ":" + $0.from + "-" + $0.to }
+                .joined(separator: "|")] = ranks[i]
+        }
+        func rank(_ r: RouteOption) -> Int {
+            rankOf[r.segments.map { $0.line + ":" + $0.from + "-" + $0.to }
+                .joined(separator: "|")] ?? routeServiceRank(r)
+        }
         list.sort { a, b in
+            let ra = rank(a), rb = rank(b)
+            if ra != rb { return ra < rb }
+            let ta = routeDemoteTier(a), tb = routeDemoteTier(b)
+            if ta != tb { return ta < tb }
             let pa = a.pinMatch ? 1 : 0, pb = b.pinMatch ? 1 : 0
             if pa != pb { return pb < pa }
-            let ga = Double(a.minutes) <= Double(recMin) * 2 ? 0 : 1
-            let gb = Double(b.minutes) <= Double(recMin) * 2 ? 0 : 1
+            let ga = Double(effMinutes(a)) <= Double(recMin) * 2 ? 0 : 1
+            let gb = Double(effMinutes(b)) <= Double(recMin) * 2 ? 0 : 1
             if ga != gb { return ga < gb }
             if a.transfers != b.transfers { return a.transfers < b.transfers }
-            if a.minutes != b.minutes { return a.minutes < b.minutes }
+            if effMinutes(a) != effMinutes(b) { return effMinutes(a) < effMinutes(b) }
             return a.stops < b.stops
         }
         // 2026-12-02: strict-dominance correction (see
         // dominanceCorrected) — before the cap, so a dominator
-        // is never sliced off while a dominated route survives.
-        list = TransferEngine.dominanceCorrected(list)
+        // is never sliced off while a dominated route
+        // survives; applied within each service group only,
+        // so it can never pull a demoted route back up.
+        var grouped: [RouteOption] = []
+        var start = 0
+        while start < list.count {
+            var end = start + 1
+            while end < list.count, rank(list[end]) == rank(list[start]),
+                  routeDemoteTier(list[end]) == routeDemoteTier(list[start]) { end += 1 }
+            grouped += TransferEngine.dominanceCorrected(Array(list[start..<end]))
+            start = end
+        }
+        list = grouped
         return Array(list.prefix(6))
     }
 
@@ -958,33 +1079,84 @@ final class TransferEngine {
         r.isLastTrain = fl.last
     }
 
-    func refreshRouteBadges(_ list: inout [RouteOption]) {
+    /// Badges by service group (B04): 早 only inside the
+    /// rideable group, on effective duration including any
+    /// wait — a not-yet-running or unknown route never
+    /// carries it while a rideable route exists, and with
+    /// no rideable route nobody does. 短/省 compare only
+    /// routes that are not after-last; 首/末 clear on
+    /// unknown/after-last routes (no timetable promise).
+    func applyServiceBadges(_ list: inout [RouteOption]) {
         guard !list.isEmpty else { return }
-        var minMin = Int.max, minStops = Int.max, minFare = Int.max, maxFare = Int.min
-        for r in list {
-            minMin = min(minMin, r.minutes)
-            minStops = min(minStops, r.stops)
-            if let f = r.fare { minFare = min(minFare, f); maxFare = max(maxFare, f) }
+        let baseSvc = svcContext(for: departBase()).svcMin
+        func effMinutes(_ r: RouteOption) -> Int {
+            if let arr = routeAnchoredArriveMin(r) {
+                return max(r.minutes, arr - Int(baseSvc))
+            }
+            return r.minutes
         }
+        let ranks = list.map { routeServiceRank($0) }
+        var minEff = Int.max, minStops = Int.max
+        var minFare = Int.max, maxFare = Int.min
+        for (i, r) in list.enumerated() {
+            if ranks[i] == 0 { minEff = min(minEff, effMinutes(r)) }
+            if ranks[i] < 3 {
+                minStops = min(minStops, r.stops)
+                if let f = r.fare { minFare = min(minFare, f); maxFare = max(maxFare, f) }
+            }
+        }
+        let hasOrdinary = list.contains { routeDemoteTier($0) == 0 }
         for i in list.indices {
-            list[i].isEarly = list[i].minutes == minMin
-            list[i].isShortest = list[i].stops == minStops
-            list[i].isCheap = list[i].fare != nil && list[i].fare == minFare && minFare < maxFare
+            let demoted = hasOrdinary && routeDemoteTier(list[i]) > 0
+            list[i].isEarly = !demoted && ranks[i] == 0 && effMinutes(list[i]) == minEff
+            list[i].isShortest = ranks[i] < 3 && list[i].stops == minStops
+            list[i].isCheap = !demoted && ranks[i] < 3 && list[i].fare != nil
+                && list[i].fare == minFare && minFare < maxFare
+            if ranks[i] >= 2 {
+                list[i].isFirstTrain = false
+                list[i].isLastTrain = false
+            }
         }
+    }
+
+    func refreshRouteBadges(_ list: inout [RouteOption]) {
+        applyServiceBadges(&list)
     }
 
     // MARK: shortestRoute / odFare
 
     func shortestRoute(fromName: String, toName: String) -> RouteOption? {
+        // Fare basis = shortest IN-STATION path. Virtual
+        // walk links and separately-priced airport /
+        // construction lines must not shorten the basis:
+        // 木樨地->牛街 via 广安门内 walk priced 3+3=¥6,
+        // and a DAX shortcut would price its ¥10 leg into
+        // an ordinary OD (2026-12-13). Fall back to the
+        // full graph only when no in-station path exists
+        // (airport / construction-only endpoints).
+        if let r = shortestRouteSearch(fromName: fromName, toName: toName,
+                                       excludeSpecial: true) {
+            return r
+        }
+        return shortestRouteSearch(fromName: fromName, toName: toName,
+                                   excludeSpecial: false)
+    }
+
+    private func shortestRouteSearch(fromName: String, toName: String,
+                                     excludeSpecial: Bool) -> RouteOption? {
+        let special: Set<String> = ["AP", "DAX", "JXB", "22"]
         var adj: [String: [(String, String)]] = [:]
         for e in data.edges {
+            if excludeSpecial, special.contains(e.2) { continue }
             adj[e.0, default: []].append((e.1, e.2))
             adj[e.1, default: []].append((e.0, e.2))
         }
         let walkKeys = walkStepKeys()
-        for l in virtualLinks() {
-            for bl in l.bLines { adj[l.a, default: []].append((l.b, bl)) }
-            for al in l.aLines { adj[l.b, default: []].append((l.a, al)) }
+        if !excludeSpecial {
+            for l in virtualLinks() {
+                for bl in l.bLines { adj[l.a, default: []].append((l.b, bl)) }
+                for al in l.aLines { adj[l.b, default: []].append((l.a, al)) }
+            }
         }
         struct State {
             var cost: Double; var stops: Int; var st: String; var ln: String?
@@ -1041,6 +1213,7 @@ final class TransferEngine {
     func odFare(_ fromName: String, _ toName: String) -> Int? {
         if fromName.isEmpty || toName.isEmpty { return nil }
         let key = city + "|" + fromName + "|" + toName + "|" + (searchDate ?? "")
+            + "|" + (BjPlanData.isActive(city: city) ? "plan" : "normal")
         if let c = odFareCache, c.key == key { return c.fare }
         let sr = shortestRoute(fromName: fromName, toName: toName)
         let fare = sr.flatMap { routeFare($0) }

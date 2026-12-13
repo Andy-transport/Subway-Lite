@@ -320,9 +320,21 @@ final class SettingsStore: ObservableObject {
     @Published var glassTab: Int = 0
     @Published var glassGeneral: Int = 0
     @Published var glassQuery: Int = 40
-    // Download switches live in the web (localStorage), mirrored here.
+    // Line-map download switches live in the web (localStorage),
+    // mirrored here. They govern line-map downloads ONLY
+    // (2026-12-13, 26A71 report: renamed 线路图蜂窝下载 /
+    // 线路图无线局域网下载 so they no longer read as covering
+    // every download).
     @Published var allowCellular: Bool = true
     @Published var allowWifi: Bool = true
+    // 资讯自动刷新 (2026-12-13, 26A71 report): separate switch
+    // for automatic briefing / service-notice / ridership
+    // refresh, which the line-map switches never governed.
+    // Native owns the value in UserDefaults
+    // ('metro-info-refresh', default on); the web mirrors it in
+    // localStorage under the same key. Manual refresh buttons
+    // are never gated by it.
+    @Published var infoRefresh: Bool = true
     // 建设图检索 switch （通用， default off, BETA — user
     // 2026-12-13 「默认关闭挂Beta图标」): plan-map mode
     // transfer/search/notes include 22号线/京雄快线. Native owns the
@@ -449,6 +461,9 @@ final class SettingsStore: ObservableObject {
         if let v = d.object(forKey: "metro-plan-search") as? Bool {
             planSearch = v
         }
+        if let v = d.object(forKey: "metro-info-refresh") as? Bool {
+            infoRefresh = v
+        }
         // Switch off = no 建设图 anywhere: a remembered plan
         // map type falls back to 配线图 (menu entry hidden too).
         if !planSearch && bjMapType == "plan" {
@@ -560,6 +575,23 @@ final class SettingsStore: ObservableObject {
         guard on != allowWifi else { return }
         allowWifi = on
         bridge?.settingsEvaluateJS("window.__setAllowWifi && window.__setAllowWifi(\(on))", completion: nil)
+    }
+
+    /// 资讯自动刷新 switch: persist natively (read synchronously
+    /// by the entry notice check) and mirror into the web flag
+    /// that gates its three launch refreshers.
+    func setInfoRefresh(_ on: Bool) {
+        guard on != infoRefresh else { return }
+        infoRefresh = on
+        UserDefaults.standard.set(on, forKey: "metro-info-refresh")
+        bridge?.settingsEvaluateJS("window.__setInfoRefresh && window.__setInfoRefresh(\(on))", completion: nil)
+    }
+
+    /// Synchronous read for automatic-refresh gates outside the
+    /// store (AppDelegate entry notice check). Default on when
+    /// the user has never touched the switch.
+    static var infoRefreshEnabled: Bool {
+        (UserDefaults.standard.object(forKey: "metro-info-refresh") as? Bool) ?? true
     }
 
     // MARK: - City map downloads (web mapState mechanism)
