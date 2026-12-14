@@ -1065,21 +1065,6 @@ final class RealMapStore: ObservableObject {
             var kept: [Pt] = []
             for (line, p) in zip(lines, platform) {
                 let d = hypot(p.pt.x - pinPt.x, p.pt.y - pinPt.y)
-                // Far platform point that is just a track
-                // slice endpoint (terminus slice ending well
-                // short of the station, e.g. 东直门 13号线
-                // slice ends 195 m north of the pin): the
-                // drawn track stops there too, so a thin
-                // channel to that dangling end reads as a
-                // white line overshooting through the station
-                // with both ends in empty space (user
-                // 2026-12-14 screenshot). Only connect to a
-                // point on the track itself (interior of a
-                // sub-segment), or a nearby endpoint.
-                let atSliceEnd = hypot(p.pt.x - p.segA.x,
-                                       p.pt.y - p.segA.y) < 0.5
-                    || hypot(p.pt.x - p.segB.x,
-                             p.pt.y - p.segB.y) < 0.5
                 // Only a genuinely separated box (>60 m)
                 // gets a channel. Near-crossing interchanges
                 // （东直门： pin centroid 21 m from both the
@@ -1087,8 +1072,17 @@ final class RealMapStore: ObservableObject {
                 // two collinear stubs through the pin that
                 // read as one white line overshooting the
                 // station (user 2026-12-15 screenshot).
+                // A far platform point that is just a track
+                // slice endpoint still gets its channel:
+                // 东直门 13号线's terminus box really sits
+                // ~195 m north of the pin and its slice ends
+                // there, so excluding slice ends left the
+                // yellow line dangling with no transfer
+                // channel at all (user 2026-12-15 07:00
+                // screenshot 「换乘通道呢」). With the >60 m
+                // gate the channel runs pin -> track end and
+                // terminates on the line, never overshooting.
                 guard d > 60, d <= 500,
-                      !atSliceEnd,
                       !kept.contains(where: {
                           hypot($0.x - p.pt.x, $0.y - p.pt.y) <= 15
                       }) else { continue }
