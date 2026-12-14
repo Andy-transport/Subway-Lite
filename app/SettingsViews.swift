@@ -912,31 +912,59 @@ struct CardFaceView: View {
     /// Full-width 1536x969 frame per user screenshot
     /// 2026-12-14 (large corners, ~16pt side margins);
     /// download button top-right saves to Photos.
+    /// Bundled card artwork is JPEG (build.sh decodes
+    /// web/cardface-bj-*.b64 to CardFaceBJ*.jpg).
+    /// UIImage(named:) without an extension only finds
+    /// PNG/asset-catalog images, so the bare name loaded
+    /// nothing and the page showed only the download
+    /// button + text (user 2026-12-15 screenshot).
+    private func cardImage(_ imageName: String) -> UIImage? {
+        if let img = UIImage(named: imageName + ".jpg") { return img }
+        if let path = Bundle.main.path(forResource: imageName,
+                                       ofType: "jpg") {
+            return UIImage(contentsOfFile: path)
+        }
+        return UIImage(named: imageName)
+    }
+
     private func imageCard(_ imageName: String) -> some View {
         ZStack(alignment: .topTrailing) {
-            if let img = UIImage(named: imageName) {
+            // Frame always occupies the 1536x969 card box,
+            // so the download button stays top-right even
+            // if the artwork fails to load.
+            RoundedRectangle(cornerRadius: 36)
+                .fill(Color(.secondarySystemGroupedBackground))
+                .aspectRatio(1536.0 / 969.0, contentMode: .fit)
+            if let img = cardImage(imageName) {
                 Image(uiImage: img)
                     .resizable()
                     .scaledToFill()
                     .aspectRatio(1536.0 / 969.0, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 36))
-                    .shadow(color: Color.black.opacity(0.16), radius: 6, y: 3)
                     .accessibilityLabel(store.t("more.cardface"))
             }
             downloadButton {
-                if let img = UIImage(named: imageName) { save(img) }
+                if let img = cardImage(imageName) { save(img) }
             }
         }
+        .shadow(color: Color.black.opacity(0.16), radius: 6, y: 3)
     }
 
+    /// System-native Liquid Glass round button at the
+    /// card's top-right (user 2026-12-15): real
+    /// .glassEffect on iOS 26+, ultra-thin material
+    /// circle below. Not the adjustable-glass slider —
+    /// that page is preview-only.
     private func downloadButton(action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: "arrow.down.circle.fill")
-                .font(.system(size: 30))
-                .foregroundColor(.white)
-                .shadow(color: Color.black.opacity(0.35), radius: 4, y: 1)
+            Image(systemName: "arrow.down")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(.primary)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .modifier(CardFaceGlassCircle())
         .padding(14)
         .accessibilityLabel(store.t("cardface.download"))
     }
@@ -1001,6 +1029,16 @@ struct CardFaceView: View {
                         .lineLimit(1)
                 }
                 .padding(20)
+        }
+    }
+}
+
+private struct CardFaceGlassCircle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            content.background(.ultraThinMaterial, in: Circle())
         }
     }
 }

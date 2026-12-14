@@ -7,8 +7,10 @@ import Combine
 // MARK: - Native real map page (车站地图 tab -> SwiftUI MapKit)
 //
 // The 车站地图 tab shows the current city's network on a real
-// MapKit map: one polyline per line in the line's own colour,
-// a dot per station (bigger for interchanges), the user's blue
+// MapKit map: operating lines are the basemap's own transit
+// lines (26A90, user: 底图自带地铁线 — no self-drawn operating
+// polylines in ordinary browsing), a dot per station (bigger
+// for interchanges), the user's blue
 // dot when location is already authorised. Data is the same
 // bundled set the native Transfer/Search pages use — station
 // lat/lng merged in TransferDataLoader (latlng/latlng-<city>.json),
@@ -1056,8 +1058,15 @@ final class RealMapStore: ObservableObject {
                                        p.pt.y - p.segA.y) < 0.5
                     || hypot(p.pt.x - p.segB.x,
                              p.pt.y - p.segB.y) < 0.5
-                guard d > 15, d <= 500,
-                      !(atSliceEnd && d > 60),
+                // Only a genuinely separated box (>60 m)
+                // gets a channel. Near-crossing interchanges
+                // （东直门： pin centroid 21 m from both the
+                // 2号线 and 首都机场线 platform points) drew
+                // two collinear stubs through the pin that
+                // read as one white line overshooting the
+                // station (user 2026-12-15 screenshot).
+                guard d > 60, d <= 500,
+                      !atSliceEnd,
                       !kept.contains(where: {
                           hypot($0.x - p.pt.x, $0.y - p.pt.y) <= 15
                       }) else { continue }
@@ -1175,11 +1184,16 @@ final class RealMapStore: ObservableObject {
     private var cachedCityRegion: MKCoordinateRegion?
     private var cachedCityRegionVersion = -1
 
-    /// One polyline per line, stations in line order (loop lines
-    /// close back to the first station). Segments with OSM track
-    /// geometry draw the real alignment (even when a station has
-    /// no pin coord, e.g. 亦庄T1/西郊线）; the rest use the
-    /// Catmull-Rom curve, bridging stations without lat/lng.
+    /// Self-drawn polylines (26A90): ordinary browsing draws
+    /// none — operating lines come from the basemap itself.
+    /// Only the 建设地图 still self-draws its construction
+    /// lines (22号线 / 京雄快线 incl. the 昝岗 branch and the
+    /// non-operating 大兴机场线-京雄快线 segments), which the
+    /// basemap does not carry. Route trace and transfer
+    /// channels are separate overlays and stay. Segments with
+    /// OSM track geometry draw the real alignment; the rest
+    /// use the Catmull-Rom curve, bridging stations without
+    /// lat/lng.
     func linePaths() -> [LinePath] {
         if cachedModelVersion == modelVersion { return cachedLinePaths }
         let paths = computeLinePaths()
@@ -1190,10 +1204,18 @@ final class RealMapStore: ObservableObject {
     }
 
     private func computeLinePaths() -> [LinePath] {
-        guard let e = engine else { return [] }
+        // 26A90: no self-drawn operating lines outside the
+        // 建设地图 — the basemap draws them. Track data stays
+        // loaded for pin snap, transfer channels and the
+        // route trace.
+        guard let e = engine, planOverlay else { return [] }
         var out: [LinePath] = []
         for k in e.data.lineOrder {
-            guard let l = e.data.lines[k] else { continue }
+            // Construction lines only. DAX carries the 京雄快线
+            // extension in plan data; its operating segments
+            // are filtered per-pair below.
+            guard k == "22" || k == "JXB" || k == "DAX",
+                  let l = e.data.lines[k] else { continue }
             var pairs: [(String, String)] = Array(
                 zip(l.stations, l.stations.dropFirst()))
             // Loop lines close back to the first station.
@@ -1212,7 +1234,31 @@ final class RealMapStore: ObservableObject {
             // segment).
             var prevName: String?
             var prevCoord: CLLocationCoordinate2D?
+            var runIndex = 0
+            func flushRun() {
+                if coords.count >= 2 {
+                    out.append(LinePath(
+                        id: runIndex == 0 ? k : "\(k)-\(runIndex)",
+                        colorHex: l.color, coords: coords, plan: true))
+                    runIndex += 1
+                }
+                coords = []
+                prevName = nil
+                prevCoord = nil
+            }
             for (a, b) in pairs {
+                // Operating 大兴机场线 segments （草桥—大兴新城—
+                // 大兴机场） are the basemap's to draw; only the
+                // construction extensions （丽泽商务区 side and
+                // 京雄快线 beyond 大兴机场） self-draw. A dropped
+                // segment breaks the polyline into separate runs
+                // so no curve bridges across the operating part.
+                if k == "DAX",
+                   BjPlanData.operatingDaxStations.contains(a),
+                   BjPlanData.operatingDaxStations.contains(b) {
+                    flushRun()
+                    continue
+                }
                 if let seg = trimmedTrackCoords(line: k, from: a, to: b) {
                     // Adjacent track segments share their joint
                     // point; drop the duplicate.
@@ -1245,10 +1291,7 @@ final class RealMapStore: ObservableObject {
                 prevName = b
                 prevCoord = bCoord
             }
-            if coords.count >= 2 {
-                out.append(LinePath(id: k, colorHex: l.color, coords: coords,
-                                    plan: k == "22" || k == "JXB"))
-            }
+            flushRun()
         }
         return out
     }
