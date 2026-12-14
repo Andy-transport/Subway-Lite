@@ -856,16 +856,82 @@ struct CardFaceView: View {
     }
 
     /// Commemorative designs by city (user images:
-    /// Beijing 2026-12-14, Shenyang 2026-12-15):
+    /// Beijing/Shenyang 2026-12-14/15, 20 more cities + Beijing city card 2026-12-15 (豆包AI生成 watermark cropped out)):
     /// bundled image, title/intro keys.
     private func cards(for cityKey: String)
         -> [(image: String, title: String, desc: String)] {
         switch cityKey {
         case "bj":
-            return [("CardFaceBJ22", "cardface.bj22.title", "cardface.bj22.desc"),
+            return [("CardFaceBJCITY", "cardface.bjcity.title", "cardface.bjcity.desc"),
+                    ("CardFaceBJ22", "cardface.bj22.title", "cardface.bj22.desc"),
                     ("CardFaceBJXiong", "cardface.bjxiong.title", "cardface.bjxiong.desc")]
         case "sy":
             return [("CardFaceSY", "cardface.sy.title", "cardface.sy.desc")]
+        case "sh":
+            return [("CardFaceSH", "cardface.sh.title", "cardface.sh.desc")]
+        case "km":
+            return [("CardFaceKM", "cardface.km.title", "cardface.km.desc")]
+        case "nc":
+            return [("CardFaceNC", "cardface.nc.title", "cardface.nc.desc")]
+        case "hk":
+            return [("CardFaceHK", "cardface.hk.title", "cardface.hk.desc")]
+        case "xz":
+            return [("CardFaceXZ", "cardface.xz.title", "cardface.xz.desc")]
+        case "xm":
+            return [("CardFaceXM", "cardface.xm.title", "cardface.xm.desc")]
+        case "wuhu":
+            return [("CardFaceWUHU", "cardface.wuhu.title", "cardface.wuhu.desc")]
+        case "wz":
+            return [("CardFaceWZ", "cardface.wz.title", "cardface.wz.desc")]
+        case "wlmq":
+            return [("CardFaceWLMQ", "cardface.wlmq.title", "cardface.wlmq.desc")]
+        case "sx":
+            return [("CardFaceSX", "cardface.sx.title", "cardface.sx.desc")]
+        case "nb":
+            return [("CardFaceNB", "cardface.nb.title", "cardface.nb.desc")]
+        case "mo":
+            return [("CardFaceMO", "cardface.mo.title", "cardface.mo.desc")]
+        case "hb":
+            return [("CardFaceHB", "cardface.hb.title", "cardface.hb.desc")]
+        case "dl":
+            return [("CardFaceDL", "cardface.dl.title", "cardface.dl.desc")]
+        case "jh":
+            return [("CardFaceJH", "cardface.jh.title", "cardface.jh.desc")]
+        case "cz":
+            return [("CardFaceCZ", "cardface.cz.title", "cardface.cz.desc")]
+        case "cq":
+            return [("CardFaceCQ", "cardface.cq.title", "cardface.cq.desc")]
+        case "sz":
+            return [("CardFaceSZ", "cardface.sz.title", "cardface.sz.desc")]
+        case "cc":
+            return [("CardFaceCC", "cardface.cc.title", "cardface.cc.desc")]
+        case "cd":
+            return [("CardFaceCD", "cardface.cd.title", "cardface.cd.desc")]
+        case "qd":
+            return [("CardFaceQD", "cardface.qd.title", "cardface.qd.desc")]
+        case "sjz":
+            return [("CardFaceSJZ", "cardface.sjz.title", "cardface.sjz.desc")]
+        case "tj":
+            return [("CardFaceTJ", "cardface.tj.title", "cardface.tj.desc")]
+        case "wx":
+            return [("CardFaceWX", "cardface.wx.title", "cardface.wx.desc")]
+        case "ly":
+            return [("CardFaceLY", "cardface.ly.title", "cardface.ly.desc")]
+        case "dg":
+            return [("CardFaceDG", "cardface.dg.title", "cardface.dg.desc")]
+        case "ty":
+            return [("CardFaceTY", "cardface.ty.title", "cardface.ty.desc")]
+        case "nt":
+            return [("CardFaceNT", "cardface.nt.title", "cardface.nt.desc")]
+        case "lz":
+            return [("CardFaceLZ", "cardface.lz.title", "cardface.lz.desc")]
+        case "hhht":
+            return [("CardFaceHHHT", "cardface.hhht.title", "cardface.hhht.desc")]
+        case "tz":
+            return [("CardFaceTZ", "cardface.tz.title", "cardface.tz.desc")]
+        case "gz":
+            return [("CardFaceGZ", "cardface.gz.title", "cardface.gz.desc"),
+                    ("CardFaceGZ13", "cardface.gz13.title", "cardface.gz13.desc")]
         default:
             return []
         }

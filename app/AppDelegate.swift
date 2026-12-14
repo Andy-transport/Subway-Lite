@@ -9177,7 +9177,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // bundled 1536x969 design to Photos
             // (add-only). Whitelisted ids only.
             let names = ["bj22": "CardFaceBJ22", "bjxiong": "CardFaceBJXiong",
-                         "sy": "CardFaceSY"]
+                         "sy": "CardFaceSY", "km": "CardFaceKM", "nc": "CardFaceNC", "hk": "CardFaceHK", "xz": "CardFaceXZ", "xm": "CardFaceXM", "wuhu": "CardFaceWUHU", "wz": "CardFaceWZ", "wlmq": "CardFaceWLMQ", "sx": "CardFaceSX", "nb": "CardFaceNB", "mo": "CardFaceMO",
+                         "hb": "CardFaceHB", "dl": "CardFaceDL", "jh": "CardFaceJH", "cz": "CardFaceCZ", "cq": "CardFaceCQ", "sz": "CardFaceSZ", "cc": "CardFaceCC", "cd": "CardFaceCD", "qd": "CardFaceQD", "sjz": "CardFaceSJZ", "tj": "CardFaceTJ", "wx": "CardFaceWX", "ly": "CardFaceLY", "dg": "CardFaceDG", "ty": "CardFaceTY", "nt": "CardFaceNT", "lz": "CardFaceLZ", "hhht": "CardFaceHHHT", "tz": "CardFaceTZ", "gz": "CardFaceGZ", "gz13": "CardFaceGZ13", "bjcity": "CardFaceBJCITY", "sh": "CardFaceSH"]
             if let name = names[cid],
                let img = UIImage(named: name + ".jpg")
                    ?? Bundle.main.path(forResource: name, ofType: "jpg")
