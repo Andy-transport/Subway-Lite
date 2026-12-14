@@ -23,7 +23,9 @@
 		<string>iPhoneOS</string>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>26.1.96</string>
+	<string>26.1.97</string>
+	<key>DTPlatformName</key>
+	<string>iphoneos</string>
 	<key>MinimumOSVersion</key>
 	<string>16.1</string>
 	<key>NSExtension</key>
@@ -31,6 +33,10 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
 	<key>UIDeviceFamily</key>
 	<array>
 		<integer>1</integer>

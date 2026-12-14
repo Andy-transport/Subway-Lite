@@ -537,6 +537,40 @@ echo "Watch version parity verified: $WATCH_VER/$WATCH_BUILD"
 
 echo "== 3. bundle resources =="
 cp app/Info.plist "build/Payload/Subway Tools.app/Info.plist"
+# App Store/TestFlight validation keys Xcode normally injects into
+# every generated Info.plist (26A97): MinimumOSVersion,
+# DTPlatformName and CFBundleSupportedPlatforms on the app, both
+# extensions and the Watch app; extensions also declare
+# UIRequiredDeviceCapabilities arm64. Set them here on the
+# generated copies (source plists carry them too) and fail the
+# build if any is missing/wrong, instead of at upload time.
+python3 - "build/Payload/Subway Tools.app/Info.plist" "$APPEX_DIR/Info.plist" "$INTENTS_APPEX_DIR/Info.plist" "$WATCH_DIR/Info.plist" <<'PYEOF'
+import plistlib, sys
+specs = [
+    ("16.0", "iphoneos", ["iPhoneOS"], None),
+    ("16.1", "iphoneos", ["iPhoneOS"], ["arm64"]),
+    ("16.1", "iphoneos", ["iPhoneOS"], ["arm64"]),
+    ("10.0", "watchos", ["WatchOS"], None),
+]
+for path, (minimum, platform, supported, caps) in zip(sys.argv[1:], specs):
+    with open(path, "rb") as f:
+        info = plistlib.load(f)
+    info["MinimumOSVersion"] = minimum
+    info["DTPlatformName"] = platform
+    info["CFBundleSupportedPlatforms"] = supported
+    if caps is not None:
+        info["UIRequiredDeviceCapabilities"] = caps
+    with open(path, "wb") as f:
+        plistlib.dump(info, f, sort_keys=True)
+    with open(path, "rb") as f:
+        check = plistlib.load(f)
+    assert check["MinimumOSVersion"] == minimum, path
+    assert check["DTPlatformName"] == platform, path
+    assert check["CFBundleSupportedPlatforms"] == supported, path
+    if caps is not None:
+        assert check["UIRequiredDeviceCapabilities"] == caps, path
+    print("Info.plist platform keys verified:", path, minimum, platform, supported, caps or "")
+PYEOF
 # Privacy manifest (App Store required-reason API declaration):
 # UserDefaults only — CA92.1 (own defaults) + 1C8F.1 (App Group
 # shared with the widget extensions). No tracking, no collected
