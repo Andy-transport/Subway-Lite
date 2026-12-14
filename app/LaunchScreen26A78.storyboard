@@ -43,7 +43,7 @@
     <!-- 26A56: renamed from LaunchScreen/LaunchSplash to bust the iOS
          launch-screen snapshot cache — sideload overwrites with the
          same bundle id + marketing version kept showing the old white
-         Subway Pulse first frame even though the package already
+         Subway Lite first frame even though the package already
          carried the new 轻地铁 poster. Rename again if the poster
          changes and the old frame resurfaces.
          26F130 (fold-in 4): the launch screen shows the universal

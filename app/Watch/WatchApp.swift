@@ -1,7 +1,7 @@
 import SwiftUI
 import CoreLocation
 
-// 轻地铁 / Subway Pulse — watchOS companion (user 2026-12-09
+// 轻地铁 / Subway Lite — watchOS companion (user 2026-12-09
 // 「加入」Watch 版). Single-target SwiftUI watch app embedded
 // by build.sh at Subway Tools.app/Watch/ (step 2e).
 //
@@ -454,7 +454,7 @@ struct DirRow: View {
 }
 
 @main
-struct SubwayPulseWatchApp: App {
+struct SubwayLiteWatchApp: App {
     var body: some Scene {
         WindowGroup {
             WatchRootView()

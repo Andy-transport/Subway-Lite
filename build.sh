@@ -482,7 +482,7 @@ plutil -extract CFBundleIdentifier raw "$INTENTS_APPEX_DIR/Info.plist"
 plutil -extract NSExtension.NSExtensionPointIdentifier raw "$INTENTS_APPEX_DIR/Info.plist"
 plutil -extract NSExtension.NSExtensionPrincipalClass raw "$INTENTS_APPEX_DIR/Info.plist"
 
-echo "== 2e. Watch companion app (Watch/Subway Pulse Watch.app) =="
+echo "== 2e. Watch companion app (Watch/Subway Lite Watch.app) =="
 # watchOS companion (user 2026-12-09 「加入」Watch 版）: a
 # single-target SwiftUI watch app embedded at
 # Subway Tools.app/Watch/, the location iOS installs the
@@ -500,25 +500,25 @@ echo "== 2e. Watch companion app (Watch/Subway Pulse Watch.app) =="
 # in step 3b (they need the generated timetable/index.json);
 # the icon catalog compiles in step 3a; ad-hoc signing with
 # the App Group entitlements happens in step 3d.
-WATCH_DIR="build/Payload/Subway Tools.app/Watch/Subway Pulse Watch.app"
+WATCH_DIR="build/Payload/Subway Tools.app/Watch/Subway Lite Watch.app"
 mkdir -p "$WATCH_DIR" build/obj-watch
 for arch in arm64_32 arm64; do
   xcrun -sdk watchos swiftc -target ${arch}-apple-watchos10.0 -O -parse-as-library \
     -module-name MetroWatch \
     -framework SwiftUI -framework CoreLocation -framework Foundation \
     app/Watch/WatchApp.swift app/LiveActivity/WidgetData.swift \
-    -o "build/obj-watch/Subway Pulse Watch-$arch"
+    -o "build/obj-watch/Subway Lite Watch-$arch"
 done
-xcrun lipo -create "build/obj-watch/Subway Pulse Watch-arm64_32" \
-  "build/obj-watch/Subway Pulse Watch-arm64" \
-  -o "$WATCH_DIR/Subway Pulse Watch"
-chmod +x "$WATCH_DIR/Subway Pulse Watch"
+xcrun lipo -create "build/obj-watch/Subway Lite Watch-arm64_32" \
+  "build/obj-watch/Subway Lite Watch-arm64" \
+  -o "$WATCH_DIR/Subway Lite Watch"
+chmod +x "$WATCH_DIR/Subway Lite Watch"
 cp app/Watch/Watch-Info.plist "$WATCH_DIR/Info.plist"
 cp app/Watch/PrivacyInfo.xcprivacy "$WATCH_DIR/PrivacyInfo.xcprivacy"
 cp -r app/Watch/zh-Hans.lproj app/Watch/zh-Hant.lproj app/Watch/en.lproj "$WATCH_DIR/"
-test -f "$WATCH_DIR/Subway Pulse Watch" || { echo "ERROR: Watch app binary missing" >&2; exit 1; }
+test -f "$WATCH_DIR/Subway Lite Watch" || { echo "ERROR: Watch app binary missing" >&2; exit 1; }
 test -f "$WATCH_DIR/Info.plist" || { echo "ERROR: Watch app Info.plist missing" >&2; exit 1; }
-xcrun lipo -info "$WATCH_DIR/Subway Pulse Watch"
+xcrun lipo -info "$WATCH_DIR/Subway Lite Watch"
 plutil -lint "$WATCH_DIR/Info.plist"
 plutil -extract CFBundleIdentifier raw "$WATCH_DIR/Info.plist"
 plutil -extract WKCompanionAppBundleIdentifier raw "$WATCH_DIR/Info.plist"
@@ -1211,7 +1211,7 @@ codesign -f -s - --entitlements app/LiveActivity/LiveActivity.entitlements "$INT
 # used to be signed AFTER the main one, so its embedded
 # signature mutated it after the outer seal was computed and
 # the outer CodeResources hash for
-# Watch/Subway Pulse Watch.app/Subway Pulse Watch was stale
+# Watch/Subway Lite Watch.app/Subway Lite Watch was stale
 # (the one mismatch in 690 entries; the appex binaries, signed
 # before the main binary, matched). Nested bundles first,
 # main binary LAST — nothing may mutate the bundle after it.
@@ -1219,7 +1219,7 @@ codesign -f -s - --entitlements app/LiveActivity/LiveActivity.entitlements "$INT
 # re-signing tool sees and can keep them. (Whether the user's
 # signing tool preserves/signs the Watch bundle at all is
 # unverified — see the 2e notes.)
-codesign -f -s - --entitlements app/Watch/Watch.entitlements "$WATCH_DIR/Subway Pulse Watch"
+codesign -f -s - --entitlements app/Watch/Watch.entitlements "$WATCH_DIR/Subway Lite Watch"
 codesign -f -s - --entitlements app/SubwayTools.entitlements "$APP_DIR/Subway Tools"
 # Guard the ordering above: if the outer seal exists, its
 # recorded SHA-256 for the Watch binary must match the file
@@ -1234,7 +1234,7 @@ if not os.path.exists(cr_path):
     sys.exit(0)
 with open(cr_path, "rb") as f:
     cr = plistlib.load(f)
-rel = "Watch/Subway Pulse Watch.app/Subway Pulse Watch"
+rel = "Watch/Subway Lite Watch.app/Subway Lite Watch"
 entry = (cr.get("files2") or {}).get(rel)
 if entry is None:
     print("ERROR: outer CodeResources has no entry for " + rel, file=sys.stderr)
@@ -1251,7 +1251,7 @@ if actual != recorded:
     sys.exit(1)
 print("outer CodeResources Watch-binary SHA-256 verified fresh")
 PYEOF
-for bin in "$APPEX_DIR/LiveActivityWidget" "$APP_DIR/Subway Tools" "$WATCH_DIR/Subway Pulse Watch"; do
+for bin in "$APPEX_DIR/LiveActivityWidget" "$APP_DIR/Subway Tools" "$WATCH_DIR/Subway Lite Watch"; do
   codesign -d --entitlements - "$bin" 2>/dev/null | grep -q "group.com.subwaytools.pt" || { echo "ERROR: $bin lacks the App Group entitlement after ad-hoc signing" >&2; exit 1; }
   echo "verified App Group entitlement embedded in: $bin"
 done

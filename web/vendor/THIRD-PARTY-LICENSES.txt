@@ -1,4 +1,4 @@
-Third-party open-source components bundled with Subway Pulse
+Third-party open-source components bundled with Subway Lite
 ============================================================
 
 This file ships in the app bundle (web/THIRD-PARTY-LICENSES.txt)
