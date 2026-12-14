@@ -56,15 +56,15 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>26.1.88</string>
+	<string>26.1.89</string>
 	<!-- Train build for in-app display/whatsnew/version.json compare.
 	     CFBundleVersion must be digits and dots only, so it carries the
-	     numeric form of the train string: 26A88 -> 26.1.88
+	     numeric form of the train string: 26A89 -> 26.1.89
 	     (year.train-letter-index.number; A=1, future B=2, C=3, ...,
 	     e.g. 26B01 -> 26.2.1). Bump both keys together, and keep the
 	     Watch/extension CFBundleVersion values equal to this one. -->
 	<key>MetroTrainBuild</key>
-	<string>26A88</string>
+	<string>26A89</string>
 	<key>INAlternativeAppNames</key>
 	<array>
 		<dict>
@@ -87,7 +87,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>用于查找附近车站并设为出发站、在地图上显示你的位置、推荐常用城市、按当地日出日落切换外观，以及实时测速。位置只在本机计算，不上传。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>用于将您生成的备忘录等图片保存到相册。仅写入，不读取您的相册内容。</string>
+	<string>用于将您生成的备忘录图片、下载的特色卡面图片等保存到相册。仅写入，不读取您的相册内容。</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

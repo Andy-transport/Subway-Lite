@@ -1,3 +1,3 @@
 "CFBundleDisplayName" = "Subway Pulse";
 "NSLocationWhenInUseUsageDescription" = "Wird verwendet, um nahegelegene Stationen zu finden und eine als Start festzulegen, deinen Standort auf der Karte anzuzeigen, deine Heimatstadt zu empfehlen, das Erscheinungsbild bei lokalem Sonnenauf- und -untergang zu wechseln und deine Geschwindigkeit in Echtzeit zu messen. Dein Standort wird nur auf diesem Gerät verarbeitet.";
-"NSPhotoLibraryAddUsageDescription" = "Wird verwendet, um von dir erstellte Bilder, z. B. Notizbilder, in deiner Fotomediathek zu speichern. Nur Hinzufügen – deine Fotomediathek wird nie gelesen.";
+"NSPhotoLibraryAddUsageDescription" = "Wird verwendet, um von dir erstellte oder heruntergeladene Bilder, z. B. Notizbilder und Verkehrskarten-Designs, in deiner Fotomediathek zu speichern. Nur Hinzufügen – deine Fotomediathek wird nie gelesen.";
