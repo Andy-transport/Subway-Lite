@@ -2768,7 +2768,7 @@
 						<template v-if="ttStationFiltered.length">
 							<div class="sp-count">{{ t('tt.stationSection') }}</div>
 							<div class="sp-row" v-for="st in ttStationFiltered" :key="'ttst-' + st.n" @click="pickTtStation(st)">
-								<div class="sp-name"><span class="deferred-dot" v-if="isDeferred(st.n)"></span>{{ stName(st) }}<span :class="isConstructionClosed(st.n) ? 'closed-tag' : 'deferred-tag'" v-if="isDeferred(st.n)">{{ t(isConstructionClosed(st.n) ? 'tt.constructionClosed' : 'tt.deferred') }}</span></div>
+								<div class="sp-name">{{ stName(st) }}<span :class="isConstructionClosed(st.n) ? 'closed-tag' : 'deferred-tag'" v-if="isDeferred(st.n)">{{ t(isConstructionClosed(st.n) ? 'tt.constructionClosed' : 'tt.deferred') }}</span></div>
 								<div class="sp-py tt-st-badges"><span class="tt-badge ln-badge" v-for="ln in searchStationLines(st.n)" :key="ln.key" :class="{ named: badgeParts(ln).named }" :style="{ background: '#' + ln.color, color: ln.text }"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></div>
 							</div>
 						</template>
@@ -2817,7 +2817,7 @@
 					</div>
 					<div class="tt-lines">
 						<div class="tt-station" v-for="st in ttLineStationFiltered" :key="st.n" :class="{ 'tt-branch-st': st.branch }">
-							<div class="tt-st-name"><span class="deferred-dot" v-if="isDeferred(st.n, ttLine)"></span>{{ stNameStr(st.n) }}<span :class="isConstructionClosed(st.n, ttLine) ? 'closed-tag' : 'deferred-tag'" v-if="isDeferred(st.n, ttLine)">{{ t(isConstructionClosed(st.n, ttLine) ? 'tt.constructionClosed' : 'tt.deferred') }}</span></div>
+							<div class="tt-st-name">{{ stNameStr(st.n) }}<span :class="isConstructionClosed(st.n, ttLine) ? 'closed-tag' : 'deferred-tag'" v-if="isDeferred(st.n, ttLine)">{{ t(isConstructionClosed(st.n, ttLine) ? 'tt.constructionClosed' : 'tt.deferred') }}</span></div>
 							<div v-if="st.dirs.length">
 								<div class="tt-dir" v-for="d in st.dirs" :key="d.dir">
 									<span class="tt-dir-name">{{ t('tt.to', {d: stNameStr(d.dir)}) }}</span>

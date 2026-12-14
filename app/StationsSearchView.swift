@@ -855,14 +855,8 @@ struct StationsSearchHomeView: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    // Deferred-opening station （暂缓开通）:
-                    // dashed circle marker (user 2026-12-12).
-                    if e.isDeferred(station: st.n, lineKey: lineKey) {
-                        Circle()
-                            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
-                            .foregroundColor(.secondary)
-                            .frame(width: 12, height: 12)
-                    }
+                    // No dashed circle in the station list
+                    // (user 2026-12-15); red label only.
                     Text(e.stName(st))
                         .font(.body)
                         .foregroundColor(.primary)
