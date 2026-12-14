@@ -3261,7 +3261,7 @@
 						<div class="more-row" @click="requestNotif"><img class="more-row-icon" src="data:image/png;base64,/*__SETICON_LASTTRAIN__*/" alt=""><span>{{ t('siri.notif') }}</span><span class="more-chev">›</span></div>
 						<!-- 建设图检索 switch (2026-12-10): no 建设图 BETA entry row; only this switch stays. -->
 						<div class="more-row more-row-switch"><img class="more-row-icon" src="data:image/png;base64,/*__SETICON_PLANMAP__*/" alt=""><span>{{ t('more.plansearch') }}<span class="beta-badge">BETA</span></span><button class="more-switch" :class="{ on: planSearchOn }" @click="setPlanSearch(!planSearchOn)" role="switch" :aria-checked="planSearchOn ? 'true' : 'false'"><span class="more-switch-knob"></span></button></div>
-						<div class="more-row" @click="openReserved"><img class="more-row-icon rsv-ic-l" src="data:image/png;base64,/*__SETICON_RESERVED__*/" alt=""><img class="more-row-icon rsv-ic-d" src="data:image/png;base64,/*__SETICON_RESERVED-DARK__*/" alt=""><span>{{ t('more.reserved') }}<span class="beta-badge">BETA</span></span><span class="more-chev">›</span></div>
+						<div class="more-row" @click="openReserved"><img class="more-row-icon rsv-ic-l" src="data:image/png;base64,/*__SETICON_RESERVED__*/" alt=""><img class="more-row-icon rsv-ic-d" src="data:image/png;base64,/*__SETICON_RESERVED-DARK__*/" alt=""><span>{{ t('more.reserved') }}</span><span class="more-chev">›</span></div>
 						<div class="more-row" @click="openSubPage('showCardFaceSub')"><img class="more-row-icon" src="data:image/png;base64,/*__SETICON_CARDFACE__*/" alt=""><span>{{ t('more.cardface') }}</span><span class="more-chev">›</span></div>
 					</div>
 					<div class="more-section">{{ t('more.general') }}</div>
