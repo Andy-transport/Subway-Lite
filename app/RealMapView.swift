@@ -7,10 +7,11 @@ import Combine
 // MARK: - Native real map page (车站地图 tab -> SwiftUI MapKit)
 //
 // The 车站地图 tab shows the current city's network on a real
-// MapKit map: operating lines are the basemap's own transit
-// lines (26A90, user: 底图自带地铁线 — no self-drawn operating
-// polylines in ordinary browsing), a dot per station (bigger
-// for interchanges), the user's blue
+// MapKit map: operating lines are self-drawn polylines in
+// their official colours (26A94 restored — 26A90 relied on
+// the basemap's own transit lines, but they are invisible
+// at ordinary zooms, user 2026-12-15 「线呢？」), a dot per
+// station (bigger for interchanges), the user's blue
 // dot when location is already authorised. Data is the same
 // bundled set the native Transfer/Search pages use — station
 // lat/lng merged in TransferDataLoader (latlng/latlng-<city>.json),
@@ -183,9 +184,9 @@ final class RealMapStore: ObservableObject {
 
     @Published var city: String = "bj"
     /// 建设地图 overlay (2026-12-12, user): Beijing + the
-    /// 建设图检索 switch on + 建设地图 picked — the MapKit
-    /// （高德） basemap also draws 22号线/京雄快线 (solid, like
-    /// operating lines — user 2026-12-12) and their stations.
+    /// 建设图检索 switch on + 建设地图 picked — the map also
+    /// self-draws 22号线/京雄快线 (solid, like operating
+    /// lines — user 2026-12-12) and their stations.
     /// Plain 地图 never shows them.
     @Published var planOverlay = false
     private var loadedPlanOverlay = false
@@ -1205,16 +1206,21 @@ final class RealMapStore: ObservableObject {
     private var cachedCityRegion: MKCoordinateRegion?
     private var cachedCityRegionVersion = -1
 
-    /// Self-drawn polylines (26A90): ordinary browsing draws
-    /// none — operating lines come from the basemap itself.
-    /// Only the 建设地图 still self-draws its construction
-    /// lines (22号线 / 京雄快线 incl. the 昝岗 branch and the
-    /// non-operating 大兴机场线-京雄快线 segments), which the
-    /// basemap does not carry. Route trace and transfer
-    /// channels are separate overlays and stay. Segments with
-    /// OSM track geometry draw the real alignment; the rest
-    /// use the Catmull-Rom curve, bridging stations without
-    /// lat/lng.
+    /// Self-drawn polylines (26A94 restored): every line in
+    /// the loaded data draws in its official colour, in
+    /// ordinary browsing and on the 建设地图 alike — the
+    /// basemap's own transit lines proved invisible at
+    /// ordinary zooms (26A90 experiment, user 2026-12-15
+    /// 「线呢？」). Construction lines (22号线 / 京雄快线 incl.
+    /// the 昝岗 branch and the non-operating
+    /// 大兴机场线-京雄快线 segments) only exist in the
+    /// augmented data the 建设地图 loads, and are filtered
+    /// out again below whenever the overlay is off, so they
+    /// never leak into the ordinary map. Route trace and
+    /// transfer channels are separate overlays on top.
+    /// Segments with OSM track geometry draw the real
+    /// alignment; the rest use the Catmull-Rom curve,
+    /// bridging stations without lat/lng.
     func linePaths() -> [LinePath] {
         if cachedModelVersion == modelVersion { return cachedLinePaths }
         let paths = computeLinePaths()
@@ -1225,18 +1231,17 @@ final class RealMapStore: ObservableObject {
     }
 
     private func computeLinePaths() -> [LinePath] {
-        // 26A90: no self-drawn operating lines outside the
-        // 建设地图 — the basemap draws them. Track data stays
-        // loaded for pin snap, transfer channels and the
-        // route trace.
-        guard let e = engine, planOverlay else { return [] }
+        // 26A94: self-draw every operating line again (the
+        // basemap's transit lines are invisible at ordinary
+        // zooms). The 建设地图 additionally draws the
+        // construction lines from its augmented data; with
+        // the overlay off they are skipped here even if a
+        // stale augmented data set is still loaded.
+        guard let e = engine else { return [] }
         var out: [LinePath] = []
         for k in e.data.lineOrder {
-            // Construction lines only. DAX carries the 京雄快线
-            // extension in plan data; its operating segments
-            // are filtered per-pair below.
-            guard k == "22" || k == "JXB" || k == "DAX",
-                  let l = e.data.lines[k] else { continue }
+            guard let l = e.data.lines[k] else { continue }
+            if !planOverlay, k == "22" || k == "JXB" { continue }
             var pairs: [(String, String)] = Array(
                 zip(l.stations, l.stations.dropFirst()))
             // Loop lines close back to the first station.
@@ -1260,7 +1265,9 @@ final class RealMapStore: ObservableObject {
                 if coords.count >= 2 {
                     out.append(LinePath(
                         id: runIndex == 0 ? k : "\(k)-\(runIndex)",
-                        colorHex: l.color, coords: coords, plan: true))
+                        colorHex: l.color, coords: coords,
+                        plan: planOverlay
+                            && (k == "22" || k == "JXB" || k == "DAX")))
                     runIndex += 1
                 }
                 coords = []
@@ -1268,15 +1275,17 @@ final class RealMapStore: ObservableObject {
                 prevCoord = nil
             }
             for (a, b) in pairs {
-                // Operating 大兴机场线 segments （草桥—大兴新城—
-                // 大兴机场） are the basemap's to draw; only the
-                // construction extensions （丽泽商务区 side and
-                // 京雄快线 beyond 大兴机场） self-draw. A dropped
-                // segment breaks the polyline into separate runs
-                // so no curve bridges across the operating part.
-                if k == "DAX",
-                   BjPlanData.operatingDaxStations.contains(a),
-                   BjPlanData.operatingDaxStations.contains(b) {
+                // Ordinary map: 大兴机场线 draws only its
+                // operating segments （草桥—大兴新城—大兴机场）.
+                // The construction extensions （丽泽商务区 side
+                // and 京雄快线 beyond 大兴机场） exist only in
+                // augmented data and draw only on the 建设地图，
+                // where the whole merged line self-draws. A
+                // dropped segment breaks the polyline into
+                // separate runs so no curve bridges across it.
+                if k == "DAX", !planOverlay,
+                   (!BjPlanData.operatingDaxStations.contains(a)
+                    || !BjPlanData.operatingDaxStations.contains(b)) {
                     flushRun()
                     continue
                 }

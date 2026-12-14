@@ -743,15 +743,13 @@ struct GeneralView: View {
                 }
                 // 预留检索 (2026-12-13, user: 把预留检索放到
                 // 通用里边): moved off the Settings home into
-                // General; original icon, grey BETA badge
-                // (web .beta-badge colour), same ReservedView.
+                // General; original icon, same ReservedView.
+                // Grey BETA badge removed 2026-12-15 (user:
+                // 预留检索BETA去掉).
                 NavigationLink(value: SettingsRoute.reserved) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconReserved", darkName: "SetIconReservedDark")
-                        HStack(spacing: 6) {
-                            Text(store.t("more.reserved")).foregroundColor(.primary)
-                            BetaBadge(grey: true).fixedSize()
-                        }
+                        Text(store.t("more.reserved")).foregroundColor(.primary)
                     }
                 }
                 // Last-train notification row (2026-12-11,
