@@ -47,6 +47,12 @@ struct RouteOption: Equatable {
     var isCheap: Bool = false
     var isFirstTrain: Bool = false   // first ride segment boards the first train
     var isLastTrain: Bool = false    // last ride segment boards the last train
+    /// Same-station out-of-station transfer （木樨地 1->16,
+    /// user 2026-12-15): the route is one walk segment, so
+    /// the two lines it connects live here for the badge
+    /// chain / detail head instead of on ride segments.
+    var sameStationFromLine: String?
+    var sameStationToLine: String?
 }
 
 struct LineBadgeInfo: Equatable {
@@ -604,6 +610,10 @@ final class TransferEngine {
     }
 
     func walkMinutesFor(_ a: String, _ b: String) -> Int {
+        // Same-name out-of-gate pair （木樨地 1<->16): the
+        // registry entry is keyed by the station itself.
+        if a == b, let e = data.transfers[a], e.other == nil,
+           let w = e.walkMin { return w }
         if let e = data.transfers[a], e.other == b, let w = e.walkMin { return w }
         if let e2 = data.transfers[b], e2.other == a, let w = e2.walkMin { return w }
         return 0
@@ -808,9 +818,90 @@ final class TransferEngine {
         return out
     }
 
+
+    // MARK: Same-station out-of-station transfer
+
+    /// Out-of-station line pairs at one station name, from
+    /// the same transfers.json registry the router and the
+    /// 通长 grey-arrow judgement use — no second list.
+    /// `pairs` (Shanghai) restricts to the listed pairs;
+    /// otherwise every ordered pair of `lines`. Corridor
+    /// entries （杭州火车东站） are in-station, never out.
+    /// Different-name entries are not same-station pairs
+    /// （复兴门 1<->2 stays in-station; its entry points at
+    /// 太平桥）.
+    func outOfStationPairs(station: String) -> [(String, String)] {
+        guard let info = data.transfers[station],
+              info.other == nil, !info.corridor else { return [] }
+        let serving = Set(stationLines(station).map { $0.key })
+        var out: [(String, String)] = []
+        func add(_ a: String, _ b: String) {
+            guard a != b, serving.contains(a), serving.contains(b),
+                  !out.contains(where: { $0.0 == a && $0.1 == b }) else { return }
+            out.append((a, b))
+        }
+        if let pairs = info.pairs {
+            for pr in pairs where pr.count >= 2 {
+                add(pr[0], pr[1]); add(pr[1], pr[0])
+            }
+        } else {
+            for a in info.lines { for b in info.lines { add(a, b) } }
+        }
+        return out
+    }
+
+    /// Badge infos for a same-station walk route's two
+    /// lines (chain / detail head); empty for ride routes.
+    func sameStationBadges(_ r: RouteOption) -> [LineBadgeInfo] {
+        guard let a = r.sameStationFromLine, let b = r.sameStationToLine,
+              let st = r.segments.first?.from else { return [] }
+        let lines = stationLines(st)
+        return [a, b].compactMap { k in lines.first { $0.key == k } }
+    }
+
+    func isOutOfStationTransfer(station: String, from: String, to: String) -> Bool {
+        outOfStationPairs(station: station).contains { $0.0 == from && $0.1 == to }
+    }
+
+    /// 木樨地 1号线 -> 木樨地 16号线 (user 2026-12-15
+    /// 「修复所有出站换乘无法搜索」): same station name,
+    /// different pinned lines, registered out-of-gate pair
+    /// — the answer is the exit-and-walk transfer itself,
+    /// not 「出发和到达是同一站」. One pin pinned: every
+    /// registered counterpart; no pins: every directed
+    /// pair. Same line both ends, or a pair that is not
+    /// registered out-of-gate, yields nothing (the caller
+    /// keeps the same-station error).
+    func sameStationTransferRoutes(station: String) -> [RouteOption] {
+        let pairs = outOfStationPairs(station: station).filter { pr in
+            (fromLineKey == nil || fromLineKey == pr.0)
+                && (toLineKey == nil || toLineKey == pr.1)
+        }
+        let now = departBase()
+        return pairs.map { pr in
+            let mins = max(5, walkMinutesFor(station, station))
+            var r = RouteOption(
+                stops: 0, transfers: 1,
+                segments: [RouteSegment(line: "VT", name: "", color: "8a8a8a",
+                                        text: "#ffffff", from: station,
+                                        to: station, stops: 0, virtual: true)],
+                minutes: mins, stations: [station, station])
+            r.pinMatch = true
+            r.depart = fmtTime(now)
+            r.arrive = fmtTime(now.addingTimeInterval(Double(mins) * 60))
+            r.hasVirtual = true
+            r.sameStationFromLine = pr.0
+            r.sameStationToLine = pr.1
+            return r
+        }
+    }
+
     // MARK: findRoutes (candidates + filters + recommended order)
 
     func findRoutes(fromName: String, toName: String) -> [RouteOption] {
+        if fromName == toName {
+            return sameStationTransferRoutes(station: fromName)
+        }
         var list: [RouteOption] = []
         var seen = Set<String>()
         func keyOf(_ r: RouteOption) -> String {

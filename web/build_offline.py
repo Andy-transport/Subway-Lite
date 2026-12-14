@@ -157,9 +157,9 @@ for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "b
 assert "</script" not in stations, "stations json must not contain </script"
 html = sub_once(r'/\*__METRO_STATIONS__\*/\[\]', lambda _: stations, html, "stations json")
 html = sub_once(r'/\*__BJ_LOGO__\*/', lambda _: logo_b64, html, "bj logo")
-# Beijing commemorative card designs (user images 2026-12-14,
-# white border cropped, 1536x969): web/cardface-bj-*.b64
-for _cf, _ph in [("cardface-bj-22", "CARDFACE_BJ22"), ("cardface-bj-xiong", "CARDFACE_BJXIONG")]:
+# Commemorative card designs (user images, white border
+# cropped, 1536x969): web/cardface-*.b64
+for _cf, _ph in [("cardface-bj-22", "CARDFACE_BJ22"), ("cardface-bj-xiong", "CARDFACE_BJXIONG"), ("cardface-sy", "CARDFACE_SY"), ("cardface-hb", "CARDFACE_HB"), ("cardface-dl", "CARDFACE_DL"), ("cardface-jh", "CARDFACE_JH"), ("cardface-cz", "CARDFACE_CZ"), ("cardface-cq", "CARDFACE_CQ"), ("cardface-sz", "CARDFACE_SZ"), ("cardface-cc", "CARDFACE_CC"), ("cardface-cd", "CARDFACE_CD"), ("cardface-qd", "CARDFACE_QD"), ("cardface-sjz", "CARDFACE_SJZ"), ("cardface-tj", "CARDFACE_TJ"), ("cardface-wx", "CARDFACE_WX"), ("cardface-ly", "CARDFACE_LY"), ("cardface-dg", "CARDFACE_DG"), ("cardface-ty", "CARDFACE_TY"), ("cardface-nt", "CARDFACE_NT"), ("cardface-lz", "CARDFACE_LZ"), ("cardface-hhht", "CARDFACE_HHHT"), ("cardface-tz", "CARDFACE_TZ"), ("cardface-gz", "CARDFACE_GZ"), ("cardface-bj-city", "CARDFACE_BJCITY")]:
     _cb = (BASE / (_cf + ".b64")).read_text(encoding="utf-8").strip()
     html = html.replace('/*__' + _ph + '__*/', _cb)
     assert '/*__' + _ph + '__*/' not in html, _ph + " placeholder left"

@@ -261,6 +261,27 @@ final class RealMapStore: ObservableObject {
         return pendingCameraFocus
     }
 
+    /// Camera region for the map's very first frame
+    /// (user 2026-12-15: 点进去地图会闪一下). The hosting
+    /// view is recreated on every entry, so a map starting
+    /// at `.automatic` drew one frame at the default
+    /// camera and then jumped when onAppear fitted the
+    /// city — the entry flash. Seeding the position with
+    /// this region (pending station focus first, else the
+    /// full-city framing) makes the first frame already
+    /// the settled one. Non-consuming on purpose: onAppear
+    /// still consumes the pending focus and re-applies the
+    /// same region, so the one-shot semantics are unchanged.
+    func initialCameraRegion() -> MKCoordinateRegion? {
+        if let c = pendingCameraFocus {
+            return MKCoordinateRegion(
+                center: c,
+                span: MKCoordinateSpan(latitudeDelta: 0.02,
+                                       longitudeDelta: 0.02))
+        }
+        return cityRegion()
+    }
+
     func clearPendingFocus() {
         pendingFocusStation = nil
         pendingCameraFocus = nil
@@ -1579,7 +1600,7 @@ struct RealMapHomeView: View {
         ZStack(alignment: .bottom) {
             if store.dataReady {
                 if #available(iOS 17.0, *) {
-                    RealMap17View()
+                    RealMap17View(initialRegion: store.initialCameraRegion())
                 } else {
                     RealMap16View()
                 }
@@ -1659,16 +1680,49 @@ struct RealMap17View: View {
     /// Tile-grid recovery (user 2026-12-13: left ~70% of
     /// the map black placeholder grid, right side normal):
     /// SwiftUI Map sometimes keeps the tiles rendered for
-    /// an intermediate frame when its size settles after
-    /// presentation. Recreating the Map once the size is
-    /// stable forces a full tile reload; `position` is
-    /// state, so the camera survives, and didInitialFit
-    /// stops the recreation's onAppear re-fitting the city
-    /// over wherever the user had panned to.
+    /// an intermediate frame when its size changes.
+    /// Recreating the Map once a new size is stable forces
+    /// a full tile reload; `position` is state, so the
+    /// camera survives, and didInitialFit stops the
+    /// recreation's onAppear re-fitting the city over
+    /// wherever the user had panned to. Only a real size
+    /// change (>40 pt, rotation / sidebar / split view)
+    /// recreates now: the old unconditional reload 600 ms
+    /// after every entry was itself a visible flash on
+    /// opening the map (user 2026-12-15), and the
+    /// intermediate-frame tile grid it papered over came
+    /// from the hosting constraints being churned on every
+    /// layout pass, fixed at the source in
+    /// RealMapHosting (installLayoutConstraints).
     @State private var mapIdentity = 0
     @State private var appliedSize: CGSize = .zero
     @State private var didInitialFit = false
-    @State private var didTileReload = false
+
+    /// Seed camera + pin/label/cull state from the region
+    /// the first frame will show, so entry is one settled
+    /// frame: no `.automatic` frame before onAppear fits
+    /// the city, and no pins/labels popping in when the
+    /// camera-settle task applies the zoom gates ~300 ms
+    /// later (a station focus opens at span 0.02, well
+    /// inside both gates). Later entries recreate this
+    /// view, so the seed is recomputed per entry; @State
+    /// keeps only the first seed while the view lives.
+    init(initialRegion: MKCoordinateRegion?) {
+        let span = initialRegion?.span.latitudeDelta
+        let pins = span.map { $0 < realMapPinSpanThreshold } ?? false
+        _position = State(initialValue: initialRegion.map {
+            MapCameraPosition.region($0)
+        } ?? .automatic)
+        _showPins = State(initialValue: pins)
+        _showLabels = State(initialValue: span.map {
+            $0 < realMapLabelSpanThreshold
+        } ?? false)
+        let box = RealMapSpanBox()
+        box.spanLat = span ?? 0.5
+        box.region = initialRegion
+        _spanBox = State(initialValue: box)
+        _cullRegion = State(initialValue: pins ? initialRegion : nil)
+    }
 
     var body: some View {
         // MapReader + tap-to-select (user 2026-12-06: 「配线图
@@ -1769,18 +1823,10 @@ struct RealMap17View: View {
                 fitCity()
             }
         }
-        // One tile reload shortly after presentation, plus
-        // one whenever the size settles at a new value
-        // (rotation / sidebar / split-view resize).
-        .task {
-            // Guarded: recreating the Map reruns this task,
-            // and an unguarded reload would loop forever.
-            if didTileReload { return }
-            try? await Task.sleep(nanoseconds: 600_000_000)
-            if Task.isCancelled { return }
-            didTileReload = true
-            mapIdentity += 1
-        }
+        // Tile reload only when the size settles at a
+        // genuinely new value (rotation / sidebar /
+        // split-view resize) — never unconditionally after
+        // presentation, which flashed on every entry.
         .task(id: "\(Int(geo.size.width))x\(Int(geo.size.height))") {
             try? await Task.sleep(nanoseconds: 400_000_000)
             if Task.isCancelled { return }
@@ -1798,7 +1844,7 @@ struct RealMap17View: View {
             // target here; plain locate uses centerCoord.
             if let c = store.consumePendingCameraFocus()
                 ?? store.centerCoord {
-                position = .region(MKCoordinateRegion(center: c,
+                applyCameraRegion(MKCoordinateRegion(center: c,
                     span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)))
             }
         }
@@ -1844,21 +1890,42 @@ struct RealMap17View: View {
     }
 
     private func fitCity() {
-        cullRegion = nil
         // 在地图上查看： a pending station focus wins over
         // the full-city framing (onAppear / dataVersion both
         // land here, and either would otherwise override a
         // focus applied before this view existed).
         if let c = store.consumePendingCameraFocus() {
-            position = .region(MKCoordinateRegion(
+            applyCameraRegion(MKCoordinateRegion(
                 center: c,
                 span: MKCoordinateSpan(latitudeDelta: 0.02,
                                        longitudeDelta: 0.02)))
             return
         }
         if let r = store.cityRegion() {
-            position = .region(r)
+            applyCameraRegion(r)
+        } else {
+            cullRegion = nil
         }
+    }
+
+    /// Move the camera to a known target region and apply
+    /// that region's pin/label/cull state in the same
+    /// update. Setting `position` alone left the gates at
+    /// the previous region's values until the settle task
+    /// ran ~300 ms later, so pins/labels popped in (or
+    /// lingered) after entry / locate / fit — part of the
+    /// entry flash. The old fitCity also nilled cullRegion,
+    /// briefly un-culling every pin in the city. On entry
+    /// this re-applies exactly the seeded state, so the
+    /// first frame and the onAppear frame are identical.
+    private func applyCameraRegion(_ region: MKCoordinateRegion) {
+        position = .region(region)
+        let span = region.span.latitudeDelta
+        showPins = span < realMapPinSpanThreshold
+        showLabels = span < realMapLabelSpanThreshold
+        cullRegion = showPins ? region : nil
+        spanBox.spanLat = span
+        spanBox.region = region
     }
 
     /// Pins to render: zoom gate + visible-area culling (the
@@ -1955,7 +2022,21 @@ struct RealMap16View: UIViewRepresentable {
         var seenCenterVersion = 0
         var seenFitVersion = 0
 
-        init(store: RealMapStore) { self.store = store }
+        init(store: RealMapStore) {
+            self.store = store
+            // Seed the seen versions from the store: this
+            // coordinator is recreated on every map entry,
+            // and starting at 0 made the first updateUIView
+            // replay an old centre/fit request with an
+            // animated setRegion right after makeUIView had
+            // already framed the map — an entry flash on
+            // the iOS 16 path. Requests made after creation
+            // still bump the versions and apply as before;
+            // a pending station focus is consumed by
+            // reload(force:) in makeUIView itself.
+            seenCenterVersion = store.centerVersion
+            seenFitVersion = store.fitVersion
+        }
 
         func reload(_ map: MKMapView, force: Bool) {
             // dataChanged drives the camera re-fit; a model-only

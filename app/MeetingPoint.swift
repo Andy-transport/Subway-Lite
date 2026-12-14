@@ -337,7 +337,10 @@ struct MeetingPointView: View {
                 .minimumScaleFactor(0.7)
                 .frame(width: settings.effectiveLanguage.usesLatinNames ? 64 : 44,
                        alignment: .leading)
-                .padding(.top, 4)
+                // 16pt label beside the 18pt field: 2pt top
+                // padding puts both on the same baseline
+                // (ascender difference ≈2pt); 4pt sat low.
+                .padding(.top, 2)
                 .padding(.leading, 24)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {

@@ -17,6 +17,13 @@ extension TransferEngine {
         let segs = r.segments
         if i >= segs.count { return "" }
         if segs[i].virtual {
+            // Same-station out-of-gate walk （木樨地 1->16):
+            // registry keyed by the station, no `other`.
+            if segs[i].from == segs[i].to,
+               let vinfo = data.transfers[segs[i].from], vinfo.other == nil {
+                return vinfo.dist.map { t("tr.virtual", ["dist": $0]) }
+                    ?? t("tr.virtualUnknownDist")
+            }
             if let vinfo = data.transfers[segs[i].from], vinfo.other == segs[i].to {
                 if vinfo.corridor { return t("tr.corridor") }
                 // Unknown walking distance says so — never a
@@ -46,10 +53,13 @@ extension TransferEngine {
     }
 
     func virtualDistFor(_ r: RouteOption, _ i: Int) -> String {
-        if i == 0 { return "" }
         let segs = r.segments
         if i >= segs.count { return "" }
         if segs[i].virtual {
+            if segs[i].from == segs[i].to,
+               let vinfo = data.transfers[segs[i].from], vinfo.other == nil {
+                return vinfo.dist ?? ""
+            }
             if let vinfo = data.transfers[segs[i].from], vinfo.other == segs[i].to {
                 return vinfo.dist ?? ""
             }
@@ -58,6 +68,7 @@ extension TransferEngine {
             }
             return ""
         }
+        if i == 0 { return "" }
         let st = segs[i].from
         guard let info = data.transfers[st], let dist = info.dist else { return "" }
         if info.other != nil { return "" }
@@ -235,7 +246,8 @@ extension TransferEngine {
     func walkDistTotal(_ r: RouteOption) -> String {
         if r.segments.isEmpty { return "" }
         if r.segments.count == 1, r.segments[0].virtual {
-            if let info = data.transfers[r.segments[0].from], info.other == r.segments[0].to {
+            if let info = data.transfers[r.segments[0].from],
+               info.other == r.segments[0].to || info.other == nil {
                 return info.dist ?? ""
             }
             return ""
@@ -305,6 +317,14 @@ extension TransferEngine {
     }
 
     func walkTotalMeters(_ r: RouteOption) -> WalkTotal? {
+        // Walk-only route (same-station out-of-gate): its
+        // one segment IS the walk.
+        if r.segments.count == 1, r.segments[0].virtual {
+            if let m = parseMetres(virtualDistFor(r, 0)) {
+                return WalkTotal(metres: m, hasEstimate: false, complete: true)
+            }
+            return nil
+        }
         if r.segments.count < 2 { return nil }
         var total = 0, hasEst = false, complete = true, any = false
         for i in 1..<r.segments.count {
@@ -377,6 +397,9 @@ extension TransferEngine {
     /// (card annotation, 2026-12-06).
     func outStations(_ r: RouteOption) -> [String] {
         var out: [String] = []
+        if let first = r.segments.first, first.virtual {
+            out.append(first.from)
+        }
         for i in 1..<r.segments.count where isVirtualAt(r, i) {
             let st = r.segments[i].virtual ? r.segments[i].from : r.segments[i].from
             if !out.contains(st) { out.append(st) }
@@ -1138,7 +1161,10 @@ extension TransferEngine {
             rank = max(rank, v)
             elapsed += seg.stops * 2
         }
-        out.rank = out.legs.isEmpty ? 2 : rank
+        // Walk-only (same-station out-of-gate): no train to
+        // wait for — rideable now, never 时刻待确认.
+        out.rank = out.legs.isEmpty
+            ? (r.segments.allSatisfy { $0.virtual } ? 0 : 2) : rank
         out.totalMin = out.rideMin + out.waitMin
         return out
     }
@@ -1787,6 +1813,7 @@ extension TransferEngine {
 
     func hasVirtual(_ r: RouteOption?) -> Bool {
         guard let r = r else { return false }
+        if r.segments.contains(where: { $0.virtual }) { return true }
         for i in 1..<r.segments.count where !virtualInfoFor(r, i).isEmpty { return true }
         return false
     }
@@ -1807,6 +1834,12 @@ extension TransferEngine {
     }
 
     func fareText(_ r: RouteOption?) -> String {
+        // Walk-only transfer: no ride, no fare to quote —
+        // never 「票价连续计费」 over an empty ride.
+        if let r = r, !r.segments.isEmpty,
+           r.segments.allSatisfy({ $0.virtual }) {
+            return t("tr.virtualTag")
+        }
         let amt = fareAmount(r)
         var reasons: [String] = []
         if hasVirtual(r), city != "bj", city != "sh", city != "nj", city != "wh", city != "hz", city != "tj" {

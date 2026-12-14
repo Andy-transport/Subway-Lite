@@ -9,7 +9,8 @@ import Combine
 // 开往X → / To X, a vertical line in the official line colour,
 // station names (Chinese + English), plain white dots for normal
 // stations and a transfer marker + coloured arrow + 换乘X号线 for
-// interchanges. Loop lines are drawn as a ring instead (user
+// interchanges. Out-of-station transfers （木樨地 1<->16, user
+// 2026-12-15) draw that arrow strip grey and append 出站换乘. Loop lines are drawn as a ring instead (user
 // 2026-12-02): stations equally spaced on an official-colour
 // circle, names radial outside, direction arrowheads on the
 // ring. Rendered natively from the same TransferEngine data as
@@ -263,6 +264,57 @@ final class LineDiagramStore: ObservableObject {
     func transferLines(_ name: String, excluding key: String) -> [LineBadgeInfo] {
         guard let e = engine else { return [] }
         return e.stationLines(name).filter { $0.key != key }
+    }
+
+    /// Out-of-station transfer between two lines at one station
+    /// name （木樨地 1<->16: user 2026-12-15 「木樨地是出站换乘，
+    /// 提示出站换乘，箭头灰色」). Judged from the same
+    /// transfers.json registry the router uses — no second
+    /// hand-kept list: a same-name entry (no `other`) whose
+    /// `pairs` (Shanghai) or `lines` cover both keys, or a
+    /// different-name entry whose otherLines cover the target.
+    /// `corridor` entries are in-station passages （杭州火车东站）
+    /// and never count; 复兴门 1<->2 stays in-station because
+    /// its entry's otherLines is only 19 （太平桥）.
+    func isOutOfStationTransfer(station: String, from: String, to: String) -> Bool {
+        guard let e = engine else { return false }
+        if let info = e.data.transfers[station], !info.corridor {
+            if info.other != nil {
+                if info.lines.contains(from), info.otherLines.contains(to) { return true }
+            } else if let pairs = info.pairs {
+                if pairs.contains(where: { $0.count >= 2 &&
+                    (($0[0] == from && $0[1] == to) || ($0[0] == to && $0[1] == from)) }) {
+                    return true
+                }
+            } else if info.lines.contains(from), info.lines.contains(to) {
+                return true
+            }
+        }
+        // Reverse side of a different-name entry （牛街/太平桥）.
+        for (name, info) in e.data.transfers where info.other == station && !info.corridor {
+            _ = name
+            if info.otherLines.contains(from), info.lines.contains(to) { return true }
+        }
+        return false
+    }
+
+    /// Arrow-strip colours for a station's transfer bar: the
+    /// connecting line's colour, grey for an out-of-station
+    /// strip (user 2026-12-15).
+    func transferArrowColors(station: String, from: String,
+                             others: [LineBadgeInfo]) -> [Color] {
+        others.map {
+            isOutOfStationTransfer(station: station, from: from, to: $0.key)
+                ? Color(UIColor.systemGray)
+                : transferColor(fromHex: $0.color)
+        }
+    }
+
+    func hasOutOfStationTransfer(station: String, from: String,
+                                 others: [LineBadgeInfo]) -> Bool {
+        others.contains {
+            isOutOfStationTransfer(station: station, from: from, to: $0.key)
+        }
     }
 
     /// Primary/secondary station labels for the current language:
@@ -772,7 +824,7 @@ struct LineDiagramContentView: View {
                         if !others.isEmpty {
                             let sm = samples[i]
                             let barLen = ringBarLength(others.count, side: sides[i])
-                            SegmentedArrowBar(colors: others.map { transferColor(fromHex: $0.color) })
+                            SegmentedArrowBar(colors: store.transferArrowColors(station: name, from: line.key, others: others))
                                 .frame(width: barLen, height: max(iconSize - 2, 8))
                                 .rotationEffect(.radians(atan2(Double(-sm.normal.y), Double(-sm.normal.x))))
                                 .position(CGPoint(x: sm.point.x - sm.normal.x * barLen / 2,
@@ -983,7 +1035,10 @@ struct LineDiagramContentView: View {
         // Chinese name and the coloured bar).
         let labels = store.stationLabels(name)
         let transferText: String? = isInterchange
-            ? store.t("ld.transferTo", ["name": mergedLineNames(others, station: name)]) : nil
+            ? store.t("ld.transferTo", ["name": mergedLineNames(others, station: name)])
+                + (store.hasOutOfStationTransfer(station: name, from: line.key, others: others)
+                   ? " · " + store.t("ld.outOfStation") : "")
+            : nil
         let alignment: Alignment
         let stackAlignment: HorizontalAlignment
         switch side {
@@ -1242,17 +1297,21 @@ struct LineDiagramContentView: View {
                         // Width fixed at the single-line 48: the
                         // strips stack vertically now, so extra
                         // lines no longer widen the bar.
-                        SegmentedArrowBar(colors: others.map { transferColor(fromHex: $0.color) })
+                        SegmentedArrowBar(colors: store.transferArrowColors(station: name, from: line.key, others: others))
                             .frame(width: 48, height: 18)
                         // Bold 思源黑 Chinese, grey Arial English
                         // below (diagram fonts, user 2026-12-13).
                         VStack(alignment: .leading, spacing: 0) {
-                            DiagramText(store.t("ld.transferTo", ["name": mergedLineNames(others, station: name)]),
+                            DiagramText(store.t("ld.transferTo", ["name": mergedLineNames(others, station: name)])
+                                        + (store.hasOutOfStationTransfer(station: name, from: line.key, others: others)
+                                           ? " · " + store.t("ld.outOfStation") : ""),
                                         size: 15, bold: true, relativeTo: .subheadline)
                                 .foregroundColor(.primary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
-                            DiagramText("Transfer to \(mergedLineNamesEn(others, station: name))",
+                            DiagramText("Transfer to \(mergedLineNamesEn(others, station: name))"
+                                        + (store.hasOutOfStationTransfer(station: name, from: line.key, others: others)
+                                           ? " · Out-of-station transfer" : ""),
                                         size: 11, relativeTo: .caption2)
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
@@ -1464,7 +1523,8 @@ private struct InterchangeArrows: Shape {
 }
 
 /// Right-pointing arrow bar split into stacked horizontal
-/// colour strips, one per connecting line (the signage
+/// colour strips, one per connecting line — grey where
+/// that transfer is out-of-station (the signage
 /// transfer arrow: rectangle + triangular tip; multi-line
 /// interchanges stack the strips top-to-bottom in label
 /// order — first line on top — user 2026-12-06; was
