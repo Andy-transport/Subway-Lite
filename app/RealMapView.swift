@@ -1041,7 +1041,23 @@ final class RealMapStore: ObservableObject {
             var kept: [Pt] = []
             for (line, p) in zip(lines, platform) {
                 let d = hypot(p.pt.x - pinPt.x, p.pt.y - pinPt.y)
+                // Far platform point that is just a track
+                // slice endpoint (terminus slice ending well
+                // short of the station, e.g. 东直门 13号线
+                // slice ends 195 m north of the pin): the
+                // drawn track stops there too, so a thin
+                // channel to that dangling end reads as a
+                // white line overshooting through the station
+                // with both ends in empty space (user
+                // 2026-12-14 screenshot). Only connect to a
+                // point on the track itself (interior of a
+                // sub-segment), or a nearby endpoint.
+                let atSliceEnd = hypot(p.pt.x - p.segA.x,
+                                       p.pt.y - p.segA.y) < 0.5
+                    || hypot(p.pt.x - p.segB.x,
+                             p.pt.y - p.segB.y) < 0.5
                 guard d > 15, d <= 500,
+                      !(atSliceEnd && d > 60),
                       !kept.contains(where: {
                           hypot($0.x - p.pt.x, $0.y - p.pt.y) <= 15
                       }) else { continue }
@@ -1725,7 +1741,9 @@ struct RealMap17View: View {
         .task(id: "\(Int(geo.size.width))x\(Int(geo.size.height))") {
             try? await Task.sleep(nanoseconds: 400_000_000)
             if Task.isCancelled { return }
-            if appliedSize != .zero, appliedSize != geo.size {
+            if appliedSize != .zero,
+               abs(appliedSize.width - geo.size.width) > 40
+                || abs(appliedSize.height - geo.size.height) > 40 {
                 mapIdentity += 1
             }
             appliedSize = geo.size
@@ -1742,18 +1760,33 @@ struct RealMap17View: View {
             }
         }
         .onMapCameraChange(frequency: .continuous) { context in
-            let span = context.region.span.latitudeDelta
-            spanBox.spanLat = span
-            // Hysteresis so hovering at a threshold during a
-            // pinch doesn't rebuild all annotations repeatedly.
-            let pins = showPins ? span < realMapPinSpanThreshold * 1.15
-                                : span < realMapPinSpanThreshold
-            if pins != showPins { showPins = pins }
-            let show = showLabels ? span < realMapLabelSpanThreshold * 1.15
-                                  : span < realMapLabelSpanThreshold
-            if show != showLabels { showLabels = show }
-            if pins, needsRecull(context.region) {
-                cullRegion = context.region
+            // Flicker fix (user 2026-12-14: 地图放大时一闪
+            // 一闪): applying pin/label/cull state on every
+            // continuous camera frame rebuilt the annotation
+            // set repeatedly mid-pinch (threshold crossings
+            // + recull at span < 0.45x), so pins/labels
+            // blinked while zooming. Record the region only;
+            // apply once the camera has settled (~300 ms
+            // without a new frame). Hysteresis kept.
+            spanBox.spanLat = context.region.span.latitudeDelta
+            spanBox.region = context.region
+            spanBox.settleTask?.cancel()
+            spanBox.settleTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                if Task.isCancelled { return }
+                guard let region = spanBox.region else { return }
+                let span = region.span.latitudeDelta
+                let pins = showPins
+                    ? span < realMapPinSpanThreshold * 1.15
+                    : span < realMapPinSpanThreshold
+                if pins != showPins { showPins = pins }
+                let show = showLabels
+                    ? span < realMapLabelSpanThreshold * 1.15
+                    : span < realMapLabelSpanThreshold
+                if show != showLabels { showLabels = show }
+                if pins, needsRecull(region) {
+                    cullRegion = region
+                }
             }
         }
         .onTapGesture { location in
@@ -1816,6 +1849,8 @@ struct RealMap17View: View {
 /// Non-observable holder for the visible span (see spanBox).
 final class RealMapSpanBox {
     var spanLat: CLLocationDegrees = 0.5
+    var region: MKCoordinateRegion?
+    var settleTask: Task<Void, Never>?
 }
 
 // MARK: iOS 16 MKMapView fallback

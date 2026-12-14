@@ -2888,6 +2888,24 @@ struct TransferHomeView: View {
         .buttonStyle(.plain)
     }
 
+    private func historyTimeText(_ ts: Double) -> String? {
+        guard ts > 0 else { return nil }
+        let date = Date(timeIntervalSince1970: ts / 1000)
+        let cal = Calendar.current
+        let f = DateFormatter()
+        if cal.isDateInToday(date) {
+            f.dateFormat = "HH:mm"
+            return store.t("tr.history.today") + " " + f.string(from: date)
+        }
+        if cal.isDateInYesterday(date) {
+            f.dateFormat = "HH:mm"
+            return store.t("tr.history.yesterday") + " " + f.string(from: date)
+        }
+        f.dateFormat = cal.isDate(date, equalTo: Date(), toGranularity: .year)
+            ? "M月d日" : "yyyy年M月d日"
+        return f.string(from: date)
+    }
+
     private var historyCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
@@ -2911,6 +2929,14 @@ struct TransferHomeView: View {
                     }
                     .buttonStyle(.plain)
                     Spacer()
+                    // Search time (user 2026-12-14): small
+                    // right-side label, today HH:mm /
+                    // yesterday / date. ts was already stored.
+                    if let t = historyTimeText(h.ts) {
+                        Text(t)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
                     Button {
                         store.deleteHistoryItem(h)
                     } label: {
