@@ -684,19 +684,10 @@ struct GeneralView: View {
                         Text(store.t("speed.title")).foregroundColor(.primary)
                     }
                 }
-                // 组件库 (2026-12-07, user): the bundled Central Go
-                // designer package was removed for copyright
-                // reasons; only the open-source @centralgo/cgo-ui
-                // component library stays, and this row opens an
-                // offline showcase page rendered with that library
-                // (user 2026-12-07 "用组件库做页面"). Icon is the
-                // user's blue wrench/train artwork (seticon-test).
-                NavigationLink(value: SettingsRoute.componentLibrary) {
-                    HStack(spacing: 12) {
-                        SetIcon(name: "SetIconTest")
-                        Text(store.t("more.test")).foregroundColor(.primary)
-                    }
-                }
+                // 组件库 entry removed from 通用 (2026-12-15,
+                // user 「通用里组件库去掉」). The bundled
+                // @centralgo/cgo-ui library and its legal
+                // credit stay; only this row is gone.
                 // 建设图 BETA entry row removed (2026-12-10,
                 // user); the plan map is reached from the
                 // line-map type menu. Only the search switch
@@ -841,20 +832,21 @@ struct GeneralView: View {
 
 /// Current-city transit-card designs (user 2026-12-14
 /// 「做一个特色卡面页面放通用」). Beijing shows the two
-/// user-supplied commemorative designs (22号线粉 / 京雄快线蓝,
-/// white border cropped, adapted to the 1536x969 frame,
-/// web/cardface-bj-*.b64 decoded by build.sh), stacked
+/// user-supplied commemorative designs (Beijing 22号线粉 /
+/// 京雄快线蓝, Shenyang 金色地标, white border cropped,
+/// adapted to the 1536x969 frame, web/cardface-*.b64
+/// decoded by build.sh), stacked
 /// vertically, each with title + short introduction below
 /// and a download button at the card's top-right that
 /// saves the 1536x969 image to Photos (add-only). The
 /// designs are unofficial concepts, not affiliated with
-/// any operator — stated in each introduction and in the
-/// footer note (cardface.note, all languages). Other
-/// cities have no card artwork yet: explicit placeholder
-/// from bundled assets only (operator logo on logo colour,
-/// city + transit-app name), same download button saving
-/// a rendered 1536x969 placeholder. Shows only the
-/// selected city; switching city switches the card.
+/// any operator — that declaration lives in the legal
+/// notice (agreement.body §4), not on this page
+/// (user 2026-12-15). Cities
+/// without real card artwork show no placeholder
+/// (user 2026-12-15 「没有卡面的不要做」): only
+/// 「本城市暂不支持此功能」. Shows only the selected
+/// city; switching city switches the card.
 struct CardFaceView: View {
     @EnvironmentObject var store: SettingsStore
     @State private var saveMessage: String?
@@ -863,19 +855,28 @@ struct CardFaceView: View {
         SettingsData.cities.first { $0.key == store.city }
     }
 
-    /// Beijing commemorative designs (user images
-    /// 2026-12-14): bundled image, title/intro keys.
-    private var beijingCards: [(image: String, title: String, desc: String)] {
-        [("CardFaceBJ22", "cardface.bj22.title", "cardface.bj22.desc"),
-         ("CardFaceBJXiong", "cardface.bjxiong.title", "cardface.bjxiong.desc")]
+    /// Commemorative designs by city (user images:
+    /// Beijing 2026-12-14, Shenyang 2026-12-15):
+    /// bundled image, title/intro keys.
+    private func cards(for cityKey: String)
+        -> [(image: String, title: String, desc: String)] {
+        switch cityKey {
+        case "bj":
+            return [("CardFaceBJ22", "cardface.bj22.title", "cardface.bj22.desc"),
+                    ("CardFaceBJXiong", "cardface.bjxiong.title", "cardface.bjxiong.desc")]
+        case "sy":
+            return [("CardFaceSY", "cardface.sy.title", "cardface.sy.desc")]
+        default:
+            return []
+        }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let city = currentCity {
-                    if city.key == "bj" {
-                        ForEach(beijingCards, id: \.image) { item in
+                    if !cards(for: city.key).isEmpty {
+                        ForEach(cards(for: city.key), id: \.image) { item in
                             VStack(alignment: .leading, spacing: 8) {
                                 imageCard(item.image)
                                 Text(store.t(item.title))
@@ -886,7 +887,11 @@ struct CardFaceView: View {
                             }
                         }
                     } else {
-                        placeholderCard(city, withDownload: true)
+                        Text(store.t("cardface.unsupported"))
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.vertical, 40)
                     }
                 }
                 if let saveMessage {
@@ -894,10 +899,6 @@ struct CardFaceView: View {
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
-                Text(store.t("cardface.note"))
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
@@ -913,7 +914,7 @@ struct CardFaceView: View {
     /// 2026-12-14 (large corners, ~16pt side margins);
     /// download button top-right saves to Photos.
     /// Bundled card artwork is JPEG (build.sh decodes
-    /// web/cardface-bj-*.b64 to CardFaceBJ*.jpg).
+    /// web/cardface-*.b64 to CardFace*.jpg).
     /// UIImage(named:) without an extension only finds
     /// PNG/asset-catalog images, so the bare name loaded
     /// nothing and the page showed only the download
@@ -975,62 +976,6 @@ struct CardFaceView: View {
         }
     }
 
-    private func placeholderCard(_ city: SettingsData.City, withDownload: Bool) -> some View {
-        let name = SettingsData.cityName(city.key, lang: store.effectiveLanguage)
-        return ZStack(alignment: .topTrailing) {
-            placeholderContent(city)
-                .aspectRatio(1536.0 / 969.0, contentMode: .fit)
-                .shadow(color: Color.black.opacity(0.16), radius: 6, y: 3)
-            if withDownload {
-                downloadButton {
-                    // Render the placeholder at 1536x969
-                    // (384x242.25 pt at scale 4), button excluded.
-                    let renderer = ImageRenderer(content:
-                        placeholderContent(city)
-                            .frame(width: 384, height: 242.25))
-                    renderer.scale = 4
-                    if let img = renderer.uiImage { save(img) }
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(name + " " + store.t("transit.\(city.key)"))
-    }
-
-    private func placeholderContent(_ city: SettingsData.City) -> some View {
-        let tint = CityLogoTint.color(for: city.key)
-        let name = SettingsData.cityName(city.key, lang: store.effectiveLanguage)
-        return ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 36)
-                    .fill(LinearGradient(colors: [tint, tint.opacity(0.72)],
-                                         startPoint: .topLeading,
-                                         endPoint: .bottomTrailing))
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top) {
-                        CityLogoImage(imageName: city.logoImageName, size: 34,
-                                      label: name, adaptiveCutout: true)
-                            .padding(5)
-                            .background(Color.white.opacity(0.92))
-                            .clipShape(RoundedRectangle(cornerRadius: 9))
-                        Spacer()
-                    }
-                    Spacer()
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.white.opacity(0.85))
-                        .frame(width: 30, height: 22)
-                    Spacer().frame(height: 8)
-                    Text(name)
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                    Text(store.t("transit.\(city.key)"))
-                        .font(.system(size: 12))
-                        .foregroundColor(.white.opacity(0.85))
-                        .lineLimit(1)
-                }
-                .padding(20)
-        }
-    }
 }
 
 private struct CardFaceGlassCircle: ViewModifier {

@@ -9174,10 +9174,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                   let dict = message.body as? [String: Any],
                   let cid = dict["id"] as? String {
             // 特色卡面 web download button (top-right): save the
-            // bundled 1536x969 Beijing design to Photos
+            // bundled 1536x969 design to Photos
             // (add-only). Whitelisted ids only.
-            let names = ["bj22": "CardFaceBJ22", "bjxiong": "CardFaceBJXiong"]
-            if let name = names[cid], let img = UIImage(named: name) {
+            let names = ["bj22": "CardFaceBJ22", "bjxiong": "CardFaceBJXiong",
+                         "sy": "CardFaceSY"]
+            if let name = names[cid],
+               let img = UIImage(named: name + ".jpg")
+                   ?? Bundle.main.path(forResource: name, ofType: "jpg")
+                       .flatMap(UIImage.init(contentsOfFile:)) {
                 UIImageWriteToSavedPhotosAlbum(
                     img, self,
                     #selector(cardFaceSaved(_:didFinishSavingWithError:contextInfo:)), nil)

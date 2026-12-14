@@ -640,7 +640,7 @@ final class TransferStore: ObservableObject {
     /// on absent data.
     func refreshServiceGate() {
         guard let e = engine, dataReady,
-              let fs = fromStation, let ts = toStation, fs.n != ts.n else {
+              let fs = fromStation, let ts = toStation else {
             if noServiceBlocked { noServiceBlocked = false }
             serviceGateKey = ""
             return
@@ -703,7 +703,13 @@ final class TransferStore: ObservableObject {
             return
         }
         invalidField = nil
-        if fs.n == ts.n {
+        // Same station name, different lines: a registered
+        // out-of-gate pair （木樨地 1->16 / 大钟寺 12->13)
+        // searches as the exit-and-walk transfer itself
+        // (user 2026-12-15). Only when no such pair matches
+        // the pinned lines is it still 同一站.
+        if fs.n == ts.n, viaStations.isEmpty,
+           e.sameStationTransferRoutes(station: fs.n).isEmpty {
             routeError = t("tr.err.same")
             return
         }
@@ -1106,6 +1112,7 @@ final class TransferStore: ObservableObject {
         // no auto-advance, no countdown, no ETA promise —
         // until the rider taps 确认已上车 (or 查看首班）.
         guard let r = routeResult, let e = engine,
+              r.segments.contains(where: { !$0.virtual }),
               e.routeServiceRank(r) <= 2 else { return }
         pageTripIdx = 0
         startTrip()
@@ -1864,60 +1871,64 @@ private struct CircleButtonShape: ViewModifier {
 /// bright logos (Taiyuan orange, Shenyang gold, Macau
 /// teal) stay readable as tinted glass in both
 /// appearances. Hue is the logo's; only depth changes.
+/// 2026-12-15 user "稍微浅一点" (Shenyang gold too deep):
+/// every city scaled back up to ~6:1 white-label contrast
+/// — one step lighter, hue unchanged, white label still
+/// clearly readable in both appearances.
 /// Unknown city falls back to the previous deep blue.
 enum CityLogoTint {
     static func color(for city: String) -> Color {
         table[city] ?? TransferActionButtonStyle.deepBlue
     }
     private static let table: [String: Color] = [
-        "bj": Color(red: 0 / 255, green: 71 / 255, blue: 150 / 255),
-        "sy": Color(red: 112 / 255, green: 76 / 255, blue: 0 / 255),
-        "sh": Color(red: 182 / 255, green: 0 / 255, blue: 7 / 255),
-        "hb": Color(red: 163 / 255, green: 23 / 255, blue: 21 / 255),
-        "dl": Color(red: 10 / 255, green: 84 / 255, blue: 149 / 255),
-        "jh": Color(red: 176 / 255, green: 23 / 255, blue: 25 / 255),
-        "cz": Color(red: 176 / 255, green: 23 / 255, blue: 17 / 255),
-        "cq": Color(red: 19 / 255, green: 98 / 255, blue: 51 / 255),
-        "cc": Color(red: 166 / 255, green: 28 / 255, blue: 26 / 255),
-        "sz": Color(red: 21 / 255, green: 94 / 255, blue: 46 / 255),
-        "cd": Color(red: 12 / 255, green: 87 / 255, blue: 173 / 255),
-        "qd": Color(red: 10 / 255, green: 94 / 255, blue: 53 / 255),
-        "sjz": Color(red: 23 / 255, green: 96 / 255, blue: 41 / 255),
-        "tj": Color(red: 171 / 255, green: 19 / 255, blue: 18 / 255),
-        "wx": Color(red: 174 / 255, green: 18 / 255, blue: 21 / 255),
-        "ly": Color(red: 176 / 255, green: 24 / 255, blue: 23 / 255),
-        "dg": Color(red: 23 / 255, green: 96 / 255, blue: 45 / 255),
-        "ty": Color(red: 120 / 255, green: 74 / 255, blue: 8 / 255),
-        "nt": Color(red: 166 / 255, green: 29 / 255, blue: 20 / 255),
-        "lz": Color(red: 5 / 255, green: 85 / 255, blue: 173 / 255),
-        "hhht": Color(red: 10 / 255, green: 80 / 255, blue: 175 / 255),
-        "tz": Color(red: 167 / 255, green: 18 / 255, blue: 17 / 255),
-        "gz": Color(red: 177 / 255, green: 15 / 255, blue: 20 / 255),
-        "nj": Color(red: 162 / 255, green: 24 / 255, blue: 23 / 255),
-        "wh": Color(red: 19 / 255, green: 52 / 255, blue: 99 / 255),
-        "hz": Color(red: 169 / 255, green: 21 / 255, blue: 20 / 255),
-        "zz": Color(red: 111 / 255, green: 84 / 255, blue: 43 / 255),
-        "xa": Color(red: 164 / 255, green: 18 / 255, blue: 17 / 255),
-        "su": Color(red: 18 / 255, green: 86 / 255, blue: 148 / 255),
-        "hf": Color(red: 169 / 255, green: 17 / 255, blue: 16 / 255),
-        "jn": Color(red: 23 / 255, green: 87 / 255, blue: 145 / 255),
-        "cs": Color(red: 13 / 255, green: 86 / 255, blue: 155 / 255),
-        "fz": Color(red: 24 / 255, green: 94 / 255, blue: 43 / 255),
-        "km": Color(red: 18 / 255, green: 90 / 255, blue: 149 / 255),
-        "nc": Color(red: 168 / 255, green: 22 / 255, blue: 21 / 255),
-        "hk": Color(red: 160 / 255, green: 38 / 255, blue: 22 / 255),
-        "xz": Color(red: 172 / 255, green: 33 / 255, blue: 25 / 255),
-        "xm": Color(red: 164 / 255, green: 21 / 255, blue: 27 / 255),
-        "wuhu": Color(red: 18 / 255, green: 85 / 255, blue: 156 / 255),
-        "wz": Color(red: 170 / 255, green: 29 / 255, blue: 27 / 255),
-        "wlmq": Color(red: 23 / 255, green: 85 / 255, blue: 149 / 255),
-        "sx": Color(red: 156 / 255, green: 35 / 255, blue: 24 / 255),
-        "nb": Color(red: 18 / 255, green: 83 / 255, blue: 146 / 255),
-        "nn": Color(red: 19 / 255, green: 88 / 255, blue: 131 / 255),
-        "gy": Color(red: 43 / 255, green: 84 / 255, blue: 143 / 255),
-        "fs": Color(red: 163 / 255, green: 19 / 255, blue: 25 / 255),
-        "chuzhou": Color(red: 0 / 255, green: 91 / 255, blue: 147 / 255),
-        "mo": Color(red: 8 / 255, green: 96 / 255, blue: 97 / 255),
+        "bj": Color(red: 0 / 255, green: 96 / 255, blue: 203 / 255),
+        "sy": Color(red: 134 / 255, green: 91 / 255, blue: 0 / 255),
+        "sh": Color(red: 202 / 255, green: 0 / 255, blue: 8 / 255),
+        "hb": Color(red: 196 / 255, green: 28 / 255, blue: 25 / 255),
+        "dl": Color(red: 12 / 255, green: 101 / 255, blue: 179 / 255),
+        "jh": Color(red: 197 / 255, green: 26 / 255, blue: 28 / 255),
+        "cz": Color(red: 197 / 255, green: 26 / 255, blue: 19 / 255),
+        "cq": Color(red: 22 / 255, green: 115 / 255, blue: 60 / 255),
+        "cc": Color(red: 194 / 255, green: 33 / 255, blue: 30 / 255),
+        "sz": Color(red: 26 / 255, green: 115 / 255, blue: 56 / 255),
+        "cd": Color(red: 13 / 255, green: 97 / 255, blue: 194 / 255),
+        "qd": Color(red: 12 / 255, green: 115 / 255, blue: 65 / 255),
+        "sjz": Color(red: 27 / 255, green: 114 / 255, blue: 49 / 255),
+        "tj": Color(red: 198 / 255, green: 22 / 255, blue: 21 / 255),
+        "wx": Color(red: 198 / 255, green: 21 / 255, blue: 24 / 255),
+        "ly": Color(red: 197 / 255, green: 27 / 255, blue: 26 / 255),
+        "dg": Color(red: 27 / 255, green: 114 / 255, blue: 54 / 255),
+        "ty": Color(red: 142 / 255, green: 87 / 255, blue: 9 / 255),
+        "nt": Color(red: 194 / 255, green: 34 / 255, blue: 23 / 255),
+        "lz": Color(red: 6 / 255, green: 97 / 255, blue: 197 / 255),
+        "hhht": Color(red: 12 / 255, green: 94 / 255, blue: 207 / 255),
+        "tz": Color(red: 199 / 255, green: 21 / 255, blue: 20 / 255),
+        "gz": Color(red: 200 / 255, green: 17 / 255, blue: 23 / 255),
+        "nj": Color(red: 196 / 255, green: 29 / 255, blue: 28 / 255),
+        "wh": Color(red: 36 / 255, green: 98 / 255, blue: 186 / 255),
+        "hz": Color(red: 198 / 255, green: 25 / 255, blue: 23 / 255),
+        "zz": Color(red: 124 / 255, green: 94 / 255, blue: 48 / 255),
+        "xa": Color(red: 198 / 255, green: 22 / 255, blue: 21 / 255),
+        "su": Color(red: 21 / 255, green: 101 / 255, blue: 175 / 255),
+        "hf": Color(red: 198 / 255, green: 20 / 255, blue: 19 / 255),
+        "jn": Color(red: 27 / 255, green: 102 / 255, blue: 170 / 255),
+        "cs": Color(red: 15 / 255, green: 101 / 255, blue: 181 / 255),
+        "fz": Color(red: 29 / 255, green: 115 / 255, blue: 52 / 255),
+        "km": Color(red: 21 / 255, green: 103 / 255, blue: 170 / 255),
+        "nc": Color(red: 197 / 255, green: 26 / 255, blue: 25 / 255),
+        "hk": Color(red: 189 / 255, green: 45 / 255, blue: 26 / 255),
+        "xz": Color(red: 193 / 255, green: 37 / 255, blue: 28 / 255),
+        "xm": Color(red: 197 / 255, green: 25 / 255, blue: 32 / 255),
+        "wuhu": Color(red: 21 / 255, green: 99 / 255, blue: 183 / 255),
+        "wz": Color(red: 194 / 255, green: 33 / 255, blue: 31 / 255),
+        "wlmq": Color(red: 27 / 255, green: 100 / 255, blue: 176 / 255),
+        "sx": Color(red: 189 / 255, green: 42 / 255, blue: 29 / 255),
+        "nb": Color(red: 22 / 255, green: 100 / 255, blue: 177 / 255),
+        "nn": Color(red: 23 / 255, green: 105 / 255, blue: 156 / 255),
+        "gy": Color(red: 51 / 255, green: 100 / 255, blue: 170 / 255),
+        "fs": Color(red: 197 / 255, green: 23 / 255, blue: 30 / 255),
+        "chuzhou": Color(red: 0 / 255, green: 104 / 255, blue: 168 / 255),
+        "mo": Color(red: 9 / 255, green: 111 / 255, blue: 113 / 255),
     ]
 }
 
@@ -2323,7 +2334,13 @@ struct TransferHomeView: View {
                 .fill(isFrom ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255)
                              : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255))
                 .frame(width: 14, height: 14)
-                .padding(.top, 7)
+                // Dot centre on the 18pt text centre: the label
+                // and the field share the same top (no top
+                // padding on either), so their baselines match
+                // (user 2026-12-15: 选择出发站/选择到达站与
+                // 出发/到达不在一条线上 — the label's old 3pt
+                // top padding pushed it 3pt below the field).
+                .padding(.top, 4)
             Button {
                 store.bridge?.transferOpenPick(isFrom ? "from" : "to")
             } label: {
@@ -2337,7 +2354,6 @@ struct TransferHomeView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(width: settings.effectiveLanguage.usesLatinNames ? 60 : 42, alignment: .leading)
-                    .padding(.top, 3)
             }
             .buttonStyle(.plain)
             VStack(alignment: .leading,
@@ -3239,6 +3255,17 @@ struct RouteChainView: View {
             // marked red on the chain (2026-12-06 末班逐段）.
             let missed = Set(e.routeMissedSegs(route, anchor: .depart(e.departBase())))
             MapBadgeFlowLayout(spacing: 5) {
+                // Same-station out-of-gate walk: show the two
+                // lines it connects around the walk tag.
+                ForEach(Array(e.sameStationBadges(route).enumerated()),
+                        id: \.offset) { bi, ln in
+                    if bi > 0 {
+                        Text("▸").font(.caption).foregroundColor(.secondary)
+                    }
+                    LineBadgeView(parts: e.badgeParts(ln),
+                                  colorHex: ln.color, textHex: ln.text,
+                                  large: true)
+                }
                 ForEach(Array(route.segments.enumerated()), id: \.offset) { si, seg in
                     if seg.virtual {
                         HStack(spacing: 3) {
@@ -3711,7 +3738,11 @@ struct RouteDetailView: View {
     // Trip start / trip bar (web .trd-trip-start / .trd-tripbar).
     @ViewBuilder
     private func tripBar(_ r: RouteOption, _ e: TransferEngine) -> some View {
-        if store.pageTripIdx == nil || (store.tripActive && !store.isActiveTripRoute(r)) {
+        // Walk-only same-station transfer: nothing to ride,
+        // no 开始行程.
+        if !r.segments.contains(where: { !$0.virtual }) {
+            EmptyView()
+        } else if store.pageTripIdx == nil || (store.tripActive && !store.isActiveTripRoute(r)) {
             VStack(spacing: 6) {
                 Button {
                     store.startPageTrip()
@@ -3870,6 +3901,15 @@ struct RouteDetailView: View {
     private func detailHead(_ r: RouteOption, _ e: TransferEngine) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             MapBadgeFlowLayout(spacing: 6) {
+                ForEach(Array(e.sameStationBadges(r).enumerated()),
+                        id: \.offset) { bi, ln in
+                    if bi > 0 {
+                        Text("▸").font(.caption).foregroundColor(.secondary)
+                    }
+                    LineBadgeView(parts: e.badgeParts(ln),
+                                  colorHex: ln.color, textHex: ln.text,
+                                  large: true)
+                }
                 ForEach(Array(r.segments.enumerated()), id: \.offset) { si, seg in
                     if si > 0, !seg.virtual, !r.segments[si - 1].virtual {
                         Text("▸")
@@ -4339,7 +4379,9 @@ struct RouteDetailView: View {
                     Button {
                         store.bridge?.transferGoStationOnMap(seg.from)
                     } label: {
-                        Text("\(e.stNameStr(seg.from)) → \(e.stNameStr(seg.to))")
+                        Text(seg.from == seg.to
+                             ? e.stNameStr(seg.from)
+                             : "\(e.stNameStr(seg.from)) → \(e.stNameStr(seg.to))")
                             .font(.headline)
                             .foregroundColor(.primary)
                     }
