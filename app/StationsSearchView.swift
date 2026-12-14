@@ -1029,7 +1029,7 @@ struct StationsStationDetailView: View {
     /// (上一站/下一站 buttons) — no crash, no change.
     private var widgetStationButton: some View {
         Button {
-            if let suite = UserDefaults(suiteName: "group.com.subwaytools.pt") {
+            if let suite = UserDefaults(suiteName: "group.com.SubwayLite.Au") {
                 suite.set(store.city, forKey: "staticWidget.city")
                 suite.set(station, forKey: "staticWidget.stationName")
                 if let lineKey = engine.stationLines(station).first?.key {

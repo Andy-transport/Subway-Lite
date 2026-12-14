@@ -28,7 +28,7 @@ class IntentHandler: INExtension, SelectWidgetStationIntentHandling {
     /// repeated here as literals. Keep in sync.
     private static let defaultCityKey = "bj"
     private static let defaultStationName = "安贞门"
-    private static let groupSuiteName = "group.com.subwaytools.pt"
+    private static let groupSuiteName = "group.com.SubwayLite.Au"
     private static let groupCityKey = "staticWidget.city"
     private static let groupStationKey = "staticWidget.stationName"
 

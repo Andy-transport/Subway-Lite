@@ -9,7 +9,7 @@
 	<key>CFBundleExecutable</key>
 	<string>LiveActivityWidget</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.subwaytools.pt.LiveActivityWidget</string>
+	<string>com.SubwayLite.Au.LiveActivityWidget</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

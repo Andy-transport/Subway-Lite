@@ -207,7 +207,7 @@ echo "== 2b. Live Activity widget extension (LiveActivityWidget.appex) =="
 # Screen UI. TripAttributes.swift is compiled into BOTH binaries.
 # Compatibility rules kept: no push entitlement, and AppDelegate
 # still requests activities with pushType: nil. (App Group
-# group.com.subwaytools.pt added 2026-12-02 for the in-app
+# group.com.SubwayLite.Au added 2026-12-02 for the in-app
 # widget station pick — see step 3d; the widget falls back to its
 # own defaults when a re-signing tool strips the group.)
 APPEX_DIR="build/Payload/Subway Tools.app/PlugIns/LiveActivityWidget.appex"
@@ -486,7 +486,7 @@ echo "== 2e. Watch companion app (Watch/Subway Lite Watch.app) =="
 # watchOS companion (user 2026-12-09 「加入」Watch 版）: a
 # single-target SwiftUI watch app embedded at
 # Subway Tools.app/Watch/, the location iOS installs the
-# companion from. Bundle id com.subwaytools.pt.watchkitapp,
+# companion from. Bundle id com.SubwayLite.Au.watchkitapp,
 # WKCompanionAppBundleIdentifier points back at the iPhone
 # app; version/build MUST match the iPhone app's (bump all
 # FOUR Info.plists together now). Sources: the watch UI plus
@@ -1184,7 +1184,7 @@ fi
 echo "== 3d. App Group entitlements (ad-hoc sign both binaries) =="
 # In-app widget station pick (user 2026-12-02): the station detail
 # page writes the picked station into the App Group suite
-# group.com.subwaytools.pt and the first/last-train widget
+# group.com.SubwayLite.Au and the first/last-train widget
 # reads it first (StaticWidgetStationStore; falls back to its own
 # defaults when the group is absent). This build ships UNSIGNED
 # (the user re-signs with their own tool), so the entitlements
@@ -1252,7 +1252,7 @@ if actual != recorded:
 print("outer CodeResources Watch-binary SHA-256 verified fresh")
 PYEOF
 for bin in "$APPEX_DIR/LiveActivityWidget" "$APP_DIR/Subway Tools" "$WATCH_DIR/Subway Lite Watch"; do
-  codesign -d --entitlements - "$bin" 2>/dev/null | grep -q "group.com.subwaytools.pt" || { echo "ERROR: $bin lacks the App Group entitlement after ad-hoc signing" >&2; exit 1; }
+  codesign -d --entitlements - "$bin" 2>/dev/null | grep -q "group.com.SubwayLite.Au" || { echo "ERROR: $bin lacks the App Group entitlement after ad-hoc signing" >&2; exit 1; }
   echo "verified App Group entitlement embedded in: $bin"
 done
 

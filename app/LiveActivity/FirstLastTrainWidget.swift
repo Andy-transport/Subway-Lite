@@ -6,9 +6,9 @@ import os
 
 // Logger for the first/last-train widget's provider/intent
 // entry points. Read via Console.app (filter subsystem
-// com.subwaytools.pt.LiveActivityWidget) or `log stream`
+// com.SubwayLite.Au.LiveActivityWidget) or `log stream`
 // on a Mac.
-let firstLastLog = Logger(subsystem: "com.subwaytools.pt.LiveActivityWidget", category: "FirstLastWidget")
+let firstLastLog = Logger(subsystem: "com.SubwayLite.Au.LiveActivityWidget", category: "FirstLastWidget")
 
 // Home-screen first/last-train widget (user 2026-11-29
 // "加首末班车小组件"). Lives in the SAME LiveActivityWidget appex as
@@ -807,7 +807,7 @@ struct FirstLastStaticWidget: Widget {
 // since 2026-12-02 the app can also pick the station
 // in-app (station detail 「设为小组件车站」) and hands the
 // choice over through the App Group suite
-// group.com.subwaytools.pt (declared in both
+// group.com.SubwayLite.Au (declared in both
 // entitlements files; build.sh ad-hoc-signs both binaries
 // with them so the user's re-signing tool can keep the
 // group). resolve() reads the group suite FIRST and uses
@@ -833,7 +833,7 @@ enum StaticWidgetStationStore {
     /// App Group shared with the app (in-app station pick,
     /// 2026-12-02). The app writes the same three keys
     /// below into this suite; the widget prefers them.
-    private static let appGroupID = "group.com.subwaytools.pt"
+    private static let appGroupID = "group.com.SubwayLite.Au"
     private static var groupDefaults: UserDefaults? {
         UserDefaults(suiteName: appGroupID)
     }

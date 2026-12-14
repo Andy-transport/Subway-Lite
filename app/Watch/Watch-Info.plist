@@ -9,7 +9,7 @@
 	<key>CFBundleExecutable</key>
 	<string>Subway Lite Watch</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.subwaytools.pt.watchkitapp</string>
+	<string>com.SubwayLite.Au.watchkitapp</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -35,7 +35,7 @@
 	<key>WKApplication</key>
 	<true/>
 	<key>WKCompanionAppBundleIdentifier</key>
-	<string>com.subwaytools.pt</string>
+	<string>com.SubwayLite.Au</string>
 	<key>WKWatchOnly</key>
 	<false/>
 </dict>

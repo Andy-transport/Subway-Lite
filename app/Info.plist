@@ -23,7 +23,7 @@
 		</dict>
 	</dict>
 	<key>CFBundleIdentifier</key>
-	<string>com.subwaytools.pt</string>
+	<string>com.SubwayLite.Au</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleLocalizations</key>
@@ -48,7 +48,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.subwaytools.pt</string>
+			<string>com.SubwayLite.Au</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>subwaymotion</string>
