@@ -740,6 +740,16 @@ struct GeneralView: View {
                         Text(store.t("more.faretip")).foregroundColor(.primary)
                     }
                 }
+                // 特色卡面 (2026-12-14, user: 做一个特色卡面
+                // 页面放通用): per-city transit-card designs;
+                // icon is the user's purple card tile, cut out
+                // by the assistant (web/seticon-cardface.b64).
+                NavigationLink(value: SettingsRoute.cardFace) {
+                    HStack(spacing: 12) {
+                        SetIcon(name: "SetIconCardFace")
+                        Text(store.t("more.cardface")).foregroundColor(.primary)
+                    }
+                }
                 // 预留检索 (2026-12-13, user: 把预留检索放到
                 // 通用里边): moved off the Settings home into
                 // General; original icon, grey BETA badge
@@ -826,6 +836,199 @@ struct GeneralView: View {
         }
     }
 }
+
+// MARK: - 特色卡面 (transit card designs, 2026-12-14)
+
+/// Current-city transit-card designs (user 2026-12-14
+/// 「做一个特色卡面页面放通用」). Beijing shows the two
+/// user-supplied commemorative designs (22号线粉 / 京雄快线蓝,
+/// white border cropped, adapted to the 1536x969 frame,
+/// web/cardface-bj-*.b64 decoded by build.sh), stacked
+/// vertically, each with title + short introduction below
+/// and a download button at the card's top-right that
+/// saves the 1536x969 image to Photos (add-only). The
+/// designs are unofficial concepts, not affiliated with
+/// any operator — stated in each introduction and in the
+/// footer note (cardface.note, all languages). Other
+/// cities have no card artwork yet: explicit placeholder
+/// from bundled assets only (operator logo on logo colour,
+/// city + transit-app name), same download button saving
+/// a rendered 1536x969 placeholder. Shows only the
+/// selected city; switching city switches the card.
+struct CardFaceView: View {
+    @EnvironmentObject var store: SettingsStore
+    @State private var saveMessage: String?
+
+    private var currentCity: SettingsData.City? {
+        SettingsData.cities.first { $0.key == store.city }
+    }
+
+    /// Beijing commemorative designs (user images
+    /// 2026-12-14): bundled image, title/intro keys.
+    private var beijingCards: [(image: String, title: String, desc: String)] {
+        [("CardFaceBJ22", "cardface.bj22.title", "cardface.bj22.desc"),
+         ("CardFaceBJXiong", "cardface.bjxiong.title", "cardface.bjxiong.desc")]
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let city = currentCity {
+                    if city.key == "bj" {
+                        ForEach(beijingCards, id: \.image) { item in
+                            VStack(alignment: .leading, spacing: 8) {
+                                imageCard(item.image)
+                                Text(store.t(item.title))
+                                    .font(.headline)
+                                Text(store.t(item.desc))
+                                    .font(.subheadline)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    } else {
+                        placeholderCard(city, withDownload: true)
+                    }
+                }
+                if let saveMessage {
+                    Text(saveMessage)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+                Text(store.t("cardface.note"))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 14)
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle(store.t("more.cardface"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Full-width 1536x969 frame per user screenshot
+    /// 2026-12-14 (large corners, ~16pt side margins);
+    /// download button top-right saves to Photos.
+    private func imageCard(_ imageName: String) -> some View {
+        ZStack(alignment: .topTrailing) {
+            if let img = UIImage(named: imageName) {
+                Image(uiImage: img)
+                    .resizable()
+                    .scaledToFill()
+                    .aspectRatio(1536.0 / 969.0, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 36))
+                    .shadow(color: Color.black.opacity(0.16), radius: 6, y: 3)
+                    .accessibilityLabel(store.t("more.cardface"))
+            }
+            downloadButton {
+                if let img = UIImage(named: imageName) { save(img) }
+            }
+        }
+    }
+
+    private func downloadButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 30))
+                .foregroundColor(.white)
+                .shadow(color: Color.black.opacity(0.35), radius: 4, y: 1)
+        }
+        .buttonStyle(.plain)
+        .padding(14)
+        .accessibilityLabel(store.t("cardface.download"))
+    }
+
+    private func save(_ image: UIImage) {
+        CardFaceSaver.shared.save(image) { ok in
+            saveMessage = store.t(ok ? "cardface.saved" : "cardface.failed")
+        }
+    }
+
+    private func placeholderCard(_ city: SettingsData.City, withDownload: Bool) -> some View {
+        let name = SettingsData.cityName(city.key, lang: store.effectiveLanguage)
+        return ZStack(alignment: .topTrailing) {
+            placeholderContent(city)
+                .aspectRatio(1536.0 / 969.0, contentMode: .fit)
+                .shadow(color: Color.black.opacity(0.16), radius: 6, y: 3)
+            if withDownload {
+                downloadButton {
+                    // Render the placeholder at 1536x969
+                    // (384x242.25 pt at scale 4), button excluded.
+                    let renderer = ImageRenderer(content:
+                        placeholderContent(city)
+                            .frame(width: 384, height: 242.25))
+                    renderer.scale = 4
+                    if let img = renderer.uiImage { save(img) }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(name + " " + store.t("transit.\(city.key)"))
+    }
+
+    private func placeholderContent(_ city: SettingsData.City) -> some View {
+        let tint = CityLogoTint.color(for: city.key)
+        let name = SettingsData.cityName(city.key, lang: store.effectiveLanguage)
+        return ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 36)
+                    .fill(LinearGradient(colors: [tint, tint.opacity(0.72)],
+                                         startPoint: .topLeading,
+                                         endPoint: .bottomTrailing))
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .top) {
+                        CityLogoImage(imageName: city.logoImageName, size: 34,
+                                      label: name, adaptiveCutout: true)
+                            .padding(5)
+                            .background(Color.white.opacity(0.92))
+                            .clipShape(RoundedRectangle(cornerRadius: 9))
+                        Spacer()
+                    }
+                    Spacer()
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.white.opacity(0.85))
+                        .frame(width: 30, height: 22)
+                    Spacer().frame(height: 8)
+                    Text(name)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Text(store.t("transit.\(city.key)"))
+                        .font(.system(size: 12))
+                        .foregroundColor(.white.opacity(0.85))
+                        .lineLimit(1)
+                }
+                .padding(20)
+        }
+    }
+}
+
+/// Add-only Photos save for card-face downloads
+/// (NSPhotoLibraryAddUsageDescription covers card-face
+/// images; never reads the library). Retains itself for
+/// the UIKit completion callback.
+final class CardFaceSaver: NSObject {
+    static let shared = CardFaceSaver()
+    private var completion: ((Bool) -> Void)?
+
+    func save(_ image: UIImage, completion: @escaping (Bool) -> Void) {
+        self.completion = completion
+        UIImageWriteToSavedPhotosAlbum(
+            image, self,
+            #selector(saved(_:didFinishSavingWithError:contextInfo:)), nil)
+    }
+
+    @objc private func saved(_ image: UIImage,
+                             didFinishSavingWithError error: Error?,
+                             contextInfo: UnsafeRawPointer?) {
+        let ok = error == nil
+        DispatchQueue.main.async { [completion] in completion?(ok) }
+        completion = nil
+    }
+}
+
 
 // MARK: - Last-train alert picker (in-app, 2026-12-02)
 

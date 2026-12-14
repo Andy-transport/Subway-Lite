@@ -1006,6 +1006,11 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTest.png'
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconPlanMap.png','wb').write(base64.b64decode(open('web/seticon-planmap.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconNotice.png','wb').write(base64.b64decode(open('web/seticon-notice.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconFareTip.png','wb').write(base64.b64decode(open('web/seticon-faretip.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconCardFace.png','wb').write(base64.b64decode(open('web/seticon-cardface.b64').read()))"
+# Beijing commemorative card designs (user images 2026-12-14, white
+# border cropped, adapted to 1536x969): web/cardface-bj-*.b64
+python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceBJ22.jpg','wb').write(base64.b64decode(open('web/cardface-bj-22.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceBJXiong.jpg','wb').write(base64.b64decode(open('web/cardface-bj-xiong.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconCGoStudio.png','wb').write(base64.b64decode(open('web/seticon-cgostudio.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconSpeedometer.png','wb').write(base64.b64decode(open('web/seticon-speedometer.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTrains.png','wb').write(base64.b64decode(open('web/seticon-trains.b64').read()))"

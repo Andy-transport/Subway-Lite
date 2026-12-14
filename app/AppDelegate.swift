@@ -1590,6 +1590,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         config.userContentController.add(self, name: "airportBtnFrame") // 26H03 Item M
         config.userContentController.add(self, name: "cityAppBtnFrame") // 26H06: city transit-app button
         config.userContentController.add(self, name: "addShortcut") // 26H06: Siri shortcut rows
+        config.userContentController.add(self, name: "saveCardFace") // card-face download to Photos
         config.userContentController.add(self, name: "notifAuth") // 26H06: last-train notification permission
         config.userContentController.add(self, name: "searchFieldFrame") // 26F130 fold-in 8
         config.userContentController.add(self, name: "mapProgress")
@@ -9169,6 +9170,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // Siri Shortcuts (Settings -> 通用 -> Siri快捷指令):
             // the web posts {id} when the user taps a shortcut row.
             presentShortcutSetup(for: sid)
+        } else if message.name == "saveCardFace",
+                  let dict = message.body as? [String: Any],
+                  let cid = dict["id"] as? String {
+            // 特色卡面 web download button (top-right): save the
+            // bundled 1536x969 Beijing design to Photos
+            // (add-only). Whitelisted ids only.
+            let names = ["bj22": "CardFaceBJ22", "bjxiong": "CardFaceBJXiong"]
+            if let name = names[cid], let img = UIImage(named: name) {
+                UIImageWriteToSavedPhotosAlbum(
+                    img, self,
+                    #selector(cardFaceSaved(_:didFinishSavingWithError:contextInfo:)), nil)
+            }
         } else if message.name == "notifAuth" {
             // 26H06: Siri settings page asks for notification
             // permission (last-train alerts). Reuses the trip
@@ -9194,6 +9207,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // absent). No body is needed.
             presentAppearance()
         }
+    }
+
+    @objc func cardFaceSaved(_ image: UIImage,
+                             didFinishSavingWithError error: Error?,
+                             contextInfo: UnsafeRawPointer?) {
+        // No web callback: permission prompt / Photos result
+        // is system UI; nothing to report back.
     }
 
     // Clear cache (user 2026-11-18, Settings General -> Clear cache):

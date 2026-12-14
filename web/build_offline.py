@@ -151,12 +151,18 @@ stations = (BASE / "stations.json").read_text(encoding="utf-8")
 logo_b64 = (BASE / "beijing-logo.b64").read_text(encoding="utf-8").strip()
 # Settings row icons (user-supplied colored tiles, cut out
 # 2026-11-29): web/seticon-<name>.b64 -> /*__SETICON_<NAME>__*/
-for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "briefing", "trains", "about", "appearance", "language", "lasttrain", "clearcache", "cellular", "wifi", "test", "rmp", "moretools", "reserved", "reserved-dark", "siri", "siri-dark", "privacy", "planmap", "notice", "faretip", "team", "team-tech", "team-test", "team-ops"]:
+for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "briefing", "trains", "about", "appearance", "language", "lasttrain", "clearcache", "cellular", "wifi", "test", "rmp", "moretools", "reserved", "reserved-dark", "siri", "siri-dark", "privacy", "planmap", "notice", "faretip", "cardface", "team", "team-tech", "team-test", "team-ops"]:
     _sb = (BASE / ("seticon-" + _sn + ".b64")).read_text(encoding="utf-8").strip()
     html = html.replace('/*__SETICON_' + _sn.upper() + '__*/', _sb)
 assert "</script" not in stations, "stations json must not contain </script"
 html = sub_once(r'/\*__METRO_STATIONS__\*/\[\]', lambda _: stations, html, "stations json")
 html = sub_once(r'/\*__BJ_LOGO__\*/', lambda _: logo_b64, html, "bj logo")
+# Beijing commemorative card designs (user images 2026-12-14,
+# white border cropped, 1536x969): web/cardface-bj-*.b64
+for _cf, _ph in [("cardface-bj-22", "CARDFACE_BJ22"), ("cardface-bj-xiong", "CARDFACE_BJXIONG")]:
+    _cb = (BASE / (_cf + ".b64")).read_text(encoding="utf-8").strip()
+    html = html.replace('/*__' + _ph + '__*/', _cb)
+    assert '/*__' + _ph + '__*/' not in html, _ph + " placeholder left"
 
 # J. inline the route graph (routes.json, built by finalize_routes.py).
 routes = (BASE / "routes.json").read_text(encoding="utf-8")
@@ -750,13 +756,13 @@ if tj_splash_dark_path.exists():
 else:
     print("WARNING: web/tianjin/splash-dark.b64 missing; Tianjin dark splash will be empty")
 
-# S11. inline the Wuxi Metro data (5 operating lines, 89 stations,
+# S11. inline the Wuxi Metro data (5 operating lines, 94 stations,
 # 26E116). Same pattern: precomputed stations/routes from the RMP
 # Gallery map v26, station order triple-cross-checked (the RMP
 # drawing's S1 order at 江阴中医院/江阴高铁站 is WRONG — the package
 # follows Wikipedia + Wikidata latitude order). NOT in the data
 # files: 安镇 (Line 2, unopened), 霞客湾科学城 (S1, built but
-# unopened) and Line 4 Phase 2 (not open). S1 is its own line key
+# unopened). Line 4 Phase 2 (博览中心-锡士路) opened 2026-12-14 and is included. S1 is its own line key
 # sharing 堰桥 with Line 1 (through-running in reality), coloured
 # with Line 1 red per the official palette.
 wx_stations = (BASE / "wuxi" / "stations.json").read_text(encoding="utf-8")

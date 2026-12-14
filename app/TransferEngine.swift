@@ -1374,8 +1374,8 @@ final class TransferEngine {
             if lineKey == "9", mx > 895 { return 14.14 }
             return 45.3
         case "wx":
-            let t: [String: Double] = ["1": 42.23, "2": 55.13, "3": 52.22, "4": 47.22, "S1": 14.80]
-            return t[lineKey] ?? 47.22
+            let t: [String: Double] = ["1": 42.23, "2": 55.13, "3": 52.22, "4": 57.16, "S1": 14.80]
+            return t[lineKey] ?? 57.16
         case "ly":
             let t: [String: Double] = ["1": 41.244, "2": 45.907]
             return t[lineKey] ?? 43.58
