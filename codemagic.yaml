@@ -19,3 +19,4 @@ workflows:
           bash build.sh
     artifacts:
       - build/*.ipa
+# native-26h iOS IPA
