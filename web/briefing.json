@@ -131,6 +131,19 @@
       "title_en": "Tianjin Line Z2 expected to open in 2027"
     },
     {
+      "city": "wh",
+      "color": "#888888",
+      "date": "2026年12月15日",
+      "date_en": "15 December 2026",
+      "id": "whxc",
+      "source": "湖北发布 / 湖北铁路集团轨道运营有限公司 / 长江日报",
+      "source_en": "Hubei Release / Hubei Railway Group Rail Operation Co., Ltd. / Changjiang Daily",
+      "summary": "12月15日，湖北铁路集团轨道运营有限公司发布公告，因天气原因并接武汉局集团公司最新通知，武汉“新城快线”列车12月16日全部停运，月票继续顺延1天。此前受强降雪影响，该线已于12月14日至15日全线停运、月票顺延2天，本次为停运的延续。运营方提醒旅客合理安排行程，并通过其微信公众号、支付宝/微信“新城快线”小程序及车站公告关注后续恢复信息。",
+      "summary_en": "On 15 December, Hubei Railway Group Rail Operation Co., Ltd. announced that, due to the weather and following the latest notice from China Railway Wuhan Group, all Wuhan 'New Town Express' trains will be suspended on 16 December, with monthly passes extended by a further day. The line had already been fully suspended on 14–15 December because of heavy snowfall, with monthly passes extended by two days, so this is a continuation of that suspension. The operator advises passengers to plan their journeys accordingly and to follow its WeChat account, the Alipay/WeChat 'New Town Express' mini-programs and station notices for resumption updates.",
+      "title": "武汉“新城快线”12月16日因天气全线停运，月票再顺延1天",
+      "title_en": "Wuhan 'New Town Express' fully suspended on 16 December due to weather; monthly passes extended another day"
+    },
+    {
       "city": "cn",
       "color": "#888888",
       "date": "2026年12月14日",
@@ -168,6 +181,19 @@
       "summary_en": "On 14 December, Phase 2 of Wuxi Metro Line 4 officially opened. The extension runs east from the existing Expo Center station to Xishi Road, about 8.3 km with six underground stations — Ruijingdao, Huazhuang, Symphony Hall, Xin'an, Wuxi New District Railway Station and Xishi Road — with interchange to Line 3 and the Shanghai–Nanjing Intercity Railway at Wuxi New District Railway Station; a five-day free trial-ride period ran from 8 December before the opening. Line 4 now totals about 33.7 km with 24 stations in a U-shape linking Lines 1, 2 and 3, strengthening connections between Taihu New City, Xinwu District and Wuxi New District Railway Station. First and last train times are unchanged from the trial-ride period, headways match Phase 1 (about every 7 minutes before 20:00 and every 10 minutes after), and multi-point originating trains run from Expo Center and Xishi Road; fares keep the existing distance-based structure (¥2 within 5 km), and shorter network paths have cut fares on 116 journeys by up to ¥4.",
       "title": "无锡地铁4号线二期12月14日开通，博览中心至锡士路8.3公里6站",
       "title_en": "Wuxi Metro Line 4 Phase 2 opens on 14 December: 8.3 km, six stations from Expo Center to Xishi Road"
+    },
+    {
+      "city": "cz",
+      "color": "#888888",
+      "date": "2026年12月10日",
+      "date_en": "10 December 2026",
+      "id": "czai",
+      "source": "常州市人民政府网站",
+      "source_en": "Changzhou Municipal People's Government website",
+      "summary": "12月10日晚，“CAIC原点空间·智汇城轨”主题沙龙在西太湖（常州）人工智能国际社区举行，常州轨道交通系统、市属国企与行业专家、科技企业代表共同探讨AI在轨道交通中的应用。常州地铁介绍，其自主研发的“铁氏家族”机器人已成体系，推动电客车检修从“全人工隔日检”升级为“机器人每日检、人工定期复检”；具身机器人已进站承担安检、引导等工作，人脸识别无感乘车覆盖全部43座车站，AI智慧客服可解析98%的咨询问题。在建的5号线将采用全自动运行系统并构建云数平台，力争打造国家级优质工程与绿色三星级轨道交通线路；线网建成后将实现AI运维联动与客流智能调度。",
+      "summary_en": "On the evening of 10 December, the 'CAIC Origin Space · Smart Rail Transit' salon was held at the West Taihu (Changzhou) AI International Community, bringing together Changzhou's rail transit system, municipal state-owned enterprises, industry experts and technology firms to discuss AI applications in rail transit. Changzhou Metro said its self-developed 'Tie family' robots now form a complete system, upgrading train inspection from 'fully manual every-other-day checks' to 'daily robot checks with periodic manual re-checks'; embodied robots are already working in stations on security screening and guidance, facial-recognition fare payment covers all 43 stations, and its AI customer service can resolve 98% of enquiries. Line 5, now under construction, will use a fully automatic operation system with a cloud-data platform, aiming to become a national-quality, green three-star rail line; once the network is complete, AI-linked maintenance and intelligent passenger-flow dispatch will follow.",
+      "title": "常州举行“智汇城轨”沙龙，机器人每日检、人脸乘车覆盖43站，5号线将全自动运行",
+      "title_en": "Changzhou holds 'Smart Rail Transit' salon: daily robot inspections, facial-recognition fares at 43 stations, Line 5 to be fully automatic"
     },
     {
       "city": "hb",
@@ -261,19 +287,6 @@
       "title_en": "Transport ministry revises urban rail operation rules, effective 1 March 2027"
     },
     {
-      "city": "tj",
-      "color": "#888888",
-      "date": "2026年11月28日",
-      "date_en": "28 November 2026",
-      "id": "tj8open",
-      "source": "天津政务网 / 央视新闻 / 界面新闻 / 津云",
-      "source_en": "Tianjin Government Website / CCTV News / Jiemian News / Jinyun",
-      "summary": "11月28日6时，天津地铁8号线一期工程及延伸线工程正式开通初期运营，下瓦房站10时18分举行通车仪式。该线路西起西青区中北站、南至津南区渌水道站，正线全长约23公里、设21座车站，串联西青、南开、和平、河西、津南五个行政区，设8座换乘站，可与1、3、5、6、7、10、11号线换乘（天津大学六里台站与7号线的站内换乘通道计划明年建成，现阶段需出站换乘）；开通后与6号线二期渌水道至咸水沽西段贯通运营，共同组成36.4公里、30座车站的全自动无人驾驶骨干线路。8号线采用GoA4级全自动运行、6节编组A型车，最高时速80公里，首班车6:00、末班车22:30（咸水沽西方向22:40，周五延时运营分别为23:00、23:10），高峰间隔5分钟、平峰7分30秒；下瓦房站为地下五层、基坑深38.3米，是天津目前最深地铁站。开通后天津轨道交通运营线路增至13条、通车里程达426公里、车站总数达253座（其中换乘站38座），将有效缓解友谊路、大沽南路、解放南路等主干道交通压力。11月29日，天津政务网报道开通首日运行情况：列车运行平稳，首班车6时、末班22时30分、高峰间隔5分钟；全市同步安排17座车站与75条公交线路接驳，并调整11个公交站名、移位21个公交站，使公交站更靠近地铁出入口。不少市民反映，贯通运营后跨区出行由多次换乘变为一趟直达，通勤时间明显缩短。津云新闻报道，开通首日截至10时8号线全线30座车站进站量达1.7万人次，截至12时达3.4万人次，天津轨道交通线网客运量约60.3万人次、较上周六（11月21日）同时段增长5.19%，列车运行图兑现率和正点率均达100%。",
-      "summary_en": "At 06:00 on 28 November, Tianjin Metro Line 8 Phase 1 and its extension opened for initial operation, with the opening ceremony held at Xiawafang station at 10:18. The 23 km line runs from Zhongbei in Xiqing District to Lushuidao in Jinnan District with 21 stations across five districts (Xiqing, Nankai, Heping, Hexi and Jinnan), including eight interchange stations with Lines 1, 3, 5, 6, 7, 10 and 11 (the in-station interchange at Tianjin University Liulitai with Line 7 is due next year; passengers currently transfer out of station); it operates through with the Lushuidao–Xianshuiguxi section of Line 6 Phase 2 as a single 36.4 km, 30-station fully automatic line. Line 8 uses GoA4 automation with six-car Type A trains at up to 80 km/h, running from 06:00 to 22:30 (22:40 from Xianshuiguxi, extended to 23:00/23:10 on Fridays) at 5-minute peak and 7.5-minute off-peak headways; Xiawafang, a five-level underground station with a 38.3 m-deep pit, is Tianjin's deepest metro station. With the opening, Tianjin's rail network grows to 13 lines and 426 km with 253 stations (38 interchanges), and road pressure on Youyi Road, Dagunan Road and Jiefangnan Road should ease. On 29 November the Tianjin Government Website reported stable first-day operation (first train 06:00, last 22:30, 5-minute peak headways), with 75 bus routes connecting at 17 stations, 11 bus stops renamed and 21 relocated closer to metro entrances; many passengers said through operation had replaced multiple transfers with a single direct ride. Jinyun News reported that by 10:00 on opening day, entries across Line 8's 30 stations had reached 17,000 and by 12:00 stood at 34,000, while network ridership was about 603,000, up 5.19% on the same period the previous Saturday (21 November), with timetable fulfilment and punctuality both at 100%.",
-      "title": "天津地铁8号线开通运营，与6号线二期贯通成36.4公里全自动线路",
-      "title_en": "Tianjin Metro Line 8 opens, running through with Line 6 Phase 2 as a 36.4 km automatic line"
-    },
-    {
       "city": "jn",
       "color": "#888888",
       "date": "2026年12月11日",
@@ -285,19 +298,6 @@
       "summary_en": "No-load trial operation on the western section of Jinan Rail Transit Line 6 (First Medical University West Gate to Beitan) is progressing steadily, with timetable trial running, systems integration and emergency drills under way. On 18 November Shunwang reported more than 20 signal-interlocking consistency tests, 36 km of static track inspection, over 3,900 rail-weld checks and 50 km of rail flaw detection, with nearly 600 equipment specialists on site completing 67 rounds of system verification across 12 stations; on 23 November four stations — Jinan Station, Beitan, Jinan West and Medical Center — were unveiled, with Jinan West offering in-station interchange to Line 1 and high-speed rail and Jinan Station about 260 m from the national-rail station's south square. On 27 November station teams continued inspections, rectified more than 100 items and held 66 emergency drills; handover of the three management rights and the safety assessment are next as the line pushes towards opening, for which no exact date has been announced yet. On 11 December, Jinan Press Group (Xinhuanghe) reported that timetable testing is continuing on the west section, with fully automatic trains running to the operating timetable under intensive stress tests of the vehicles, signalling, power supply, communications and platform screen doors, while station-entrance and section hoardings are being removed and greening and road reinstatement proceed in parallel; the vehicle maintenance team has completed pre-acceptance of 22 trains with more than 3,500 optimisations, and the first passenger-service staff have held over 60 practical training sessions and 70 emergency drills. The 14.8 km, 12-station underground west section will, once it opens by year-end, interchange with Lines 1 and 4 at Jinan West and with Line 2 at Laotun, bringing the International Medical Science Center and the old commercial port area within the rail network's direct service radius for the first time; no exact opening date has been announced yet.",
       "title": "济南6号线西段跑图测试持续推进，年底开通冲刺",
       "title_en": "Jinan Line 6 (west section) timetable testing continues in year-end opening push"
-    },
-    {
-      "city": "sy",
-      "color": "#888888",
-      "date": "2026年11月26日",
-      "date_en": "26 November 2026",
-      "id": "synm",
-      "source": "辽宁日报",
-      "source_en": "Liaoning Daily",
-      "summary": "沈阳市民政局近日发布公告，公布多座地铁站的正式站名：6号线文萃路站更名为自动化所机器人中心站，10号线的15座车站完成定名，其中8座与施工期使用的工程名不同。辽宁日报11月26日报道称，新站名突出沈阳的科创特色——自动化所机器人中心站呼应沈阳作为我国第一台工业机器人样机诞生地的产业历史，10号线自动化所鲁美学院站将科研机构与艺术院校并置；原丁香街站改名为大格站，既避免与既有丁香湖站混淆，也让传统聚落地名重新进入公众视野。沈阳地铁已逐字逐词解读此次站名取舍的缘由，乘客出行时请以最新站名和站内指引为准。",
-      "summary_en": "Shenyang's Civil Affairs Bureau has announced official names for a batch of metro stations: Line 6's Wencuilu station becomes Zidonghuasuo Jiqiren Zhongxin (Automation Institute Robot Centre), and 15 Line 10 stations have been formally named, eight of them differently from their construction-period names. Liaoning Daily reported on 26 November that the new names highlight the city's science-and-technology identity — the robot-centre name recalls Shenyang as the birthplace of China's first industrial-robot prototype, and Line 10's Zidonghuasuo Lumei Xueyuan pairs a research institute with an art academy; the former Dingxiangjie station is renamed Dage, avoiding confusion with the existing Dingxianghu station and reviving a traditional settlement name. Shenyang Metro has published a character-by-character explanation of the choices; passengers should follow the latest station names and signage.",
-      "title": "沈阳地铁公布新站名：6号线文萃路站更名为自动化所机器人中心站",
-      "title_en": "Shenyang Metro announces new station names: Line 6's Wencuilu becomes Automation Institute Robot Centre"
     },
     {
       "city": "qd",
@@ -326,5 +326,5 @@
       "title_en": "Changchun Line 1 south extension enters trial operation; first section expected by year-end"
     }
   ],
-  "updated": "2026-12-15"
+  "updated": "2026-12-16"
 }
