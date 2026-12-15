@@ -2834,9 +2834,7 @@ struct SiriHelpView: View {
 struct AboutView: View {
     @EnvironmentObject var store: SettingsStore
     @Environment(\.colorScheme) private var scheme
-    @State private var showRateAlert = false
     @State private var showUpdateResult = false
-    @State private var showAppStoreNotListed = false
 
     private var appIcon: UIImage? {
         // Loose bundle files (decoded by build.sh from app/icons.json).
@@ -2858,6 +2856,11 @@ struct AboutView: View {
     private var updateResultMessage: String {
         switch store.updateCheckResult {
         case .newVersion(let v, let b, let notes):
+            // No App Store page to send the user to yet: do not
+            // advertise a build they cannot get here (26A99).
+            guard !SettingsStore.appStoreID.isEmpty else {
+                return store.t("more.about.update.none")
+            }
             let head = store.t("more.about.update.new", vars: ["v": v, "b": b])
             return notes.isEmpty ? head : head + "\n" + notes
         case .upToDate:
@@ -2880,42 +2883,24 @@ struct AboutView: View {
         }
         .navigationTitle(store.t("more.about"))
         .navigationBarTitleDisplayMode(.inline)
-        // 去评分： the app is not on the App Store, so the row explains
-        // that and offers the GitHub project page instead.
-        .alert(store.t("more.about.rate"), isPresented: $showRateAlert) {
-            Button(store.t("more.about.rate.go")) { store.openRepo() }
-            Button(store.t("native.done"), role: .cancel) {}
-        } message: {
-            Text(store.t("more.about.rate.msg"))
-        }
-        // 版本更新 (user 2026-12-06): tapping the row runs a real
-        // check against the cloud version.json (SettingsStore
-        // .checkForUpdate); this alert presents the result. A new
-        // version offers the App Store button (pre-buried: falls
-        // through to the not-listed alert below until appStoreID is
-        // filled in) and the GitHub Releases page; up-to-date and
-        // failed keep the Releases exit.
+        // 版本更新： tapping the row runs a real check against the
+        // cloud version.json (SettingsStore.checkForUpdate); this
+        // alert presents the result. Updates go through the App
+        // Store (formal) / TestFlight (beta) only (26A99) — no
+        // external download page is offered.
         .onChange(of: store.updateCheckResult) { result in
             if result != nil { showUpdateResult = true }
         }
         .alert(store.t("more.about.update"), isPresented: $showUpdateResult) {
-            if case .newVersion = store.updateCheckResult {
+            if case .newVersion = store.updateCheckResult,
+               !SettingsStore.appStoreID.isEmpty {
                 Button(store.t("more.about.update.appstore")) {
-                    if !store.openAppStoreUpdate() { showAppStoreNotListed = true }
+                    _ = store.openAppStoreUpdate()
                 }
             }
-            Button(store.t("more.about.update.go")) { store.openReleases() }
             Button(store.t("native.done"), role: .cancel) {}
         } message: {
             Text(updateResultMessage)
-        }
-        // App Store not listed yet (pre-buried button, empty
-        // appStoreID): explain and keep the GitHub Releases exit.
-        .alert(store.t("more.about.update.appstore"), isPresented: $showAppStoreNotListed) {
-            Button(store.t("more.about.update.go")) { store.openReleases() }
-            Button(store.t("native.done"), role: .cancel) {}
-        } message: {
-            Text(store.t("more.about.update.notListed"))
         }
     }
 
@@ -2937,7 +2922,7 @@ struct AboutView: View {
     private var mainRows: some View {
         VStack(spacing: 0) {
             hairline
-            actionRow(store.t("more.about.rate")) { showRateAlert = true }
+            actionRow(store.t("more.about.rate")) { store.requestReview() }
             navRow(store.t("more.whatsnew.title"), route: .whatsNew)
             actionRow(store.t("more.about.feedback")) { store.openIssues() }
             actionRow(store.t("more.about.update"),

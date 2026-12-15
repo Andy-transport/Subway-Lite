@@ -911,20 +911,19 @@ final class SettingsStore: ObservableObject {
         cacheCleared = true
     }
 
-    func openRepo() {
-        bridge?.settingsOpenExternal(URL(string: "https://github.com/Andy-transport/Subway-Tools")!, fallback: nil)
+    /// About page 去评分 row (26A99): system review prompt only;
+    /// no external page. The system may choose not to show it.
+    func requestReview() {
+        if let scene = UIApplication.shared.connectedScenes
+            .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
+            SKStoreReviewController.requestReview(in: scene)
+        }
     }
 
     /// About page 投诉 row: no in-app feedback channel exists, so
     /// complaints/feedback go to the repo's GitHub Issues.
     func openIssues() {
         bridge?.settingsOpenExternal(URL(string: "https://github.com/Andy-transport/Subway-Tools/issues")!, fallback: nil)
-    }
-
-    /// About page 版本更新 row: there is no in-app update check;
-    /// new builds are published as GitHub Releases.
-    func openReleases() {
-        bridge?.settingsOpenExternal(URL(string: "https://github.com/Andy-transport/Subway-Tools/releases")!, fallback: nil)
     }
 
     /// Numeric App Store ID for the future App Store listing
@@ -937,8 +936,8 @@ final class SettingsStore: ObservableObject {
 
     /// About page 版本更新 alert「去 App Store 更新」button
     /// (pre-buried 2026-12-06): while `appStoreID` is empty the
-    /// app is not listed yet, so return false and let the view
-    /// show the not-listed alert (GitHub Releases stays the exit).
+    /// no App Store page yet, so return false and let the view
+    /// show the no-update-available message.
     /// Once the ID is filled in, open the App Store product page
     /// in the App Store app, falling back to the web page.
     @discardableResult

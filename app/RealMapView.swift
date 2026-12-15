@@ -2684,8 +2684,28 @@ struct RealMapStationCard: View {
 /// section shows 暂无数据 directly without a chevron.
 struct RealMapInfoSection: View {
     let title: String
-    let items: [String]
+    let rawItems: [String]
     let noDataText: String
+
+    init(title: String, items: [String], noDataText: String) {
+        self.title = title
+        self.rawItems = items
+        self.noDataText = noDataText
+    }
+
+    /// station-info 数据有「A口口：」这类重复字、整行重复
+    /// （北京东四十条成对重复等，26A99）：显示前把「口口」
+    /// 归一为「口」并按序去重。两张站卡共用本节，一处修复。
+    private var items: [String] {
+        var seen = Set<String>()
+        return rawItems.compactMap { item in
+            var t = item
+            while t.contains("口口") {
+                t = t.replacingOccurrences(of: "口口", with: "口")
+            }
+            return seen.insert(t).inserted ? t : nil
+        }
+    }
     @State private var expanded = false
 
     var body: some View {
