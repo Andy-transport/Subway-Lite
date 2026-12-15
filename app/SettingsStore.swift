@@ -920,14 +920,6 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// About page 投诉 row (26B05, user 2026-12-16): complaints go
-    /// by email, not GitHub Issues. Returns false when no mail app
-    /// can handle it (address copied instead, view shows alert).
-    @discardableResult
-    func openFeedbackEmail() -> Bool {
-        openEmail(subject: "\(t("app.name")) \(t("more.about.feedback"))")
-    }
-
     /// Numeric App Store ID for the future App Store listing
     /// (预埋，user 2026-12-06): EMPTY until the app is listed.
     /// To enable the App Store update button after listing, fill

@@ -2828,13 +2828,13 @@ struct SiriHelpView: View {
 /// About page in the WeChat layout (user 2026-12-06): centred icon +
 /// app name + Version line on top, plain full-width rows below,
 /// centred legal links + copyright line at the bottom. The four
-/// WeChat rows come first （去评分 / 功能介绍 / 投诉 / 版本更新）;
+/// WeChat rows come first （去评分 / 功能介绍 / 版本更新）;
+/// 投诉 row removed (26B06, user 2026-12-16).
 /// every pre-existing entry is kept in the second row group.
 struct AboutView: View {
     @EnvironmentObject var store: SettingsStore
     @Environment(\.colorScheme) private var scheme
     @State private var showUpdateResult = false
-    @State private var showEmailCopied = false
 
     private var appIcon: UIImage? {
         // Loose bundle files (decoded by build.sh from app/icons.json).
@@ -2902,11 +2902,6 @@ struct AboutView: View {
         } message: {
             Text(updateResultMessage)
         }
-        .alert(store.t("more.about.email"), isPresented: $showEmailCopied) {
-            Button(store.t("native.done"), role: .cancel) {}
-        } message: {
-            Text(store.t("more.about.email.copied"))
-        }
     }
 
     private var header: some View {
@@ -2929,9 +2924,6 @@ struct AboutView: View {
             hairline
             actionRow(store.t("more.about.rate")) { store.requestReview() }
             navRow(store.t("more.whatsnew.title"), route: .whatsNew)
-            actionRow(store.t("more.about.feedback")) {
-                if !store.openFeedbackEmail() { showEmailCopied = true }
-            }
             actionRow(store.t("more.about.update"),
                       value: store.updateChecking ? store.t("more.about.update.checking") + ((store.updateDownloadProgress?.text.isEmpty == false) ? " " + (store.updateDownloadProgress?.text ?? "") : "") : nil) {
                 store.checkForUpdate()

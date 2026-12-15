@@ -183,7 +183,6 @@ enum SettingsStrings {
         "more.about.douyinOfficial": ["抖音", "抖音", "Douyin"],
         "more.about.douyinGroup": ["抖音交流群", "抖音交流群", "Douyin Group"],
         "more.about.douyinGroup.copied": ["群号已复制，可在抖音中搜索加入", "群號已複製，可在抖音中搜尋加入", "Group number copied — search it in Douyin to join"],
-        "more.about.feedback": ["投诉", "投訴", "Feedback"],
         "more.about.github": ["作者 GitHub", "作者 GitHub", "Author on GitHub"],
         "more.about.laDiag": ["灵动岛诊断", "靈動島診斷", "Live Activity check"],
         "more.about.laDiag.none": ["暂无记录", "暫無記錄", "No record yet"],
