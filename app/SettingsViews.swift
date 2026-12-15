@@ -3080,6 +3080,7 @@ struct ContactView: View {
     @State private var showXhsCopied = false
     @State private var showWechatCopied = false
     @State private var showDouyinGroupCopied = false
+    @State private var showEmailCopied = false
 
     var body: some View {
         ScrollView {
@@ -3097,6 +3098,9 @@ struct ContactView: View {
                 }
                 actionRow(store.t("more.about.wechat"), value: "Subway-tools-2026") {
                     if !store.openWeChatOfficial() { showWechatCopied = true }
+                }
+                actionRow(store.t("more.about.email"), value: "subwaylite.app@gmail.com") {
+                    if !store.openEmail() { showEmailCopied = true }
                 }
             }
             .padding(.top, 28)
@@ -3133,6 +3137,11 @@ struct ContactView: View {
             Button(store.t("native.done"), role: .cancel) {}
         } message: {
             Text(store.t("more.about.douyinGroup.copied"))
+        }
+        .alert(store.t("more.about.email"), isPresented: $showEmailCopied) {
+            Button(store.t("native.done"), role: .cancel) {}
+        } message: {
+            Text(store.t("more.about.email.copied"))
         }
     }
 

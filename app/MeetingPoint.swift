@@ -330,13 +330,16 @@ struct MeetingPointView: View {
     private func fieldRow(index: Int, labelKey: String) -> some View {
         let station = stations[index]
         return HStack(alignment: .top, spacing: 10) {
+            // 26B03: same anti-compression guard as the transfer
+            // home labels (出发 shrank to its scale floor there).
             Text(store.t(labelKey))
                 .font(.system(size: 16))
                 .foregroundColor(.secondary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(width: settings.effectiveLanguage.usesLatinNames ? 64 : 44,
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(width: settings.effectiveLanguage.usesLatinNames ? 72 : 44,
                        alignment: .leading)
+                .layoutPriority(1)
                 // 16pt label beside the 18pt field: 2pt top
                 // padding puts both on the same baseline
                 // (ascender difference ≈2pt); 4pt sat low.

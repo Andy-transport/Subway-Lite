@@ -1103,6 +1103,19 @@ final class SettingsStore: ObservableObject {
         return false
     }
 
+    /// 联系我们 邮箱 row (user 2026-12-15): open mailto; when no
+    /// mail app can handle it, copy the address and return false.
+    @discardableResult
+    func openEmail() -> Bool {
+        let email = "subwaylite.app@gmail.com"
+        if let url = URL(string: "mailto:\(email)"), UIApplication.shared.canOpenURL(url) {
+            bridge?.settingsOpenExternal(url, fallback: nil)
+            return true
+        }
+        UIPasteboard.general.string = email
+        return false
+    }
+
     func openDouyin(userID: String) {
         // Same mechanism as the web (template.html openDouyin*): try the
         // Douyin app scheme, fall back to the web search page.

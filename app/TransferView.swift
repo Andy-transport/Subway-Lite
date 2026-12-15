@@ -2348,14 +2348,23 @@ struct TransferHomeView: View {
                 // beside it (user 2026-12-02 "让他俩字体一样大");
                 // semibold keeps the label role distinct. Column
                 // sized to fit (From/To in English).
+                // 26B03 (user 2026-12-15 "大小不一"): 出发 rendered
+                // at ~2/3 size while 到达 was full 18pt — the
+                // label was being compressed to its
+                // minimumScaleFactor floor. No scale factor now,
+                // the column is wide enough for the longest
+                // label (Abfahrt/Ankunft), and fixedSize +
+                // layoutPriority keep the HStack from squeezing
+                // either row's label, so both stay 18pt.
                 Text(store.t(isFrom ? "tr.depart" : "tr.arrive"))
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundColor(.primary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(width: settings.effectiveLanguage.usesLatinNames ? 60 : 42, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(width: settings.effectiveLanguage.usesLatinNames ? 76 : 44, alignment: .leading)
             }
             .buttonStyle(.plain)
+            .layoutPriority(1)
             VStack(alignment: .leading,
                    spacing: badgeItems.isEmpty ? 0 : 4) {
                 HStack(spacing: 6) {
