@@ -1,25 +1,21 @@
 import UIKit
-import PhotosUI
 
 // Native Appearance picker (user 2026-11-19, 外观 → Apple UI SDK 27.2;
 // restructured 2026-11-29 per the user's iOS-Settings-style mockups):
 // main page = section header + card (Light/Dark preview cards with
-// radios — user posters since 2026-12-12 — 自动 switch row, 选项 row) + caption +
-// Liquid Glass entry card + caption. 选项 opens an inner page where
-// the automatic flavour is chosen （日落到日出 / 自定义时段 with
-// 浅色/深色 wheel time pickers; redesigned 2026-11-30 after iOS
-// Settings 定时切换外观）. Liquid Glass opens an inner page
-// with a live preview (train photo + glass search pill/circle) over
-// the four opacity sliders （总/底栏/通用/线路查询）.
+// radios — user posters since 2026-12-12 — 自动 switch row, 选项 row) + caption.
+// 选项 opens an inner page where the automatic flavour is chosen
+// （日落到日出 / 自定义时段 with 浅色/深色 wheel time pickers;
+// redesigned 2026-11-30 after iOS Settings 定时切换外观）.
+// 26B01 (user 2026-12-15): the Liquid Glass entry row, its
+// caption and its inner page are removed — no hidden entry;
+// all glass UI is system-native and needs no slider page.
 // The view's own background follows the current appearance
 // (.systemBackground); the two preview cards are FIXED light/dark so
 // they show what each mode looks like.
 final class AppearanceView: UIView {
 
     var onThemeChange: ((String) -> Void)?
-    // Liquid Glass page is now LiquidGlassSettingsViewController
-    // (user file 2026-12-04), embedded in the glass inner page;
-    // the slider value lives in GlassSettings.tint.
     // 26H06: custom schedule (user 2026-11-29) — "HH:mm" strings.
     var onScheduleChange: ((String, String) -> Void)?
     // 26H08: 日落到日出 flavour — the host computes today's
@@ -27,7 +23,7 @@ final class AppearanceView: UIView {
     // persists them as the schedule times, and returns them
     // so the times card shows the real solar times.
     var onSunsetChange: (() -> (String, String)?)?
-    // 26H06: inner-page changes ("main" | "options" | "glass") so
+    // 26H06: inner-page changes ("main" | "options") so
     // the host can retitle the native strip.
     var onPageChange: ((String) -> Void)?
 
@@ -54,17 +50,13 @@ final class AppearanceView: UIView {
     private let autoRow = UIView()
     private let autoLabel = UILabel()
     private let autoSwitch = UISwitch()
-    // 26H06: 选项 row + captions + Liquid Glass entry
+    // 26H06: 选项 row + caption
     private let divider2 = UIView()
     private let optionsRow = UIView()
     private let optionsLabel = UILabel()
     private let optionsValueLabel = UILabel()
     private let optionsChevron = UILabel()
     private let autoCaptionLabel = UILabel()
-    private let glassEntryCard = UIView()
-    private let glassEntryLabel = UILabel()
-    private let glassEntryChevron = UILabel()
-    private let glassCaptionLabel = UILabel()
     private var autoDescText: String = ""
     private var systemDescText: String = ""
     // 26H06: inner pages. Options page redesigned 2026-11-30
@@ -94,16 +86,6 @@ final class AppearanceView: UIView {
     private var systemTitleText: String = ""
     private var sunsetTitleText: String = ""
     private var sunsetDescText: String = ""
-    private let glassPage = UIView()
-    // Liquid Glass inner page hosts the user-supplied
-    // LiquidGlassSettingsViewController as a child VC,
-    // embedded on first open (embedGlassSettingsIfNeeded).
-    private var glassSettingsVC: LiquidGlassSettingsViewController?
-    private var glassTitleText: String = ""
-    private var glassHintText: String = ""
-    private var searchTitleText: String = ""
-    private var glassHistoryTitleText: String = ""
-    private var glassHistoryDefaultText: String = ""
 
     // 26H08 fix (user screenshots 2026-11-29): the host's docked
     // back button sits in the 44pt header strip below the safe
@@ -125,7 +107,7 @@ final class AppearanceView: UIView {
     // 44pt strip) collapses to a normal section spacing.
     private let embeddedInNavigationStack: Bool
 
-    init(lightTitle: String, darkTitle: String, autoTitle: String, appearanceTitle: String, glassTitle: String, glassMasterTitle: String, glassTabTitle: String, glassGeneralTitle: String, glassQueryTitle: String, optionsTitle: String, systemTitle: String, scheduleTitle: String, sunsetTitle: String, customTitle: String, lightAtTitle: String, darkAtTitle: String, autoDesc: String, systemDesc: String, sunsetDesc: String, glassDesc: String, glassHint: String, searchTitle: String, glassPickPhotoTitle: String, glassRestorePhotoTitle: String, glassHistoryTitle: String, glassHistoryDefaultTitle: String, embeddedInNavigationStack: Bool = false) {
+    init(lightTitle: String, darkTitle: String, autoTitle: String, appearanceTitle: String, optionsTitle: String, systemTitle: String, scheduleTitle: String, sunsetTitle: String, customTitle: String, lightAtTitle: String, darkAtTitle: String, autoDesc: String, systemDesc: String, sunsetDesc: String, embeddedInNavigationStack: Bool = false) {
         self.embeddedInNavigationStack = embeddedInNavigationStack
         super.init(frame: .zero)
         backgroundColor = .systemBackground
@@ -134,11 +116,6 @@ final class AppearanceView: UIView {
         systemTitleText = systemTitle
         sunsetTitleText = sunsetTitle
         sunsetDescText = sunsetDesc
-        glassTitleText = glassTitle
-        glassHintText = glassHint
-        searchTitleText = searchTitle
-        glassHistoryTitleText = glassHistoryTitle
-        glassHistoryDefaultText = glassHistoryDefaultTitle
 
         // 26H06: the old 22pt in-view title becomes the small
         // section header above the card (the strip carries the
@@ -192,22 +169,6 @@ final class AppearanceView: UIView {
         autoCaptionLabel.textColor = .secondaryLabel
         autoCaptionLabel.numberOfLines = 0
 
-        glassEntryCard.backgroundColor = .secondarySystemBackground
-        glassEntryCard.applyAppleCorner(radius: 28)
-        glassEntryCard.clipsToBounds = true
-        glassEntryLabel.text = glassTitle
-        glassEntryLabel.font = UIFont.systemFont(ofSize: 17, weight: .regular)
-        glassEntryLabel.textColor = .label
-        glassEntryChevron.text = "›"
-        glassEntryChevron.font = UIFont.systemFont(ofSize: 20, weight: .regular)
-        glassEntryChevron.textColor = .tertiaryLabel
-        glassEntryCard.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(glassEntryTapped)))
-
-        glassCaptionLabel.text = glassDesc
-        glassCaptionLabel.font = UIFont.systemFont(ofSize: 13, weight: .regular)
-        glassCaptionLabel.textColor = .secondaryLabel
-        glassCaptionLabel.numberOfLines = 0
-
         lightColumn.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(lightColumnTapped)))
         darkColumn.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(darkColumnTapped)))
 
@@ -217,8 +178,7 @@ final class AppearanceView: UIView {
         for v in [darkPreview, darkNameLabel, darkRadio] { v.translatesAutoresizingMaskIntoConstraints = false; darkColumn.addSubview(v) }
         for v in [autoLabel, autoSwitch] { v.translatesAutoresizingMaskIntoConstraints = false; autoRow.addSubview(v) }
         for v in [optionsLabel, optionsValueLabel, optionsChevron] { v.translatesAutoresizingMaskIntoConstraints = false; optionsRow.addSubview(v) }
-        for v in [autoCaptionLabel, glassEntryCard, glassCaptionLabel] { v.translatesAutoresizingMaskIntoConstraints = false }
-        for v in [glassEntryLabel, glassEntryChevron] { v.translatesAutoresizingMaskIntoConstraints = false; glassEntryCard.addSubview(v) }
+        autoCaptionLabel.translatesAutoresizingMaskIntoConstraints = false
 
         // 26H05: scroll-view hierarchy first, so the constraint
         // block below installs against a real ancestor chain.
@@ -229,8 +189,6 @@ final class AppearanceView: UIView {
         contentView.addSubview(titleLabel)
         contentView.addSubview(cardView)
         contentView.addSubview(autoCaptionLabel)
-        contentView.addSubview(glassEntryCard)
-        contentView.addSubview(glassCaptionLabel)
 
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         let topInset: CGFloat = embeddedInNavigationStack ? 16 : (isPad ? 132 : 64) // Embedded: safe area already clears the system nav bar. Overlay iPad: the top tab bar + native header strip occupy ~106pt, so the title starts below them (user 2026-11-21).
@@ -336,23 +294,6 @@ final class AppearanceView: UIView {
             isPad ? autoCaptionLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -12)
                   : autoCaptionLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -28),
 
-            glassEntryCard.topAnchor.constraint(equalTo: autoCaptionLabel.bottomAnchor, constant: 20),
-            glassEntryCard.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
-            glassEntryCard.leadingAnchor.constraint(greaterThanOrEqualTo: contentView.leadingAnchor, constant: 16),
-            glassEntryCard.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor, constant: -16),
-            glassEntryCard.widthAnchor.constraint(lessThanOrEqualToConstant: contentCap),
-            glassEntryCard.heightAnchor.constraint(equalToConstant: 56),
-
-            glassEntryLabel.leadingAnchor.constraint(equalTo: glassEntryCard.leadingAnchor, constant: 24),
-            glassEntryLabel.centerYAnchor.constraint(equalTo: glassEntryCard.centerYAnchor),
-            glassEntryChevron.trailingAnchor.constraint(equalTo: glassEntryCard.trailingAnchor, constant: -24),
-            glassEntryChevron.centerYAnchor.constraint(equalTo: glassEntryCard.centerYAnchor),
-
-            glassCaptionLabel.topAnchor.constraint(equalTo: glassEntryCard.bottomAnchor, constant: 8),
-            isPad ? glassCaptionLabel.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 12)
-                  : glassCaptionLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 28),
-            isPad ? glassCaptionLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -12)
-                  : glassCaptionLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -28),
         ])
 
         // 26H06: options inner page — 定时切换外观 (redesigned
@@ -504,20 +445,6 @@ final class AppearanceView: UIView {
             darkWheel.bottomAnchor.constraint(equalTo: timesCard.bottomAnchor, constant: -8),
         ])
 
-        // Liquid Glass inner page: container only — the
-        // LiquidGlassSettingsViewController is embedded as a
-        // child VC on first open (embedGlassSettingsIfNeeded).
-        glassPage.backgroundColor = .systemBackground
-        glassPage.isHidden = true
-        glassPage.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(glassPage)
-        NSLayoutConstraint.activate([
-            glassPage.topAnchor.constraint(equalTo: topAnchor),
-            glassPage.leadingAnchor.constraint(equalTo: leadingAnchor),
-            glassPage.trailingAnchor.constraint(equalTo: trailingAnchor),
-            glassPage.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
-
         // 26H05: scroll-view constraints (hierarchy set up above).
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: topAnchor),
@@ -529,7 +456,7 @@ final class AppearanceView: UIView {
             contentView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
             contentView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
             contentView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            glassCaptionLabel.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -24),
+            autoCaptionLabel.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -24),
         ])
 
         updateRadios()
@@ -549,74 +476,6 @@ final class AppearanceView: UIView {
         let inset = embeddedInNavigationStack ? baseTopInset : max(baseTopInset, safeAreaInsets.top + 56)
         titleTopConstraint?.constant = inset
         optionsCardTopConstraint?.constant = inset
-        updateGlassSettingsInsets()
-    }
-
-    // MARK: - Liquid Glass page (LiquidGlassSettingsViewController)
-
-    /// Embed the user-supplied Liquid Glass settings VC as a
-    /// child of the host view controller, filling the glass
-    /// inner page. Back button / title strip / bottom-bar
-    /// behaviour stay with the host (same as the old page).
-    private func embedGlassSettingsIfNeeded() {
-        guard glassSettingsVC == nil, let parent = nearestViewController() else { return }
-        let vc = LiquidGlassSettingsViewController()
-        vc.localizedTitle = glassTitleText
-        vc.searchPlaceholder = searchTitleText
-        vc.footnoteText = glassHintText
-        vc.historyTitle = glassHistoryTitleText
-        vc.historyDefaultTitle = glassHistoryDefaultText
-        vc.bundledPreviewImage = bundledGlassPreviewImage()
-        vc.previewImage = currentGlassPreviewImage() ?? vc.bundledPreviewImage
-        parent.addChild(vc)
-        vc.view.translatesAutoresizingMaskIntoConstraints = false
-        glassPage.addSubview(vc.view)
-        NSLayoutConstraint.activate([
-            vc.view.topAnchor.constraint(equalTo: glassPage.topAnchor),
-            vc.view.leadingAnchor.constraint(equalTo: glassPage.leadingAnchor),
-            vc.view.trailingAnchor.constraint(equalTo: glassPage.trailingAnchor),
-            vc.view.bottomAnchor.constraint(equalTo: glassPage.bottomAnchor),
-        ])
-        vc.didMove(toParent: parent)
-        glassSettingsVC = vc
-        updateGlassSettingsInsets()
-    }
-
-    /// The host's 44pt header strip (docked back button) sits
-    /// below the safe area; push the embedded VC's safe area
-    /// down so its preview clears the strip — same inset math
-    /// as the old glass page (max(baseTopInset, safeTop+56),
-    /// minus the VC's own 12pt top padding).
-    private func updateGlassSettingsInsets() {
-        guard let vc = glassSettingsVC else { return }
-        let inset = embeddedInNavigationStack ? baseTopInset : max(baseTopInset, safeAreaInsets.top + 56)
-        vc.additionalSafeAreaInsets = UIEdgeInsets(
-            top: max(0, inset - safeAreaInsets.top - 12),
-            left: 0, bottom: 0, right: 0)
-    }
-
-    override func willMove(toSuperview newSuperview: UIView?) {
-        super.willMove(toSuperview: newSuperview)
-        if newSuperview == nil, let vc = glassSettingsVC {
-            vc.willMove(toParent: nil)
-            vc.view.removeFromSuperview()
-            vc.removeFromParent()
-            glassSettingsVC = nil
-        }
-    }
-
-    private func bundledGlassPreviewImage() -> UIImage? {
-        if let img = UIImage(named: "GlassPreview") { return img }
-        if let path = Bundle.main.path(forResource: "GlassPreview", ofType: "jpg") {
-            return UIImage(contentsOfFile: path)
-        }
-        return nil
-    }
-
-    private func currentGlassPreviewImage() -> UIImage? {
-        guard let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
-        let url = dir.appendingPathComponent("glass-preview-custom.jpg")
-        return UIImage(contentsOfFile: url.path)
     }
 
     required init?(coder: NSCoder) {
@@ -627,9 +486,8 @@ final class AppearanceView: UIView {
 
     private func showPage(_ page: String) {
         guard page != currentPage else { return }
-        if page == "glass" { embedGlassSettingsIfNeeded() }
-        let incoming: UIView = page == "options" ? optionsPage : (page == "glass" ? glassPage : scrollView)
-        let outgoing: UIView = currentPage == "options" ? optionsPage : (currentPage == "glass" ? glassPage : scrollView)
+        let incoming: UIView = page == "options" ? optionsPage : scrollView
+        let outgoing: UIView = currentPage == "options" ? optionsPage : scrollView
         currentPage = page
         incoming.isHidden = false
         incoming.alpha = 0
@@ -654,7 +512,6 @@ final class AppearanceView: UIView {
     }
 
     @objc private func optionsRowTapped() { showPage("options") }
-    @objc private func glassEntryTapped() { showPage("glass") }
 
     @objc private func sunsetRowTapped() {
         autoFlavor = "sunset"
@@ -755,15 +612,6 @@ final class AppearanceView: UIView {
         }
         optionsValueLabel.text = sunset ? sunsetTitleText : (sched ? "\(lightAt)–\(darkAt)" : systemTitleText)
         autoCaptionLabel.text = sunset ? sunsetDescText : (sched ? autoDescText : systemDescText)
-    }
-
-    private func nearestViewController() -> UIViewController? {
-        var responder: UIResponder? = self
-        while let r = responder {
-            if let vc = r as? UIViewController { return vc }
-            responder = r.next
-        }
-        return nil
     }
 
     // Initial state from the web's theme ("system" | "light" |

@@ -515,9 +515,9 @@ struct CityView: View {
 /// back button and centred title are the system navigation
 /// bar's, identical to Siri / 法律声明 / every other sub-page.
 /// The page body is the existing native AppearanceView
-/// (theme + timed schedule + Liquid Glass), embedded below
-/// the bar. Its two inner pages （定时切换外观 / Liquid Glass)
-/// keep their back-to-main behaviour: while one is open the
+/// (theme + timed schedule), embedded below the bar. Its
+/// inner page （定时切换外观） keeps its back-to-main
+/// behaviour: while it is open the
 /// system back button is swapped for a same-style toolbar
 /// chevron that returns to the appearance main page instead
 /// of popping to 通用.
@@ -529,7 +529,6 @@ struct AppearancePageView: View {
     private var title: String {
         switch page {
         case "options": return store.t("more.theme.timed")
-        case "glass": return store.t("more.glass")
         default: return store.t("more.appearance")
         }
     }
@@ -537,7 +536,7 @@ struct AppearancePageView: View {
     var body: some View {
         AppearancePickerRepresentable(store: store, page: $page, box: box)
             // 2026-12-13 fix (user screenshot: 最下面bug — the
-            // Liquid Glass row was cut in half with blank space
+            // last row was cut in half with blank space
             // below it): this is a pushed sub-page, so the tab
             // bar is hidden, but hiding it does not release the
             // bottom safe-area inset. SwiftUI clipped this UIKit
@@ -643,7 +642,7 @@ struct GeneralView: View {
             }
             Section {
                 // Appearance reuses the existing native AppearanceView
-                // (theme + timed schedule + Liquid Glass module), pushed
+                // (theme + timed schedule), pushed
                 // like every other sub-page (2026-12-13, user: 把这个
                 // 按钮和其他按钮改成一样的 — it used to be a UIKit
                 // overlay with the hand-built sub-view chrome disc).
