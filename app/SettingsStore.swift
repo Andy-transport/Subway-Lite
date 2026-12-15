@@ -920,10 +920,12 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// About page 投诉 row: no in-app feedback channel exists, so
-    /// complaints/feedback go to the repo's GitHub Issues.
-    func openIssues() {
-        bridge?.settingsOpenExternal(URL(string: "https://github.com/Andy-transport/Subway-Tools/issues")!, fallback: nil)
+    /// About page 投诉 row (26B05, user 2026-12-16): complaints go
+    /// by email, not GitHub Issues. Returns false when no mail app
+    /// can handle it (address copied instead, view shows alert).
+    @discardableResult
+    func openFeedbackEmail() -> Bool {
+        openEmail(subject: "\(t("app.name")) \(t("more.about.feedback"))")
     }
 
     /// Numeric App Store ID for the future App Store listing
@@ -1106,9 +1108,15 @@ final class SettingsStore: ObservableObject {
     /// 联系我们 邮箱 row (user 2026-12-15): open mailto; when no
     /// mail app can handle it, copy the address and return false.
     @discardableResult
-    func openEmail() -> Bool {
+    func openEmail(subject: String? = nil) -> Bool {
         let email = "subwaylite.app@gmail.com"
-        if let url = URL(string: "mailto:\(email)"), UIApplication.shared.canOpenURL(url) {
+        var comps = URLComponents()
+        comps.scheme = "mailto"
+        comps.path = email
+        if let subject = subject, !subject.isEmpty {
+            comps.queryItems = [URLQueryItem(name: "subject", value: subject)]
+        }
+        if let url = comps.url, UIApplication.shared.canOpenURL(url) {
             bridge?.settingsOpenExternal(url, fallback: nil)
             return true
         }

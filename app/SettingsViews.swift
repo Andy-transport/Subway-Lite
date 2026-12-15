@@ -2834,6 +2834,7 @@ struct AboutView: View {
     @EnvironmentObject var store: SettingsStore
     @Environment(\.colorScheme) private var scheme
     @State private var showUpdateResult = false
+    @State private var showEmailCopied = false
 
     private var appIcon: UIImage? {
         // Loose bundle files (decoded by build.sh from app/icons.json).
@@ -2901,6 +2902,11 @@ struct AboutView: View {
         } message: {
             Text(updateResultMessage)
         }
+        .alert(store.t("more.about.email"), isPresented: $showEmailCopied) {
+            Button(store.t("native.done"), role: .cancel) {}
+        } message: {
+            Text(store.t("more.about.email.copied"))
+        }
     }
 
     private var header: some View {
@@ -2923,7 +2929,9 @@ struct AboutView: View {
             hairline
             actionRow(store.t("more.about.rate")) { store.requestReview() }
             navRow(store.t("more.whatsnew.title"), route: .whatsNew)
-            actionRow(store.t("more.about.feedback")) { store.openIssues() }
+            actionRow(store.t("more.about.feedback")) {
+                if !store.openFeedbackEmail() { showEmailCopied = true }
+            }
             actionRow(store.t("more.about.update"),
                       value: store.updateChecking ? store.t("more.about.update.checking") + ((store.updateDownloadProgress?.text.isEmpty == false) ? " " + (store.updateDownloadProgress?.text ?? "") : "") : nil) {
                 store.checkForUpdate()
