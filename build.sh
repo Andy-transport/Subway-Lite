@@ -6,20 +6,31 @@
 set -e
 cd "$(dirname "$0")"
 
-echo "== 0. select Xcode (pinned to 27.3 only, user rule) =="
+echo "== 0. select Xcode =="
 echo "Installed Xcode versions:"
 ls -d /Applications/Xcode*.app 2>/dev/null || echo "(none found)"
-# Pinned to Xcode 27.3 only (user rule 2026-12-11: builds use Xcode 27.3).
+# Default order: release Xcode first (27.2 as of 2026-12-15), Beta
+# (27.3) only as fallback. TestFlight external review / App Store
+# submission reject Beta-Xcode builds, so never prefer the Beta even
+# when it is installed on the runner (26A98; supersedes the
+# 2026-12-11 "builds use Xcode 27.3" rule for build selection).
+# Set METRO_XCODE_VERSION to pin one exact version instead.
+if [ -n "$METRO_XCODE_VERSION" ]; then
+  XCODE_WANT="$METRO_XCODE_VERSION"
+else
+  XCODE_WANT="27.2 27.3"
+fi
 XCODE_SEL=""
-for v in 27.3 27.2; do
-  CAND=$(ls -d /Applications/Xcode_${v}*.app 2>/dev/null | head -n 1)
+for v in $XCODE_WANT; do
+  # GitHub runners name it Xcode_27.3.app, Codemagic Xcode-27.3.app.
+  CAND=$(ls -d /Applications/Xcode_${v}*.app /Applications/Xcode-${v}*.app 2>/dev/null | head -n 1)
   if [ -n "$CAND" ]; then XCODE_SEL="$CAND"; break; fi
 done
 if [ -n "$XCODE_SEL" ]; then
   echo "Selecting Xcode: $XCODE_SEL"
   sudo xcode-select -s "$XCODE_SEL" || { echo "ERROR: xcode-select failed for $XCODE_SEL"; exit 1; }
 else
-  echo "ERROR: Xcode 27.3 not found on this runner; refusing to build with another Xcode."
+  echo "ERROR: none of [$XCODE_WANT] found on this runner; refusing to build with another Xcode."
   exit 1
 fi
 echo "Xcode version:"; xcodebuild -version
@@ -538,28 +549,66 @@ echo "Watch version parity verified: $WATCH_VER/$WATCH_BUILD"
 echo "== 3. bundle resources =="
 cp app/Info.plist "build/Payload/Subway Tools.app/Info.plist"
 # App Store/TestFlight validation keys Xcode normally injects into
-# every generated Info.plist (26A97): MinimumOSVersion,
+# every generated Info.plist (26A97/26A98): MinimumOSVersion,
 # DTPlatformName and CFBundleSupportedPlatforms on the app, both
 # extensions and the Watch app; extensions also declare
-# UIRequiredDeviceCapabilities arm64. Set them here on the
-# generated copies (source plists carry them too) and fail the
-# build if any is missing/wrong, instead of at upload time.
+# UIRequiredDeviceCapabilities arm64. This is a hand-assembled
+# bundle (raw swiftc, no Xcode build system), so also inject the
+# DT* build keys Xcode would stamp -- DTXcode, DTXcodeBuild,
+# DTSDKName, DTSDKBuild, DTCompiler (plus DTPlatformVersion /
+# DTPlatformBuild) -- derived from the ACTUAL selected Xcode/SDK,
+# never hardcoded: with a release Xcode (27.2 / build 27B52 /
+# iphoneos27.2) Apple must not read the upload as a Beta-Xcode
+# build, which external TestFlight review rejects. Main app also
+# declares ITSAppUsesNonExemptEncryption=false (export compliance:
+# no non-exempt encryption) so uploads skip that question. Set
+# them here on the generated copies (source plists carry the
+# static ones too) and fail the build if any is missing/wrong,
+# instead of at upload time.
+DT_XCODE_VER=$(xcodebuild -version | head -n 1 | awk '{print $2}')
+DT_XCODE_BUILD=$(xcodebuild -version | tail -n 1 | awk '{print $NF}')
+DT_IOS_SDK_VER=$(xcrun -sdk iphoneos --show-sdk-version)
+DT_IOS_SDK_BUILD=$(xcrun -sdk iphoneos --show-sdk-build-version)
+DT_WATCH_SDK_VER=$(xcrun -sdk watchos --show-sdk-version)
+DT_WATCH_SDK_BUILD=$(xcrun -sdk watchos --show-sdk-build-version)
+echo "DT keys: Xcode $DT_XCODE_VER ($DT_XCODE_BUILD), iphoneos$DT_IOS_SDK_VER ($DT_IOS_SDK_BUILD), watchos$DT_WATCH_SDK_VER ($DT_WATCH_SDK_BUILD)"
+DT_XCODE_VER="$DT_XCODE_VER" DT_XCODE_BUILD="$DT_XCODE_BUILD" \
+DT_IOS_SDK_VER="$DT_IOS_SDK_VER" DT_IOS_SDK_BUILD="$DT_IOS_SDK_BUILD" \
+DT_WATCH_SDK_VER="$DT_WATCH_SDK_VER" DT_WATCH_SDK_BUILD="$DT_WATCH_SDK_BUILD" \
 python3 - "build/Payload/Subway Tools.app/Info.plist" "$APPEX_DIR/Info.plist" "$INTENTS_APPEX_DIR/Info.plist" "$WATCH_DIR/Info.plist" <<'PYEOF'
-import plistlib, sys
+import os, plistlib, sys
+xcode_ver = os.environ["DT_XCODE_VER"]          # e.g. 27.2
+xcode_build = os.environ["DT_XCODE_BUILD"]      # e.g. 27B52
+parts = [int(x) for x in xcode_ver.split(".")]
+# Xcode stamps DTXcode as major*100 + minor*10 (+patch): 27.2 -> 2720.
+dt_xcode = str(parts[0] * 100 + (parts[1] * 10 if len(parts) > 1 else 0)
+                + (parts[2] if len(parts) > 2 else 0))
+ios = (os.environ["DT_IOS_SDK_VER"], os.environ["DT_IOS_SDK_BUILD"])
+watch = (os.environ["DT_WATCH_SDK_VER"], os.environ["DT_WATCH_SDK_BUILD"])
+# (minimum, platform, supported, caps, sdk)
 specs = [
-    ("16.0", "iphoneos", ["iPhoneOS"], None),
-    ("16.1", "iphoneos", ["iPhoneOS"], ["arm64"]),
-    ("16.1", "iphoneos", ["iPhoneOS"], ["arm64"]),
-    ("10.0", "watchos", ["WatchOS"], None),
+    ("16.0", "iphoneos", ["iPhoneOS"], None, ios),
+    ("16.1", "iphoneos", ["iPhoneOS"], ["arm64"], ios),
+    ("16.1", "iphoneos", ["iPhoneOS"], ["arm64"], ios),
+    ("10.0", "watchos", ["WatchOS"], None, watch),
 ]
-for path, (minimum, platform, supported, caps) in zip(sys.argv[1:], specs):
+for index, (path, (minimum, platform, supported, caps, (sdk_ver, sdk_build))) in enumerate(zip(sys.argv[1:], specs)):
     with open(path, "rb") as f:
         info = plistlib.load(f)
     info["MinimumOSVersion"] = minimum
     info["DTPlatformName"] = platform
     info["CFBundleSupportedPlatforms"] = supported
+    info["DTXcode"] = dt_xcode
+    info["DTXcodeBuild"] = xcode_build
+    info["DTSDKName"] = platform + sdk_ver
+    info["DTSDKBuild"] = sdk_build
+    info["DTCompiler"] = "com.apple.compilers.llvm.clang.1_0"
+    info["DTPlatformVersion"] = sdk_ver
+    info["DTPlatformBuild"] = sdk_build
     if caps is not None:
         info["UIRequiredDeviceCapabilities"] = caps
+    if index == 0:
+        info["ITSAppUsesNonExemptEncryption"] = False
     with open(path, "wb") as f:
         plistlib.dump(info, f, sort_keys=True)
     with open(path, "rb") as f:
@@ -567,9 +616,19 @@ for path, (minimum, platform, supported, caps) in zip(sys.argv[1:], specs):
     assert check["MinimumOSVersion"] == minimum, path
     assert check["DTPlatformName"] == platform, path
     assert check["CFBundleSupportedPlatforms"] == supported, path
+    assert check["DTXcode"] == dt_xcode, path
+    assert check["DTXcodeBuild"] == xcode_build, path
+    assert check["DTSDKName"] == platform + sdk_ver, path
+    assert check["DTSDKBuild"] == sdk_build, path
+    assert check["DTCompiler"] == "com.apple.compilers.llvm.clang.1_0", path
+    assert check["DTPlatformVersion"] == sdk_ver, path
+    assert check["DTPlatformBuild"] == sdk_build, path
     if caps is not None:
         assert check["UIRequiredDeviceCapabilities"] == caps, path
-    print("Info.plist platform keys verified:", path, minimum, platform, supported, caps or "")
+    if index == 0:
+        assert check["ITSAppUsesNonExemptEncryption"] is False, path
+    print("Info.plist platform/DT keys verified:", path, minimum,
+          check["DTSDKName"], "DTXcode", dt_xcode, xcode_build, caps or "")
 PYEOF
 # Privacy manifest (App Store required-reason API declaration):
 # UserDefaults only — CA92.1 (own defaults) + 1C8F.1 (App Group
