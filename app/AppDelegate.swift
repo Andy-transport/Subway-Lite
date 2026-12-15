@@ -1303,15 +1303,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "more.theme.dark": ["深色", "深色", "Dark"],
         "more.theme.auto": ["自动", "自動", "Automatic"],
         "more.appearance": ["外观", "外觀", "Appearance"],
-        "more.glass": ["Liquid Glass", "Liquid Glass", "Liquid Glass"],
-        "more.glass.master": ["总", "總", "All"],
-        "more.glass.tab": ["底栏", "底欄", "Tab Bar"],
-        "more.glass.general": ["通用", "通用", "General"],
-        "more.glass.query": ["线路查询", "路線查詢", "Route Query"],
-        "more.glass.pickPhoto": ["从相册选择", "從相簿選擇", "Choose from Photos"],
-        "more.glass.restorePhoto": ["恢复默认", "恢復預設", "Restore Default"],
-        "more.glass.history": ["预览图历史", "預覽圖歷史", "Preview History"],
-        "more.glass.history.default": ["默认图片", "預設圖片", "Default Image"],
         // 26A17: line-map / track-map station card 出入口 +
         // 服务设施 sections (same copy as the real-map card;
         // values mirror SettingsStrings / template I18N).
@@ -1328,8 +1319,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "more.theme.darkAt": ["深色开始", "深色開始", "Dark Starts"],
         "more.theme.autoDesc": ["按自定义时间，自动在浅色和深色之间切换。", "按自定義時間，自動在淺色和深色之間切換。", "Switch between light and dark at your chosen times."],
         "more.theme.systemDesc": ["自动跟随系统外观。", "自動跟隨系統外觀。", "Follow the system appearance automatically."],
-        "more.glass.desc": ["Liquid Glass 可动态适配背景内容。", "Liquid Glass 可動態適配背景內容。", "Liquid Glass adapts to the content behind it."],
-        "more.glass.hint2": ["“透明”更通透，“色调”可增加不透明度，提升内容和控制项的对比度。", "「透明」更通透，「色調」可增加不透明度，提升內容和控制項的對比度。", "“Clear” is more transparent; “Tinted” adds opacity for contrast."],
         "tr.search": ["搜索", "搜尋", "Search"],
         "more.lang": ["语言", "語言", "Language"],
         "more.lang.system": ["跟随系统", "跟隨系統", "Follow System"],
@@ -2774,11 +2763,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             darkTitle: L("more.theme.dark"),
             autoTitle: L("more.theme.auto"),
             appearanceTitle: L("more.appearance"),
-            glassTitle: L("more.glass"),
-            glassMasterTitle: L("more.glass.master"),
-            glassTabTitle: L("more.glass.tab"),
-            glassGeneralTitle: L("more.glass.general"),
-            glassQueryTitle: L("more.glass.query"),
             optionsTitle: L("more.theme.timed"),
             systemTitle: L("more.theme.system"),
             scheduleTitle: L("more.theme.schedule"),
@@ -2789,22 +2773,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             autoDesc: L("more.theme.autoDesc"),
             systemDesc: L("more.theme.systemDesc"),
             sunsetDesc: L("more.theme.sunsetDesc"),
-            glassDesc: L("more.glass.desc"),
-            glassHint: L("more.glass.hint2"),
-            searchTitle: L("tr.search"),
-            glassPickPhotoTitle: L("more.glass.pickPhoto"),
-            glassRestorePhotoTitle: L("more.glass.restorePhoto"),
-            glassHistoryTitle: L("more.glass.history"),
-            glassHistoryDefaultTitle: L("more.glass.history.default"),
             embeddedInNavigationStack: embeddedInNavigationStack
         )
         picker.onThemeChange = { [weak self] key in
             self?.applyAppearanceTheme(key)
         }
-        // Liquid Glass slider now lives in
-        // LiquidGlassSettingsViewController /
-        // GlassSettings.tint; glassTintDidChange keeps
-        // the UIKit glass surfaces + web in sync.
         picker.lightPreview.refreshPoster(city: currentCity)
         picker.darkPreview.refreshPoster(city: currentCity)
         picker.onScheduleChange = { [weak self] lightAt, darkAt in
@@ -2840,7 +2813,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                 let darkAt = parts.count > 2 ? parts[2] : "19:00"
                 let picker = self.makeAppearanceView(embeddedInNavigationStack: false) { [weak self] page in
                     guard let self = self else { return }
-                    let title = page == "options" ? self.L("more.theme.timed") : (page == "glass" ? self.L("more.glass") : self.L("more.appearance"))
+                    let title = page == "options" ? self.L("more.theme.timed") : self.L("more.appearance")
                     // 26H08: keep subDockTitle in sync —
                     // applySubScrollState re-asserts it into the
                     // label on every call (glass slider moves
