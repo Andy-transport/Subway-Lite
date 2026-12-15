@@ -124,13 +124,13 @@ final class TimetableHostingController: UIViewController {
         // capsule's strip rides in as the top safe-area inset
         // (0 while a sub-page hides the bar).
         let topClearance: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? parent.padTopBarClearance : 0
-        hc.additionalSafeAreaInsets = UIEdgeInsets(top: topClearance, left: 0, bottom: bottomClearance, right: 0)
+        hc.additionalSafeAreaInsets = UIEdgeInsets(top: topClearance, left: 0, bottom: bottomClearance, right: -view.duoExcessRightInset)
         // Trailing = safe area (user 2026-12-05 "按Apple UI原生的
         // 将那一侧设为安全区"): while the Duo sidebar owns the
         // right edge, the parent's additionalSafeAreaInsets makes
         // the safe area exclude the dock strip; a sub-page hides
         // the bar, releases the edge, and content reclaims it.
-        constraints.append(hc.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor))
+        constraints.append(hc.view.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -view.duoContentTrailingInset))
         activeConstraints = constraints
         NSLayoutConstraint.activate(constraints)
     }

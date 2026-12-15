@@ -2384,6 +2384,8 @@ struct TransferHomeView: View {
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .onSubmit { store.doSearch() }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(1)
                     if !(isFrom ? store.fromQuery : store.toQuery).isEmpty {
                         Button {
                             store.clearStation(which)
@@ -2416,7 +2418,7 @@ struct TransferHomeView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Spacer(minLength: 44)
+            Spacer(minLength: 38)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, foldChrome ? 6 : 10)
@@ -2687,7 +2689,7 @@ struct TransferHomeView: View {
                     TransitAppIcon(city: store.city, size: 18)
                     Text(settings.t("transit." + store.city))
                         .font(.subheadline)
-                        .lineLimit(pageWidth > 0 && pageWidth < 360 ? 2 : 1)
+                        .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .multilineTextAlignment(.center)
                 }
@@ -2704,7 +2706,7 @@ struct TransferHomeView: View {
                         .font(.system(size: 12))
                     Text(store.t("tr.nearby"))
                         .font(.subheadline)
-                        .lineLimit(pageWidth > 0 && pageWidth < 360 ? 2 : 1)
+                        .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .multilineTextAlignment(.center)
                     if store.nearbyLoading {
@@ -2722,7 +2724,7 @@ struct TransferHomeView: View {
             } label: {
                 Text(store.t("tr.applepay"))
                     .font(.subheadline)
-                    .lineLimit(pageWidth > 0 && pageWidth < 360 ? 2 : 1)
+                    .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
@@ -2742,7 +2744,7 @@ struct TransferHomeView: View {
                         .font(.system(size: 12))
                     Text(store.t("meet.title"))
                         .font(.subheadline)
-                        .lineLimit(pageWidth > 0 && pageWidth < 360 ? 2 : 1)
+                        .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .multilineTextAlignment(.center)
                 }

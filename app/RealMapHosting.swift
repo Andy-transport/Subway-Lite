@@ -16,6 +16,7 @@ final class RealMapHostingController: UIViewController {
     let settingsStore: SettingsStore
     private var hosting: UIHostingController<AnyView>?
     private var cancellables = Set<AnyCancellable>()
+    private var trailingConstraint: NSLayoutConstraint?
 
     init(store: RealMapStore, settingsStore: SettingsStore) {
         self.store = store
@@ -50,6 +51,19 @@ final class RealMapHostingController: UIViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.store.syncEngineLang() }
             .store(in: &cancellables)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // 26B04: constant-only Duo width update (no
+        // constraint churn — see installLayoutConstraints).
+        if let c = trailingConstraint {
+            let inset = -view.duoContentTrailingInset
+            if abs(c.constant - inset) > 0.5 { c.constant = inset }
+            hosting?.additionalSafeAreaInsets = UIEdgeInsets(
+                top: 0, left: 0, bottom: 0,
+                right: -view.duoExcessRightInset)
+        }
     }
 
     private var pageBackground: UIColor {
@@ -95,13 +109,16 @@ final class RealMapHostingController: UIViewController {
         // bar (bottom iPhone / top iPad / side Duo) — no manual
         // capsule clearance any more. Full-bleed to the view
         // edges; leading/trailing follow the safe area.
+        trailingConstraint = hc.view.trailingAnchor.constraint(
+            equalTo: view.trailingAnchor,
+            constant: -view.duoContentTrailingInset)
         NSLayoutConstraint.activate([
             hc.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            hc.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            trailingConstraint!,
             hc.view.topAnchor.constraint(equalTo: view.topAnchor),
             hc.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
-        hc.additionalSafeAreaInsets = .zero
+        hc.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: -view.duoExcessRightInset)
     }
 }
 

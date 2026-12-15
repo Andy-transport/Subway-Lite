@@ -199,6 +199,28 @@ final class TabPageContainerViewController: UIViewController {
     }
 }
 
+extension UIView {
+    // 26B04 (user 2026-12-15 Duo screenshot): unfolded Duo
+    // safe area reserves ~250pt on the right while the
+    // floating sidebar capsule only needs ~90pt, leaving
+    // content squeezed into the left ~350pt (English
+    // labels truncated/wrapped). On wide windows with an
+    // oversized right inset, reserve only the capsule
+    // strip so content fills the width; otherwise follow
+    // the safe area exactly (iPhone/iPad unchanged).
+    var duoContentTrailingInset: CGFloat {
+        (bounds.width > 520 && safeAreaInsets.right > 90)
+            ? 88 : safeAreaInsets.right
+    }
+    // Excess right safe area to cancel on child hosting
+    // controllers (negative additionalSafeAreaInsets), or
+    // SwiftUI would re-apply the oversized inset inside
+    // the widened frame and stay squeezed.
+    var duoExcessRightInset: CGFloat {
+        max(0, safeAreaInsets.right - duoContentTrailingInset)
+    }
+}
+
 // SDK 26+ Apple corners: UICornerConfiguration gives the system corner
 // curve and is the supported way to round glass effect views on
 // iOS 26+; older systems fall back to a continuous layer corner.
@@ -1646,7 +1668,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // content never goes under the bar.
         webView.translatesAutoresizingMaskIntoConstraints = false
         if let mapTabContainer {
-            webViewTrailingToView = webView.trailingAnchor.constraint(equalTo: mapTabContainer.view.safeAreaLayoutGuide.trailingAnchor)
+            webViewTrailingToView = webView.trailingAnchor.constraint(equalTo: mapTabContainer.view.trailingAnchor)
             NSLayoutConstraint.activate([
                 webView.leadingAnchor.constraint(equalTo: mapTabContainer.view.leadingAnchor),
                 webViewTrailingToView,
@@ -2051,6 +2073,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // the system bar's real frame (26E115). Self-guarded:
         // unchanged values are not re-posted.
         reportBarFrame()
+        // 26B04: web content fills Duo width (see
+        // duoContentTrailingInset); constant-only update.
+        if let c = mapTabContainer?.view, webViewTrailingToView != nil {
+            let inset = -c.duoContentTrailingInset
+            if abs(webViewTrailingToView.constant - inset) > 0.5 {
+                webViewTrailingToView.constant = inset
+            }
+        }
         // Swap the webView-anchored chrome trailing constraints
         // in/out as the map tab's container joins/leaves this
         // hierarchy (26A18 launch crash fix). Idempotent.
