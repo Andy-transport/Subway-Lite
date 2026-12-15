@@ -4975,7 +4975,7 @@ enum SettingsSeedData {
      "accessed": "2026-11-29",
      "name": "新华社《中外游客相聚“尔滨”体验冰雪跨年》（西部网转载，2026-01-02）",
      "supports": "conflicts（2025-12-31客运量超172万，未破173万纪录的旁证）",
-     "url": "http://news.cnwest.com/szyw/a/2026/01/02/23269478.html"
+     "url": "https://news.cnwest.com/szyw/a/2026/01/02/23269478.html"
     }
    ]
   },
@@ -5520,13 +5520,13 @@ enum SettingsSeedData {
      "accessed": "2026-11-28",
      "name": "河北经济日报电子版 2025-06-27",
      "supports": "peakDayWan (value), annualYi corroboration (近1.96亿， 2024-06-26至2025-06-26)",
-     "url": "http://epaper.hbjjrb.com/att/202506/27/cad53f14-1da1-4b2c-8c97-4303a56c3a63.pdf"
+     "url": "https://epaper.hbjjrb.com/att/202506/27/cad53f14-1da1-4b2c-8c97-4303a56c3a63.pdf"
     },
     {
      "accessed": "2026-11-28",
      "name": "石家庄轨道交通官方网站首页",
      "supports": "peakDayWan (value, via search index snippet; direct fetch failed)",
-     "url": "http://www.sjzmetro.cn/index.html"
+     "url": "https://www.sjzmetro.cn/index.html"
     },
     {
      "accessed": "2026-11-29",

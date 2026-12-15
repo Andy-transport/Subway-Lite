@@ -2165,7 +2165,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func loadMap() {
         if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "web") {
-            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+            // Read access to bundle root: card faces referenced as ../CardFace*.jpg
+            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent().deletingLastPathComponent())
         }
     }
 
