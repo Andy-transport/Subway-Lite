@@ -1,4 +1,5 @@
 import UIKit
+import SwiftUI
 import WebKit
 import CoreLocation
 import Network // 26E127 fix 7: NWPathMonitor for the cellular-download gate
@@ -1276,6 +1277,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var whatsNewQueue: [[String: Any]] = []
     var whatsNewShowing = false
     var whatsNewView: UIView? = nil
+    // Update-notes page is native SwiftUI (user 2026-12-17);
+    // its hosting controller is a child while the page is up
+    // and must be detached on confirm, not just unviewed.
+    var whatsNewHosting: UIHostingController<UpdateNotesView>? = nil
     // New service-notice card (user 2026-12-12 "如果有新的消息，
     // 进入App推一个卡片" / 轨道交通运营消息 / 当前所在城市的）:
     // on entering the app (cold start past splash/privacy/What's
@@ -7582,40 +7587,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         } else {
             whatsNewQueue = []
         }
-        // Home-style sheet (user 2026-12-17, Apple “家庭”新功能):
-        // solid sheet with rounded top corners, big left-aligned
-        // title, orange-symbol feature rows (bold headline + grey
-        // body), small footnote, blue capsule confirm pinned
-        // above the safe area. Supersedes the glass card.
+        // Update notes: native SwiftUI Home-style sheet
+        // (user 2026-12-17; UpdateNotesView.swift). The
+        // welcome page below keeps its diagram hero.
         let dark = splashDarkResolved()
-        let page = UIView()
-        page.translatesAutoresizingMaskIntoConstraints = false
-        page.backgroundColor = dark ? .black : .systemGray5
-        let sheet = UIView()
-        sheet.translatesAutoresizingMaskIntoConstraints = false
-        sheet.backgroundColor = dark
-            ? UIColor(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 30.0 / 255.0, alpha: 1)
-            : .white
-        sheet.layer.cornerRadius = 36
-        sheet.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-        sheet.clipsToBounds = true
         let fg: UIColor = dark ? .white : .black
         let secondary: UIColor = dark
             ? UIColor(white: 1, alpha: 0.55)
             : UIColor(white: 0, alpha: 0.55)
-        let titleLabel = UILabel()
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        titleLabel.text = (payload["title"] as? String) ?? ""
-        titleLabel.font = .boldSystemFont(ofSize: 28)
-        titleLabel.textColor = fg
-        titleLabel.numberOfLines = 0
-        let subtitleLabel = UILabel()
-        subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
-        subtitleLabel.text = (payload["subtitle"] as? String) ?? ""
-        subtitleLabel.font = .systemFont(ofSize: 17)
-        subtitleLabel.textColor = secondary
-        subtitleLabel.numberOfLines = 0
-        subtitleLabel.isHidden = (subtitleLabel.text ?? "").isEmpty
         // Feature rows: structured items from the web payload,
         // falling back to the plain lines (bullet blocks split
         // into rows, icon picked by keyword) so an old payload
@@ -7741,114 +7720,44 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             whatsNewView = page
             return
         }
-        let rowsStack = UIStackView()
-        rowsStack.translatesAutoresizingMaskIntoConstraints = false
-        rowsStack.axis = .vertical
-        rowsStack.spacing = 30
-        rowsStack.alignment = .fill
-        for item in items {
-            let iconView = UIImageView(image: UIImage(
-                systemName: item.icon,
-                withConfiguration: UIImage.SymbolConfiguration(pointSize: 30, weight: .regular)))
-            iconView.translatesAutoresizingMaskIntoConstraints = false
-            iconView.tintColor = UIColor(red: 0.05, green: 0.55, blue: 1.0, alpha: 1)
-            iconView.contentMode = .scaleAspectFit
-            iconView.widthAnchor.constraint(equalToConstant: 44).isActive = true
-            let textStack = UIStackView()
-            textStack.axis = .vertical
-            textStack.spacing = 3
-            textStack.alignment = .fill
-            if !item.title.isEmpty {
-                let label = UILabel()
-                label.text = item.title
-                label.font = .systemFont(ofSize: 17, weight: .semibold)
-                label.textColor = fg
-                label.numberOfLines = 0
-                textStack.addArrangedSubview(label)
-            }
-            if !item.body.isEmpty {
-                let label = UILabel()
-                label.text = item.body
-                label.font = .systemFont(ofSize: 17)
-                label.textColor = secondary
-                label.numberOfLines = 0
-                textStack.addArrangedSubview(label)
-            }
-            let row = UIStackView(arrangedSubviews: [iconView, textStack])
-            row.axis = .horizontal
-            row.spacing = 18
-            row.alignment = .top
-            rowsStack.addArrangedSubview(row)
-        }
-        let scroll = UIScrollView()
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.showsVerticalScrollIndicator = false
-        scroll.addSubview(rowsStack)
-        let footnoteLabel = UILabel()
-        footnoteLabel.translatesAutoresizingMaskIntoConstraints = false
-        footnoteLabel.text = (payload["footnote"] as? String) ?? ""
-        footnoteLabel.font = .systemFont(ofSize: 13)
-        footnoteLabel.textColor = secondary
-        footnoteLabel.numberOfLines = 0
-        let confirmButton = UIButton(type: .system)
-        confirmButton.translatesAutoresizingMaskIntoConstraints = false
-        confirmButton.setTitle((payload["confirm"] as? String) ?? "", for: .normal)
-        confirmButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
-        confirmButton.setTitleColor(.white, for: .normal)
-        // Blue capsule (user 2026-12-17), matching the welcome
-        // page hero button; row icons are blue too.
-        confirmButton.backgroundColor = UIColor(red: 0.05, green: 0.55, blue: 1.0, alpha: 1)
-        confirmButton.layer.cornerRadius = 28
-        confirmButton.addTarget(self, action: #selector(dismissWhatsNewPage), for: .touchUpInside)
-        sheet.addSubview(titleLabel)
-        sheet.addSubview(subtitleLabel)
-        sheet.addSubview(scroll)
-        sheet.addSubview(footnoteLabel)
-        sheet.addSubview(confirmButton)
-        page.addSubview(sheet)
-        view.addSubview(page)
-        view.bringSubviewToFront(page)
-        // Content column: 36pt insets like the Home sheet, capped
-        // and centred on wide (iPad / Duo) screens.
-        let columnWidth = titleLabel.widthAnchor.constraint(equalTo: sheet.widthAnchor, constant: -72)
-        columnWidth.priority = .defaultHigh
-        columnWidth.isActive = true
+        let root = UpdateNotesView(
+            title: (payload["title"] as? String) ?? "",
+            subtitle: (payload["subtitle"] as? String) ?? "",
+            items: items.map {
+                UpdateNotesItem(icon: $0.icon, title: $0.title, body: $0.body)
+            },
+            footnote: (payload["footnote"] as? String) ?? "",
+            confirmTitle: (payload["confirm"] as? String) ?? "",
+            dark: dark,
+            onConfirm: { [weak self] in self?.dismissWhatsNewPage() }
+        )
+        let hosting = UIHostingController(rootView: root)
+        hosting.view.translatesAutoresizingMaskIntoConstraints = false
+        hosting.view.backgroundColor = dark ? .black : .systemGray5
+        addChild(hosting)
+        view.addSubview(hosting.view)
+        hosting.didMove(toParent: self)
+        view.bringSubviewToFront(hosting.view)
         NSLayoutConstraint.activate([
-            page.topAnchor.constraint(equalTo: view.topAnchor),
-            page.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            page.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            page.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            sheet.topAnchor.constraint(equalTo: page.safeAreaLayoutGuide.topAnchor, constant: 24),
-            sheet.leadingAnchor.constraint(equalTo: page.leadingAnchor),
-            sheet.trailingAnchor.constraint(equalTo: page.trailingAnchor),
-            sheet.bottomAnchor.constraint(equalTo: page.bottomAnchor),
-            titleLabel.topAnchor.constraint(equalTo: sheet.topAnchor, constant: 48),
-            titleLabel.leadingAnchor.constraint(greaterThanOrEqualTo: sheet.leadingAnchor, constant: 36),
-            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: sheet.trailingAnchor, constant: -36),
-            titleLabel.centerXAnchor.constraint(equalTo: sheet.centerXAnchor),
-            titleLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
-            subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 8),
-            subtitleLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            subtitleLabel.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: subtitleLabel.isHidden
-                ? titleLabel.bottomAnchor : subtitleLabel.bottomAnchor, constant: 32),
-            scroll.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: footnoteLabel.topAnchor, constant: -16),
-            rowsStack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
-            rowsStack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-            rowsStack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            rowsStack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -8),
-            rowsStack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
-            footnoteLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            footnoteLabel.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
-            footnoteLabel.bottomAnchor.constraint(equalTo: confirmButton.topAnchor, constant: -16),
-            confirmButton.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            confirmButton.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
-            confirmButton.bottomAnchor.constraint(equalTo: sheet.safeAreaLayoutGuide.bottomAnchor, constant: -20),
-            confirmButton.heightAnchor.constraint(equalToConstant: 56)
+            hosting.view.topAnchor.constraint(equalTo: view.topAnchor),
+            hosting.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            hosting.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            hosting.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-        whatsNewView = page
+        whatsNewHosting = hosting
+        whatsNewView = hosting.view
+    }
+
+    func removeWhatsNewPageView() {
+        if let hosting = whatsNewHosting {
+            hosting.willMove(toParent: nil)
+            hosting.view.removeFromSuperview()
+            hosting.removeFromParent()
+            whatsNewHosting = nil
+        } else {
+            whatsNewView?.removeFromSuperview()
+        }
+        whatsNewView = nil
     }
 
     // Confirm: record the seen build in the web store (the same key
@@ -7860,8 +7769,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // app; only the last page's confirm does that below.
         if !whatsNewQueue.isEmpty {
             let next = whatsNewQueue.removeFirst()
-            whatsNewView?.removeFromSuperview()
-            whatsNewView = nil
+            removeWhatsNewPageView()
             whatsNewShowing = false
             pendingWhatsNew = next
             showWhatsNewPage()
@@ -7875,8 +7783,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let buildVersion = Bundle.main.infoDictionary?["MetroTrainBuild"] as? String ?? SettingsData.fallbackBuild
         let buildEscaped = buildVersion.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
         webView.evaluateJavaScript("try{localStorage.setItem('metro-lastSeenVersion','\(buildEscaped)')}catch(e){}", completionHandler: nil)
-        whatsNewView?.removeFromSuperview()
-        whatsNewView = nil
+        removeWhatsNewPageView()
         // 26H08: in the first-launch flow the permission step comes
         // after the update notes, before the main UI is revealed.
         if PrivacyGate.shared.firstFlowActive {
