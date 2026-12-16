@@ -247,16 +247,22 @@ final class StationsSearchStore: ObservableObject {
         station = st.n
     }
 
-    /// Line station list 出发/到达 button (user 2026-12-16:
-    /// 搜索页线路列表里可选择出发站和到达站 — pick a line,
-    /// then set a station as departure/arrival right from
-    /// its station list). Explicit choice wins over any
+    /// Station-detail 出发/到达 button (user 2026-12-17:
+    /// buttons moved off the station list into the detail,
+    /// beside each line). Explicit choice wins over any
     /// pick mode the page was opened with; the bridge sets
     /// the endpoint and jumps to the transfer tab, same
     /// chain as the pick-mode detail button.
     func setEndpoint(_ st: TransferStation, which: String) {
+        setEndpoint(name: st.n, which: which)
+    }
+
+    /// Station-detail 出发/到达 buttons (user 2026-12-17:
+    /// 把出发和到达两个按钮移到这里面 — beside each line
+    /// badge on the detail page).
+    func setEndpoint(name: String, which: String) {
         pickFor = nil
-        bridge?.stationsSetEndpoint(st.n, which: which)
+        bridge?.stationsSetEndpoint(name, which: which)
     }
 
     /// Diagram station tap: open the detail in this stack
@@ -688,8 +694,7 @@ struct StationsSearchHomeView: View {
             } else {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(shownStations, id: \.n) { st in
-                            stationRow(engine: e, st: st, lineKey: lineKey,
-                                       endpointButtons: true)
+                            stationRow(engine: e, st: st, lineKey: lineKey)
                             // 昝岗 branch spur (user 2026-12-12:
                             // 应该是支出去一个站；支线与主线合二
                             // 为一）: shown indented right after
@@ -697,8 +702,7 @@ struct StationsSearchHomeView: View {
                             if lineKey == "DAX", st.n == "雄安", !lineSearching,
                                e.data.lines["JXB"] != nil,
                                let branch = e.data.stationByName["昝岗"] {
-                                stationRow(engine: e, st: branch, lineKey: "JXB",
-                                           endpointButtons: true)
+                                stationRow(engine: e, st: branch, lineKey: "JXB")
                                     .padding(.leading, 24)
                             }
                         }
@@ -906,8 +910,7 @@ struct StationsSearchHomeView: View {
     }
 
     @ViewBuilder
-    private func stationRow(engine e: TransferEngine, st: TransferStation, lineKey: String?,
-                            endpointButtons: Bool = false) -> some View {
+    private func stationRow(engine e: TransferEngine, st: TransferStation, lineKey: String?) -> some View {
         HStack(spacing: 8) {
             Button {
                 store.pickStation(st)
@@ -954,47 +957,14 @@ struct StationsSearchHomeView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            // Line station list only (user 2026-12-16): set
-            // this station as 出发/到达 without opening the
-            // detail first. Row tap still opens the detail.
-            if endpointButtons {
-                // Enlarged 2026-12-17 (user: 车站列表出发/到达
-                // 按钮放大): bigger type + padding + hit area.
-                VStack(spacing: 8) {
-                    endpointButton(st: st, which: "from")
-                    endpointButton(st: st, which: "to")
-                }
-            }
+            // No 出发/到达 buttons on the list rows (user
+            // 2026-12-17: 车站列表外边出发到达按钮去掉，只留
+            // 详情里) — they live beside each line badge on
+            // the station detail page instead.
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         Divider().padding(.leading, 16)
-    }
-
-    /// 出发/到达 capsule on a line station row; colours
-    /// match the transfer page's endpoint dots (from
-    /// green / to red).
-    private func endpointButton(st: TransferStation, which: String) -> some View {
-        let isFrom = which == "from"
-        let color = isFrom
-            ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255)
-            : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255)
-        return Button {
-            store.setEndpoint(st, which: which)
-        } label: {
-            Text(store.t(isFrom ? "tr.depart" : "tr.arrive"))
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(color)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .frame(minWidth: 72, minHeight: 36)
-                .background(color.opacity(0.13), in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(store.t(isFrom ? "map.setFrom" : "map.setTo"))
     }
 
     /// Line-page search filter: same matching fields as the
@@ -1183,6 +1153,12 @@ struct StationsStationDetailView: View {
                     StationElevationChip(text: store.t(key),
                                          isUnderground: key == "elev.underground")
                 }
+                Spacer(minLength: 8)
+                // 出发/到达 beside each line badge (user
+                // 2026-12-17, red circles in screenshot):
+                // tinted-glass capsules, label fully legible.
+                detailEndpointButton(which: "from")
+                detailEndpointButton(which: "to")
             }
             if dirs.isEmpty {
                 Text(store.t("tt.nodata"))
@@ -1206,6 +1182,34 @@ struct StationsStationDetailView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    /// Tinted-glass 出发 (green) / 到达 (red) capsule beside
+    /// a line badge; colours match the transfer page's
+    /// endpoint dots, deepened so the white label stays
+    /// clearly readable on the tinted glass in both
+    /// appearances (user 2026-12-17: 染色玻璃效果，文字
+    /// 正常显示). Glass off / below iOS 26 = solid fill.
+    private func detailEndpointButton(which: String) -> some View {
+        let isFrom = which == "from"
+        let tint = isFrom
+            ? Color(red: 0x0E / 255, green: 0x7A / 255, blue: 0x4D / 255)
+            : Color(red: 0xC9 / 255, green: 0x2A / 255, blue: 0x30 / 255)
+        return Button {
+            store.setEndpoint(name: station, which: which)
+        } label: {
+            Text(store.t(isFrom ? "tr.depart" : "tr.arrive"))
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 14)
+                .frame(minWidth: 76, minHeight: 38)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .modifier(DetailEndpointGlass(tint: tint))
+        .accessibilityLabel(store.t(isFrom ? "map.setFrom" : "map.setTo"))
     }
 
     // Beijing reserved structures at this station (same as the
@@ -1341,6 +1345,25 @@ struct StationsStationDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.top, 12)
+    }
+}
+
+/// System tinted Liquid Glass for the detail 出发/到达
+/// capsules (iOS 26+ `.regular.tint(...).interactive()`,
+/// same family as the search-row tinted glass); follows
+/// the App's one-tap glass switch — off, or below iOS 26,
+/// the capsule is the solid tint colour, white label
+/// unchanged.
+private struct DetailEndpointGlass: ViewModifier {
+    var tint: Color
+    @ObservedObject private var glass = GlassTintModel.shared
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), glass.enabled {
+            content.glassEffect(.regular.tint(tint).interactive(),
+                                in: Capsule())
+        } else {
+            content.background(tint, in: Capsule())
+        }
     }
 }
 
