@@ -2490,7 +2490,18 @@ struct StationsFullDayTimetableView: View {
         let circled = Text(String(format: "%02d", minute))
             .font(.subheadline.weight(.bold).monospacedDigit())
             .frame(width: 30, height: 26)
-        if let term = table.terminus[key], term == "始发空车",
+        if let pattern = table.express[key] {
+            // Express （快车）: hollow ring in the poster's
+            // legend colour, as printed (6号线 2026-12-17).
+            let hex = table.expressLegend
+                .first(where: { $0.terminus == pattern })?.color
+                ?? "#DB3029"
+            circled
+                .foregroundColor(.primary)
+                .background(TintedGlassCircle(
+                    color: StationsDirRow.hexColor(hex),
+                    hollow: true))
+        } else if let term = table.terminus[key], term == "始发空车",
            let lg = table.legend.first(where: { $0.terminus == term }) {
             circled
                 .foregroundColor(.primary)
@@ -2533,7 +2544,7 @@ struct StationsFullDayTimetableView: View {
 
     @ViewBuilder
     private func legend(table: TransferEngine.FullDayTable) -> some View {
-        if !table.legend.isEmpty {
+        if !table.legend.isEmpty || !table.expressLegend.isEmpty {
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(table.legend, id: \.terminus) { lg in
                     HStack(spacing: 5) {
@@ -2555,6 +2566,17 @@ struct StationsFullDayTimetableView: View {
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }
+                    }
+                }
+                ForEach(table.expressLegend, id: \.terminus) { lg in
+                    HStack(spacing: 5) {
+                        TintedGlassCircle(
+                            color: StationsDirRow.hexColor(lg.color),
+                            hollow: true)
+                            .frame(width: 11, height: 11)
+                        Text(t("tt.expressSkip", ["s": lg.terminus]))
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
                     }
                 }
             }

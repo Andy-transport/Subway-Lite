@@ -585,3 +585,23 @@ timetable entry presence. Fixes applied locally, not pushed:
   Line 8 chain had 安贞桥 inserted at the same spot — also removed.
   distances/bj.json has no 北土城|安华桥 pair; left blank, not
   fabricated. 10号线 安贞门 data untouched.
+
+## 2026-12-17 6号线快车（通过不停车）标注
+
+- Official posters DO carry express marks (merge2.py had skipped
+  通过不停车 legends): hollow rings, weekday only, 373 marks.
+  R red: eastbound 褡裢坡—北运河东 skip (5 trains), westbound
+  北运河东—褡裢坡 skip (12); G green: 金台路—郝家府 skip
+  both ways (1+1, 海淀五路居/潞城 through); C cyan westbound
+  东夏园/郝家府/北运河东/常营/黄渠 skip (1, from 潞阳);
+  P pink westbound 郝家府—金台路 skip （潞城—车公庄西， 1).
+  Weekend: none.
+- Extracted from all 143 posters by ring hue/shape
+  (~/workspace/bj-timetable-harvest/line6-express.json +
+  apply_line6_express.py); dashed dwell boxes （常营/通运门
+  temporary stop) excluded. Stored as bj-full xw/xe
+  {minute: pattern text} + xl legend; displayed as hollow
+  ring + 快车 legend in the full-day timetable.
+- Marks run origin→end of skip segment and include the
+  skipped stations' passing times (as printed); no mark
+  after the segment. Zero overlap with 区间车 marks.

@@ -303,6 +303,13 @@ struct FullDirTimes {
     var terminusWeekend: [Int: String] = [:]
     /// Colour legend for display: (hex "#RRGGBB", terminus).
     var legend: [(color: String, terminus: String)] = []
+    /// Express （快车/通过不停车） pattern text per departure
+    /// minute (bj-full xw/xe; Beijing 6号线 hollow rings,
+    /// 2026-12-17). Empty where the source has no express.
+    var expressWeekday: [Int: String] = [:]
+    var expressWeekend: [Int: String] = [:]
+    /// Express colour legend (hex, pattern text), bj-full xl.
+    var expressLegend: [(color: String, terminus: String)] = []
 }
 
 /// One official headway period for Shanghai (timetable/
@@ -583,13 +590,22 @@ enum TransferDataLoader {
                                 legend.append((color: c, terminus: t))
                             }
                         }
+                        var expressLegend: [(color: String, terminus: String)] = []
+                        for item in tv["xl"]?.arr ?? [] {
+                            if let c = item["c"]?.str, let t = item["t"]?.str {
+                                expressLegend.append((color: c, terminus: t))
+                            }
+                        }
                         byDir[dir] = FullDirTimes(
                             weekday: mins("w"), weekend: mins("e"),
                             shortWeekday: Set(mins("sw")),
                             shortWeekend: Set(mins("se")),
                             terminusWeekday: terms("tw"),
                             terminusWeekend: terms("te"),
-                            legend: legend)
+                            legend: legend,
+                            expressWeekday: terms("xw"),
+                            expressWeekend: terms("xe"),
+                            expressLegend: expressLegend)
                     }
                     byLine[line] = byDir
                 }

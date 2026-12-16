@@ -1009,6 +1009,7 @@ enum SettingsStrings {
         "tt.note.wx": ["锡澄 S1 线时刻表暂未收录（尚无经双源核对的全线时刻表）；其余线路为官方时刻表转录。", "錫澄 S1 線時刻表暫未收錄（尚無經雙源核對的全線時刻表）；其餘線路為官方時刻表轉錄。", "The Xicheng S1 Line timetable is not included yet (no dual-source-verified full table exists); other lines are transcribed from the official timetables."],
         "tt.phLine": ["线路或车站名", "線路或車站名", "Line or station name"],
         "tt.phStation": ["输入车站名", "輸入車站名", "Enter station name"],
+        "tt.expressSkip": ["快车·{s}", "快車·{s}", "Express · {s}"],
         "tt.shortNote": ["带圈的为区间车", "帶圈的為區間車", "Circled = short-route train"],
         "tt.shortRoute": ["区间车", "區間車", "short-route"],
         "tt.shortRouteTerminus": ["区间车·终点{s}", "區間車·終點{s}", "short-route to {s}"],

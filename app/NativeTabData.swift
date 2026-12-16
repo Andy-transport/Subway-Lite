@@ -708,6 +708,10 @@ extension TransferEngine {
         var terminus: [Int: String] = [:]
         /// Colour legend (hex, terminus) for display.
         var legend: [(color: String, terminus: String)] = []
+        /// Express pattern text by clock minute （快车）.
+        var express: [Int: String] = [:]
+        /// Express colour legend (hex, pattern text).
+        var expressLegend: [(color: String, terminus: String)] = []
     }
 
     func fullDayTable(station: String, line: String, dir: String,
@@ -716,10 +720,12 @@ extension TransferEngine {
         var raw = weekend ? ft.weekend : ft.weekday
         var short = weekend ? ft.shortWeekend : ft.shortWeekday
         var term = weekend ? ft.terminusWeekend : ft.terminusWeekday
+        var express = weekend ? ft.expressWeekend : ft.expressWeekday
         if raw.isEmpty {
             raw = weekend ? ft.weekday : ft.weekend
             short = weekend ? ft.shortWeekday : ft.shortWeekend
             term = weekend ? ft.terminusWeekday : ft.terminusWeekend
+            express = weekend ? ft.expressWeekday : ft.expressWeekend
         }
         guard !raw.isEmpty else { return nil }
         // Legend must cover every terminus actually used in
@@ -743,7 +749,11 @@ extension TransferEngine {
             short: short,
             weekend: weekend,
             terminus: term,
-            legend: legend)
+            legend: legend,
+            express: express,
+            expressLegend: ft.expressLegend.filter {
+                Set(express.values).contains($0.terminus)
+            })
     }
 
     /// Whether "today" (service-day) uses the weekend table.
