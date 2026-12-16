@@ -130,7 +130,7 @@ final class TimetableHostingController: UIViewController {
         // right edge, the parent's additionalSafeAreaInsets makes
         // the safe area exclude the dock strip; a sub-page hides
         // the bar, releases the edge, and content reclaims it.
-        constraints.append(hc.view.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -view.duoContentTrailingInset))
+        constraints.append(hc.view.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: view.duoTrailingConstant))
         activeConstraints = constraints
         NSLayoutConstraint.activate(constraints)
     }

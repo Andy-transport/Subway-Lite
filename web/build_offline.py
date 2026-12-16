@@ -154,12 +154,16 @@ logo_b64 = (BASE / "beijing-logo.b64").read_text(encoding="utf-8").strip()
 for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "briefing", "trains", "about", "appearance", "language", "lasttrain", "clearcache", "cellular", "wifi", "test", "rmp", "moretools", "reserved", "reserved-dark", "siri", "siri-dark", "privacy", "planmap", "notice", "faretip", "cardface", "team", "team-tech", "team-test", "team-ops"]:
     _sb = (BASE / ("seticon-" + _sn + ".b64")).read_text(encoding="utf-8").strip()
     html = html.replace('/*__SETICON_' + _sn.upper() + '__*/', _sb)
+    assert '/*__SETICON_' + _sn.upper() + '__*/' not in html, "seticon placeholder left: " + _sn
 assert "</script" not in stations, "stations json must not contain </script"
 html = sub_once(r'/\*__METRO_STATIONS__\*/\[\]', lambda _: stations, html, "stations json")
 html = sub_once(r'/\*__BJ_LOGO__\*/', lambda _: logo_b64, html, "bj logo")
-# Card faces (26B02): no longer inlined as Base64; template
-# references ../CardFace*.jpg in bundle root (same files native uses).
+# Card faces: not inlined and not bundled. Template downloads
+# web/cardface-*.b64 on demand from native-26h (jsDelivr
+# primary, GitHub raw backup, IndexedDB cache; native mirrors
+# this via CardFaceRemote + Caches/CardFaces).
 assert '/*__CARDFACE_' not in html, 'cardface placeholder left'
+assert '../CardFace' not in html, 'bundled cardface reference left'
 
 # J. inline the route graph (routes.json, built by finalize_routes.py).
 routes = (BASE / "routes.json").read_text(encoding="utf-8")
@@ -781,12 +785,12 @@ else:
 # shrank to illegibility in the 23-26px circular slots and its black
 # text vanished on dark backgrounds; the symbol alone reads clearly
 # at any size in both appearances.
-wx_mark_path = BASE / "wuxi" / "logo-mark.b64"
-if wx_mark_path.exists():
-    wx_mark_b64 = wx_mark_path.read_text(encoding="utf-8").strip()
-    html = sub_once(r"/\*__WX_MARK__\*/''", lambda _: "'data:image/png;base64," + wx_mark_b64 + "'", html, "wx mark")
-else:
-    print("WARNING: web/wuxi/logo-mark.b64 missing; Wuxi small-slot logo falls back to the lockup")
+# Dedup: web/wuxi/logo-mark.b64 was byte-identical to logo.b64
+# (256x256, same SHA-256), so inlining it again only duplicated
+# ~85 KB in index.html. Leave WX_MARK empty; template falls back
+# to wxLogo (wxMark || wxLogo) with identical artwork. If a truly
+# cropped mark is supplied later, restore a separate file here.
+html = sub_once(r"/\*__WX_MARK__\*/''", lambda _: "''", html, "wx mark (dedup: falls back to wx logo)")
 wx_splash_path = BASE / "wuxi" / "splash.b64"
 if wx_splash_path.exists():
     wx_splash_b64 = wx_splash_path.read_text(encoding="utf-8").strip()
@@ -2031,6 +2035,15 @@ html = sub_once(r'/\*__TRAINS_SEED__\*/\{\}', lambda _: trains, html, "trains se
 flow = (BASE / "flow.json").read_text(encoding="utf-8")
 assert "</script" not in flow, "flow json must not contain </script"
 html = sub_once(r'/\*__FLOW_SEED__\*/\{\}', lambda _: flow, html, "flow seed json")
+
+# T4. inline station elevation types （地上站/高架站，
+# web/station-elevation.json, OSM-derived by
+# gen_station_elevation.py): the station detail tag reads this;
+# the native side bundles the same file (build.sh). Missing
+# station = unknown, no tag — never invented.
+station_elevation = (BASE / "station-elevation.json").read_text(encoding="utf-8")
+assert "</script" not in station_elevation, "station elevation json must not contain </script"
+html = sub_once(r'/\*__STATION_ELEVATION__\*/\{\}', lambda _: station_elevation, html, "station elevation json")
 
 
 # Guard (2026-12-12, user: 线路图/配线图/建设图都打不开): a

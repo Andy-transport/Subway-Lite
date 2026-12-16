@@ -182,6 +182,7 @@ final class TimetableStore: ObservableObject {
 // still builds and renders.
 
 struct NativeGlassSearchFieldBackground: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
         // 2026-12-13 用户「都改原生」: system .regular
         // glassEffect, untinted — no slider tint.
@@ -199,10 +200,10 @@ struct NativeGlassSearchFieldBackground: ViewModifier {
         // edge highlight.
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         Group {
-            if #available(iOS 26.0, *) {
+            if #available(iOS 26.0, *), glass.enabled {
                 content.glassEffect(.regular, in: shape)
             } else {
-                content.background(.ultraThinMaterial, in: shape)
+                content.background(.regularMaterial, in: shape)
             }
         }
         .background {
@@ -218,12 +219,13 @@ struct NativeGlassSearchFieldBackground: ViewModifier {
 /// (2026-12-13: white grouped plate read as 「没改」 on white).
 /// 2026-12-13 用户「都改原生」— replaces AdjustableGlass.
 struct NativeGlassCapsuleSurface: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
         Group {
-            if #available(iOS 26.0, *) {
+            if #available(iOS 26.0, *), glass.enabled {
                 content.glassEffect(.regular, in: Capsule())
             } else {
-                content.background(.ultraThinMaterial, in: Capsule())
+                content.background(.regularMaterial, in: Capsule())
             }
         }
         .background {
@@ -233,8 +235,9 @@ struct NativeGlassCapsuleSurface: ViewModifier {
 }
 
 struct NativeGlassCapsuleButtonStyle: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), glass.enabled {
             // Native glass (26A17, user 2026-12-05 「走原生的
             // 液态玻璃」): the system's own .glass button style
             // with a capsule border — no slider tint, no
@@ -255,8 +258,9 @@ struct NativeGlassCapsuleButtonStyle: ViewModifier {
 }
 
 struct NativeGlassCircleButtonStyle: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), glass.enabled {
             // Native glass (26A17, user 2026-12-05 「返回键
             // 适配的应用应该也是在侧面的」+「走原生的液态
             // 玻璃」): the system's own .glass button style in
@@ -538,8 +542,11 @@ struct TimetableStationView: View {
             .modifier(NativeGlassCircleButtonStyle())
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
-            Text(engine.stNameStr(station))
-                .font(.title3.weight(.bold))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(engine.stNameStr(station))
+                    .font(.title3.weight(.bold))
+                StationEnglishSubtitle(engine: engine, station: station)
+            }
             Spacer()
         }
         .padding(.horizontal, 16)
@@ -604,11 +611,17 @@ struct TimetableStationView: View {
                                 Text("\(store.t("rsv.location"))：\(loc)")
                                     .font(.footnote)
                                     .foregroundColor(.secondary)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             if let st = e.status, !st.isEmpty {
                                 Text("\(store.t("rsv.status"))：\(st)")
                                     .font(.footnote)
                                     .foregroundColor(.secondary)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                     }
@@ -631,6 +644,10 @@ struct TimetableStationView: View {
         return Text(s)
             .font(.footnote)
             .foregroundColor(.secondary)
+            .multilineTextAlignment(.leading)
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.top, 12)
     }
@@ -724,6 +741,10 @@ struct TimetableLineView: View {
         return Text(s)
             .font(.footnote)
             .foregroundColor(.secondary)
+            .multilineTextAlignment(.leading)
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.top, 12)
     }

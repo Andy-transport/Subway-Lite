@@ -419,7 +419,24 @@ final class TransferCityData {
 
 struct BjTransferForm {
     var form: String
+    /// Estimated walk seconds; 0 = not in the data (the
+    /// form is known, the time is not — display omits it
+    /// rather than inventing a figure).
     var sec: Int
+    /// Transfer explanation （换乘说明）: tidal windows, hub
+    /// routing, virtual-transfer walking route / billing.
+    /// Chinese only, like the door-guide tips; no source
+    /// is shown in-app.
+    var note: String?
+    /// Shanghai distance wording: measured values read
+    /// 约…, interval estimates read 估算…–…米.
+    var distText: String?
+    /// Shanghai time wording, same 约 / 估算 convention.
+    var timeText: String?
+    /// True when distText is an interval estimate (the
+    /// dist table then holds its midpoint, marked 含预估
+    /// in walking totals).
+    var est: Bool = false
 }
 
 // MARK: Loader
@@ -699,8 +716,13 @@ enum TransferDataLoader {
                 for (name, pv) in pairs {
                     var m: [String: BjTransferForm] = [:]
                     for (pair, mv) in pv.obj ?? [] {
-                        if let f = mv["form"]?.str, let sec = mv["sec"]?.int {
-                            m[pair] = BjTransferForm(form: f, sec: sec)
+                        if let f = mv["form"]?.str {
+                            m[pair] = BjTransferForm(
+                                form: f, sec: mv["sec"]?.int ?? 0,
+                                note: mv["note"]?.str,
+                                distText: mv["distText"]?.str,
+                                timeText: mv["timeText"]?.str,
+                                est: mv["est"]?.truthy ?? false)
                         }
                     }
                     out[name] = m

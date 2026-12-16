@@ -147,6 +147,22 @@ extension TransferEngine {
                      "扶梯+通道换乘": "escalatorCorridor", "站厅+同台换乘": "concoursePlatform",
                      "双侧式站厅换乘": "doubleConcourse", "扶梯+站厅换乘": "escalatorConcourse",
                      "扶梯+节点换乘": "escalatorNode",
+                     "站厅+通道换乘": "concourseCorridor",
+                     "通道/节点换乘": "corridorNode",
+                     "站厅/通道换乘": "concourseSlashCorridor",
+                     "节点/站厅换乘": "nodeConcourse",
+                     "站厅换乘(四线)": "concourse4",
+                     "节点+出站换乘": "nodeOut",
+                     "N字形通道换乘": "nCorridor",
+                     "虚拟→通道换乘": "virtualToCorridor",
+                     "跨站台/通道换乘": "crossPlatformCorridor",
+                     "跨站台/出站换乘": "crossPlatformOut",
+                     "通道/立体换乘": "corridor3d",
+                     "同台/节点换乘": "samePlatformNode",
+                     "同台/站厅换乘": "samePlatformConcourse",
+                     "通道/出站换乘": "corridorOut",
+                     "超长通道/出站换乘": "longCorridorOut",
+                     "叠岛换乘": "stackedIsland",
                      "出站虚拟换乘": "virtualOut", "出站换乘": "virtualOut"]
         if let slug = slugs[form] { return t("tr.form." + slug) }
         return form
@@ -160,11 +176,25 @@ extension TransferEngine {
     }
 
     /// "form · about N m · about T" when form data exists.
-    func transferFormDistText(_ r: RouteOption, _ i: Int, dist: Int) -> String? {
+    /// Shanghai entries carry their own distText/timeText
+    /// （约 for measured, 估算 for interval estimates) and
+    /// win over the midpoint dist / sec figures; a sec of
+    /// 0 (form known, time not in the data) omits the time.
+    func transferFormDistText(_ r: RouteOption, _ i: Int, dist: Int? = nil) -> String? {
         guard let f = transferFormFor(r, i) else { return nil }
-        return t("tr.transferFormDist", ["form": transferFormText(f.form),
-                                          "dist": String(dist),
-                                          "time": walkTimeText(f.sec)])
+        var parts = [transferFormText(f.form)]
+        if let dt = f.distText { parts.append(dt) }
+        else if let dist = dist { parts.append(t("tr.transferDistOnly", ["dist": String(dist)])) }
+        if let tt = f.timeText { parts.append(tt) }
+        else if f.sec > 0 { parts.append(t("tr.transferTimeOnly", ["time": walkTimeText(f.sec)])) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Transfer explanation for the expanded detail
+    /// (tidal windows, hub routing, virtual-transfer
+    /// walking route / billing); "" when none is recorded.
+    func transferNoteText(_ r: RouteOption, _ i: Int) -> String {
+        transferFormFor(r, i)?.note ?? ""
     }
 
     func tdWalkDist(_ r: RouteOption, _ i: Int) -> String {
@@ -212,6 +242,11 @@ extension TransferEngine {
             if let ft = transferFormDistText(r, i, dist: gd) { return ft }
             return t("tr.transferDist", ["dist": String(gd)])
         }
+        // Form known but no measured distance (e.g. Shanghai
+        // same-platform / stacked-island): show the form
+        // line with its 约 / 估算 wording instead of the
+        // bare in-station label.
+        if let ft = transferFormDistText(r, i) { return ft }
         if let est = est, est.out { return t("tr.transferOut", estVars(est)) }
         if let est = est { return t("tr.transferEst", estVars(est)) }
         return t("tr.inStation")
@@ -336,7 +371,14 @@ extension TransferEngine {
                 continue
             }
             if r.segments[i - 1].virtual { continue }  // counted above
-            if let gd = transferDistFor(r, i) { total += gd; any = true; continue }
+            if let gd = transferDistFor(r, i) {
+                total += gd; any = true
+                // Shanghai interval estimates store the
+                // midpoint in the dist table — the total
+                // must say it contains an estimate.
+                if transferFormFor(r, i)?.est == true { hasEst = true }
+                continue
+            }
             if let est = transferEstFor(r, i), let d = est.dist {
                 total += d; hasEst = true; any = true; continue
             }
@@ -1650,11 +1692,19 @@ extension TransferEngine {
             return "\(t("tr.op.over")) · \(t("tt.last")) \(est.time)"
         case .running:
             var s: String
-            if est.isLast {
-                s = t("trip.nextTrainLast", ["t": est.time, "n": String(est.mins)])
-            } else if est.mins == 0 {
-                s = t(est.isEstimate ? "trip.nextTrainSoon" : "trip.nextTrainSoonReal",
+            if est.mins == 0 {
+                // Arrival minute: 列车到站 (trip.nextTrainSoon*),
+                // never 约 0 分钟后到站 — including when that
+                // train is the last one, which keeps its marker.
+                // A last train's time is the real last time even
+                // on the grid fallback, so it takes the non-预估
+                // wording like trip.nextTrainLast did.
+                s = t(est.isEstimate && !est.isLast
+                      ? "trip.nextTrainSoon" : "trip.nextTrainSoonReal",
                       ["t": est.time])
+                if est.isLast { s += "（\(t("tr.op.last"))）" }
+            } else if est.isLast {
+                s = t("trip.nextTrainLast", ["t": est.time, "n": String(est.mins)])
             } else {
                 s = t(est.isEstimate ? "trip.nextTrain" : "trip.nextTrainReal",
                       ["t": est.time, "n": String(est.mins)])

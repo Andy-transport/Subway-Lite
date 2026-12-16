@@ -182,9 +182,16 @@ final class TransferStore: ObservableObject {
     @Published var userLat: Double?
     @Published var userLng: Double?
 
-    // History + fast-note alert
+    // History + fast-note alert. fastNoteQueue holds the
+    // remaining auto-popped cards when a route detail
+    // contains several fast-transfer stations (shown one
+    // after another as each is dismissed);
+    // fastNoteToken cancels a pending auto-pop when the
+    // user taps a tag manually or leaves the detail.
     @Published var history: [SearchHistoryEntry] = []
     @Published var fastNote: FastNoteItem?
+    private var fastNoteQueue: [FastNoteItem] = []
+    private var fastNoteToken = 0
 
     struct FastNoteItem: Identifiable {
         let id = UUID()
@@ -1036,6 +1043,10 @@ final class TransferStore: ObservableObject {
         pickedTrains = [:]
         expandedTrains = -1
         fullTrainsFor = -1
+        // Detail contains a fast-transfer station -> pop its
+        // card directly (user 2026-12-16), every such station
+        // on the route, not only on a tag tap.
+        presentFastTransferNotes(for: r)
     }
 
     /// Sorted-list index -> routeList index (sortedRoutes reorders).
@@ -1049,6 +1060,7 @@ final class TransferStore: ObservableObject {
         detailOpen = false
         showAirMenu = false
         editAltFor = -1
+        clearFastTransferNotes()
     }
 
     func showTransferAt(_ r: RouteOption, segIndex si: Int) {
@@ -1093,6 +1105,11 @@ final class TransferStore: ObservableObject {
         e.refreshRouteBadges(&routeList)
         if routeResultIdx >= 0, routeResultIdx < routeList.count {
             routeResult = routeList[routeResultIdx]
+        }
+        // The edited route is the detail now shown: same
+        // auto-pop rule as opening the detail.
+        if detailOpen, let r = routeResult {
+            presentFastTransferNotes(for: r)
         }
     }
 
@@ -1281,13 +1298,16 @@ final class TransferStore: ObservableObject {
             "remainingStops": p.remaining,
             "arrivalMs": tripEtaMs,
         ]
-        // At trip start, estimate when the next train reaches the
-        // origin station (same first-train + 6-min grid as the
-        // trip-card line, at real now — the island is real-time,
-        // not the search-condition moment). The island counts
-        // down to it while waiting to board and drops the
-        // countdown once it passes; nil (no data / last train
-        // gone) sends nothing, so no countdown is shown.
+        // At trip start, when the next train reaches the origin
+        // station (same source as the trip-card line, at real
+        // now — the island is real-time, not the search-
+        // condition moment): Beijing full-table real departure
+        // where one exists, else the first-train + grid
+        // estimate — an external/assumed headway never
+        // overrides a real departure. The island counts down
+        // to it while waiting to board, then reads 列车到站;
+        // nil (no data / last train gone) sends nothing, so no
+        // countdown is shown.
         if action == "start", !awaiting,
            let firstSeg = r.segments.first(where: { !$0.virtual }),
            let from = r.stations.first,
@@ -1469,7 +1489,69 @@ final class TransferStore: ObservableObject {
 
     func showFastTransfer(_ r: RouteOption, _ i: Int) {
         guard let e = engine, let entry = e.fastTransferEntry(r, i) else { return }
+        // A manual tag tap replaces any pending/queued
+        // auto-pop cards with just this station's card.
+        fastNoteToken += 1
+        fastNoteQueue = []
         fastNote = FastNoteItem(station: e.stNameStr(entry.st), entry: entry)
+    }
+
+    /// Auto-pop (user 2026-12-16): opening a route detail
+    /// that contains fast-transfer stations pops the
+    /// 快速换乘 card directly — for EVERY station in the
+    /// user-named fast-transfer table the route transfers
+    /// at （苏州街 10↔16 included), one card per station in
+    /// route order, each shown as the previous is
+    /// dismissed. The table itself is unchanged: no entry
+    /// is derived beyond the user-named ones. The short
+    /// delay lets the detail push animation finish first;
+    /// the token + detail/route guards drop the pop if the
+    /// user backs out or picks another route meanwhile.
+    func presentFastTransferNotes(for r: RouteOption) {
+        guard let e = engine else { return }
+        var items: [FastNoteItem] = []
+        var seen = Set<String>()
+        for i in r.segments.indices.dropFirst() {
+            guard let entry = e.fastTransferEntry(r, i),
+                  !seen.contains(entry.st) else { continue }
+            seen.insert(entry.st)
+            items.append(FastNoteItem(station: e.stNameStr(entry.st), entry: entry))
+        }
+        fastNoteToken += 1
+        fastNoteQueue = []
+        guard !items.isEmpty else { return }
+        let token = fastNoteToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            guard let self = self, self.fastNoteToken == token,
+                  self.detailOpen, self.routeResult == r else { return }
+            self.fastNoteQueue = Array(items.dropFirst())
+            self.fastNote = items.first
+        }
+    }
+
+    /// Alert dismissal: show the next queued fast-transfer
+    /// card (after a beat, so SwiftUI finishes dismissing
+    /// the current alert before presenting the next), or
+    /// clear when the queue is empty / the detail is gone.
+    func fastNoteDismissed() {
+        guard !fastNoteQueue.isEmpty else {
+            fastNote = nil
+            return
+        }
+        let next = fastNoteQueue.removeFirst()
+        fastNote = nil
+        let token = fastNoteToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self = self, self.fastNoteToken == token,
+                  self.fastNote == nil, self.detailOpen else { return }
+            self.fastNote = next
+        }
+    }
+
+    func clearFastTransferNotes() {
+        fastNoteToken += 1
+        fastNoteQueue = []
+        fastNote = nil
     }
 }
 
@@ -1641,7 +1723,12 @@ struct LineBadgeView: View {
             }
         }
         .padding(.horizontal, large ? 8 : 7)
-        .padding(.vertical, 2)
+        // Fixed badge height (2026-12-16 user 宋家庄站卡:
+        // 5/10号线 vs 亦庄线 badges rendered different
+        // heights). Numbered and named plates share one
+        // height per size; official shape/colours unchanged,
+        // no border. Width stays content-sized.
+        .frame(height: large ? 36 : 32)
         .background(bg, in: RoundedRectangle(cornerRadius: radius))
         .clipShape(RoundedRectangle(cornerRadius: radius))
         .contentShape(RoundedRectangle(cornerRadius: radius))
@@ -1833,6 +1920,58 @@ struct TransferSolidCard: ViewModifier {
     }
 }
 
+/// From/to fields card (user 2026-12-16 「出发/到达卡改
+/// 系统原生液态玻璃，不要太透，站名清晰，深浅色适配」):
+/// system .regular glassEffect over a near-opaque semantic
+/// backing (secondarySystemGroupedBackground at 0.82 — white
+/// in light, dark grey in dark), so the glass reads as glass
+/// at the edges/highlights but station names (.primary text)
+/// stay fully legible in both appearances. Glass switched
+/// off (or below iOS 26) = the solid card colour, unchanged.
+/// English station name under a station-card/detail title,
+/// only when the data carries one (see
+/// TransferEngine.stationEnglishName) and it differs from
+/// the title already shown.
+struct StationEnglishSubtitle: View {
+    let engine: TransferEngine
+    let station: String
+    var font: Font = .subheadline
+
+    var body: some View {
+        if let en = engine.stationEnglishName(station),
+           en != engine.stNameStr(station) {
+            Text(en)
+                .font(font)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.leading)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct TransferFieldsGlassCard: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        Group {
+            if #available(iOS 26.0, *), glass.enabled {
+                content
+                    .glassEffect(.regular, in: shape)
+                    .background {
+                        shape.fill(Color(uiColor: .secondarySystemGroupedBackground)
+                            .opacity(0.82))
+                    }
+            } else {
+                content.background(Color(uiColor: .secondarySystemGroupedBackground),
+                                   in: shape)
+            }
+        }
+    }
+}
+
 /// Route-card keyboard focus (B10): .focusable() is iOS 17+;
 /// on iOS 16 the card keeps its VoiceOver button semantics and
 /// accessibility action, only keyboard focus is unavailable.
@@ -1940,8 +2079,9 @@ enum CityLogoTint {
 private struct SearchRowGlassCapsule: ViewModifier {
     var prominentBlue: Bool
     var tint: Color = TransferActionButtonStyle.deepBlue
+    @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), glass.enabled {
             if prominentBlue {
                 content.glassEffect(
                     .regular.tint(tint)
@@ -1953,7 +2093,7 @@ private struct SearchRowGlassCapsule: ViewModifier {
         } else if prominentBlue {
             content.background(tint, in: Capsule())
         } else {
-            content.background(.ultraThinMaterial, in: Capsule())
+            content.background(.regularMaterial, in: Capsule())
         }
     }
 }
@@ -1988,9 +2128,10 @@ struct TransferActionButtonStyle: ViewModifier {
                                 blue: 0x91 / 255)
     var prominentBlue: Bool = false
     var tint: Color = TransferActionButtonStyle.deepBlue
+    @ObservedObject private var glass = GlassTintModel.shared
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), glass.enabled {
             if prominentBlue {
                 content
                     .buttonStyle(.glassProminent)
@@ -2022,8 +2163,9 @@ struct TransferActionButtonStyle: ViewModifier {
 /// glass does not follow the App's Liquid Glass slider tint).
 /// Older systems fall back to the bordered capsule style.
 private struct TransferHeaderGlassCapsule: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), glass.enabled {
             content
                 .buttonStyle(.glass)
                 .buttonBorderShape(.capsule)
@@ -2069,8 +2211,29 @@ struct TransferHomeView: View {
     // block used to leave. tightHeight = short portrait
     // (e.g. 320x568): only spacing tightens, nothing folds.
     @State private var pageHeight: CGFloat = 0
-    @State private var pageWidth: CGFloat = 0
+    // Seeded with the screen width so the iPad column below
+    // is right on the first frame; the background measure
+    // in body then keeps it at the real page width (split
+    // view / rotation).
+    @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
     private var compactHeight: Bool { pageHeight > 0 && pageHeight < 500 }
+    // iPad content column (user 2026-12-16: 乘车页内容居中
+    // 限宽约55%，不贴左，横竖屏都居中): on iPad the home
+    // content (city / fields / search-cancel / four action
+    // buttons / results, unchanged) sits in a centred
+    // column 55% of the page width instead of stretching
+    // edge to edge. iPhone and Duo (phone idiom) keep
+    // .infinity, i.e. exactly the old full-width layout;
+    // a narrow iPad window (split view / slide over,
+    // < 700pt) also stays full width rather than squeezing
+    // into 55% of an already narrow window. Only this
+    // home root is framed — pushed pages (route detail /
+    // city picker / meeting point) keep their full width.
+    private var padColumnWidth: CGFloat {
+        guard UIDevice.current.userInterfaceIdiom == .pad,
+              pageWidth >= 700 else { return .infinity }
+        return pageWidth * 0.55
+    }
     private var tightHeight: Bool { pageHeight > 0 && pageHeight < 650 }
     private var foldChrome: Bool {
         compactHeight && !store.routeList.isEmpty
@@ -2155,6 +2318,16 @@ struct TransferHomeView: View {
                 }
             }
         }
+        // iPad centred column (see padColumnWidth): the
+        // column frame caps the content, the outer frame
+        // re-expands to the full page width and centres
+        // it, so the measure / background below still span
+        // the whole page (grouped background edge to edge,
+        // pageWidth = full width, no feedback loop). On
+        // iPhone / Duo both widths are .infinity and the
+        // layout is unchanged.
+        .frame(maxWidth: padColumnWidth)
+        .frame(maxWidth: .infinity, alignment: .center)
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageHeight = g.size.height; pageWidth = g.size.width }
@@ -2174,7 +2347,11 @@ struct TransferHomeView: View {
         // all three on this root VStack only detailOpen (the
         // first) pushed and the meeting button looked dead
         // (user 2026-12-06 "集结点点击没反应").
-        .alert(item: $store.fastNote) { item in
+        // Custom binding: dismissal advances the auto-pop
+        // queue (several fast-transfer stations on one
+        // route show their cards one after another).
+        .alert(item: Binding(get: { store.fastNote },
+                             set: { if $0 == nil { store.fastNoteDismissed() } })) { item in
             Alert(
                 title: Text("\(item.station) · \(store.t("tr.fastTag"))"),
                 message: Text(store.engine?.fastNoteText(item.entry) ?? ""),
@@ -2276,7 +2453,7 @@ struct TransferHomeView: View {
                 fieldRow(.to)
             }
             .padding(.vertical, 6)
-            .modifier(TransferSolidCard())
+            .modifier(TransferFieldsGlassCard())
             Button {
                 store.swapStations()
             } label: {
@@ -3010,6 +3187,7 @@ struct TransferCityPickerView: View {
             ForEach(CitySearch.filtered(cityQuery), id: \.key) { city in
                 HStack(spacing: 12) {
                     Button(action: {
+                        let wasCurrent = store.city == city.key
                         store.bridge?.transferPickCity(city.key)
                         // Belt-and-braces (user 2026-12-07 "在这里
                         // 切换城市不成功"): if the shell already
@@ -3019,7 +3197,13 @@ struct TransferCityPickerView: View {
                         // the old city. cityDidChange no-ops when
                         // the store is already there.
                         store.cityDidChange(city.key)
-                        store.cityPickerOpen = false
+                        // Re-tapping the current city stays on
+                        // this sub-page (tab bar stays hidden)
+                        // instead of popping back and flashing
+                        // the bar — same rule as Settings →
+                        // Switch City. A drifted store (wasCurrent
+                        // false) still closes as before.
+                        if !wasCurrent { store.cityPickerOpen = false }
                     }) {
                         HStack(spacing: 12) {
                             CityLogoImage(imageName: city.logoImageName, size: 26, label: settings.effectiveLanguage.usesLatinNames ? city.nameEn : (settings.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans), adaptiveCutout: true)
@@ -3045,6 +3229,19 @@ struct TransferCityPickerView: View {
                         Text(size).font(.footnote).foregroundColor(.secondary)
                     }
                     downloadButton(for: city.key)
+                }
+                // Beijing 建设图 download row, same as Settings
+                // → Switch City: only while 建设图检索 is on.
+                if city.key == "bj" && settings.planSearch {
+                    HStack(spacing: 12) {
+                        Text((settings.effectiveLanguage.usesLatinNames ? city.nameEn :
+                              (settings.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
+                             + " · " + settings.t("more.planmap"))
+                            .foregroundColor(.primary)
+                        Spacer()
+                        planDownloadButton()
+                    }
+                    .padding(.leading, 38)
                 }
             }
         }
@@ -3092,6 +3289,27 @@ struct TransferCityPickerView: View {
             }
         }
     }
+
+    /// Beijing 建设图 button (planSearch on only, row gated
+    /// above); downloads/deletes only, never switches city —
+    /// so tapping it cannot pop the tab bar over this page.
+    @ViewBuilder
+    private func planDownloadButton() -> some View {
+        let state = settings.planMapState
+        if state == "ready" {
+            Button(settings.t("map.delete")) { settings.deletePlanMap() }
+                .font(.subheadline).foregroundColor(.red)
+                .buttonStyle(.borderless)
+        } else if state == "loading" {
+            Text(settings.t("map.downloadingShort") + ((settings.mapBytesProgress["bjplan"]?.text.isEmpty == false) ? " " + (settings.mapBytesProgress["bjplan"]?.text ?? "") : "")).font(.subheadline).foregroundColor(.secondary)
+        } else {
+            Button(state == "error" ? settings.t("map.retry") : settings.t("map.download")) {
+                settings.downloadPlanMap()
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+        }
+    }
 }
 
 // MARK: - Route card (web .ropt)
@@ -3132,35 +3350,53 @@ struct RouteCardView: View {
                             Text(breakdown)
                                 .font(.caption)
                                 .foregroundColor(.secondary)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                     Text(metaText)
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     if let e = store.engine {
                         let warn = e.routeOpWarning(route)
                         if !warn.isEmpty {
                             Text("⚠ \(warn)")
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(.orange)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         let demote = e.routeDemoteText(route)
                         if !demote.isEmpty {
                             Text("⚠ \(demote)")
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(.red)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         let tradeoff = e.walkTradeoffText(route, in: store.routeList)
                         if !tradeoff.isEmpty {
                             Text(tradeoff)
                                 .font(.caption)
                                 .foregroundColor(.secondary)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         let indoor = e.indoorTradeoffText(route, in: store.routeList)
                         if !indoor.isEmpty {
                             Text(indoor)
                                 .font(.caption)
                                 .foregroundColor(.secondary)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         RouteChainView(route: route)
                     }
@@ -4073,8 +4309,9 @@ struct RouteDetailView: View {
                         Text(store.t("trd.toward", ["st": e.stNameStr(dir)]))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 4)
                     Text(store.t("trd.ride", ["n": String(seg.stops), "min": String(seg.stops * 2)]))
@@ -4497,6 +4734,14 @@ struct RouteDetailView: View {
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }
+            // Transfer explanation （换乘说明）: tidal windows,
+            // hub routing, virtual-transfer route / billing.
+            let note = e.transferNoteText(r, i)
+            if !note.isEmpty {
+                Text(note)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
             // 「不准确？」 (2026-12-06 车门提示 batch): local
             // feedback text the user can copy and send through
             // the app's own channels — no network reporting.
@@ -4558,6 +4803,7 @@ struct RouteDetailView: View {
             if let ft = e.transferFormDistText(r, i, dist: d) { return ft }
             return store.t("tr.transferDist", ["dist": String(d)])
         }
+        if let ft = e.transferFormDistText(r, i) { return ft }
         if let est = est, est.out {
             return store.t("tr.transferOut", estVars(est))
         }

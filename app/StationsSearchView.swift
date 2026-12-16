@@ -63,6 +63,10 @@ protocol StationsSearchBridge: AnyObject {
     var stationsSettingsStore: SettingsStore? { get }
     func stationsEvaluateJS(_ js: String, completion: ((Any?) -> Void)?)
     func stationsGoStation(_ name: String, pickFor: String?)
+    /// Set one transfer endpoint ('from' / 'to') to this
+    /// station and jump to the transfer tab (line station
+    /// list 出发/到达 buttons, user 2026-12-16).
+    func stationsSetEndpoint(_ name: String, which: String)
     func stationsClose()
 }
 
@@ -243,6 +247,18 @@ final class StationsSearchStore: ObservableObject {
         station = st.n
     }
 
+    /// Line station list 出发/到达 button (user 2026-12-16:
+    /// 搜索页线路列表里可选择出发站和到达站 — pick a line,
+    /// then set a station as departure/arrival right from
+    /// its station list). Explicit choice wins over any
+    /// pick mode the page was opened with; the bridge sets
+    /// the endpoint and jumps to the transfer tab, same
+    /// chain as the pick-mode detail button.
+    func setEndpoint(_ st: TransferStation, which: String) {
+        pickFor = nil
+        bridge?.stationsSetEndpoint(st.n, which: which)
+    }
+
     /// Diagram station tap: open the detail in this stack
     /// (same push as a list-row tap).
     func openStationDetail(_ name: String) {
@@ -344,6 +360,30 @@ struct StationsSearchHomeView: View {
     /// English on the line-stations page.
     @State private var lineQuery = ""
     @FocusState private var lineSearchFocused: Bool
+    // Measured page width for the iPad column below,
+    // seeded with the screen width so the column is
+    // right on the first frame; the background measure
+    // in body then keeps it at the real page width
+    // (split view / rotation). Mirrors TransferHomeView.
+    @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
+    // iPad content column (user 2026-12-16: 搜索页内容
+    // 居中限宽约55%，不贴左，横竖屏都居中): on iPad the
+    // home content (search field / pick banner / line
+    // list / results, unchanged) sits in a centred
+    // column 55% of the page width instead of stretching
+    // edge to edge. iPhone and Duo (phone idiom) keep
+    // .infinity, i.e. exactly the old full-width layout;
+    // a narrow iPad window (split view / slide over,
+    // < 700pt) also stays full width rather than
+    // squeezing into 55% of an already narrow window.
+    // Only this home root is framed — pushed pages
+    // (line stations / 车站通长 / station detail) keep
+    // their full width.
+    private var padColumnWidth: CGFloat {
+        guard UIDevice.current.userInterfaceIdiom == .pad,
+              pageWidth >= 700 else { return .infinity }
+        return pageWidth * 0.55
+    }
     private var pageBackground: Color {
         colorScheme == .dark ? .black : .white
     }
@@ -364,6 +404,21 @@ struct StationsSearchHomeView: View {
                 }
             }
         }
+        // iPad centred column (see padColumnWidth): the
+        // column frame caps the content, the outer frame
+        // re-expands to the full page width and centres
+        // it, so the measure / background below still span
+        // the whole page (page background edge to edge,
+        // pageWidth = full width, no feedback loop). On
+        // iPhone / Duo both widths are .infinity and the
+        // layout is unchanged.
+        .frame(maxWidth: padColumnWidth)
+        .frame(maxWidth: .infinity, alignment: .center)
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { pageWidth = g.size.width }
+                .onChange(of: g.size.width) { pageWidth = $0 }
+        })
         .background(pageBackground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
@@ -633,7 +688,8 @@ struct StationsSearchHomeView: View {
             } else {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(shownStations, id: \.n) { st in
-                            stationRow(engine: e, st: st, lineKey: lineKey)
+                            stationRow(engine: e, st: st, lineKey: lineKey,
+                                       endpointButtons: true)
                             // 昝岗 branch spur (user 2026-12-12:
                             // 应该是支出去一个站；支线与主线合二
                             // 为一）: shown indented right after
@@ -641,7 +697,8 @@ struct StationsSearchHomeView: View {
                             if lineKey == "DAX", st.n == "雄安", !lineSearching,
                                e.data.lines["JXB"] != nil,
                                let branch = e.data.stationByName["昝岗"] {
-                                stationRow(engine: e, st: branch, lineKey: "JXB")
+                                stationRow(engine: e, st: branch, lineKey: "JXB",
+                                           endpointButtons: true)
                                     .padding(.leading, 24)
                             }
                         }
@@ -849,55 +906,92 @@ struct StationsSearchHomeView: View {
     }
 
     @ViewBuilder
-    private func stationRow(engine e: TransferEngine, st: TransferStation, lineKey: String?) -> some View {
-        Button {
-            store.pickStation(st)
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    // No dashed circle in the station list
-                    // (user 2026-12-15); red label only.
-                    Text(e.stName(st))
-                        .font(.body)
-                        .foregroundColor(.primary)
-                        .lineLimit(1)
-                    if e.isConstructionClosed(station: st.n, lineKey: lineKey) {
-                        Text(store.t("tt.constructionClosed"))
-                            .font(.footnote)
-                            .foregroundColor(.red)
-                    } else if e.isDeferred(station: st.n, lineKey: lineKey) {
-                        Text(store.t("tt.deferred"))
-                            .font(.footnote)
-                            .foregroundColor(.red)
+    private func stationRow(engine e: TransferEngine, st: TransferStation, lineKey: String?,
+                            endpointButtons: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                store.pickStation(st)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        // No dashed circle in the station list
+                        // (user 2026-12-15); red label only.
+                        Text(e.stName(st))
+                            .font(.body)
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                        if e.isConstructionClosed(station: st.n, lineKey: lineKey) {
+                            Text(store.t("tt.constructionClosed"))
+                                .font(.footnote)
+                                .foregroundColor(.red)
+                        } else if e.isDeferred(station: st.n, lineKey: lineKey) {
+                            Text(store.t("tt.deferred"))
+                                .font(.footnote)
+                                .foregroundColor(.red)
+                        }
                     }
-                }
-                let sub = e.stSub(st)
-                if !sub.isEmpty {
-                    Text(sub)
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                }
-                // First/last data (estimated rows carry 预估）;
-                // deferred stations are labelled 暂缓开通
-                // above (user 2026-12-12).
-                if let lineKey = lineKey {
-                    let summary = firstLastSummary(engine: e, station: st.n, lineKey: lineKey)
-                    if !summary.isEmpty {
-                        Text(summary)
+                    let sub = e.stSub(st)
+                    if !sub.isEmpty {
+                        Text(sub)
                             .font(.footnote)
                             .foregroundColor(.secondary)
                             .lineLimit(1)
                     }
+                    // First/last data (estimated rows carry 预估）;
+                    // deferred stations are labelled 暂缓开通
+                    // above (user 2026-12-12).
+                    if let lineKey = lineKey {
+                        let summary = firstLastSummary(engine: e, station: st.n, lineKey: lineKey)
+                        if !summary.isEmpty {
+                            Text(summary)
+                                .font(.footnote)
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // Line station list only (user 2026-12-16): set
+            // this station as 出发/到达 without opening the
+            // detail first. Row tap still opens the detail.
+            if endpointButtons {
+                VStack(spacing: 6) {
+                    endpointButton(st: st, which: "from")
+                    endpointButton(st: st, which: "to")
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        Divider().padding(.leading, 16)
+    }
+
+    /// 出发/到达 capsule on a line station row; colours
+    /// match the transfer page's endpoint dots (from
+    /// green / to red).
+    private func endpointButton(st: TransferStation, which: String) -> some View {
+        let isFrom = which == "from"
+        let color = isFrom
+            ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255)
+            : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255)
+        return Button {
+            store.setEndpoint(st, which: which)
+        } label: {
+            Text(store.t(isFrom ? "tr.depart" : "tr.arrive"))
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(color)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(color.opacity(0.13), in: Capsule())
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        Divider().padding(.leading, 16)
+        .accessibilityLabel(store.t(isFrom ? "map.setFrom" : "map.setTo"))
     }
 
     /// Line-page search filter: same matching fields as the
@@ -953,8 +1047,15 @@ struct StationsStationDetailView: View {
         TimelineView(.periodic(from: Date(), by: 1)) { context in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if let en = engine.stationEnglishName(station),
+                       en != engine.stNameStr(station) {
+                        StationEnglishSubtitle(engine: engine, station: station)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 4)
+                    }
                     actionButton
                     widgetStationButton
+                    elevationSection
                     featuredSection
                     // Countdown only in the last 20 minutes before
                     // the soonest last train (user 2026-12-01).
@@ -1050,7 +1151,16 @@ struct StationsStationDetailView: View {
     private func stationLineBlock(line ln: LineBadgeInfo, now: Date) -> some View {
         let dirs = engine.data.timetable[station]?[ln.key] ?? []
         return VStack(alignment: .leading, spacing: 6) {
-            LineBadgeView(parts: engine.badgeParts(ln), colorHex: ln.color, textHex: ln.text)
+            HStack(spacing: 8) {
+                LineBadgeView(parts: engine.badgeParts(ln), colorHex: ln.color, textHex: ln.text)
+                // This line's own type at the station (a mixed
+                // transfer station is elevated on one line,
+                // underground on another — say which).
+                if let key = StationElevationStore.entry(city: store.city,
+                                                         station: station)?.lineLabelKey(ln.key) {
+                    StationElevationChip(text: store.t(key))
+                }
+            }
             if dirs.isEmpty {
                 Text(store.t("tt.nodata"))
                     .font(.subheadline)
@@ -1077,6 +1187,19 @@ struct StationsStationDetailView: View {
 
     // Beijing reserved structures at this station (same as the
     // former timetable detail).
+    /// 地上站/高架站 tag (StationElevationStore, OSM-derived):
+    /// shown only for above-ground / mixed stations; underground
+    /// and unknown stations get no tag — nothing invented.
+    @ViewBuilder
+    private var elevationSection: some View {
+        if let key = StationElevationStore.entry(city: store.city,
+                                                 station: station)?.labelKey {
+            StationElevationChip(text: store.t(key))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+        }
+    }
+
     @ViewBuilder
     /// 特色站 tag + description (user 2026-12-06 「都加」):
     /// the tag shows whenever the station is on the
@@ -1108,6 +1231,10 @@ struct StationsStationDetailView: View {
                     Text(feature)
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .padding(.horizontal, 16)
@@ -1144,11 +1271,17 @@ struct StationsStationDetailView: View {
                                 Text("\(store.t("rsv.location"))：\(loc)")
                                     .font(.footnote)
                                     .foregroundColor(.secondary)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             if let st = e.status, !st.isEmpty {
                                 Text("\(store.t("rsv.status"))：\(st)")
                                     .font(.footnote)
                                     .foregroundColor(.secondary)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                     }
@@ -1176,8 +1309,168 @@ struct StationsStationDetailView: View {
         return Text(s)
             .font(.footnote)
             .foregroundColor(.secondary)
+            .multilineTextAlignment(.leading)
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.top, 12)
+    }
+}
+
+// MARK: Short-route palette （低饱和 30 色， user 2026-12-16)
+//
+// The user's 低饱和度配色·30 色 card, in card order (row by
+// row). Each swatch centre was sampled from the supplied
+// image and matched the hex printed on the card within
+// 1/255 per channel (JPEG noise), so the printed values
+// are used verbatim. This replaces the poster colours in
+// the timetable data at display time only — the data's
+// legend colours are untouched, and 始发空车 keeps its
+// hollow red (it is not a terminus).
+//
+// Mapping is by terminus name, stable across launches and
+// devices (no Swift Hasher — it is per-process seeded):
+// FNV-1a 64 over the name's UTF-8, a splitmix64 finalizer
+// for spread, mod 30 gives the base slot. The card groups
+// colours by family, so slot -> card index steps by 11
+// (coprime with 30): neighbouring slots land in different
+// families instead of near-identical neighbours. Within
+// one table, termini are assigned in name order and a
+// slot already taken by another terminus probes forward
+// (+1 slot = +11 on the card) so one legend never shows
+// two termini in the same colour; a terminus keeps its
+// base colour except in those rare colliding tables.
+// Legend dots and minute circles read the same assignment
+// dictionary, so they always agree.
+//
+// Dark mode deepens the tint (RGB x 0.75, hue preserved):
+// the pastel card colours would otherwise glow on black.
+// Digit contrast stays >= ~4.9:1 in the worst case
+// (white on the dark glass, black on the solid disc when
+// glass is off, black on the light glass).
+enum ShortRoutePalette {
+    static let hexes: [String] = [
+        "#A8B5C4", "#9FB6C9", "#8FA8B5", "#B7C4CE", "#93B4B8", // 雾灰蓝 雾霾蓝 灰青蓝 浅岩蓝 灰湖蓝
+        "#A9B8A6", "#9CB59B", "#B4C2A8", "#A7B79A", "#B7B99A", // 豆绿灰 鼠尾草绿 灰豆绿 浅苔绿 灰橄榄
+        "#D8CFC0", "#C9B7A3", "#CDB9A3", "#C6BEA6", "#BCAE9D", // 燕麦米 奶茶棕 浅驼色 灰卡其 暖灰褐
+        "#D6B3B1", "#C9A7A9", "#DCC7C7", "#E2CFC9", "#CBA9A6", // 豆沙粉 灰玫瑰 浅藕粉 裸粉色 灰陶粉
+        "#B4A9BC", "#C2B6C6", "#C9C2D4", "#B7B0C9", "#C7C0CC", // 灰紫 藕荷灰 浅薰衣草 灰丁香 雾紫灰
+        "#B9BCC9", "#B8B8B8", "#D2CEC7", "#CFC9B8", "#D6D0CB", // 浅灰蓝紫 烟灰 米灰 浅卡其灰 暖浅灰
+    ]
+
+    static func baseSlot(for terminus: String) -> Int {
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in terminus.utf8 {
+            h ^= UInt64(b)
+            h &*= 0x100000001b3
+        }
+        // splitmix64 finalizer: FNV's low bits cluster,
+        // this spreads them before the mod.
+        h &+= 0x9e3779b97f4a7c15
+        h = (h ^ (h >> 30)) &* 0xbf58476d1ce4e5b9
+        h = (h ^ (h >> 27)) &* 0x94d049bb133111eb
+        h ^= h >> 31
+        return Int(h % UInt64(hexes.count))
+    }
+
+    /// Terminus -> palette hex for one table's legend.
+    static func tints(legend: [(color: String, terminus: String)])
+        -> [String: String] {
+        var used: Set<Int> = []
+        var out: [String: String] = [:]
+        let termini = Set(legend.map(\.terminus))
+            .filter { $0 != "始发空车" }
+            .sorted()
+        for terminus in termini {
+            let base = baseSlot(for: terminus)
+            var slot = base
+            // Probe for a free slot; with more termini than
+            // colours a repeat is unavoidable, keep base.
+            for offset in 0..<hexes.count {
+                let candidate = (base + offset) % hexes.count
+                if !used.contains(candidate) {
+                    slot = candidate
+                    break
+                }
+            }
+            used.insert(slot)
+            out[terminus] = hexes[(slot * 11) % hexes.count]
+        }
+        return out
+    }
+
+    /// Dark-mode deepening (see header); light is verbatim.
+    static func adjusted(_ hex: String, dark: Bool) -> String {
+        guard dark else { return hex }
+        var s = hex
+        if s.hasPrefix("#") { s.removeFirst() }
+        var v: UInt64 = 0
+        Scanner(string: s).scanHexInt64(&v)
+        func channel(_ shift: UInt64) -> Int {
+            Int((Double((v >> shift) & 0xFF) * 0.75).rounded())
+        }
+        return String(format: "#%02X%02X%02X",
+                      channel(16), channel(8), channel(0))
+    }
+}
+
+// MARK: Tinted-glass circle （区间车圈， user 2026-12-16)
+//
+// Short-route minute circles and their legend dots: the
+// terminus colour as a translucent tint over a frosted
+// material （轻模糊）, a top-left highlight sweeping to the
+// tint at the bottom, and a hairline highlight edge —
+// glass, not the former solid disc. Alpha rises in dark
+// mode so the tint still reads on black; `hollow` （始发空车）
+// keeps only a whisper of tint and lets the coloured edge
+// carry it, preserving the poster's hollow distinction.
+// Geometry is the caller's frame (chip 24x20 -> 20pt circle,
+// legend 11pt), unchanged from the solid version.
+struct TintedGlassCircle: View {
+    @ObservedObject private var glass = GlassTintModel.shared
+    @Environment(\.colorScheme) private var colorScheme
+    let color: Color
+    var hollow: Bool = false
+
+    static func tintAlpha(dark: Bool, hollow: Bool) -> Double {
+        hollow ? (dark ? 0.16 : 0.10) : (dark ? 0.52 : 0.34)
+    }
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        if !glass.enabled {
+            // Glass off: former solid disc (hollow = ring only).
+            if hollow {
+                Circle().strokeBorder(color, lineWidth: 1.5)
+            } else {
+                Circle().fill(color)
+            }
+        } else {
+        ZStack {
+            Circle().fill(.ultraThinMaterial)
+            Circle().fill(color.opacity(
+                Self.tintAlpha(dark: dark, hollow: hollow)))
+            // Specular sweep: bright at the top, settling
+            // into a slight shade at the bottom.
+            Circle().fill(LinearGradient(
+                stops: [
+                    .init(color: .white.opacity(dark ? 0.30 : 0.38),
+                          location: 0),
+                    .init(color: .white.opacity(0.04), location: 0.45),
+                    .init(color: .black.opacity(dark ? 0.10 : 0.06),
+                          location: 1),
+                ],
+                startPoint: .topLeading, endPoint: .bottomTrailing))
+            // Highlight edge: white hairline at the top
+            // fading into the terminus colour below.
+            Circle().strokeBorder(LinearGradient(
+                colors: [.white.opacity(dark ? 0.75 : 0.90),
+                         color.opacity(hollow ? 0.95 : 0.65)],
+                startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: hollow ? 1.5 : 1)
+        }
+        }
     }
 }
 
@@ -1186,6 +1479,9 @@ struct StationsStationDetailView: View {
 struct StationsDirRow: View {
     @EnvironmentObject var store: StationsSearchStore
     @Environment(\.colorScheme) private var colorScheme
+    /// Observed so minute digits re-pick black/white when
+    /// the glass switch flips (solid disc vs tinted glass).
+    @ObservedObject private var glass = GlassTintModel.shared
     let engine: TransferEngine
     let station: String
     let lineKey: String
@@ -1242,14 +1538,23 @@ struct StationsDirRow: View {
     /// Full-day departures (Beijing harvested table): collapsed
     /// by default, 工作日/双休日 switchable. Rendered in the
     /// official poster style: one row per hour, minutes across,
-    /// short-route minutes in coloured circles (legend colour =
-    /// terminus) with the legend listed underneath. Shorts
-    /// without a known terminus get a plain grey circle.
+    /// short-route minutes in tinted-glass circles (user
+    /// 2026-12-16 「区间车圈改染色玻璃」: terminus colour kept
+    /// translucent over a frosted material, highlight edge,
+    /// digits stay clear in both colour schemes; legend dots
+    /// use the same glass). Colours come from the user's
+    /// low-saturation 30-colour palette by terminus name
+    /// (ShortRoutePalette), not the poster's legend colours.
+    /// Shorts without a known terminus get a grey
+    /// tinted-glass circle.
     @ViewBuilder
     private var fullDaySection: some View {
         let weekend = fullWeekend ?? engine.fullIsWeekend(now: now)
         if let table = engine.fullDayTable(station: station, line: lineKey,
                                            dir: dir.dir, weekend: weekend) {
+            // One assignment per table, shared by the minute
+            // circles and the legend dots below.
+            let tints = ShortRoutePalette.tints(legend: table.legend)
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 6) {
                     Picker("", selection: Binding(
@@ -1260,24 +1565,28 @@ struct StationsDirRow: View {
                     }
                     .pickerStyle(.segmented)
                     ForEach(table.byHour, id: \.hour) { row in
-                        fullHourRow(row: row, table: table)
+                        fullHourRow(row: row, table: table, tints: tints)
                     }
                     if !table.legend.isEmpty {
                         VStack(alignment: .leading, spacing: 3) {
                             ForEach(table.legend, id: \.terminus) { lg in
                                 HStack(spacing: 5) {
                                     if lg.terminus == "始发空车" {
-                                        // Red hollow circle on the poster:
-                                        // empty-origin train, not a terminus.
-                                        Circle()
-                                            .stroke(Self.hexColor(lg.color), lineWidth: 1.5)
+                                        // Hollow red glass on the poster:
+                                        // empty-origin train, not a
+                                        // terminus — barely tinted, the
+                                        // red edge carries the meaning.
+                                        TintedGlassCircle(color: Self.hexColor(lg.color),
+                                                          hollow: true)
                                             .frame(width: 11, height: 11)
                                         Text(store.t("tt.emptyOrigin"))
                                             .font(.caption2)
                                             .foregroundColor(.secondary)
                                     } else {
-                                        Circle()
-                                            .fill(Self.hexColor(lg.color))
+                                        TintedGlassCircle(color: Self.hexColor(
+                                            ShortRoutePalette.adjusted(
+                                                tints[lg.terminus] ?? lg.color,
+                                                dark: colorScheme == .dark)))
                                             .frame(width: 11, height: 11)
                                         Text(store.t("tt.shortTerminus",
                                                      ["s": engine.stNameStr(lg.terminus)]))
@@ -1304,7 +1613,8 @@ struct StationsDirRow: View {
     }
 
     private func fullHourRow(row: (hour: Int, minutes: [Int]),
-                             table: TransferEngine.FullDayTable) -> some View {
+                             table: TransferEngine.FullDayTable,
+                             tints: [String: String]) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Text(String(format: "%02d", row.hour))
                 .font(.caption.weight(.semibold).monospacedDigit())
@@ -1314,7 +1624,8 @@ struct StationsDirRow: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 27), spacing: 3)],
                       alignment: .leading, spacing: 3) {
                 ForEach(row.minutes, id: \.self) { m in
-                    fullMinuteChip(hour: row.hour, minute: m, table: table)
+                    fullMinuteChip(hour: row.hour, minute: m,
+                                   table: table, tints: tints)
                 }
             }
         }
@@ -1322,31 +1633,42 @@ struct StationsDirRow: View {
 
     @ViewBuilder
     private func fullMinuteChip(hour: Int, minute: Int,
-                                table: TransferEngine.FullDayTable) -> some View {
+                                table: TransferEngine.FullDayTable,
+                                tints: [String: String]) -> some View {
         let key = hour * 60 + minute
-        let label = Text(String(format: "%02d", minute))
+        let plain = Text(String(format: "%02d", minute))
             .font(.caption2.monospacedDigit())
             .frame(width: 24, height: 20)
-        if let term = table.terminus[key],
+        // Circled minutes get semibold digits so they stay
+        // clear over the tinted glass.
+        let circled = Text(String(format: "%02d", minute))
+            .font(.caption2.weight(.semibold).monospacedDigit())
+            .frame(width: 24, height: 20)
+        if let term = table.terminus[key], term == "始发空车",
            let lg = table.legend.first(where: { $0.terminus == term }) {
-            let bg = Self.hexColor(lg.color)
-            if term == "始发空车" {
-                // Hollow red ring as on the poster (empty-origin
-                // train), digits keep the normal text colour.
-                label
-                    .foregroundColor(.primary)
-                    .background(Circle().stroke(bg, lineWidth: 1.5))
-            } else {
-                label
-                    .foregroundColor(Self.onColorText(lg.color))
-                    .background(bg, in: Circle())
-            }
-        } else if table.short.contains(key) {
-            label
+            // Hollow red glass as on the poster
+            // (empty-origin train, not a terminus — the
+            // palette does not apply), digits keep the
+            // normal text colour.
+            circled
                 .foregroundColor(.primary)
-                .background(Color.secondary.opacity(0.35), in: Circle())
+                .background(TintedGlassCircle(color: Self.hexColor(lg.color),
+                                              hollow: true))
+        } else if let term = table.terminus[key],
+                  let paletteHex = tints[term] {
+            let hex = ShortRoutePalette.adjusted(
+                paletteHex, dark: colorScheme == .dark)
+            circled
+                .foregroundColor(Self.glassTextColor(
+                    hex, dark: colorScheme == .dark,
+                    glassEnabled: glass.enabled))
+                .background(TintedGlassCircle(color: Self.hexColor(hex)))
+        } else if table.short.contains(key) {
+            circled
+                .foregroundColor(.primary)
+                .background(TintedGlassCircle(color: Color(uiColor: .systemGray)))
         } else {
-            label
+            plain
                 .foregroundColor(.secondary)
         }
     }
@@ -1361,16 +1683,37 @@ struct StationsDirRow: View {
                      blue: Double(v & 0xFF) / 255)
     }
 
-    /// Black text on light legend colours, white on dark ones.
-    static func onColorText(_ hex: String) -> Color {
+    /// Digit colour over the tinted glass: judge the colour
+    /// the glass actually shows (terminus tint at the glass
+    /// alpha blended over the page background — white in
+    /// light mode, black in dark), not the solid terminus
+    /// colour. With glass off the circle is a solid disc,
+    /// so judge the solid colour instead (alpha 1) — the
+    /// pastel palette needs black digits there even in
+    /// dark mode, where the glass blend needs white.
+    static func glassTextColor(_ hex: String, dark: Bool,
+                               glassEnabled: Bool) -> Color {
         var s = hex
         if s.hasPrefix("#") { s.removeFirst() }
         var v: UInt64 = 0
         Scanner(string: s).scanHexInt64(&v)
-        let lum = 0.299 * Double((v >> 16) & 0xFF)
-            + 0.587 * Double((v >> 8) & 0xFF)
-            + 0.114 * Double(v & 0xFF)
-        return lum > 150 ? .black : .white
+        let a = glassEnabled
+            ? TintedGlassCircle.tintAlpha(dark: dark, hollow: false)
+            : 1.0
+        let bg = dark ? 0.0 : 255.0
+        func blend(_ c: UInt64) -> Double { a * Double(c) + (1 - a) * bg }
+        // WCAG relative luminance of the blended glass;
+        // 0.18 is where black and white digits cross over,
+        // so either choice keeps >= ~4.5:1 contrast.
+        func lin(_ c: Double) -> Double {
+            let x = c / 255
+            return x <= 0.03928 ? x / 12.92
+                : pow((x + 0.055) / 1.055, 2.4)
+        }
+        let lum = 0.2126 * lin(blend((v >> 16) & 0xFF))
+            + 0.7152 * lin(blend((v >> 8) & 0xFF))
+            + 0.0722 * lin(blend(v & 0xFF))
+        return lum > 0.18 ? .black : .white
     }
 
     @ViewBuilder

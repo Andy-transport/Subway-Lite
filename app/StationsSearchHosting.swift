@@ -118,7 +118,7 @@ final class StationsSearchHostingController: UIViewController {
         // edges; leading/trailing follow the safe area.
         let constraints: [NSLayoutConstraint] = [
             hc.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            hc.view.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -view.duoContentTrailingInset),
+            hc.view.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: view.duoTrailingConstant),
             hc.view.topAnchor.constraint(equalTo: view.topAnchor),
             hc.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ]
@@ -159,6 +159,22 @@ extension MapViewController: StationsSearchBridge {
         // goStationByName also resolves construction-map
         // stations （芙蓉西路 etc.) and never fails silently.
         let js = "window.metroApp && window.metroApp.goStationByName(\(jsString(name)))"
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    /// Line station list 出发/到达 button (user 2026-12-16):
+    /// arm the web pick mode for that end, then run the
+    /// exact goStation chain the pick-mode detail button
+    /// uses — it sets the endpoint (construction-map
+    /// stations resolve too), clears pickFor and switches
+    /// to the transfer tab, whose present pulls the web
+    /// endpoints into the native store. The other end is
+    /// left untouched; no line is pinned (same as a plain
+    /// pick — pinning stays the transfer page's badge tap).
+    func stationsSetEndpoint(_ name: String, which: String) {
+        guard which == "from" || which == "to" else { return }
+        let js = "(function(){var a=window.metroApp;if(!a)return;"
+            + "a.pickFor='\(which)';a.goStationByName(\(jsString(name)));})()"
         webView.evaluateJavaScript(js, completionHandler: nil)
     }
 

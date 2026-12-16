@@ -517,6 +517,23 @@ final class TransferEngine {
         data.stationByName[name]?.py ?? ""
     }
 
+    /// Official English station name from the data's `en`
+    /// field, cleaned for display under the station-card
+    /// title （首经贸 -> Capital Univ. of Economics &
+    /// Business). Nil when the data has no English name —
+    /// never invented, never an empty pair of parentheses
+    /// (some en values carry "()" / newlines from the map
+    /// export; both are stripped).
+    func stationEnglishName(_ name: String) -> String? {
+        guard let en = data.stationByName[name]?.en else { return nil }
+        var s = en.replacingOccurrences(of: "\n", with: " ")
+        s = s.replacingOccurrences(of: "()", with: "")
+        s = s.replacingOccurrences(of: "（）", with: "")
+        s = s.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        if s.isEmpty || s == name { return nil }
+        return s
+    }
+
     func stSub(_ st: TransferStation) -> String {
         // Alias English is search-only, never a subtitle
         // (通州北关 shows Tongzhou Beiguan only; construction

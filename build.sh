@@ -73,7 +73,7 @@ mkdir -p build/obj
 # harvest below emits NO .swiftconstvalues at all (experiments 1-3,
 # 2026-11-21); with it plus the plain-AppIntent declarations the
 # harvest produces the real 57 KB file the metadata step consumes.
-SWIFT_SOURCES="app/AppDelegate.swift app/AppIntents.swift app/SearchConditionsViewController.swift app/AppearanceView.swift app/LanguageView.swift app/LiveActivity/TripAttributes.swift app/SettingsStore.swift app/SettingsStrings.swift app/ExtraStrings.swift app/SettingsData.swift app/SettingsSeedData.swift app/SettingsViews.swift app/SettingsHosting.swift app/MapStationCard.swift app/PrivacyGate.swift app/TransferData.swift app/PlanData.swift app/TransferTables.swift app/TransferEngine.swift app/TransferFare.swift app/TransferLabels.swift app/TransferAnchored.swift app/TransferSearch.swift app/TransferView.swift app/TransferHosting.swift app/MeetingPoint.swift app/NativeTabData.swift app/TimetableView.swift app/TimetableHosting.swift app/StationsSearchView.swift app/StationsSearchHosting.swift app/LineDiagramView.swift app/LineDiagramHosting.swift app/NotesView.swift app/NotesHosting.swift app/RealMapView.swift app/RealMapHosting.swift app/CGoStudioViews.swift app/CGoDesigners.swift app/CGoPictograms.swift app/CGoMainSignView.swift app/CGoWallStaViews.swift app/LiquidGlassSettings.swift app/AdjustableGlass.swift app/SpeedometerView.swift"
+SWIFT_SOURCES="app/AppDelegate.swift app/AppIntents.swift app/SearchConditionsViewController.swift app/AppearanceView.swift app/LanguageView.swift app/LiveActivity/TripAttributes.swift app/SettingsStore.swift app/SettingsStrings.swift app/ExtraStrings.swift app/SettingsData.swift app/SettingsSeedData.swift app/SettingsViews.swift app/SettingsHosting.swift app/MapStationCard.swift app/StationElevation.swift app/PrivacyGate.swift app/TransferData.swift app/PlanData.swift app/TransferTables.swift app/TransferEngine.swift app/TransferFare.swift app/TransferLabels.swift app/TransferAnchored.swift app/TransferSearch.swift app/TransferView.swift app/TransferHosting.swift app/MeetingPoint.swift app/NativeTabData.swift app/TimetableView.swift app/TimetableHosting.swift app/StationsSearchView.swift app/StationsSearchHosting.swift app/LineDiagramView.swift app/LineDiagramHosting.swift app/NotesView.swift app/NotesHosting.swift app/RealMapView.swift app/RealMapHosting.swift app/CGoStudioViews.swift app/CGoDesigners.swift app/CGoPictograms.swift app/CGoMainSignView.swift app/CGoWallStaViews.swift app/LiquidGlassSettings.swift app/AdjustableGlass.swift app/SpeedometerView.swift"
 xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -parse-as-library -emit-const-values \
   -const-gather-protocols-list Metro_const_extract_protocols.json \
   -module-name Metro -c \
@@ -270,7 +270,8 @@ xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.1 -O -parse-as-library -app
   app/LiveActivity/TripAttributes.swift app/LiveActivity/LiveActivityWidget.swift app/LiveActivity/WidgetData.swift app/LiveActivity/FirstLastTrainWidget.swift app/LiveActivity/FirstLastConfigurableWidget.swift app/LiveActivity/SelectWidgetStationIntent.swift \
   -o "$APPEX_DIR/LiveActivityWidget"
 cp app/LiveActivity/LiveActivity-Info.plist "$APPEX_DIR/Info.plist"
-cp app/LiveActivity/PrivacyInfo.xcprivacy "$APPEX_DIR/PrivacyInfo.xcprivacy"
+# Dedup: appex manifest is byte-identical to the app one; single source.
+cp app/PrivacyInfo.xcprivacy "$APPEX_DIR/PrivacyInfo.xcprivacy"
 # The system reads the intent definition (parameter display
 # names, dynamic-enumeration flags) from the widget appex
 # bundle to render the long-press edit panel; Xcode copies
@@ -708,8 +709,9 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDark.jpg',
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashST.jpg','wb').write(base64.b64decode(open('app/splash-st.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSTDark.jpg','wb').write(base64.b64decode(open('app/splash-st-dark.b64').read()))"
 # iPad launch posters (26A78, user-supplied landscape pair; light
-# edited 城轨通->轻地铁 + nose logo->A): native splash on iPad,
-# aspect-fill both orientations (portrait = same image enlarged).
+# edited 城轨通->轻地铁 + nose logo->A): native/web splash on iPad
+# LANDSCAPE only, aspect-fill; iPad portrait uses the SplashST
+# (iPhone) pair above enlarged aspect-fill (2026-12-16).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPad.jpg','wb').write(base64.b64decode(open('app/splash-ipad.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPadDark.jpg','wb').write(base64.b64decode(open('app/splash-ipad-dark.b64').read()))"
 # BUG04 dedup: the former SplashST.png/SplashSTDark.png copies held the
@@ -806,6 +808,12 @@ for f in web/latlng/*.json; do cp "$f" "$APP_ROOT/latlng/"; done
 rm -f "$APP_ROOT"/latlng/latlng-kh.json "$APP_ROOT"/latlng/latlng-tp.json "$APP_ROOT"/latlng/latlng-tyu.json "$APP_ROOT"/latlng/latlng-tc.json
 # Per-city line-map download sizes for the native Switch City page
 # (generated by web/gen_map_sizes.py in step 1 from the map files).
+# Station elevation types （地上站/高架站， OSM-derived,
+# web/gen_station_elevation.py): native station detail / map
+# cards / map pins read station-elevation.json at the bundle
+# root; the web page inlines the same file (build_offline.py).
+cp web/station-elevation.json "$APP_ROOT/"
+test -f "$APP_ROOT/station-elevation.json" || { echo "ERROR: station-elevation.json missing - elevation tags would be absent" >&2; exit 1; }
 cp web/map-sizes.json "$APP_ROOT/"
 test -f "$APP_ROOT/map-sizes.json" || { echo "ERROR: map-sizes.json missing - Switch City would show no download sizes" >&2; exit 1; }
 python3 - <<'PYEOF'
@@ -1036,7 +1044,7 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/ChengduLogo.png'
 python3 -c "import base64; open('build/Payload/Subway Tools.app/QingdaoLogo.png','wb').write(base64.b64decode(open('web/qingdao/logo.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/ShijiazhuangLogo.png','wb').write(base64.b64decode(open('web/shijiazhuang/logo.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/TianjinLogo.png','wb').write(base64.b64decode(open('web/tianjin/logo.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/WuxiLogo.png','wb').write(base64.b64decode(open('web/wuxi/logo-mark.b64').read()))" # 26E117: the native pill/menu slot is 26pt — use the cropped red symbol, not the full lockup (see web/build_offline.py)
+python3 -c "import base64; open('build/Payload/Subway Tools.app/WuxiLogo.png','wb').write(base64.b64decode(open('web/wuxi/logo.b64').read()))" # Dedup: web/wuxi/logo-mark.b64 was byte-identical to logo.b64 (256x256, same SHA-256); single source for native + web (see web/build_offline.py)
 python3 -c "import base64; open('build/Payload/Subway Tools.app/LuoyangLogo.png','wb').write(base64.b64decode(open('web/luoyang/logo.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/DongguanLogo.png','wb').write(base64.b64decode(open('web/dongguan/logo.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/TaiyuanLogo.png','wb').write(base64.b64decode(open('web/taiyuan/logo.b64').read()))"
@@ -1093,56 +1101,24 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconReserved.
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconReservedDark.png','wb').write(base64.b64decode(open('web/seticon-reserved-dark.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconSiri.png','wb').write(base64.b64decode(open('web/seticon-siri.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconSiriDark.png','wb').write(base64.b64decode(open('web/seticon-siri-dark.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconSiriHeader.png','wb').write(base64.b64decode(open('app/seticon-siriheader.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconSiriHeaderDark.png','wb').write(base64.b64decode(open('app/seticon-siriheader-dark.b64').read()))"
+# Dedup: SetIconSiriHeader/Dark were byte-identical to SetIconSiri/Dark
+# (same web/seticon-siri*.b64 sources); SiriView header now loads the
+# SetIconSiri pair directly, so no second PNG pair ships in the bundle.
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTest.png','wb').write(base64.b64decode(open('web/seticon-test.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconPlanMap.png','wb').write(base64.b64decode(open('web/seticon-planmap.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconNotice.png','wb').write(base64.b64decode(open('web/seticon-notice.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconFareTip.png','wb').write(base64.b64decode(open('web/seticon-faretip.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconCardFace.png','wb').write(base64.b64decode(open('web/seticon-cardface.b64').read()))"
-# Commemorative card designs (user images, white border cropped,
-# adapted to 1536x969): web/cardface-*.b64
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceBJ22.jpg','wb').write(base64.b64decode(open('web/cardface-bj-22.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceBJXiong.jpg','wb').write(base64.b64decode(open('web/cardface-bj-xiong.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceSY.jpg','wb').write(base64.b64decode(open('web/cardface-sy.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceKM.jpg','wb').write(base64.b64decode(open('web/cardface-km.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceNC.jpg','wb').write(base64.b64decode(open('web/cardface-nc.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceHK.jpg','wb').write(base64.b64decode(open('web/cardface-hk.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceXZ.jpg','wb').write(base64.b64decode(open('web/cardface-xz.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceXM.jpg','wb').write(base64.b64decode(open('web/cardface-xm.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceWUHU.jpg','wb').write(base64.b64decode(open('web/cardface-wuhu.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceWZ.jpg','wb').write(base64.b64decode(open('web/cardface-wz.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceWLMQ.jpg','wb').write(base64.b64decode(open('web/cardface-wlmq.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceSX.jpg','wb').write(base64.b64decode(open('web/cardface-sx.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceNB.jpg','wb').write(base64.b64decode(open('web/cardface-nb.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceMO.jpg','wb').write(base64.b64decode(open('web/cardface-mo.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceHB.jpg','wb').write(base64.b64decode(open('web/cardface-hb.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceDL.jpg','wb').write(base64.b64decode(open('web/cardface-dl.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceJH.jpg','wb').write(base64.b64decode(open('web/cardface-jh.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceCZ.jpg','wb').write(base64.b64decode(open('web/cardface-cz.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceCQ.jpg','wb').write(base64.b64decode(open('web/cardface-cq.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceSZ.jpg','wb').write(base64.b64decode(open('web/cardface-sz.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceCC.jpg','wb').write(base64.b64decode(open('web/cardface-cc.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceCD.jpg','wb').write(base64.b64decode(open('web/cardface-cd.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceQD.jpg','wb').write(base64.b64decode(open('web/cardface-qd.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceSJZ.jpg','wb').write(base64.b64decode(open('web/cardface-sjz.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceTJ.jpg','wb').write(base64.b64decode(open('web/cardface-tj.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceWX.jpg','wb').write(base64.b64decode(open('web/cardface-wx.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceLY.jpg','wb').write(base64.b64decode(open('web/cardface-ly.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceDG.jpg','wb').write(base64.b64decode(open('web/cardface-dg.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceTY.jpg','wb').write(base64.b64decode(open('web/cardface-ty.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceNT.jpg','wb').write(base64.b64decode(open('web/cardface-nt.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceLZ.jpg','wb').write(base64.b64decode(open('web/cardface-lz.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceHHHT.jpg','wb').write(base64.b64decode(open('web/cardface-hhht.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceTZ.jpg','wb').write(base64.b64decode(open('web/cardface-tz.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceGZ.jpg','wb').write(base64.b64decode(open('web/cardface-gz.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceGZ13.jpg','wb').write(base64.b64decode(open('web/cardface-gz13.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceBJCITY.jpg','wb').write(base64.b64decode(open('web/cardface-bj-city.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/CardFaceSH.jpg','wb').write(base64.b64decode(open('web/cardface-sh.b64').read()))"
+# Commemorative card designs are NOT bundled (37 JPEGs,
+# ~11.9 MiB): CardFaceRemote / template download
+# web/cardface-*.b64 on demand from native-26h
+# (jsDelivr primary, GitHub raw backup) and cache locally.
+# Do not re-add CardFace*.jpg packaging here.
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconCGoStudio.png','wb').write(base64.b64decode(open('web/seticon-cgostudio.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconSpeedometer.png','wb').write(base64.b64decode(open('web/seticon-speedometer.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTrains.png','wb').write(base64.b64decode(open('web/seticon-trains.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTeam.png','wb').write(base64.b64decode(open('web/seticon-team.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTeamGroup.png','wb').write(base64.b64decode(open('web/seticon-team-group.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTeamTech.png','wb').write(base64.b64decode(open('web/seticon-team-tech.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTeamTest.png','wb').write(base64.b64decode(open('web/seticon-team-test.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconTeamOps.png','wb').write(base64.b64decode(open('web/seticon-team-ops.b64').read()))"
@@ -1323,7 +1299,7 @@ echo "== 3d. App Group entitlements (ad-hoc sign both binaries) =="
 # MH_APP_EXTENSION_SAFE patch in 2b (codesign does not clear that
 # header flag). FAIL THE BUILD if either binary ends up without
 # the application-groups entitlement in its signature.
-codesign -f -s - --entitlements app/LiveActivity/LiveActivity.entitlements "$APPEX_DIR/LiveActivityWidget"
+codesign -f -s - --entitlements app/SubwayTools.entitlements "$APPEX_DIR/LiveActivityWidget" # dedup: identical App Group entitlements, single source
 # The intents appex gets the same entitlements so its handler
 # can read the App Group suite for the edit panel's default
 # city/station when the group survives re-signing; when it
@@ -1331,7 +1307,7 @@ codesign -f -s - --entitlements app/LiveActivity/LiveActivity.entitlements "$APP
 # (Not in the verification loop below: the group is
 # best-effort for this appex, load-bearing only for the
 # app/widget pair.)
-codesign -f -s - --entitlements app/LiveActivity/LiveActivity.entitlements "$INTENTS_APPEX_DIR/WidgetIntents"
+codesign -f -s - --entitlements app/SubwayTools.entitlements "$INTENTS_APPEX_DIR/WidgetIntents"
 # Watch companion binary BEFORE the main binary (2026-12-13,
 # 26A71 report): signing a bundle's main executable seals the
 # bundle and writes _CodeSignature/CodeResources hashing every
@@ -1347,7 +1323,7 @@ codesign -f -s - --entitlements app/LiveActivity/LiveActivity.entitlements "$INT
 # re-signing tool sees and can keep them. (Whether the user's
 # signing tool preserves/signs the Watch bundle at all is
 # unverified — see the 2e notes.)
-codesign -f -s - --entitlements app/Watch/Watch.entitlements "$WATCH_DIR/Subway Lite Watch"
+codesign -f -s - --entitlements app/SubwayTools.entitlements "$WATCH_DIR/Subway Lite Watch"
 codesign -f -s - --entitlements app/SubwayTools.entitlements "$APP_DIR/Subway Tools"
 # Guard the ordering above: if the outer seal exists, its
 # recorded SHA-256 for the Watch binary must match the file

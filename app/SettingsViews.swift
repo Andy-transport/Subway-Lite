@@ -1,4 +1,5 @@
 import SwiftUI
+import ActivityKit
 import PhotosUI
 import UIKit
 import WebKit
@@ -9,9 +10,11 @@ import LinkPresentation
 //
 // Structure mirrors the test-line 26H06 web Settings (#moreSheet):
 // account card first, then ONE fused card — 切换城市 → 通用 → 定位 →
-// 隐私政策 → 功能介绍 → 即将开通 → 里程排名 → 客流 → 简报 → 车型检索 →
-// 联系我们 → 创作团队 → 关于 (预留检索 moved into 通用,
-// 2026-12-13). Every row is a real NavigationLink push (the web's fake-push
+// 隐私政策 → 功能介绍 → 即将开通 → 里程排名 → 客流 → 信息通知 →
+// 车型检索 → 联系我们 → 创作团队 → 关于 (预留检索 moved into 通用,
+// 2026-12-13; 信息通知/轨道视野 entries swapped places 2026-12-16,
+// 轨道视野 now sits in 通用 where 信息通知 was). Every row is a
+// real NavigationLink push (the web's fake-push
 // stacking bug cannot occur here). Row icons are the test line's own
 // tile artwork (web/seticon-*.b64, decoded by build.sh to
 // SetIcon*.png); the formal-line glyph PNGs (SettingsIcon*) remain
@@ -167,7 +170,6 @@ struct BetaBadge: View {
 
 struct SettingsHomeView: View {
     @EnvironmentObject var store: SettingsStore
-    @StateObject private var briefing = BriefingStore()
 
     var body: some View {
         List {
@@ -228,12 +230,16 @@ struct SettingsHomeView: View {
                         Text(store.t("more.flow"))
                     }
                 }
-                NavigationLink(value: SettingsRoute.briefing) {
+                // 信息通知 (2026-12-06, user): service notices
+                // list (same service-alerts.json as the timetable
+                // cards), pull-to-refresh. Swapped with 轨道视野
+                // 2026-12-16 (user): this row takes 轨道视野's
+                // former Settings-home slot, 轨道视野 takes this
+                // row's former 通用 slot; rows unchanged.
+                NavigationLink(value: SettingsRoute.notice) {
                     HStack(spacing: 12) {
-                        SetIcon(name: "SetIconBriefing", fallbackGlyph: "SettingsIconBriefing")
-                        Text(store.t("more.briefing")).foregroundColor(.primary)
-                        Spacer()
-                        Text(briefing.updated).foregroundColor(.secondary)
+                        SetIcon(name: "SetIconNotice")
+                        Text(store.t("more.notice")).foregroundColor(.primary)
                     }
                 }
                 NavigationLink(value: SettingsRoute.trains) {
@@ -283,7 +289,6 @@ struct SettingsHomeView: View {
         .navigationTitle(store.t("app.name"))
         .onAppear {
             store.refreshFromWeb()
-            if store.infoRefresh { briefing.refresh() }
         }
     }
 }
@@ -432,7 +437,17 @@ struct CityView: View {
                                     Image(systemName: "checkmark").foregroundColor(.accentColor)
                                 }
                             }
+                            .contentShape(Rectangle())
                         }
+                        // Plain style so this row button and the
+                        // borderless download/delete button beside
+                        // it keep separate tap areas in the List
+                        // row (same as TransferCityPickerView) —
+                        // without it, tapping 删除 on an already-
+                        // downloaded map also fired the row switch,
+                        // closing Settings and popping the tab bar
+                        // over this sub-page.
+                        .buttonStyle(.plain)
                         // Map file size (download cost / stored size
                         // once ready), from the bundled manifest.
                         let size = store.mapSizeText(for: city.key)
@@ -440,6 +455,24 @@ struct CityView: View {
                             Text(size).font(.footnote).foregroundColor(.secondary)
                         }
                         downloadButton(for: city.key)
+                    }
+                    // Beijing 建设图 download row: only while the
+                    // 建设图检索 switch is on (off = no construction
+                    // content anywhere, same gate as the map-type
+                    // menu entry). The plan map is not a city line
+                    // map, so without this row it had no download
+                    // button at all — the Beijing row above only
+                    // shows one once its line map is ready.
+                    if city.key == "bj" && store.planSearch {
+                        HStack(spacing: 12) {
+                            Text((store.effectiveLanguage.usesLatinNames ? city.nameEn :
+                                  (store.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
+                                 + " · " + store.t("more.planmap"))
+                                .foregroundColor(.primary)
+                            Spacer()
+                            planDownloadButton()
+                        }
+                        .padding(.leading, 38)
                     }
                 }
             }
@@ -506,6 +539,28 @@ struct CityView: View {
             }
         }
     }
+
+    /// Beijing 建设图 button, same states as the per-city
+    /// button but keyed on planMapState / the 'bjplan' byte
+    /// progress. Only rendered while planSearch is on (the
+    /// row above is gated); tapping downloads/deletes only.
+    @ViewBuilder
+    private func planDownloadButton() -> some View {
+        let state = store.planMapState
+        if state == "ready" {
+            Button(store.t("map.delete")) { store.deletePlanMap() }
+                .font(.subheadline).foregroundColor(.red)
+                .buttonStyle(.borderless)
+        } else if state == "loading" {
+            Text(store.t("map.downloadingShort") + ((store.mapBytesProgress["bjplan"]?.text.isEmpty == false) ? " " + (store.mapBytesProgress["bjplan"]?.text ?? "") : "")).font(.subheadline).foregroundColor(.secondary)
+        } else {
+            Button(state == "error" ? store.t("map.retry") : store.t("map.download")) {
+                store.downloadPlanMap()
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+        }
+    }
 }
 
 // MARK: - Appearance (pushed)
@@ -534,6 +589,7 @@ struct AppearancePageView: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
         AppearancePickerRepresentable(store: store, page: $page, box: box)
             // 2026-12-13 fix (user screenshot: 最下面bug — the
             // last row was cut in half with blank space
@@ -546,7 +602,10 @@ struct AppearancePageView: View {
             // that fold. Extend under the (hidden) bar; the
             // picker's own scroll view + 24pt bottom padding
             // keep the last caption clear of the home indicator.
-            .ignoresSafeArea(.container, edges: .bottom)
+            // Main page now has the Liquid Glass entry row
+            // below the picker, so the picker must not expand
+            // over it; inner page keeps the bottom extension.
+            .ignoresSafeArea(.container, edges: page == "main" ? [] : .bottom)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(page != "main")
@@ -562,6 +621,58 @@ struct AppearancePageView: View {
                     }
                 }
             }
+        // Liquid Glass entry restored (user 2026-12-16): one
+        // row named Liquid Glass on the appearance main page;
+        // inside is only the one-tap on/off switch — the old
+        // slider page is NOT restored.
+        if page == "main" {
+            NavigationLink {
+                LiquidGlassToggleView()
+            } label: {
+                HStack(spacing: 12) {
+                    Text(store.t("more.glass")).foregroundColor(.primary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(.secondary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .background(Color(uiColor: .secondarySystemBackground),
+                            in: RoundedRectangle(cornerRadius: 16))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+        }
+        .background(Color(uiColor: .systemBackground))
+    }
+}
+
+/// Liquid Glass page: only the one-tap on/off switch
+/// (default on). Off = app glass controls fall back to
+/// ordinary material / solid; the system tab bar is decided
+/// by the system and unaffected. No slider.
+struct LiquidGlassToggleView: View {
+    @EnvironmentObject var store: SettingsStore
+
+    var body: some View {
+        List {
+            Section {
+                Toggle(isOn: Binding(
+                    get: { store.liquidGlassEnabled },
+                    set: { store.setLiquidGlassEnabled($0) }
+                )) {
+                    Text(store.t("more.glass")).foregroundColor(.primary)
+                }
+            } footer: {
+                Text(store.t("more.glass.desc"))
+            }
+        }
+        .navigationTitle(store.t("more.glass"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -595,6 +706,9 @@ struct AppearancePickerRepresentable: UIViewRepresentable {
 
 struct GeneralView: View {
     @EnvironmentObject var store: SettingsStore
+    // 轨道视野 row's trailing updated date (row swapped into
+    // 通用 from the Settings home 2026-12-16, user).
+    @StateObject private var briefing = BriefingStore()
     // City engine for the armed alert's line badge (same
     // flowLineChip lookup as the Siri page card).
     @State private var engine: TransferEngine?
@@ -713,13 +827,17 @@ struct GeneralView: View {
                         }
                     }
                 }
-                // 信息通知 (2026-12-06, user): service notices
-                // list (same service-alerts.json as the timetable
-                // cards), pull-to-refresh.
-                NavigationLink(value: SettingsRoute.notice) {
+                // 轨道视野: swapped with 信息通知 2026-12-16
+                // (user) — this row takes 信息通知's former 通用
+                // slot, 信息通知 takes this row's former
+                // Settings-home slot; row unchanged (icon,
+                // title, trailing updated date, route).
+                NavigationLink(value: SettingsRoute.briefing) {
                     HStack(spacing: 12) {
-                        SetIcon(name: "SetIconNotice")
-                        Text(store.t("more.notice")).foregroundColor(.primary)
+                        SetIcon(name: "SetIconBriefing", fallbackGlyph: "SettingsIconBriefing")
+                        Text(store.t("more.briefing")).foregroundColor(.primary)
+                        Spacer()
+                        Text(briefing.updated).foregroundColor(.secondary)
                     }
                 }
                 // 票价提示 (2026-12-06, user): per-city fare
@@ -801,6 +919,7 @@ struct GeneralView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             store.refreshFromWeb()
+            if store.infoRefresh { briefing.refresh() }
             store.refreshNotifStatus()
             store.refreshLastTrainAlert()
             NativeCityDataCache.shared.load(store.city) { data in
@@ -831,8 +950,10 @@ struct GeneralView: View {
 /// 「做一个特色卡面页面放通用」). Beijing shows the two
 /// user-supplied commemorative designs (Beijing 22号线粉 /
 /// 京雄快线蓝, Shenyang 金色地标, white border cropped,
-/// adapted to the 1536x969 frame, web/cardface-*.b64
-/// decoded by build.sh), stacked
+/// adapted to the 1536x969 frame; artwork is NOT bundled —
+/// CardFaceRemote downloads web/cardface-*.b64 on demand
+/// (jsDelivr primary, GitHub raw backup) and caches the
+/// JPEG in Caches/CardFaces), stacked
 /// vertically, each with title + short introduction below
 /// and a download button at the card's top-right that
 /// saves the 1536x969 image to Photos (add-only). The
@@ -847,6 +968,11 @@ struct GeneralView: View {
 struct CardFaceView: View {
     @EnvironmentObject var store: SettingsStore
     @State private var saveMessage: String?
+    /// Downloaded/cached artwork by card name; a name in
+    /// `failed` finished loading with no image (offline and
+    /// not cached) and shows the offline hint in its frame.
+    @State private var images: [String: UIImage] = [:]
+    @State private var failed: Set<String> = []
 
     private var currentCity: SettingsData.City? {
         SettingsData.cities.first { $0.key == store.city }
@@ -971,47 +1097,91 @@ struct CardFaceView: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle(store.t("more.cardface"))
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: store.city) { await loadCards() }
+    }
+
+    /// Load the current city's cards: cache hits appear
+    /// immediately, misses download (jsDelivr -> raw).
+    private func loadCards() async {
+        guard let city = currentCity else { return }
+        for item in cards(for: city.key) {
+            if images[item.image] != nil { continue }
+            if let cached = CardFaceRemote.cachedImage(item.image) {
+                images[item.image] = cached
+                failed.remove(item.image)
+            }
+        }
+        for item in cards(for: city.key) where images[item.image] == nil {
+            if let img = await CardFaceRemote.image(item.image) {
+                images[item.image] = img
+                failed.remove(item.image)
+            } else {
+                failed.insert(item.image)
+            }
+        }
     }
 
     /// Full-width 1536x969 frame per user screenshot
     /// 2026-12-14 (large corners, ~16pt side margins);
     /// download button top-right saves to Photos.
-    /// Bundled card artwork is JPEG (build.sh decodes
-    /// web/cardface-*.b64 to CardFace*.jpg).
-    /// UIImage(named:) without an extension only finds
-    /// PNG/asset-catalog images, so the bare name loaded
-    /// nothing and the page showed only the download
-    /// button + text (user 2026-12-15 screenshot).
-    private func cardImage(_ imageName: String) -> UIImage? {
-        if let img = UIImage(named: imageName + ".jpg") { return img }
-        if let path = Bundle.main.path(forResource: imageName,
-                                       ofType: "jpg") {
-            return UIImage(contentsOfFile: path)
-        }
-        return UIImage(named: imageName)
-    }
-
+    /// Artwork loads on demand via CardFaceRemote (remote
+    /// .b64 -> Caches/CardFaces JPEG); while loading the
+    /// frame shows a spinner, and offline-without-cache
+    /// shows the cardface.offline hint inside the frame.
     private func imageCard(_ imageName: String) -> some View {
         ZStack(alignment: .topTrailing) {
             // Frame always occupies the 1536x969 card box,
             // so the download button stays top-right even
-            // if the artwork fails to load.
+            // while loading / when offline.
             RoundedRectangle(cornerRadius: 36)
                 .fill(Color(.secondarySystemGroupedBackground))
                 .aspectRatio(1536.0 / 969.0, contentMode: .fit)
-            if let img = cardImage(imageName) {
+            if let img = images[imageName] {
                 Image(uiImage: img)
                     .resizable()
                     .scaledToFill()
                     .aspectRatio(1536.0 / 969.0, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 36))
                     .accessibilityLabel(store.t("more.cardface"))
+            } else if failed.contains(imageName) {
+                Text(store.t("cardface.offline"))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .aspectRatio(1536.0 / 969.0, contentMode: .fit)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .aspectRatio(1536.0 / 969.0, contentMode: .fit)
             }
             downloadButton {
-                if let img = cardImage(imageName) { save(img) }
+                Task { await saveCard(imageName) }
             }
         }
         .shadow(color: Color.black.opacity(0.16), radius: 6, y: 3)
+    }
+
+    /// Download-to-Photos, unchanged behaviour: saves the
+    /// 1536x969 artwork (add-only). Uses the shown/cached
+    /// image, downloading first if needed; offline without
+    /// cache reports the offline hint instead of failing
+    /// silently.
+    private func saveCard(_ imageName: String) async {
+        if let img = images[imageName] ?? CardFaceRemote.cachedImage(imageName) {
+            images[imageName] = img
+            save(img)
+            return
+        }
+        if let img = await CardFaceRemote.image(imageName) {
+            images[imageName] = img
+            failed.remove(imageName)
+            save(img)
+        } else {
+            failed.insert(imageName)
+            saveMessage = store.t("cardface.offline")
+        }
     }
 
     /// System-native Liquid Glass round button at the
@@ -1042,11 +1212,12 @@ struct CardFaceView: View {
 }
 
 private struct CardFaceGlassCircle: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), glass.enabled {
             content.glassEffect(.regular.interactive(), in: Circle())
         } else {
-            content.background(.ultraThinMaterial, in: Circle())
+            content.background(.regularMaterial, in: Circle())
         }
     }
 }
@@ -1320,6 +1491,31 @@ struct LocView: View {
                 if store.locationStatus == .denied || store.locationStatus == .restricted {
                     Text(store.t("more.loc.hint")).font(.footnote)
                 }
+            }
+            Section {
+                // Live Activity （灵动岛） permission row
+                // (2026-12-16 user): status is the real system
+                // authorization (ActivityAuthorizationInfo,
+                // iOS 16.1+; unsupported below), tapping opens
+                // this app's system Settings page where the
+                // 实时活动 toggle lives. No island-detection
+                // API exists, so the footer covers lock-screen
+                // display on devices without Dynamic Island.
+                Button(action: {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }) {
+                    HStack {
+                        Text(store.t("privacy.perm.live")).foregroundColor(.primary)
+                        Spacer()
+                        Text(store.t(PrivacyGate.liveActivityStatusKey()))
+                            .foregroundColor(.secondary)
+                        Image(systemName: "chevron.right").font(.footnote).foregroundColor(.secondary)
+                    }
+                }
+            } footer: {
+                Text(store.t("privacy.perm.liveDesc")).font(.footnote)
             }
             Section {
                 // Real UISwitch (SwiftUI Toggle). No web slot, no frame
@@ -2286,12 +2482,13 @@ struct SettingsSearchBar: View {
 /// back to ultraThinMaterial.
 private struct SearchBarGlassBackground<S: Shape>: ViewModifier {
     var shape: S
+    @ObservedObject private var glass = GlassTintModel.shared
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), glass.enabled {
             content.glassEffect(.regular, in: shape)
         } else {
-            content.background(.ultraThinMaterial, in: shape)
+            content.background(.regularMaterial, in: shape)
         }
     }
 }
@@ -2671,8 +2868,10 @@ struct SiriView: View {
     private let featureIDs = ["openApp", "firstTrain", "lastTrain", "lastTrainAlert", "nextTrainArrival", "planRoute",
                                "planViaRoute", "nearestStation", "timetable", "lineMap"]
     private var headerIcon: UIImage? {
-        if colorScheme == .dark, let dark = UIImage(named: "SetIconSiriHeaderDark") { return dark }
-        return UIImage(named: "SetIconSiriHeader")
+        // Dedup: header artwork was byte-identical to the settings-row
+        // SetIconSiri pair; load that single bundled pair.
+        if colorScheme == .dark, let dark = UIImage(named: "SetIconSiriDark") { return dark }
+        return UIImage(named: "SetIconSiri")
     }
 
     var body: some View {
@@ -3020,49 +3219,82 @@ struct AboutView: View {
 
 // MARK: - 创作团队 (user 2026-12-13)
 
-/// Credits page (user 2026-12-13「创做团队」+ grey
-/// three-people tile icon, cut out not redrawn): 开发团队
-/// 技术/测试/运营名单 (names verbatim, not translated);
+/// Credits page (user 2026-12-13「创做团队」; restructured
+/// 2026-12-16): three group entries （技术/测试/运营）, each
+/// pushing a secondary menu page with that group's members
+/// — not in-place folding. Group rows carry the user's grey
+/// two-people tile (cut out, not redrawn); member rows keep
+/// their per-group tiles. Names verbatim, not translated;
 /// 卡布叻葳蕤在技术组，右侧标注技术顾问（无特别鸣谢分组）.
 struct TeamView: View {
     @EnvironmentObject var store: SettingsStore
 
-    private func memberRow(_ name: String, _ icon: String) -> some View {
-        HStack(spacing: 12) {
-            SetIcon(name: icon)
-            Text(name).foregroundColor(.primary)
-            Spacer()
+    private func groupRow(_ titleKey: String, icon: String,
+                          members: [(name: String, noteKey: String?)]) -> some View {
+        NavigationLink(destination: TeamGroupView(titleKey: titleKey,
+                                                  icon: icon,
+                                                  members: members)) {
+            HStack(spacing: 12) {
+                SetIcon(name: "SetIconTeamGroup")
+                Text(store.t(titleKey)).foregroundColor(.primary)
+                Spacer()
+            }
         }
-        .listRowSeparator(.hidden)
     }
 
     var body: some View {
         List {
             Section(store.t("more.team.dev")) {
-                Text(store.t("more.team.tech")).font(.headline)
-                    .listRowSeparator(.hidden)
-                memberRow("寒", "SetIconTeamTech")
-                memberRow("Kevin", "SetIconTeamTech")
-                HStack(spacing: 12) {
-                    SetIcon(name: "SetIconTeamTech")
-                    Text("卡布叻葳蕤").foregroundColor(.primary)
-                    Spacer()
-                    Text(store.t("more.team.advisor")).foregroundColor(.secondary)
-                }
-                .listRowSeparator(.hidden)
-                Text(store.t("more.team.test")).font(.headline)
-                    .listRowSeparator(.hidden)
-                memberRow("麻条条Matt", "SetIconTeamTest")
-                memberRow("飞鱼-Dophin", "SetIconTeamTest")
-                memberRow("白猫.Libing", "SetIconTeamTest")
-                Text(store.t("more.team.ops")).font(.headline)
-                    .listRowSeparator(.hidden)
-                memberRow("闫总", "SetIconTeamOps")
-                memberRow("CRの瑞雪迎春", "SetIconTeamOps")
-                memberRow("兔糖-栖燕影", "SetIconTeamOps")
+                groupRow("more.team.tech", icon: "SetIconTeamTech", members: [
+                    ("寒", nil),
+                    ("Kevin", nil),
+                    ("卡布叻葳蕤", "more.team.advisor"),
+                ])
+                groupRow("more.team.test", icon: "SetIconTeamTest", members: [
+                    ("麻条条Matt", nil),
+                    ("飞鱼-Dophin", nil),
+                    ("白猫.Libing", nil),
+                    ("小欣Cynthia", nil),
+                    ("DKZ4G-01002", nil),
+                    ("京丰0006.📸", nil),
+                ])
+                groupRow("more.team.ops", icon: "SetIconTeamOps", members: [
+                    ("闫总", nil),
+                    ("CRの瑞雪迎春", nil),
+                    ("兔糖-栖燕影", nil),
+                ])
             }
         }
         .navigationTitle(store.t("more.team"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// One 创作团队 group's secondary menu page: its members.
+struct TeamGroupView: View {
+    @EnvironmentObject var store: SettingsStore
+    let titleKey: String
+    let icon: String
+    let members: [(name: String, noteKey: String?)]
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(Array(members.enumerated()), id: \.offset) { _, m in
+                    HStack(spacing: 12) {
+                        SetIcon(name: icon)
+                        Text(m.name).foregroundColor(.primary)
+                        Spacer()
+                        if let noteKey = m.noteKey {
+                            Text(store.t(noteKey))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .listRowSeparator(.hidden)
+                }
+            }
+        }
+        .navigationTitle(store.t(titleKey))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

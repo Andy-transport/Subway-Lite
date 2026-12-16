@@ -75,8 +75,14 @@ for src, filename, appearances in VARIANTS:
 # its own landscape poster pair (splash-ipad / splash-ipad-dark,
 # user-supplied, light edited 城轨通->轻地铁 + nose logo->A) via
 # idiom entries — the launch storyboard's scaleAspectFill covers
-# both orientations (iPad portrait = same image enlarged, centre
-# crop, no letterbox, no stretch). iPhone keeps the splash-st pair.
+# both orientations (centre crop, no letterbox, no stretch).
+# iPhone keeps the splash-st pair. NOTE (2026-12-16): iPad portrait
+# now shows the iPhone poster in the native + web splash layers,
+# but this system first frame cannot follow: a launch storyboard /
+# imageset has no iPad orientation trait (regular/regular in both
+# orientations), so the ipad idiom entry stays the landscape poster
+# and portrait cold start may flash it briefly before the native
+# splash (iPhone poster) covers it. Landscape is unchanged.
 splashset = OUT / "LaunchSplash26A78.imageset"
 splashset.mkdir(parents=True, exist_ok=True)
 splash_images = []

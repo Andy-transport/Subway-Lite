@@ -22,6 +22,17 @@ import CoreLocation
 // on the iPhone side; the App Group suite is still read as a
 // best-effort seed (it is empty on the watch in practice) and
 // the defaults match the widget's （北京 / 安贞门）.
+//
+// Station search （搜索车站， and the same searchable list behind
+// 全部车站） covers every station of the CURRENT city from
+// WidgetData.allStations() and pushes the existing
+// StationDetailView （首/末班 + 下一班）. The system .searchable
+// field provides the watch input controller （语音听写 / 手写 /
+// 系统键盘， by model + locale); matching is on-device by
+// station name, full pinyin and pinyin initials — the bundle
+// carries no py/ini table, so initials are derived with the
+// system Mandarin-Latin transliteration (same approach as
+// AppIntents.pinyinForms) and cached per station name.
 
 // MARK: - Next-train estimate (mirror of FirstLastTrainWidget)
 //
@@ -101,12 +112,14 @@ func nextTrainEstimate(first: String?, last: String?, at date: Date,
 /// WidgetData.shHeadwayAt), with the effective (extended) last.
 func watchNextEstimate(city: String, station: String, line: String,
                        dir: WidgetData.DirEntry, at date: Date) -> NextTrainEstimate? {
-    if let full = WidgetData.fullNextEstimate(city: city, station: station,
-                                              line: line, dir: dir.dir, at: date) {
-        return full
-    }
     let last = WidgetData.effectiveLast(city: city, line: line, station: station,
                                         dir: dir.dir, standard: dir.last, at: date)
+    if let full = WidgetData.fullNextEstimate(city: city, station: station,
+                                              line: line, dir: dir.dir,
+                                              officialFirst: dir.first,
+                                              officialLast: last, at: date) {
+        return full
+    }
     return nextTrainEstimate(first: dir.first, last: last, at: date,
                              headwayAt: WidgetData.shHeadwayAt(city: city, line: line,
                                                                 station: station,
@@ -252,6 +265,12 @@ struct WatchRootView: View {
                 }
                 Section("车站") {
                     NavigationLink {
+                        StationListView(store: store, city: store.city,
+                                        title: "搜索车站")
+                    } label: {
+                        Label("搜索车站", systemImage: "magnifyingglass")
+                    }
+                    NavigationLink {
                         NearbyView(store: store, location: location)
                     } label: {
                         Label("附近车站", systemImage: "location")
@@ -307,20 +326,180 @@ struct CityPickerView: View {
     }
 }
 
+// MARK: - Station search matching
+//
+// Current-city stations only (the caller passes that city's
+// slice of WidgetData.allStations()). Ranked tiers, original
+// list order inside a tier: exact name, name prefix, name
+// substring, then pinyin tiers — initials exact / initials
+// prefix / full-pinyin prefix for typed ASCII (dzm / dongzhi…),
+// and full-pinyin / initials equality for a Chinese query so a
+// dictation homophone （十里铺 for 十里堡） still lands. A trailing
+// 站 in the query is optional （东直门站 = 东直门）, Traditional
+// dictation output is folded to Simplified first, and spaces /
+// punctuation are ignored on both sides. Empty query = the
+// full list, so 全部车站 browsing is unchanged.
+enum StationSearch {
+    private struct Forms {
+        let norm: String
+        let py: String
+        let ini: String
+    }
+
+    /// Per station name, computed once per app session: the
+    /// first typed query transliterates the current city's
+    /// stations (a few hundred), later keystrokes and city
+    /// revisits hit the cache. Main-thread only (SwiftUI body).
+    private static var cache: [String: Forms] = [:]
+
+    static func results(stations: [String], query rawQuery: String) -> [String] {
+        let simplified = rawQuery.applyingTransform(
+            StringTransform(rawValue: "Traditional-Simplified"), reverse: false) ?? rawQuery
+        let q = normalized(simplified)
+        guard !q.isEmpty else { return stations }
+        var variants = [q]
+        if q.count > 1, q.hasSuffix("站") {
+            variants.append(String(q.dropLast()))
+        }
+        let ascii = q.unicodeScalars.allSatisfy { $0.isASCII }
+        let queryForms = ascii ? nil : pinyinForms(q)
+        var ranked: [(tier: Int, index: Int, station: String)] = []
+        for (index, station) in stations.enumerated() {
+            let f = forms(for: station)
+            let tier: Int?
+            if variants.contains(f.norm) {
+                tier = 0
+            } else if variants.contains(where: { f.norm.hasPrefix($0) }) {
+                tier = 1
+            } else if variants.contains(where: { f.norm.contains($0) }) {
+                tier = 2
+            } else if ascii {
+                if f.ini == q {
+                    tier = 3
+                } else if f.ini.hasPrefix(q) {
+                    tier = 4
+                } else if f.py.hasPrefix(q) {
+                    tier = 5
+                } else if q.count >= 2, f.ini.contains(q) {
+                    tier = 6
+                } else if q.count >= 3, f.py.contains(q) {
+                    tier = 7
+                } else {
+                    tier = nil
+                }
+            } else if let qf = queryForms {
+                if !qf.py.isEmpty, f.py == qf.py {
+                    tier = 3
+                } else if !qf.ini.isEmpty, f.ini == qf.ini {
+                    tier = 4
+                } else if q.count >= 2, !qf.py.isEmpty, f.py.hasPrefix(qf.py) {
+                    tier = 5
+                } else {
+                    tier = nil
+                }
+            } else {
+                tier = nil
+            }
+            if let tier {
+                ranked.append((tier, index, station))
+            }
+        }
+        return ranked
+            .sorted { ($0.tier, $0.index) < ($1.tier, $1.index) }
+            .map { $0.station }
+    }
+
+    private static func forms(for station: String) -> Forms {
+        if let cached = cache[station] { return cached }
+        let norm = normalized(station)
+        // No-Han names (pure Latin/digits) search by their own
+        // letters; Han names use the transliterated forms.
+        let fallback = norm.filter { $0.isLetter || $0.isNumber }
+        let pyIni = pinyinForms(station)
+        let f = Forms(norm: norm,
+                      py: pyIni?.py ?? fallback,
+                      ini: pyIni?.ini ?? fallback)
+        cache[station] = f
+        return f
+    }
+
+    /// Lowercased, with whitespace / punctuation / zero-width
+    /// characters removed, so "东直 门。" and a name carrying
+    /// （）· qualifiers compare equal to their plain typing.
+    private static func normalized(_ s: String) -> String {
+        let strip = CharacterSet.whitespacesAndNewlines
+            .union(CharacterSet(charactersIn: "，。！？；：、·…—「」『』《》〈〉\"'“”‘’（）()【】[]{}<>-_/"))
+            .union(CharacterSet(charactersIn: "\u{200B}\u{200C}\u{200D}\u{FEFF}"))
+        return s.lowercased().components(separatedBy: strip).joined()
+    }
+
+    /// Toneless pinyin + syllable initials via the system
+    /// Mandarin-Latin transliteration (mirror of
+    /// AppIntents.pinyinForms, with attached punctuation
+    /// cleaned off each syllable and digits kept: 2号航站楼
+    /// -> ini 2hhzl, matching the iPhone search index). Nil
+    /// when the string has no Han characters or the
+    /// transliteration fails.
+    /// Polyphonic names take the system reading, which can
+    /// differ from the iPhone bundled py/ini for a few stations
+    /// （长/朝/堡…); name and homophone tiers still find them.
+    private static func pinyinForms(_ s: String) -> (py: String, ini: String)? {
+        guard s.range(of: "\\p{Han}", options: .regularExpression) != nil,
+              let latin = s.applyingTransform(
+                StringTransform(rawValue: "Mandarin-Latin"), reverse: false)
+        else { return nil }
+        let plain = latin.applyingTransform(.stripDiacritics, reverse: false) ?? latin
+        let syllables = plain.lowercased()
+            .components(separatedBy: CharacterSet.whitespacesAndNewlines)
+            .map { $0.filter { $0.isLetter || $0.isNumber } }
+            .filter { !$0.isEmpty }
+        guard !syllables.isEmpty else { return nil }
+        let py = syllables.joined()
+        let ini = syllables.compactMap { $0.first }.map(String.init).joined()
+        return (py, ini)
+    }
+}
+
+/// All stations of one city, searchable. Backs both 搜索车站
+/// (title override) and 全部车站 (city-name title); tapping a
+/// result pushes the existing StationDetailView （首/末班 +
+/// 下一班 per line/direction). The .searchable field is the
+/// system watch input — dictation, Scribble or the system
+/// keyboard depending on model/locale — so voice and typed
+/// initials both work without a custom keyboard.
 struct StationListView: View {
     @ObservedObject var store: WatchStore
     let city: String
+    var title: String? = nil
+    @State private var query = ""
 
     var body: some View {
-        List(WidgetData.allStations().filter { $0.city == city },
-             id: \.station) { item in
-            NavigationLink {
-                StationDetailView(store: store, city: city, station: item.station)
-            } label: {
-                Text(item.station)
+        let stations = WidgetData.allStations()
+            .filter { $0.city == city }
+            .map { $0.station }
+        let results = StationSearch.results(stations: stations, query: query)
+        List {
+            if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("当前城市：\(WidgetData.cityName(city))。输入站名、拼音首字母，或用语音输入搜索全部车站。")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if results.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("未找到「\(query)」")
+                    Text("试试站名、拼音首字母，或换个说法语音输入。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            ForEach(results, id: \.self) { station in
+                NavigationLink {
+                    StationDetailView(store: store, city: city, station: station)
+                } label: {
+                    Text(station)
+                }
             }
         }
-        .navigationTitle(WidgetData.cityName(city))
+        .searchable(text: $query, prompt: "站名/首字母")
+        .autocorrectionDisabled(true)
+        .navigationTitle(title ?? WidgetData.cityName(city))
     }
 }
 
@@ -437,18 +616,28 @@ struct DirRow: View {
     }
 
     private func nextText(_ e: NextTrainEstimate) -> String {
+        // At the arrival minute the copy is 列车到站, never
+        // 还有/约 0 分钟 (user 2026-12-16); the 预估 label stays
+        // on grid estimates so an estimated arrival is not
+        // dressed up as a real departure.
         switch e.kind {
         case .passed:
             return "末班车已过"
         case .beforeFirst:
             return "首班 \(e.timeText) · 还有 \(e.waitMinutes) 分钟"
         case .lastTrain:
-            return "末班 \(e.timeText) · 还有 \(e.waitMinutes) 分钟"
+            return e.waitMinutes == 0
+                ? "末班 \(e.timeText) · 列车到站"
+                : "末班 \(e.timeText) · 还有 \(e.waitMinutes) 分钟"
         case .scheduled:
-            return "下一班 \(e.timeText) · 还有 \(e.waitMinutes) 分钟"
+            return (e.waitMinutes == 0
+                    ? "下一班 \(e.timeText) · 列车到站"
+                    : "下一班 \(e.timeText) · 还有 \(e.waitMinutes) 分钟")
                 + (e.isShort ? " · 区间车" : "")
         case .estimated:
-            return "下一班约 \(e.timeText) · 约 \(e.waitMinutes) 分钟（预估）"
+            return e.waitMinutes == 0
+                ? "下一班约 \(e.timeText) · 列车到站（预估）"
+                : "下一班约 \(e.timeText) · 约 \(e.waitMinutes) 分钟（预估）"
         }
     }
 }
