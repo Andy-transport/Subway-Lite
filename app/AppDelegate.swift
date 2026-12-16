@@ -32,6 +32,58 @@ final class NoScrollSwitch: UISwitch {
     }
 }
 
+// Welcome-page hero (user 2026-12-17): the user's own Beijing
+// track-layout diagram pair — light artwork on white, dark
+// artwork on black — filling the top of the page and fading
+// into the matching background above the title and button.
+// Decorative only; the update-notes page keeps its sheet layout.
+final class WhatsNewHeroImageView: UIView {
+    private let imageView = UIImageView()
+    private let fade = CAGradientLayer()
+
+    init(dark: Bool, fadeColor: UIColor) {
+        super.init(frame: .zero)
+        clipsToBounds = true
+        isUserInteractionEnabled = false
+        backgroundColor = fadeColor
+        // Loose .jpg in the bundle (decoded from app/welcome-diagram*.b64
+        // by build.sh): UIImage(named:) can miss a bare .jpg, so load
+        // by explicit path first, like the splash posters.
+        let name = dark ? "WelcomeDiagramDark" : "WelcomeDiagram"
+        var image: UIImage?
+        if let path = Bundle.main.path(forResource: name, ofType: "jpg") {
+            image = UIImage(contentsOfFile: path)
+        }
+        if image == nil { image = UIImage(named: name) }
+        if image == nil, name != "WelcomeDiagram",
+           let path = Bundle.main.path(forResource: "WelcomeDiagram", ofType: "jpg") {
+            image = UIImage(contentsOfFile: path)
+        }
+        imageView.image = image
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        addSubview(imageView)
+        // Full-screen artwork (user 2026-12-17 reference):
+        // clear over the diagram, dissolving into the page
+        // background through the lower third so the title,
+        // subtitle and button sit on solid ground.
+        fade.colors = [fadeColor.withAlphaComponent(0).cgColor,
+                       fadeColor.withAlphaComponent(0).cgColor,
+                       fadeColor.withAlphaComponent(0.88).cgColor,
+                       fadeColor.cgColor]
+        fade.locations = [0, 0.42, 0.68, 1]
+        layer.addSublayer(fade)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        imageView.frame = bounds
+        fade.frame = bounds
+    }
+}
+
 // 北京市轨道交通线路配置图 (SierraQin/metro, CC0 1.0)
 // Shell: a full-screen WKWebView loading the bundled offline page,
 // plus a native UITabBar at the bottom and two native Liquid Glass
@@ -7436,70 +7488,271 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         } else {
             whatsNewQueue = []
         }
+        // Home-style sheet (user 2026-12-17, Apple “家庭”新功能):
+        // solid sheet with rounded top corners, big left-aligned
+        // title, orange-symbol feature rows (bold headline + grey
+        // body), small footnote, blue capsule confirm pinned
+        // above the safe area. Supersedes the glass card.
         let dark = splashDarkResolved()
         let page = UIView()
         page.translatesAutoresizingMaskIntoConstraints = false
-        page.backgroundColor = dark ? .black : UIColor(red: 242.0 / 255.0, green: 242.0 / 255.0, blue: 247.0 / 255.0, alpha: 1)
+        page.backgroundColor = dark ? .black : .systemGray5
+        let sheet = UIView()
+        sheet.translatesAutoresizingMaskIntoConstraints = false
+        sheet.backgroundColor = dark
+            ? UIColor(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 30.0 / 255.0, alpha: 1)
+            : .white
+        sheet.layer.cornerRadius = 36
+        sheet.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        sheet.clipsToBounds = true
         let fg: UIColor = dark ? .white : .black
-        // The notes live on a floating Liquid Glass card (corner
-        // 20) over the solid gate background; the confirm button
-        // stays pinned inside the card's bottom, above the safe
-        // area, so it can never slide under the tab bar (the
-        // 26E124 failure this page replaced).
-        let card = UIVisualEffectView(effect: whatsNewGlassEffect())
-        card.translatesAutoresizingMaskIntoConstraints = false
-        card.layer.cornerRadius = 20
-        card.clipsToBounds = true
+        let secondary: UIColor = dark
+            ? UIColor(white: 1, alpha: 0.55)
+            : UIColor(white: 0, alpha: 0.55)
         let titleLabel = UILabel()
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.text = (payload["title"] as? String) ?? ""
-        titleLabel.font = .boldSystemFont(ofSize: 22)
+        titleLabel.font = .boldSystemFont(ofSize: 28)
         titleLabel.textColor = fg
         titleLabel.numberOfLines = 0
-        let body = UITextView()
-        body.translatesAutoresizingMaskIntoConstraints = false
-        body.isEditable = false
-        body.isScrollEnabled = true
-        body.backgroundColor = .clear
-        body.textColor = fg
-        body.font = .systemFont(ofSize: 16)
-        body.text = ((payload["lines"] as? [String]) ?? []).joined(separator: "\n\n")
-        body.textContainerInset = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
-        body.textContainer.lineFragmentPadding = 0
+        let subtitleLabel = UILabel()
+        subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
+        subtitleLabel.text = (payload["subtitle"] as? String) ?? ""
+        subtitleLabel.font = .systemFont(ofSize: 17)
+        subtitleLabel.textColor = secondary
+        subtitleLabel.numberOfLines = 0
+        subtitleLabel.isHidden = (subtitleLabel.text ?? "").isEmpty
+        // Feature rows: structured items from the web payload,
+        // falling back to the plain lines (bullet blocks split
+        // into rows, icon picked by keyword) so an old payload
+        // still renders in the new layout.
+        func fallbackIcon(_ text: String) -> String {
+            let pairs: [(String, String)] = [
+                ("线路图", "map"), ("line map", "map"),
+                ("换乘", "arrow.triangle.swap"), ("transfer", "arrow.triangle.swap"),
+                ("票价", "ticket.fill"), ("fare", "ticket.fill"),
+                ("首末", "clock"), ("first", "clock"),
+                ("Siri", "waveform"),
+                ("小组件", "square.grid.2x2"), ("widget", "square.grid.2x2"),
+                ("灵动岛", "capsule"), ("Dynamic Island", "capsule"),
+                ("资讯", "bell.badge"), ("news", "bell.badge"),
+                ("车站", "mappin.and.ellipse"), ("station", "mappin.and.ellipse"),
+                ("搜索", "magnifyingglass"), ("search", "magnifyingglass"),
+            ]
+            for (key, icon) in pairs where text.localizedCaseInsensitiveContains(key) { return icon }
+            return "sparkles"
+        }
+        var items: [(icon: String, title: String, body: String)] = []
+        if let raw = payload["items"] as? [[String: Any]], !raw.isEmpty {
+            items = raw.map { (icon: ($0["icon"] as? String) ?? "sparkles",
+                               title: ($0["title"] as? String) ?? "",
+                               body: ($0["body"] as? String) ?? "") }
+        } else {
+            for line in (payload["lines"] as? [String]) ?? [] {
+                for part in line.components(separatedBy: "\n") {
+                    let text = part.trimmingCharacters(in: .whitespaces)
+                    guard !text.isEmpty else { continue }
+                    let clean = text.hasPrefix("•") || text.hasPrefix("·")
+                        ? String(text.dropFirst()).trimmingCharacters(in: .whitespaces) : text
+                    if clean.count <= 24 {
+                        items.append((fallbackIcon(clean), clean, ""))
+                    } else {
+                        items.append((fallbackIcon(clean), "", clean))
+                    }
+                }
+            }
+        }
+        // Welcome page (user 2026-12-17): user's track-layout
+        // diagram hero + big title + blue capsule button.
+        // Only the introduction page carries style "cardwall";
+        // the update-notes page keeps the Home-style sheet below.
+        if (payload["style"] as? String) == "cardwall" {
+            // Pure white / black so the diagram artwork's own
+            // background blends seamlessly into the page.
+            let bg: UIColor = dark ? .black : .white
+            let page = UIView()
+            page.translatesAutoresizingMaskIntoConstraints = false
+            page.backgroundColor = bg
+            let wall = WhatsNewHeroImageView(dark: dark, fadeColor: bg)
+            wall.translatesAutoresizingMaskIntoConstraints = false
+            let heroTitle = UILabel()
+            heroTitle.translatesAutoresizingMaskIntoConstraints = false
+            heroTitle.text = (payload["heroTitle"] as? String)
+                ?? (payload["title"] as? String) ?? ""
+            heroTitle.font = .boldSystemFont(ofSize: 38)
+            heroTitle.textColor = fg
+            heroTitle.numberOfLines = 0
+            let heroSubtitle = UILabel()
+            heroSubtitle.translatesAutoresizingMaskIntoConstraints = false
+            heroSubtitle.text = (payload["subtitle"] as? String) ?? ""
+            heroSubtitle.font = .systemFont(ofSize: 17)
+            heroSubtitle.textColor = secondary
+            heroSubtitle.numberOfLines = 0
+            heroSubtitle.isHidden = (heroSubtitle.text ?? "").isEmpty
+            let heroFootnote = UILabel()
+            heroFootnote.translatesAutoresizingMaskIntoConstraints = false
+            heroFootnote.text = (payload["footnote"] as? String) ?? ""
+            heroFootnote.font = .systemFont(ofSize: 13)
+            heroFootnote.textColor = secondary
+            heroFootnote.numberOfLines = 0
+            heroFootnote.isHidden = (heroFootnote.text ?? "").isEmpty
+            let heroButton = UIButton(type: .system)
+            heroButton.translatesAutoresizingMaskIntoConstraints = false
+            heroButton.setTitle((payload["confirm"] as? String) ?? "", for: .normal)
+            heroButton.titleLabel?.font = .systemFont(ofSize: 18, weight: .semibold)
+            heroButton.setTitleColor(.white, for: .normal)
+            heroButton.backgroundColor = UIColor(red: 0.05, green: 0.55, blue: 1.0, alpha: 1)
+            heroButton.layer.cornerRadius = 29
+            heroButton.addTarget(self, action: #selector(dismissWhatsNewPage), for: .touchUpInside)
+            page.addSubview(wall)
+            page.addSubview(heroTitle)
+            page.addSubview(heroSubtitle)
+            page.addSubview(heroFootnote)
+            page.addSubview(heroButton)
+            view.addSubview(page)
+            view.bringSubviewToFront(page)
+            let columnWidth = heroTitle.widthAnchor.constraint(equalTo: page.widthAnchor, constant: -56)
+            columnWidth.priority = .defaultHigh
+            columnWidth.isActive = true
+            // Reference layout (user 2026-12-17): diagram fills
+            // the whole screen and fades out at the bottom;
+            // title / subtitle / blue 开始 button anchor to
+            // the bottom over the faded ground.
+            NSLayoutConstraint.activate([
+                page.topAnchor.constraint(equalTo: view.topAnchor),
+                page.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                page.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                page.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                wall.topAnchor.constraint(equalTo: page.topAnchor),
+                wall.leadingAnchor.constraint(equalTo: page.leadingAnchor),
+                wall.trailingAnchor.constraint(equalTo: page.trailingAnchor),
+                wall.bottomAnchor.constraint(equalTo: page.bottomAnchor),
+                heroTitle.leadingAnchor.constraint(greaterThanOrEqualTo: page.leadingAnchor, constant: 28),
+                heroTitle.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -28),
+                heroTitle.centerXAnchor.constraint(equalTo: page.centerXAnchor),
+                heroTitle.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
+                heroTitle.bottomAnchor.constraint(equalTo: heroSubtitle.topAnchor, constant: -14),
+                heroSubtitle.leadingAnchor.constraint(equalTo: heroTitle.leadingAnchor),
+                heroSubtitle.trailingAnchor.constraint(equalTo: heroTitle.trailingAnchor),
+                heroSubtitle.bottomAnchor.constraint(equalTo: heroFootnote.isHidden
+                    ? heroButton.topAnchor : heroFootnote.topAnchor, constant: -24),
+                heroFootnote.leadingAnchor.constraint(equalTo: heroTitle.leadingAnchor),
+                heroFootnote.trailingAnchor.constraint(equalTo: heroTitle.trailingAnchor),
+                heroFootnote.bottomAnchor.constraint(equalTo: heroButton.topAnchor, constant: -14),
+                heroButton.leadingAnchor.constraint(equalTo: heroTitle.leadingAnchor),
+                heroButton.trailingAnchor.constraint(equalTo: heroTitle.trailingAnchor),
+                heroButton.bottomAnchor.constraint(equalTo: page.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+                heroButton.heightAnchor.constraint(equalToConstant: 58)
+            ])
+            whatsNewView = page
+            return
+        }
+        let rowsStack = UIStackView()
+        rowsStack.translatesAutoresizingMaskIntoConstraints = false
+        rowsStack.axis = .vertical
+        rowsStack.spacing = 30
+        rowsStack.alignment = .fill
+        for item in items {
+            let iconView = UIImageView(image: UIImage(
+                systemName: item.icon,
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 30, weight: .regular)))
+            iconView.translatesAutoresizingMaskIntoConstraints = false
+            iconView.tintColor = .systemOrange
+            iconView.contentMode = .scaleAspectFit
+            iconView.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            let textStack = UIStackView()
+            textStack.axis = .vertical
+            textStack.spacing = 3
+            textStack.alignment = .fill
+            if !item.title.isEmpty {
+                let label = UILabel()
+                label.text = item.title
+                label.font = .systemFont(ofSize: 17, weight: .semibold)
+                label.textColor = fg
+                label.numberOfLines = 0
+                textStack.addArrangedSubview(label)
+            }
+            if !item.body.isEmpty {
+                let label = UILabel()
+                label.text = item.body
+                label.font = .systemFont(ofSize: 17)
+                label.textColor = secondary
+                label.numberOfLines = 0
+                textStack.addArrangedSubview(label)
+            }
+            let row = UIStackView(arrangedSubviews: [iconView, textStack])
+            row.axis = .horizontal
+            row.spacing = 18
+            row.alignment = .top
+            rowsStack.addArrangedSubview(row)
+        }
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.showsVerticalScrollIndicator = false
+        scroll.addSubview(rowsStack)
+        let footnoteLabel = UILabel()
+        footnoteLabel.translatesAutoresizingMaskIntoConstraints = false
+        footnoteLabel.text = (payload["footnote"] as? String) ?? ""
+        footnoteLabel.font = .systemFont(ofSize: 13)
+        footnoteLabel.textColor = secondary
+        footnoteLabel.numberOfLines = 0
         let confirmButton = UIButton(type: .system)
         confirmButton.translatesAutoresizingMaskIntoConstraints = false
         confirmButton.setTitle((payload["confirm"] as? String) ?? "", for: .normal)
-        confirmButton.titleLabel?.font = .boldSystemFont(ofSize: 17)
+        confirmButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
         confirmButton.setTitleColor(.white, for: .normal)
-        confirmButton.backgroundColor = .systemBlue
-        confirmButton.layer.cornerRadius = 14
+        // Blue capsule (user 2026-12-17), matching the welcome
+        // page's hero button; row icons stay orange.
+        confirmButton.backgroundColor = UIColor(red: 0.05, green: 0.55, blue: 1.0, alpha: 1)
+        confirmButton.layer.cornerRadius = 28
         confirmButton.addTarget(self, action: #selector(dismissWhatsNewPage), for: .touchUpInside)
-        card.contentView.addSubview(titleLabel)
-        card.contentView.addSubview(body)
-        card.contentView.addSubview(confirmButton)
-        page.addSubview(card)
+        sheet.addSubview(titleLabel)
+        sheet.addSubview(subtitleLabel)
+        sheet.addSubview(scroll)
+        sheet.addSubview(footnoteLabel)
+        sheet.addSubview(confirmButton)
+        page.addSubview(sheet)
         view.addSubview(page)
         view.bringSubviewToFront(page)
+        // Content column: 36pt insets like the Home sheet, capped
+        // and centred on wide (iPad / Duo) screens.
+        let columnWidth = titleLabel.widthAnchor.constraint(equalTo: sheet.widthAnchor, constant: -72)
+        columnWidth.priority = .defaultHigh
+        columnWidth.isActive = true
         NSLayoutConstraint.activate([
             page.topAnchor.constraint(equalTo: view.topAnchor),
             page.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             page.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             page.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            card.topAnchor.constraint(equalTo: page.safeAreaLayoutGuide.topAnchor, constant: 16),
-            card.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 16),
-            card.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -16),
-            card.bottomAnchor.constraint(equalTo: page.safeAreaLayoutGuide.bottomAnchor, constant: -16),
-            titleLabel.topAnchor.constraint(equalTo: card.contentView.topAnchor, constant: 20),
-            titleLabel.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 20),
-            titleLabel.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -20),
-            body.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 12),
-            body.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 20),
-            body.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -20),
-            body.bottomAnchor.constraint(equalTo: confirmButton.topAnchor, constant: -16),
-            confirmButton.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 20),
-            confirmButton.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -20),
-            confirmButton.bottomAnchor.constraint(equalTo: card.contentView.bottomAnchor, constant: -20),
-            confirmButton.heightAnchor.constraint(equalToConstant: 52)
+            sheet.topAnchor.constraint(equalTo: page.safeAreaLayoutGuide.topAnchor, constant: 24),
+            sheet.leadingAnchor.constraint(equalTo: page.leadingAnchor),
+            sheet.trailingAnchor.constraint(equalTo: page.trailingAnchor),
+            sheet.bottomAnchor.constraint(equalTo: page.bottomAnchor),
+            titleLabel.topAnchor.constraint(equalTo: sheet.topAnchor, constant: 48),
+            titleLabel.leadingAnchor.constraint(greaterThanOrEqualTo: sheet.leadingAnchor, constant: 36),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: sheet.trailingAnchor, constant: -36),
+            titleLabel.centerXAnchor.constraint(equalTo: sheet.centerXAnchor),
+            titleLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
+            subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 8),
+            subtitleLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            subtitleLabel.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: subtitleLabel.isHidden
+                ? titleLabel.bottomAnchor : subtitleLabel.bottomAnchor, constant: 32),
+            scroll.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: footnoteLabel.topAnchor, constant: -16),
+            rowsStack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            rowsStack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            rowsStack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            rowsStack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -8),
+            rowsStack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            footnoteLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            footnoteLabel.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
+            footnoteLabel.bottomAnchor.constraint(equalTo: confirmButton.topAnchor, constant: -16),
+            confirmButton.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            confirmButton.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
+            confirmButton.bottomAnchor.constraint(equalTo: sheet.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+            confirmButton.heightAnchor.constraint(equalToConstant: 56)
         ])
         whatsNewView = page
     }

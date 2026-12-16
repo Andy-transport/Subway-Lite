@@ -689,6 +689,13 @@ python3 -c "import pathlib,sys; app=pathlib.Path('build/Payload/Subway Tools.app
 python3 -c "import base64; open('build/Payload/Subway Tools.app/Splash.jpg','wb').write(base64.b64decode(open('app/splash.b64').read()))"
 # 26H06: Liquid Glass settings preview photo (user's train photo).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/GlassPreview.jpg','wb').write(base64.b64decode(open('app/glass-preview.b64').read()))"
+# Welcome-page hero (user 2026-12-17): user's Beijing track-layout
+# diagram pair, light on white / dark on black, picked by appearance
+# in WhatsNewHeroImageView (AppDelegate.swift).
+python3 -c "import base64; open('build/Payload/Subway Tools.app/WelcomeDiagram.jpg','wb').write(base64.b64decode(open('app/welcome-diagram.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/WelcomeDiagramDark.jpg','wb').write(base64.b64decode(open('app/welcome-diagram-dark.b64').read()))"
+test -s "build/Payload/Subway Tools.app/WelcomeDiagram.jpg" || { echo "ERROR: WelcomeDiagram.jpg missing/empty" >&2; exit 1; }
+test -s "build/Payload/Subway Tools.app/WelcomeDiagramDark.jpg" || { echo "ERROR: WelcomeDiagramDark.jpg missing/empty" >&2; exit 1; }
 # Appearance picker previews reuse the SplashST/SplashSTDark posters
 # below (BUG04 dedup: AppearanceLight/AppearanceDark were byte-identical
 # copies; AppearanceView now loads the SplashST pair directly).
