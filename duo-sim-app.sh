@@ -288,3 +288,5 @@ xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|Subwa
 ls -la "$ART"
 cat "$SUMMARY"
 log "RESULT done home_after_sec=${HOME_AT:-unknown}"
+
+# rerun 2026-12-17 07:19 CST: previous Codemagic Duo build #3 (2c5f9f5) was canceled mid-step; user asked to run now.
