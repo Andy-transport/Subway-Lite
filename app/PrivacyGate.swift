@@ -15,7 +15,7 @@ import UserNotifications
 // The old full-screen consent page is deleted — this card is the
 // only first-launch privacy UI. Consent is stored as the agreed
 // policy version, so a future policy bump re-asks once.
-final class PrivacyGate {
+final class PrivacyGate: NSObject {
     static let shared = PrivacyGate()
     static let policyVersion = "2026-12-08"
     private static let versionKey = "metro-privacyPolicyVersion"
@@ -256,6 +256,28 @@ final class PrivacyGate {
                 out.append(NSAttributedString(string: linkText, attributes: attrs))
             }
             out.append(NSAttributedString(string: part, attributes: base))
+        }
+        return out
+    }
+
+    // Full policy text for the consent card: **bold** markup
+    // honoured, same body as Settings (LegalDocView).
+    private static func formattedDoc(_ raw: String, fg: UIColor) -> NSAttributedString {
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 4
+        style.paragraphSpacing = 10
+        let out = NSMutableAttributedString()
+        var bold = false
+        for part in raw.components(separatedBy: "**") {
+            if !part.isEmpty {
+                out.append(NSAttributedString(string: part, attributes: [
+                    .font: bold ? UIFont.boldSystemFont(ofSize: 15)
+                                : UIFont.systemFont(ofSize: 15),
+                    .foregroundColor: fg,
+                    .paragraphStyle: style
+                ]))
+            }
+            bold.toggle()
         }
         return out
     }
