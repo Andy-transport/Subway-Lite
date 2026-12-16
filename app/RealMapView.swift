@@ -1657,26 +1657,18 @@ struct RealMapHomeView: View {
             }
         }
         .animation(.easeInOut(duration: 0.22), value: store.route)
-        // 26B01 (user 2026-12-15 「卡片改原生」): the station
-        // card is a system sheet now (medium/large detents,
-        // drag indicator, native material in both colour
-        // schemes, form sheet on iPad/Duo) instead of the
-        // hand-drawn floating dark card. Presented from
-        // store.selected via isPresented (not item:) so
-        // tapping another station at the medium detent —
-        // background interaction stays enabled there, like
-        // Maps — swaps the content in place instead of
-        // dismissing and re-presenting. Swipe-down / ✕ /
-        // tapping empty map all clear the selection.
-        .sheet(isPresented: Binding(
-            get: { store.selected != nil && store.engine != nil },
-            set: { if !$0 { store.selected = nil } }
-        )) {
+        // 26B13 (user 2026-12-17 「建设地图站卡换新卡」
+        // 「普通地图也换新卡」): the real-map station card
+        // (ordinary map + 建设地图 alike, same view) is the
+        // new floating glass card, same as the line-map
+        // card — no longer a system sheet. Bottom aligns
+        // with where the floating tab bar sat (~21pt above
+        // the screen bottom, bar hides while card is up);
+        // tapping another station swaps content in place,
+        // ✕ / empty-map tap closes.
+        .overlay(alignment: .bottom) {
             if let name = store.selected, let e = store.engine {
                 RealMapStationCard(engine: e, name: name) { isFrom in
-                    // Dismiss first, then switch to the
-                    // transfer tab next runloop, so the sheet
-                    // never floats over the transfer page.
                     let bridge = store.bridge
                     store.selected = nil
                     DispatchQueue.main.async {
@@ -1687,9 +1679,14 @@ struct RealMapHomeView: View {
                     store.selected = nil
                 }
                 .environmentObject(store)
-                .modifier(RealMapStationSheetStyle())
+                .frame(maxWidth: 680)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 21)
+                .ignoresSafeArea(.container, edges: .bottom)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .animation(.easeInOut(duration: 0.22), value: store.selected)
     }
 }
 
@@ -2209,6 +2206,21 @@ struct RealMap16View: UIViewRepresentable {
                   let label = chip.contentView.subviews
                     .first(where: { $0.tag == 79 }) as? UILabel
             else { return }
+            // Native Liquid Glass chip (user 2026-12-17
+            // 「选中站名标签改原生液态玻璃」): metroGlassEffect
+            // is UIGlassEffect .regular on iOS 26+ (ordinary
+            // material when glass is switched off / below 26).
+            // Re-applied here only when the effect kind no
+            // longer matches the on/off state, so toggling
+            // glass updates live chips without resetting the
+            // effect on every visibility pass.
+            if #available(iOS 26.0, *) {
+                let isGlass = chip.effect is UIGlassEffect
+                if isGlass != GlassSettings.enabled {
+                    chip.effect = metroGlassEffect()
+                }
+            }
+            chip.layer.cornerRadius = selected ? 8 : 6
             if selected && !pin.englishName.isEmpty {
                 label.numberOfLines = 2
                 label.textAlignment = .center
@@ -2352,13 +2364,15 @@ struct RealMap16View: UIViewRepresentable {
             ring.aboveGround = ann.pin.aboveGround
             ring.setNeedsDisplay()
             // Station-name label under the dot, on a small
-            // ultra-thin-material chip (the iOS 16 stand-in for
-            // the iOS 17 path's liquid glass), shown only when
-            // zoomed in (regionDidChange toggles it).
+            // native Liquid Glass chip (metroGlassEffect:
+            // UIGlassEffect .regular on iOS 26+, ordinary
+            // material below / glass off — same surface as
+            // the iOS 17 path's glassEffect chip), shown only
+            // when zoomed in (regionDidChange toggles it).
             let chip = (view.subviews.first { $0.tag == 77 } as? UIVisualEffectView) ?? {
-                let c = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+                let c = UIVisualEffectView(effect: metroGlassEffect())
                 c.tag = 77
-                c.layer.cornerRadius = 5
+                c.layer.cornerRadius = 6
                 c.clipsToBounds = true
                 let l = UILabel()
                 l.tag = 79
@@ -2688,45 +2702,8 @@ struct NativeGlassCardBackground: ViewModifier {
     }
 }
 
-/// Native sheet presentation for the station card (26B01,
-/// user 2026-12-15 「卡片改原生」): medium/large detents with
-/// the system drag indicator and material (liquid glass on
-/// iOS 26+, follows light/dark automatically); the map stays
-/// interactive at the medium detent (Maps-style, iOS 16.4+)
-/// so another station can be tapped without dismissing.
-/// On iPad/Duo the system presents it as a form sheet.
-struct RealMapStationSheetStyle: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 16.4, *) {
-            content
-                // Shorter card (user 2026-12-17 站卡高度下调）:
-                // opens at 40% of screen height instead of the
-                // medium (~50%) detent; drag up to large for
-                // the full list. Map stays interactive at the
-                // opening detent, as at medium before.
-                .presentationDetents([.fraction(0.40), .large])
-                .presentationDragIndicator(.visible)
-                // 偏实 (user 2026-12-16): regular material
-                // sheet background, text stays clear over
-                // the map; still the system sheet glass.
-                .presentationBackground(.thinMaterial)
-                .presentationBackgroundInteraction(
-                    .enabled(upThrough: .fraction(0.40)))
-        } else {
-            content
-                .presentationDetents([.fraction(0.40), .large])
-                .presentationDragIndicator(.visible)
-        }
-    }
-}
-
-/// Station detail sheet content (26B01): native List
-/// (insetGrouped) sections — badges, first/last per line &
-/// direction, 出入口 / 服务设施 as native DisclosureGroups —
-/// under a fixed title row (station name + native glass ✕)
-/// and above fixed native-glass 设为出发站 / 设为到达站
-/// buttons (blue / red tint kept). Content is unchanged
-/// from the old floating card; only the container is native.
+/// Station card content (26B13 换新卡）: same new-card
+/// layout as the line-map card, floating glass container.
 struct RealMapStationCard: View {
     @EnvironmentObject var store: RealMapStore
     let engine: TransferEngine
@@ -2766,10 +2743,14 @@ struct RealMapStationCard: View {
     }
 
     var body: some View {
-        // Redesigned station card (user 2026-12-16 按图),
-        // shared components with the line-map card.
+        // New station card (user 2026-12-17 换新卡）, same
+        // layout/components as the line-map card: big name
+        // + English + 换乘站 marker, official line badges,
+        // three summary rows opening a secondary page,
+        // endpoint bar fused into the card glass. Single
+        // native glass layer, no backing.
         let lines = engine.stationLines(name)
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 StationCardTitle(
                     name: engine.stNameStr(name),
@@ -2792,59 +2773,48 @@ struct RealMapStationCard: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(store.t("native.cancel"))
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .padding(.bottom, 4)
-            List {
+            CardScrollArea {
                 if !lines.isEmpty {
-                    Section {
-                        MapBadgeFlowLayout(spacing: 6) {
-                            ForEach(lines, id: \.key) { line in
-                                StationLineCapsule(
-                                    parts: engine.badgeParts(line),
-                                    colorHex: line.color,
-                                    textHex: line.text)
-                            }
+                    MapBadgeFlowLayout(spacing: 6) {
+                        ForEach(lines, id: \.key) { line in
+                            StationLineCapsule(
+                                parts: engine.badgeParts(line),
+                                colorHex: line.color,
+                                textHex: line.text)
                         }
-                        .listRowSeparator(.hidden)
                     }
                 }
-                Section {
-                    StationSummarySection(
-                        title: store.t("map.exits"),
-                        summary: StationCardSummary.labels(
-                            store.stationExits(name)),
-                        rawItems: store.stationExits(name),
-                        noDataText: store.t("tt.nodata"), icon: "door.left.hand.open")
-                        .id(name + "|exits")
-                    StationSummarySection(
-                        title: store.t("map.facilities"),
-                        summary: StationCardSummary.labels(
-                            store.stationFacilities(name)),
-                        rawItems: store.stationFacilities(name),
-                        noDataText: store.t("tt.nodata"), icon: "building.2")
-                        .id(name + "|facilities")
-                    StationSummarySection(
-                        title: store.t("map.firstLast"),
-                        summary: StationCardSummary.firstItem(
-                            firstLastItems),
-                        rawItems: firstLastItems,
-                        noDataText: store.t("tt.nodata"), icon: "clock")
-                        .id(name + "|firstlast")
-                }
+                StationSummarySection(
+                    title: store.t("map.exits"),
+                    summary: StationCardSummary.labels(
+                        store.stationExits(name)),
+                    rawItems: store.stationExits(name),
+                    noDataText: store.t("tt.nodata"), icon: "door.left.hand.open")
+                    .id(name + "|exits")
+                StationSummarySection(
+                    title: store.t("map.facilities"),
+                    summary: StationCardSummary.labels(
+                        store.stationFacilities(name)),
+                    rawItems: store.stationFacilities(name),
+                    noDataText: store.t("tt.nodata"), icon: "building.2")
+                    .id(name + "|facilities")
+                StationSummarySection(
+                    title: store.t("map.firstLast"),
+                    summary: StationCardSummary.firstItem(
+                        firstLastItems),
+                    rawItems: firstLastItems,
+                    noDataText: store.t("tt.nodata"), icon: "clock")
+                    .id(name + "|firstlast")
             }
-            .listStyle(.insetGrouped)
-        }
-        .safeAreaInset(edge: .bottom) {
             StationEndpointButtons(
                 fromTitle: store.t("map.setFrom"),
                 toTitle: store.t("map.setTo"),
                 onFrom: { onEndpoint(true) },
                 onTo: { onEndpoint(false) })
-            .padding(.horizontal, 20)
-            .padding(.vertical, 8)
-            .background(.bar)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .modifier(NativeGlassCardBackground(cornerRadius: 20))
     }
 }
 

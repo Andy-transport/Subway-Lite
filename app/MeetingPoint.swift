@@ -251,6 +251,88 @@ extension TransferEngine {
     }
 }
 
+// MARK: - Meeting-point search history (user 2026-12-17)
+//
+// Local-only, mirroring the Ride page's search history rules:
+// newest first, identical ordered trips dedupe to the top, at
+// most 10 entries per city, search time shown on the record
+// card. The recommended meeting station is filled in when the
+// computation finishes; a no-match search stays recorded with
+// no station. Nothing leaves the device.
+struct MeetingSearchHistoryEntry: Codable, Equatable, Hashable,
+                                  Identifiable {
+    var id: String
+    var city: String
+    var trips: [[String]]       // [[from, to], ...], 2 or 3 people
+    var meetingStation: String?
+    var completed: Bool?
+    var ts: Double              // milliseconds, like Ride history
+}
+
+enum MeetingSearchHistory {
+    static let defaultsKey = "metro-meeting-search-history"
+    static let perCityLimit = 10
+
+    static func load() -> [MeetingSearchHistoryEntry] {
+        guard let data = UserDefaults.standard.data(forKey: defaultsKey),
+              let list = try? JSONDecoder().decode(
+                [MeetingSearchHistoryEntry].self, from: data)
+        else { return [] }
+        return list.filter { entry in
+            !entry.id.isEmpty && !entry.city.isEmpty
+                && (2...3).contains(entry.trips.count)
+                && entry.trips.allSatisfy {
+                    $0.count == 2 && !$0[0].isEmpty && !$0[1].isEmpty
+                        && $0[0] != $0[1]
+                }
+        }
+    }
+
+    static func save(_ list: [MeetingSearchHistoryEntry]) {
+        if let data = try? JSONEncoder().encode(list) {
+            UserDefaults.standard.set(data, forKey: defaultsKey)
+        }
+    }
+
+    /// Record a validated search before computing, so leaving
+    /// the page mid-computation still keeps the record. The
+    /// result station is patched in by updateResult.
+    static func record(city: String,
+                       trips: [(from: String, to: String)])
+        -> (entry: MeetingSearchHistoryEntry,
+            list: [MeetingSearchHistoryEntry]) {
+        let tripNames = trips.map { [$0.from, $0.to] }
+        let entry = MeetingSearchHistoryEntry(
+            id: UUID().uuidString, city: city, trips: tripNames,
+            meetingStation: nil, completed: false,
+            ts: Date().timeIntervalSince1970 * 1000)
+        var list = load()
+        list.removeAll { $0.city == city && $0.trips == tripNames }
+        list.insert(entry, at: 0)
+        var counts: [String: Int] = [:]
+        list = list.filter { item in
+            counts[item.city, default: 0] += 1
+            return counts[item.city]! <= perCityLimit
+        }
+        save(list)
+        return (entry, list)
+    }
+
+    /// Patch the outcome into the stored record. Reloads first,
+    /// so a record deleted/cleared while computing is not
+    /// resurrected.
+    static func updateResult(id: String, station: String?)
+        -> [MeetingSearchHistoryEntry] {
+        var list = load()
+        if let i = list.firstIndex(where: { $0.id == id }) {
+            list[i].meetingStation = station
+            list[i].completed = true
+            save(list)
+        }
+        return list
+    }
+}
+
 // MARK: - Meeting point page (user redesign 2026-12-16)
 
 struct MeetingPointView: View {
@@ -267,6 +349,9 @@ struct MeetingPointView: View {
     @State private var errorText = ""
     @State private var prefilled = false
     @State private var showResult = false
+    @State private var history: [MeetingSearchHistoryEntry] =
+        MeetingSearchHistory.load()
+    @State private var showHistory = false
 
     private static let personColors: [Color] = [.blue, .orange, .purple]
     private static let personLetters = ["A", "B", "C"]
@@ -317,9 +402,28 @@ struct MeetingPointView: View {
         .navigationDestination(isPresented: $showResult) {
             resultPage
         }
+        .navigationDestination(isPresented: $showHistory) {
+            historyPage
+        }
         .navigationTitle(store.t("meet.title"))
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { prefill() }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    history = MeetingSearchHistory.load()
+                    showHistory = true
+                } label: {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .frame(width: 36, height: 36)
+                }
+                .disabled(computing)
+                .accessibilityLabel(store.t("tr.history"))
+            }
+        }
+        .onAppear {
+            history = MeetingSearchHistory.load()
+            prefill()
+        }
     }
 
     private var pageBackground: Color {
@@ -368,6 +472,236 @@ struct MeetingPointView: View {
         if let ts = store.toStation ?? e.resolveStation(store.toQuery) {
             stations[1] = ts; queries[1] = e.stName(ts)
         }
+    }
+
+    // MARK: Search history page (grid cards, uniform buttons)
+
+    private var historyForCity: [MeetingSearchHistoryEntry] {
+        // Same display rule as Ride history: entries naming
+        // stations absent from the current map data (e.g.
+        // construction-map stations in normal mode) hide until
+        // they exist again; stored records are never deleted
+        // by a map switch.
+        guard let e = store.engine else { return [] }
+        return history.filter { entry in
+            entry.city == store.city
+                && entry.trips.allSatisfy {
+                    e.data.stationByName[$0[0]] != nil
+                        && e.data.stationByName[$0[1]] != nil
+                }
+        }
+    }
+
+    private var historyPage: some View {
+        ScrollView {
+            if historyForCity.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 40))
+                        .foregroundColor(.secondary)
+                    Text(store.t("tr.history"))
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                    Text(store.t("more.about.laDiag.none"))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 72)
+                .padding(.horizontal, 16)
+            } else {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 150,
+                                                  maximum: 230),
+                                       spacing: 12)],
+                    spacing: 12) {
+                    ForEach(historyForCity) { entry in
+                        historyCard(entry)
+                    }
+                }
+                .padding(16)
+            }
+        }
+        .background(pageBackground)
+        .navigationTitle(store.t("tr.history"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !historyForCity.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        clearHistory()
+                    } label: {
+                        Image(systemName: "trash")
+                            .frame(width: 36, height: 36)
+                    }
+                    .accessibilityLabel(store.t("tr.history.clear"))
+                }
+            }
+        }
+    }
+
+    private func historyCard(_ entry: MeetingSearchHistoryEntry)
+        -> some View {
+        ZStack(alignment: .topTrailing) {
+            Button {
+                restoreHistory(entry)
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "clock")
+                            .font(.caption)
+                        Text(historyTimeText(entry.ts) ?? "")
+                            .font(.caption)
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(.secondary)
+                    .frame(height: 28)
+                    .padding(.trailing, 40)
+                    ForEach(Array(entry.trips.enumerated()),
+                            id: \.offset) { i, trip in
+                        HStack(alignment: .top, spacing: 7) {
+                            Text(Self.personLetters[
+                                min(i, Self.personLetters.count - 1)])
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(.white)
+                                .frame(width: 22, height: 22)
+                                .background(Circle().fill(
+                                    Self.personColors[
+                                        min(i, Self.personColors.count - 1)]))
+                            Text("\(stationName(trip[0])) → \(stationName(trip[1]))")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(.primary)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.75)
+                                .multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: 22, alignment: .top)
+                    }
+                    Spacer(minLength: 0)
+                    HStack(spacing: 5) {
+                        Image(systemName: "mappin.circle.fill")
+                            .foregroundColor(.blue)
+                        Text(historyResultText(entry))
+                            .font(.subheadline.weight(.medium))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(height: 22)
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                        Text(store.t("meet.find"))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .background(Capsule().fill(Color.blue))
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 240)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(computing)
+            .modifier(MeetCard())
+            Button {
+                deleteHistory(entry)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.secondary)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(
+                        Color(uiColor: .tertiarySystemFill)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(8)
+            .accessibilityLabel(store.t("tr.history.clear"))
+        }
+    }
+
+    private func stationName(_ name: String) -> String {
+        store.engine?.stNameStr(name) ?? name
+    }
+
+    private func historyResultText(
+        _ entry: MeetingSearchHistoryEntry) -> String {
+        if let station = entry.meetingStation,
+           store.engine?.data.stationByName[station] != nil {
+            return store.t("meet.station") + "：" + stationName(station)
+        }
+        if entry.completed == true {
+            return store.t("meet.none")
+        }
+        return store.t("meet.computing")
+    }
+
+    private func historyTimeText(_ ts: Double) -> String? {
+        guard ts > 0 else { return nil }
+        let date = Date(timeIntervalSince1970: ts / 1000)
+        let cal = Calendar.current
+        let f = DateFormatter()
+        if cal.isDateInToday(date) {
+            f.dateFormat = "HH:mm"
+            return store.t("tr.history.today") + " " + f.string(from: date)
+        }
+        if cal.isDateInYesterday(date) {
+            f.dateFormat = "HH:mm"
+            return store.t("tr.history.yesterday") + " "
+                + f.string(from: date)
+        }
+        f.dateFormat = cal.isDate(date, equalTo: Date(),
+                                  toGranularity: .year)
+            ? "M月d日" : "yyyy年M月d日"
+        return f.string(from: date)
+    }
+
+    /// Tap a record card: refill every person and re-run the
+    /// search, like Ride history's one-tap re-search.
+    private func restoreHistory(_ entry: MeetingSearchHistoryEntry) {
+        guard !computing, let e = store.engine else { return }
+        var restored: [TransferStation] = []
+        for trip in entry.trips {
+            guard let from = e.data.stationByName[trip[0]],
+                  let to = e.data.stationByName[trip[1]]
+            else { return }
+            restored.append(from)
+            restored.append(to)
+        }
+        personCount = entry.trips.count
+        queries = Array(repeating: "", count: 6)
+        stations = Array(repeating: nil, count: 6)
+        for (i, st) in restored.enumerated() {
+            stations[i] = st
+            queries[i] = e.stName(st)
+        }
+        focused = nil
+        result = nil
+        errorText = ""
+        showHistory = false
+        // Let the pop finish before compute pushes the result
+        // page, so the two navigation transitions don't clash.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            compute()
+        }
+    }
+
+    private func deleteHistory(_ entry: MeetingSearchHistoryEntry) {
+        history.removeAll { $0.id == entry.id }
+        MeetingSearchHistory.save(history)
+    }
+
+    private func clearHistory() {
+        // Clear only the records visible for the current city /
+        // map, matching Ride history's clear rule.
+        let visible = Set(historyForCity.map { $0.id })
+        history.removeAll { visible.contains($0.id) }
+        MeetingSearchHistory.save(history)
     }
 
     // MARK: Input cards
@@ -676,6 +1010,10 @@ struct MeetingPointView: View {
         let trips = (0..<personCount).map {
             (from: stations[$0 * 2]!.n, to: stations[$0 * 2 + 1]!.n)
         }
+        let recorded = MeetingSearchHistory.record(city: store.city,
+                                                   trips: trips)
+        history = recorded.list
+        let historyID = recorded.entry.id
         // Background work runs on a cloned engine: the shared
         // store engine has mutable caches (odFareCache,
         // lineRankCache) and transfer-page line pins, and the
@@ -702,6 +1040,8 @@ struct MeetingPointView: View {
             }
             DispatchQueue.main.async {
                 computing = false
+                history = MeetingSearchHistory.updateResult(
+                    id: historyID, station: outcome.result?.station)
                 if let r = outcome.result {
                     result = r
                     showResult = true

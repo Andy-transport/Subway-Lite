@@ -650,6 +650,14 @@ struct StationsSearchHomeView: View {
                     Text(store.t("tt.stations", ["n": String(stations.count)]))
                         .font(.footnote)
                         .foregroundColor(.secondary)
+                    // Whole-line operating status (user
+                    // 2026-12-17: 在这里加运营状态，如果已经
+                    // 结束运营加已结束运营） — right of the
+                    // station count, where the white box was.
+                    if let info = info {
+                        lineOperatingBadge(engine: e, lineKey: lineKey,
+                                           stations: info.stations)
+                    }
                     Spacer()
                 }
                 .padding(.horizontal, 16)
@@ -754,13 +762,25 @@ struct StationsSearchHomeView: View {
         return "\(name) · \(direction)"
     }
 
+    /// Line-page operating-status pill (see
+    /// LineOperatingBadge below).
+    private func lineOperatingBadge(engine e: TransferEngine,
+                                    lineKey: String,
+                                    stations: [String]) -> some View {
+        LineOperatingBadge(engine: e, lineKey: lineKey,
+                           stations: stations,
+                           normalText: store.t("tt.normalRunning"),
+                           endedText: store.t("tt.serviceEnded"),
+                           statusText: store.t("tt.opStatus"))
+    }
+
     /// Banner （开往X / To X, no arrow — user 2026-12-11) at the top of the diagram,
     /// in the menu block above it inside the page
     /// ScrollView. Per the strip-map standard (user
     /// 2026-12-10: 通长上面按图标准改，颜色自动匹配线路色）
     /// the banner background is the line colour itself,
     /// auto-matched per line, with the line's auto-contrast
-    /// text colour on it; the badge sits on a white plate
+    /// text colour on it; the badge sits on a thin (1pt) white plate
     /// so it stays visible against its own colour.
     private func diagramBanner(engine e: TransferEngine,
                                line: TransferEngine.TtLineInfo) -> some View {
@@ -774,9 +794,9 @@ struct StationsSearchHomeView: View {
                 textHex: line.text,
                 large: true
             )
-            .padding(2)
+            .padding(1)
             .background(Color.white)
-            .cornerRadius(3)
+            .cornerRadius(2)
             VStack(alignment: .leading, spacing: 2) {
                 if line.loop {
                     DiagramText(lineDiagramStore.t(lineDiagramStore.reversed ? "ld.outer" : "ld.inner"),
@@ -1022,7 +1042,10 @@ struct StationsStationDetailView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let en = engine.stationEnglishName(station),
                        en != engine.stNameStr(station) {
-                        StationEnglishSubtitle(engine: engine, station: station)
+                        // Centred under the nav-bar Chinese
+                        // title (user 2026-12-17), not left.
+                        StationEnglishSubtitle(engine: engine, station: station,
+                                               alignment: .center)
                             .padding(.horizontal, 16)
                             .padding(.top, 4)
                     }
@@ -1531,9 +1554,6 @@ struct StationsDirRow: View {
     let lineKey: String
     let dir: TimetableDir
     let now: Date
-    /// Full-day table day-type picker (Beijing full table only);
-    /// nil = follow today's service-day type.
-    @State private var fullWeekend: Bool?
 
     /// The direction with the Fri/Sat extended last applied
     /// where one exists (Shanghai lastExt) — display, badge
@@ -1543,7 +1563,8 @@ struct StationsDirRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .center, spacing: 8) {
+          VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 Text(store.t("tt.to", ["d": engine.stNameStr(dir.dir)]))
                     .font(.subheadline.weight(.semibold))
@@ -1567,7 +1588,6 @@ struct StationsDirRow: View {
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
-                Spacer()
             }
             if let nt = engine.nextTrains(station: station, line: lineKey,
                                           dir: effDir, now: now) {
@@ -1575,145 +1595,46 @@ struct StationsDirRow: View {
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
-            fullDaySection
+          }
+          Spacer(minLength: 8)
+          timetableButton
         }
     }
 
-    /// Full-day departures (Beijing harvested table): collapsed
-    /// by default, 工作日/双休日 switchable. Rendered in the
-    /// official poster style: one row per hour, minutes across,
-    /// short-route minutes in tinted-glass circles (user
-    /// 2026-12-16 「区间车圈改染色玻璃」: terminus colour kept
-    /// translucent over a frosted material, highlight edge,
-    /// digits stay clear in both colour schemes; legend dots
-    /// use the same glass). Colours come from the user's
-    /// high-brightness 30-colour palette by terminus name
-    /// (ShortRoutePalette), not the poster's legend colours.
-    /// Shorts without a known terminus get a grey
-    /// tinted-glass circle.
+    /// Right-side 「时刻表」 pill (user 2026-12-17): blue-grey
+    /// (#263B5C) tinted system Liquid Glass, pushes the full-day
+    /// timetable as its own page — the former inline
+    /// DisclosureGroup expansion is gone. Shown only when
+    /// this direction actually has a full-day table.
     @ViewBuilder
-    private var fullDaySection: some View {
-        let weekend = fullWeekend ?? engine.fullIsWeekend(now: now)
-        if let table = engine.fullDayTable(station: station, line: lineKey,
-                                           dir: dir.dir, weekend: weekend) {
-            // One assignment per table, shared by the minute
-            // circles and the legend dots below.
-            let tints = ShortRoutePalette.tints(legend: table.legend)
-            DisclosureGroup {
-                VStack(alignment: .leading, spacing: 6) {
-                    Picker("", selection: Binding(
-                        get: { weekend },
-                        set: { fullWeekend = $0 })) {
-                        Text(store.t("tt.weekday")).tag(false)
-                        Text(store.t("tt.weekend")).tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    ForEach(table.byHour, id: \.hour) { row in
-                        fullHourRow(row: row, table: table, tints: tints)
-                    }
-                    if !table.legend.isEmpty {
-                        VStack(alignment: .leading, spacing: 3) {
-                            ForEach(table.legend, id: \.terminus) { lg in
-                                HStack(spacing: 5) {
-                                    if lg.terminus == "始发空车" {
-                                        // Hollow red glass on the poster:
-                                        // empty-origin train, not a
-                                        // terminus — barely tinted, the
-                                        // red edge carries the meaning.
-                                        TintedGlassCircle(color: Self.hexColor(lg.color),
-                                                          hollow: true)
-                                            .frame(width: 11, height: 11)
-                                        Text(store.t("tt.emptyOrigin"))
-                                            .font(.caption2)
-                                            .foregroundColor(.secondary)
-                                    } else {
-                                        TintedGlassCircle(color: Self.hexColor(
-                                            ShortRoutePalette.adjusted(
-                                                tints[lg.terminus] ?? lg.color,
-                                                dark: colorScheme == .dark)))
-                                            .frame(width: 11, height: 11)
-                                        Text(store.t("tt.shortTerminus",
-                                                     ["s": engine.stNameStr(lg.terminus)]))
-                                            .font(.caption2)
-                                            .foregroundColor(.secondary)
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.top, 2)
-                    } else if !table.short.isEmpty {
-                        Text(store.t("tt.shortNote"))
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
-                    }
-                }
-                .padding(.top, 4)
+    private var timetableButton: some View {
+        if engine.fullDayTable(station: station, line: lineKey,
+                               dir: dir.dir, weekend: false) != nil
+            || engine.fullDayTable(station: station, line: lineKey,
+                                   dir: dir.dir, weekend: true) != nil {
+            NavigationLink {
+                StationsFullDayTimetableView(engine: engine,
+                                             station: station,
+                                             lineKey: lineKey,
+                                             dirName: dir.dir,
+                                             now: now)
             } label: {
-                Text(store.t("tt.fullTable"))
-                    .font(.footnote.weight(.semibold))
-                    .foregroundColor(.accentColor)
-            }
-        }
-    }
-
-    private func fullHourRow(row: (hour: Int, minutes: [Int]),
-                             table: TransferEngine.FullDayTable,
-                             tints: [String: String]) -> some View {
-        HStack(alignment: .top, spacing: 6) {
-            Text(String(format: "%02d", row.hour))
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundColor(.primary)
-                .frame(width: 22, alignment: .leading)
-                .padding(.top, 3)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 27), spacing: 3)],
-                      alignment: .leading, spacing: 3) {
-                ForEach(row.minutes, id: \.self) { m in
-                    fullMinuteChip(hour: row.hour, minute: m,
-                                   table: table, tints: tints)
+                HStack(spacing: 5) {
+                    Image(systemName: "clock")
+                    Text(store.t("tt.timetable"))
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
                 }
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.white)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 14)
+                .frame(minHeight: 38)
+                .contentShape(Capsule())
             }
-        }
-    }
-
-    @ViewBuilder
-    private func fullMinuteChip(hour: Int, minute: Int,
-                                table: TransferEngine.FullDayTable,
-                                tints: [String: String]) -> some View {
-        let key = hour * 60 + minute
-        let plain = Text(String(format: "%02d", minute))
-            .font(.caption2.monospacedDigit())
-            .frame(width: 24, height: 20)
-        // Circled minutes get bold digits so they stay
-        // clear over the tinted glass.
-        let circled = Text(String(format: "%02d", minute))
-            .font(.caption2.weight(.bold).monospacedDigit())
-            .frame(width: 24, height: 20)
-        if let term = table.terminus[key], term == "始发空车",
-           let lg = table.legend.first(where: { $0.terminus == term }) {
-            // Hollow red glass as on the poster
-            // (empty-origin train, not a terminus — the
-            // palette does not apply), digits keep the
-            // normal text colour.
-            circled
-                .foregroundColor(.primary)
-                .background(TintedGlassCircle(color: Self.hexColor(lg.color),
-                                              hollow: true))
-        } else if let term = table.terminus[key],
-                  let paletteHex = tints[term] {
-            let hex = ShortRoutePalette.adjusted(
-                paletteHex, dark: colorScheme == .dark)
-            circled
-                .foregroundColor(Self.glassTextColor(
-                    hex, dark: colorScheme == .dark,
-                    glassEnabled: glass.enabled))
-                .background(TintedGlassCircle(color: Self.hexColor(hex)))
-        } else if table.short.contains(key) {
-            circled
-                .foregroundColor(.primary)
-                .background(TintedGlassCircle(color: Color(uiColor: .systemGray)))
-        } else {
-            plain
-                .foregroundColor(.secondary)
+            .buttonStyle(.plain)
+            .modifier(BlueGreyGlassCapsule())
         }
     }
 
@@ -1826,6 +1747,591 @@ struct StationsDirRow: View {
             return store.t("tt.next") + " " + parts.joined(separator: "，")
         }
     }
+}
+
+
+/// Whole-line operating-status pill for line-page headers
+/// (user 2026-12-17: 线路页加运营状态，已结束显示
+/// 已结束运营）: 正常运营 while any known direction on the
+/// line is still running, 已结束运营 once every known
+/// direction has ended. No usable first/last data = no
+/// pill, nothing invented. Re-evaluated every minute so an
+/// open line page flips over at the last train without
+/// leaving and re-entering. Colours match the
+/// station-detail operating badge. Shared by the Search
+/// line page and the legacy timetable line page; labels
+/// are passed in because the two pages have different
+/// stores.
+struct LineOperatingBadge: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let engine: TransferEngine
+    let lineKey: String
+    let stations: [String]
+    let normalText: String
+    let endedText: String
+    let statusText: String
+
+    var body: some View {
+        TimelineView(.periodic(from: Date(), by: 60)) { context in
+            if let running = engine.lineOperatingStatus(
+                lineKey: lineKey, stations: stations, now: context.date) {
+                let dark = colorScheme == .dark
+                let bg: Color = running
+                    ? (dark
+                        ? Color(red: 46.0 / 255.0, green: 160.0 / 255.0,
+                                blue: 67.0 / 255.0).opacity(0.25)
+                        : Color(red: 230.0 / 255.0, green: 244.0 / 255.0,
+                                blue: 234.0 / 255.0))
+                    : (dark
+                        ? Color(red: 220.0 / 255.0, green: 60.0 / 255.0,
+                                blue: 60.0 / 255.0).opacity(0.25)
+                        : Color(red: 253.0 / 255.0, green: 236.0 / 255.0,
+                                blue: 234.0 / 255.0))
+                let fg: Color = running
+                    ? (dark
+                        ? Color(red: 126.0 / 255.0, green: 226.0 / 255.0,
+                                blue: 160.0 / 255.0)
+                        : Color(red: 26.0 / 255.0, green: 127.0 / 255.0,
+                                blue: 55.0 / 255.0))
+                    : (dark
+                        ? Color(red: 1.0, green: 138.0 / 255.0,
+                                blue: 149.0 / 255.0)
+                        : Color(red: 204.0 / 255.0, green: 0.0, blue: 0.0))
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(fg)
+                        .frame(width: 6, height: 6)
+                    Text(running ? normalText : endedText)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                }
+                .foregroundColor(fg)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(bg, in: Capsule())
+                .accessibilityLabel(
+                    "\(statusText) \(running ? normalText : endedText)")
+            }
+        }
+    }
+}
+
+/// Blue-grey (#263B5C, user 2026-12-17) tinted system
+/// Liquid Glass capsule for the 「时刻表」 button:
+/// iOS 26+ `.regular.tint(blueGrey).interactive()`,
+/// single layer, no backing plate; glass off / below
+/// iOS 26 = solid blue-grey, white label unchanged.
+private struct BlueGreyGlassCapsule: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
+    private var blueGrey: Color {
+        Color(red: 0x26 / 255, green: 0x3B / 255, blue: 0x5C / 255)
+    }
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), glass.enabled {
+            content.glassEffect(.regular.tint(blueGrey).interactive(),
+                                in: Capsule())
+        } else {
+            content.background(blueGrey, in: Capsule())
+        }
+    }
+}
+
+// MARK: Full-day timetable page (pushed, not inline)
+//
+// User 2026-12-17: layout follows the supplied mock —
+// large station name, line · direction, day-type segmented
+// control, first/last/status summary card, poster hour grid
+// in one card, next-train bar and direction/date-type cards
+// pinned at the bottom. Every card/control is system native
+// single-layer Liquid Glass (adjustableGlass, no backing
+// plate); short-route tinted-glass circles are unchanged.
+// Data is real only: the table has weekday/weekend sets
+// (no holiday set is invented), first/last are the selected
+// table's actual first/last departures, status/next train
+// are derived from the selected direction's table at `now`
+// and only claimed for today's service-day type.
+
+struct StationsFullDayTimetableView: View {
+    @EnvironmentObject var store: StationsSearchStore
+    @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject private var glass = GlassTintModel.shared
+    let engine: TransferEngine
+    let station: String
+    let lineKey: String
+    let dirName: String
+    let now: Date
+    /// Day-type picker; nil = follow today's service day.
+    @State private var fullWeekend: Bool?
+    /// Direction switch; nil = the direction pushed from.
+    @State private var pickedDir: String?
+
+    private var dir: String { pickedDir ?? dirName }
+
+    /// Actual directions of this line at this station that
+    /// have a full-day table (either day set).
+    private var directions: [String] {
+        var out: [String] = []
+        for d in engine.data.timetable[station]?[lineKey] ?? [] {
+            if out.contains(d.dir) { continue }
+            if engine.fullDayTable(station: station, line: lineKey,
+                                   dir: d.dir, weekend: false) != nil
+                || engine.fullDayTable(station: station, line: lineKey,
+                                       dir: d.dir, weekend: true) != nil {
+                out.append(d.dir)
+            }
+        }
+        if out.isEmpty { out = [dirName] }
+        return out
+    }
+
+    /// Next actual direction the switch card leads to
+    /// (cycles when a line has more than two).
+    private var nextDirection: String? {
+        let dirs = directions
+        guard dirs.count > 1 else { return nil }
+        if let i = dirs.firstIndex(of: dir) {
+            return dirs[(i + 1) % dirs.count]
+        }
+        return dirs.first { $0 != dir }
+    }
+
+    var body: some View {
+        let weekend = fullWeekend ?? engine.fullIsWeekend(now: now)
+        let table = engine.fullDayTable(station: station,
+                                        line: lineKey,
+                                        dir: dir,
+                                        weekend: weekend)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                dayTypeControl(weekend: weekend)
+                if let table = table {
+                    summaryCard(table: table, weekend: weekend)
+                    gridCard(table: table, weekend: weekend)
+                    legend(table: table)
+                } else {
+                    Text(store.t("tt.nodata"))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .adjustableGlass(in: RoundedRectangle(cornerRadius: 18))
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 16)
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(uiColor: .systemBackground))
+        .safeAreaInset(edge: .bottom) {
+            bottomBar(table: table, weekend: weekend)
+        }
+        .navigationTitle(store.t("tt.timetable"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button(store.t("tt.weekday")) { fullWeekend = false }
+                    Button(store.t("tt.weekend")) { fullWeekend = true }
+                } label: {
+                    Image(systemName: "calendar")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 38, height: 38)
+                        .contentShape(Circle())
+                }
+                .adjustableGlass(in: Circle(), interactive: true)
+            }
+        }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(engine.stNameStr(station))
+                .font(.system(size: 34, weight: .bold))
+                .lineLimit(2)
+            Text("\(engine.lineName(engine.lineNameByKey(lineKey), lineKey)) · \(store.t("tt.toDirection", ["d": engine.stNameStr(dir)]))")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Day type (weekday / weekend — the only sets
+    // the data actually has; no holiday table is invented)
+
+    private func dayTypeControl(weekend: Bool) -> some View {
+        HStack(spacing: 4) {
+            dayTypeSegment(title: store.t("tt.weekday"),
+                           selected: !weekend) { fullWeekend = false }
+            dayTypeSegment(title: store.t("tt.weekend"),
+                           selected: weekend) { fullWeekend = true }
+        }
+        .padding(4)
+        .adjustableGlass(in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func dayTypeSegment(title: String, selected: Bool,
+                                action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.body.weight(selected ? .semibold : .regular))
+                .foregroundColor(selected ? .white : .primary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 42)
+                .background(selected ? Color.blue : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Summary (first / last / status)
+
+    /// Selected table's actual departures in service-day
+    /// order (clock minutes; after-midnight last).
+    private func departures(_ table: TransferEngine.FullDayTable) -> [Int] {
+        table.byHour.flatMap { row in row.minutes.map { row.hour * 60 + $0 } }
+    }
+
+    private func fmt(_ clockMin: Int) -> String {
+        String(format: "%02d:%02d", clockMin / 60, clockMin % 60)
+    }
+
+    /// Now in service-day minutes (04:00 rule, as the engine).
+    private var nowSvc: Double {
+        let cal = Calendar.current
+        let h = cal.component(.hour, from: now)
+        let m = Double(h * 60 + cal.component(.minute, from: now))
+            + Double(cal.component(.second, from: now)) / 60
+        return h < 4 ? m + 1440 : m
+    }
+
+    private func svc(_ clockMin: Int) -> Int {
+        clockMin < 240 ? clockMin + 1440 : clockMin
+    }
+
+    private func summaryCard(table: TransferEngine.FullDayTable,
+                             weekend: Bool) -> some View {
+        let deps = departures(table)
+        return HStack(alignment: .top, spacing: 0) {
+            summaryCell(title: store.t("tt.firstTrain"),
+                        value: deps.first.map(fmt) ?? "—")
+            Divider().frame(height: 44)
+            summaryCell(title: store.t("tt.lastTrain"),
+                        value: deps.last.map(fmt) ?? "—")
+            Divider().frame(height: 44)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(store.t("tt.opStatus"))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                statusPill(table: table, weekend: weekend)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 14)
+        }
+        .padding(.vertical, 14)
+        .padding(.horizontal, 4)
+        .adjustableGlass(in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func summaryCell(title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+            Text(value)
+                .font(.title2.weight(.bold).monospacedDigit())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 14)
+    }
+
+    /// Status from the selected table at `now`, claimed
+    /// only when the selected set is today's service-day
+    /// type; otherwise the pill just names the set viewed.
+    private func statusInfo(table: TransferEngine.FullDayTable,
+                            weekend: Bool) -> (label: String, running: Bool) {
+        let isToday = weekend == engine.fullIsWeekend(now: now)
+        let deps = departures(table).map(svc)
+        if !isToday {
+            return (store.t(weekend ? "tt.weekend" : "tt.weekday"), false)
+        }
+        guard let first = deps.first, let last = deps.last else {
+            return (store.t("tt.nodata"), false)
+        }
+        if nowSvc < Double(first) {
+            return (store.t("tr.op.notyet", ["t": fmt(first % 1440)]), false)
+        }
+        if nowSvc > Double(last) {
+            return (store.t("tr.op.over"), false)
+        }
+        if Double(last) - nowSvc <= 30 {
+            return (store.t("tr.op.last"), true)
+        }
+        return (store.t("tt.normalRunning"), true)
+    }
+
+    private func statusPill(table: TransferEngine.FullDayTable,
+                            weekend: Bool) -> some View {
+        let info = statusInfo(table: table, weekend: weekend)
+        let label = info.label
+        let running = info.running
+        return HStack(spacing: 6) {
+            Circle()
+                .fill(running ? Color.green : Color.secondary)
+                .frame(width: 8, height: 8)
+            Text(label)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .foregroundColor(running ? .green : .secondary)
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background((running ? Color.green : Color.secondary).opacity(0.18),
+                    in: Capsule())
+    }
+
+    // MARK: Hour grid
+
+    private func gridCard(table: TransferEngine.FullDayTable,
+                          weekend: Bool) -> some View {
+        let tints = ShortRoutePalette.tints(legend: table.legend)
+        let next = nextDeparture(table: table, weekend: weekend)
+        return VStack(spacing: 0) {
+            ForEach(Array(table.byHour.enumerated()), id: \.offset) { idx, row in
+                if idx > 0 { Divider().padding(.leading, 58) }
+                fullHourRow(row: row, table: table, tints: tints,
+                            nextClockMin: next?.clockMin)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .adjustableGlass(in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private func fullHourRow(row: (hour: Int, minutes: [Int]),
+                             table: TransferEngine.FullDayTable,
+                             tints: [String: String],
+                             nextClockMin: Int?) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(String(format: "%02d", row.hour))
+                .font(.title3.weight(.semibold).monospacedDigit())
+                .foregroundColor(.primary)
+                .frame(width: 34, alignment: .leading)
+                .padding(.top, 4)
+            Divider().frame(height: 30)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 34), spacing: 6)],
+                      alignment: .leading, spacing: 6) {
+                ForEach(row.minutes, id: \.self) { m in
+                    fullMinuteChip(hour: row.hour, minute: m,
+                                   table: table, tints: tints,
+                                   isNext: nextClockMin == row.hour * 60 + m)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .padding(.vertical, 6)
+    }
+
+    @ViewBuilder
+    private func fullMinuteChip(hour: Int, minute: Int,
+                                table: TransferEngine.FullDayTable,
+                                tints: [String: String],
+                                isNext: Bool) -> some View {
+        let key = hour * 60 + minute
+        // Short-route tinted-glass circles unchanged
+        // (user 2026-12-17): same palette, alpha and
+        // digit-colour rule as before the relayout.
+        let circled = Text(String(format: "%02d", minute))
+            .font(.subheadline.weight(.bold).monospacedDigit())
+            .frame(width: 30, height: 26)
+        if let term = table.terminus[key], term == "始发空车",
+           let lg = table.legend.first(where: { $0.terminus == term }) {
+            circled
+                .foregroundColor(.primary)
+                .background(TintedGlassCircle(color: StationsDirRow.hexColor(lg.color),
+                                              hollow: true))
+        } else if let term = table.terminus[key],
+                  let paletteHex = tints[term] {
+            let hex = ShortRoutePalette.adjusted(
+                paletteHex, dark: colorScheme == .dark)
+            circled
+                .foregroundColor(StationsDirRow.glassTextColor(
+                    hex, dark: colorScheme == .dark,
+                    glassEnabled: glass.enabled))
+                .background(TintedGlassCircle(color: StationsDirRow.hexColor(hex)))
+        } else if table.short.contains(key) {
+            circled
+                .foregroundColor(.primary)
+                .background(TintedGlassCircle(color: Color(uiColor: .systemGray)))
+        } else if isNext {
+            // Next departure highlighted as in the mock;
+            // circled minutes above keep their circle.
+            Text(String(format: "%02d", minute))
+                .font(.subheadline.weight(.bold).monospacedDigit())
+                .foregroundColor(.white)
+                .frame(width: 34, height: 26)
+                .background(Color.blue, in: RoundedRectangle(cornerRadius: 8))
+        } else {
+            Text(String(format: "%02d", minute))
+                .font(.subheadline.monospacedDigit())
+                .foregroundColor(.primary)
+                .frame(width: 30, height: 26)
+        }
+    }
+
+    @ViewBuilder
+    private func legend(table: TransferEngine.FullDayTable) -> some View {
+        if !table.legend.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(table.legend, id: \.terminus) { lg in
+                    HStack(spacing: 5) {
+                        if lg.terminus == "始发空车" {
+                            TintedGlassCircle(color: StationsDirRow.hexColor(lg.color),
+                                              hollow: true)
+                                .frame(width: 11, height: 11)
+                            Text(store.t("tt.emptyOrigin"))
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        } else {
+                            TintedGlassCircle(color: StationsDirRow.hexColor(
+                                ShortRoutePalette.adjusted(
+                                    ShortRoutePalette.tints(legend: table.legend)[lg.terminus] ?? lg.color,
+                                    dark: colorScheme == .dark)))
+                                .frame(width: 11, height: 11)
+                            Text(store.t("tt.shortTerminus",
+                                         ["s": engine.stNameStr(lg.terminus)]))
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else if !table.short.isEmpty {
+            Text(store.t("tt.shortNote"))
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // MARK: Next train + bottom cards
+
+    /// Next actual departure in the selected direction,
+    /// only for today's service-day set. Before the first
+    /// train it is the first train; after the last, nil
+    /// (the bar then says the last train has passed).
+    private func nextDeparture(table: TransferEngine.FullDayTable,
+                               weekend: Bool)
+        -> (clockMin: Int, mins: Int)? {
+        guard weekend == engine.fullIsWeekend(now: now) else { return nil }
+        for clock in departures(table) where Double(svc(clock)) >= nowSvc {
+            return (clock, max(0, Int((Double(svc(clock)) - nowSvc).rounded(.up))))
+        }
+        return nil
+    }
+
+    private func bottomBar(table: TransferEngine.FullDayTable?,
+                           weekend: Bool) -> some View {
+        VStack(spacing: 10) {
+            if let table = table {
+                nextBar(table: table, weekend: weekend)
+            }
+            HStack(spacing: 10) {
+                if let next = nextDirection {
+                    Button {
+                        pickedDir = next
+                    } label: {
+                        bottomCard(icon: "arrow.left.arrow.right",
+                                   title: store.t("tt.switchDirection"),
+                                   subtitle: store.t("tt.toDirection",
+                                                     ["d": engine.stNameStr(next)]))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Menu {
+                    Button(store.t("tt.weekday")) { fullWeekend = false }
+                    Button(store.t("tt.weekend")) { fullWeekend = true }
+                } label: {
+                    bottomCard(icon: "calendar.badge.clock",
+                               title: store.t("tt.dateType"),
+                               subtitle: store.t(weekend ? "tt.weekend" : "tt.weekday"))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .frame(maxWidth: 680)
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func nextBar(table: TransferEngine.FullDayTable,
+                         weekend: Bool) -> some View {
+        let isToday = weekend == engine.fullIsWeekend(now: now)
+        HStack(spacing: 8) {
+            Circle().fill(Color.blue).frame(width: 10, height: 10)
+            if let next = nextDeparture(table: table, weekend: weekend) {
+                Text(store.t("tt.nextTrainBar",
+                             ["n": String(next.mins), "t": fmt(next.clockMin)]))
+                    .font(.subheadline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            } else if isToday {
+                Text(store.t("tr.op.over"))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            } else {
+                Text(store.t(weekend ? "tt.weekend" : "tt.weekday"))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 46)
+        .adjustableGlass(in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func bottomCard(icon: String, title: String,
+                            subtitle: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundColor(.blue)
+                .frame(width: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                Text(subtitle)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundColor(.secondary)
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
+        .frame(height: 64)
+        .contentShape(RoundedRectangle(cornerRadius: 16))
+        .adjustableGlass(in: RoundedRectangle(cornerRadius: 16),
+                         interactive: true)
+    }
+
 }
 
 // MARK: Shanghai short-turn direction row (shortDirs)

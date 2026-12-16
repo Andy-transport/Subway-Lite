@@ -73,7 +73,7 @@ mkdir -p build/obj
 # harvest below emits NO .swiftconstvalues at all (experiments 1-3,
 # 2026-11-21); with it plus the plain-AppIntent declarations the
 # harvest produces the real 57 KB file the metadata step consumes.
-SWIFT_SOURCES="app/AppDelegate.swift app/AppIntents.swift app/SearchConditionsViewController.swift app/AppearanceView.swift app/LanguageView.swift app/LiveActivity/TripAttributes.swift app/SettingsStore.swift app/SettingsStrings.swift app/ExtraStrings.swift app/SettingsData.swift app/SettingsSeedData.swift app/SettingsViews.swift app/SettingsHosting.swift app/MapStationCard.swift app/StationElevation.swift app/PrivacyGate.swift app/TransferData.swift app/PlanData.swift app/TransferTables.swift app/TransferEngine.swift app/TransferFare.swift app/TransferLabels.swift app/TransferAnchored.swift app/TransferSearch.swift app/TransferView.swift app/TransferHosting.swift app/MeetingPoint.swift app/NativeTabData.swift app/TimetableView.swift app/TimetableHosting.swift app/StationsSearchView.swift app/StationsSearchHosting.swift app/LineDiagramView.swift app/LineDiagramHosting.swift app/NotesView.swift app/NotesHosting.swift app/RealMapView.swift app/RealMapHosting.swift app/CGoStudioViews.swift app/CGoDesigners.swift app/CGoPictograms.swift app/CGoMainSignView.swift app/CGoWallStaViews.swift app/LiquidGlassSettings.swift app/AdjustableGlass.swift app/SpeedometerView.swift"
+SWIFT_SOURCES="app/AppDelegate.swift app/UpdateNotesView.swift app/AppIntents.swift app/SearchConditionsViewController.swift app/AppearanceView.swift app/LanguageView.swift app/LiveActivity/TripAttributes.swift app/SettingsStore.swift app/SettingsStrings.swift app/ExtraStrings.swift app/SettingsData.swift app/SettingsSeedData.swift app/SettingsViews.swift app/SettingsHosting.swift app/MapStationCard.swift app/StationElevation.swift app/PrivacyGate.swift app/TransferData.swift app/PlanData.swift app/TransferTables.swift app/TransferEngine.swift app/TransferFare.swift app/TransferLabels.swift app/TransferAnchored.swift app/TransferSearch.swift app/TransferView.swift app/TransferHosting.swift app/MeetingPoint.swift app/NativeTabData.swift app/TimetableView.swift app/TimetableHosting.swift app/StationsSearchView.swift app/StationsSearchHosting.swift app/LineDiagramView.swift app/LineDiagramHosting.swift app/NotesView.swift app/NotesHosting.swift app/RealMapView.swift app/RealMapHosting.swift app/CGoStudioViews.swift app/CGoDesigners.swift app/CGoPictograms.swift app/CGoMainSignView.swift app/CGoWallStaViews.swift app/LiquidGlassSettings.swift app/AdjustableGlass.swift app/SpeedometerView.swift"
 xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -parse-as-library -emit-const-values \
   -const-gather-protocols-list Metro_const_extract_protocols.json \
   -module-name Metro -c \
@@ -689,6 +689,13 @@ python3 -c "import pathlib,sys; app=pathlib.Path('build/Payload/Subway Tools.app
 python3 -c "import base64; open('build/Payload/Subway Tools.app/Splash.jpg','wb').write(base64.b64decode(open('app/splash.b64').read()))"
 # 26H06: Liquid Glass settings preview photo (user's train photo).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/GlassPreview.jpg','wb').write(base64.b64decode(open('app/glass-preview.b64').read()))"
+# Welcome-page hero (user 2026-12-17): user's Beijing track-layout
+# diagram pair, light on white / dark on black, picked by appearance
+# in WhatsNewHeroImageView (AppDelegate.swift).
+python3 -c "import base64; open('build/Payload/Subway Tools.app/WelcomeDiagram.jpg','wb').write(base64.b64decode(open('app/welcome-diagram.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/WelcomeDiagramDark.jpg','wb').write(base64.b64decode(open('app/welcome-diagram-dark.b64').read()))"
+test -s "build/Payload/Subway Tools.app/WelcomeDiagram.jpg" || { echo "ERROR: WelcomeDiagram.jpg missing/empty" >&2; exit 1; }
+test -s "build/Payload/Subway Tools.app/WelcomeDiagramDark.jpg" || { echo "ERROR: WelcomeDiagramDark.jpg missing/empty" >&2; exit 1; }
 # Appearance picker previews reuse the SplashST/SplashSTDark posters
 # below (BUG04 dedup: AppearanceLight/AppearanceDark were byte-identical
 # copies; AppearanceView now loads the SplashST pair directly).

@@ -680,6 +680,15 @@ struct TimetableLineView: View {
                 Text(store.t("tt.stations", ["n": String(stations.count)]))
                     .font(.footnote)
                     .foregroundColor(.secondary)
+                // Whole-line operating status, same pill as
+                // the Search line page (user 2026-12-17).
+                if let info = info {
+                    LineOperatingBadge(engine: engine, lineKey: lineKey,
+                                       stations: info.stations,
+                                       normalText: store.t("tt.normalRunning"),
+                                       endedText: store.t("tt.serviceEnded"),
+                                       statusText: store.t("tt.opStatus"))
+                }
                 Spacer()
             }
             .padding(.horizontal, 16)

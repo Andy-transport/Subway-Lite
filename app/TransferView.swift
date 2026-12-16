@@ -72,7 +72,12 @@ final class TransferStore: ObservableObject {
     var payMethod: String = "cash"
 
     // Results (web routeList/routeResult/routeError/routeTab)
-    @Published var routeList: [RouteOption] = []
+    @Published var routeList: [RouteOption] = [] {
+        // Clearing the results (endpoint edit / cancel / city
+        // switch) also pops the results page if it is up, so a
+        // stale empty page can never sit over the home.
+        didSet { if routeList.isEmpty, resultsOpen { resultsOpen = false } }
+    }
     @Published var routeResult: RouteOption? {
         // Every selection change (pick, re-pick, transfer
         // edit, search, endpoint/city reset) re-syncs the
@@ -126,6 +131,18 @@ final class TransferStore: ObservableObject {
     // it is up (secondary-page rule).
     @Published var meetingOpen: Bool = false {
         didSet { if meetingOpen != oldValue { bridge?.transferSetMeetingOpen(meetingOpen) } }
+    }
+    // Route-results page (user 2026-12-17 "点击搜索进入新
+    // 界面"): a successful search pushes the sort tabs +
+    // route cards as their own page instead of listing them
+    // under the home fields. Back returns home with the
+    // endpoints/results kept (Search re-opens the page);
+    // picking a card pushes the route detail on top of it.
+    // Same bridge report as the meeting page so the shell
+    // hides the floating tab bar while it is up (the detail
+    // page on top of it keeps the bar — see AppDelegate).
+    @Published var resultsOpen: Bool = false {
+        didSet { if resultsOpen != oldValue { bridge?.transferSetResultsOpen(resultsOpen) } }
     }
     @Published var transferFocus: Int = -1
     @Published var editAltFor: Int = -1
@@ -734,6 +751,7 @@ final class TransferStore: ObservableObject {
             guard doViaSearch(e, chain: [fs.n] + viaStations + [ts.n]) else { return }
             commitSearchEndpoints(e, fs: fs, ts: ts)
             pushEndpointsToWeb()
+            presentResults()
             return
         }
         let list = e.findRoutes(fromName: fs.n, toName: ts.n)
@@ -769,6 +787,18 @@ final class TransferStore: ObservableObject {
         pushEndpointsToWeb()
         if arriveTarget != nil, applyArriveTarget() { doSearch(); return }
         if pendingCond != nil, applyFirstLast() { doSearch(); return }
+        presentResults()
+    }
+
+    /// Push the results page after a successful search,
+    /// unless another pushed page is already up (deep-link
+    /// search while the detail / meeting / city picker is
+    /// open): the new routeResult still lands in the detail,
+    /// and Search re-opens the results page from home.
+    private func presentResults() {
+        if !detailOpen, !meetingOpen, !cityPickerOpen {
+            resultsOpen = true
+        }
     }
 
     /// Commit a validated search's endpoints + reset the
@@ -1932,6 +1962,11 @@ struct StationEnglishSubtitle: View {
     let engine: TransferEngine
     let station: String
     var font: Font = .subheadline
+    /// Station detail (nav-bar Chinese title, centred) passes
+    /// .center so the English name sits centred directly
+    /// under the Chinese title (user 2026-12-17); inline
+    /// title rows keep the default leading alignment.
+    var alignment: Alignment = .leading
 
     var body: some View {
         if let en = engine.stationEnglishName(station),
@@ -1939,10 +1974,10 @@ struct StationEnglishSubtitle: View {
             Text(en)
                 .font(font)
                 .foregroundColor(.secondary)
-                .multilineTextAlignment(.leading)
+                .multilineTextAlignment(alignment == .center ? .center : .leading)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: alignment)
         }
     }
 }
@@ -2230,7 +2265,11 @@ struct TransferHomeView: View {
     }
     private var tightHeight: Bool { pageHeight > 0 && pageHeight < 650 }
     private var foldChrome: Bool {
-        compactHeight && !store.routeList.isEmpty
+        // Results moved to their own page (2026-12-17), so
+        // the home chrome never folds for them any more;
+        // kept as a constant so the layout branches below
+        // stay as they were.
+        false
     }
 
     var body: some View {
@@ -2285,6 +2324,12 @@ struct TransferHomeView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
                 searchButton
+                    // Results destination on the search row's
+                    // own view (one isPresented destination per
+                    // source view — see detailOpen below).
+                    .navigationDestination(isPresented: $store.resultsOpen) {
+                        RouteResultsView()
+                    }
                 if !foldChrome || store.meetingOpen {
                     actionsRow
                 }
@@ -2737,16 +2782,6 @@ struct TransferHomeView: View {
         .shadow(color: Color.black.opacity(0.18), radius: 12, y: 4)
     }
 
-    // Route-sort tabs (web .tr-tabs; native segmented control).
-    private var routeTabs: some View {
-        Picker("", selection: $store.routeTab) {
-            Text(store.t("tr.tab.rec")).tag("rec")
-            Text(store.t("tr.tab.early")).tag("early")
-            Text(store.t("tr.tab.fewest")).tag("fewest")
-            Text(store.t("tr.tab.cheap")).tag("cheap")
-        }
-        .pickerStyle(.segmented)
-    }
 
     // Search + Cancel row (user 2026-12-05; system native
     // glass 2026-12-13): left = Search (blue tinted glass),
@@ -2988,19 +3023,12 @@ struct TransferHomeView: View {
                 // routeError already shows the note above.
                 noServiceActions
             }
-            if !store.routeList.isEmpty, !store.noOperable {
-                // Sort tabs live with the results (moved here
-                // 2026-12-05): above the search row they shoved
-                // the search/cancel buttons down on every search
-                // and back up on cancel (user: "点这个搜索和取消
-                // 都会跳一下"). Here the button rows never move.
-                routeTabs
-                ForEach(Array(store.sortedRoutes.enumerated()), id: \.offset) { idx, r in
-                    RouteCardView(route: r, number: idx + 1,
-                                  selected: store.routeResult == r)
-                }
-            }
-            if !store.historyForCity.isEmpty, store.routeResult == nil {
+            // Route sort tabs + cards live on the pushed
+            // results page now (user 2026-12-17 "点击搜索
+            // 进入新界面"), not under the home fields.
+            // History stays on the home either way; tapping
+            // an entry re-searches and pushes the results.
+            if !store.historyForCity.isEmpty {
                 historyCard
             }
             if !store.dataReady, store.engine == nil {
@@ -3165,6 +3193,87 @@ struct TransferHomeView: View {
             }
         }
         .modifier(TransferSolidCard())
+    }
+}
+
+// MARK: - Route results page (user 2026-12-17 "点击搜索
+// 进入新界面")
+//
+// Pushed by a successful search (TransferStore.resultsOpen).
+// Holds what used to list under the home fields: the
+// from → to summary, the sort tabs and the route cards.
+// Tapping a card pushes RouteDetailView on top (detailOpen
+// destination stays on the home root); back returns home
+// with endpoints/results kept, and Search re-opens this
+// page. Failed searches never push it — the error stays on
+// the home page where the fields are.
+
+struct RouteResultsView: View {
+    @EnvironmentObject var store: TransferStore
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                summaryHeader
+                if store.noOperable {
+                    Text(store.t("tr.op.noService"))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                } else if !store.routeList.isEmpty {
+                    routeTabs
+                    ForEach(Array(store.sortedRoutes.enumerated()), id: \.offset) { idx, r in
+                        RouteCardView(route: r, number: idx + 1,
+                                      selected: store.routeResult == r)
+                    }
+                } else if !store.routeError.isEmpty {
+                    Text(store.routeError)
+                        .font(.subheadline)
+                        .foregroundColor(.red)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+            // iPad/Duo: centred readable column, same cap as
+            // the other pushed pages; iPhone full width.
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity, alignment: .center)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(store.t("tr.resultsTitle"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var summaryHeader: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(summaryText)
+                .font(.title3.weight(.semibold))
+                .foregroundColor(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let dt = store.departTime {
+                Text(store.t("tr.departAt", ["t": dt]))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var summaryText: String {
+        let from = store.fromStation.map { store.engine?.stName($0) ?? $0.n } ?? store.fromQuery
+        let to = store.toStation.map { store.engine?.stName($0) ?? $0.n } ?? store.toQuery
+        return "\(from) → \(to)"
+    }
+
+    // Route-sort tabs (web .tr-tabs; native segmented control).
+    private var routeTabs: some View {
+        Picker("", selection: $store.routeTab) {
+            Text(store.t("tr.tab.rec")).tag("rec")
+            Text(store.t("tr.tab.early")).tag("early")
+            Text(store.t("tr.tab.fewest")).tag("fewest")
+            Text(store.t("tr.tab.cheap")).tag("cheap")
+        }
+        .pickerStyle(.segmented)
     }
 }
 

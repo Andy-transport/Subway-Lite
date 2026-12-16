@@ -204,6 +204,42 @@ extension TransferEngine {
         }
     }
 
+    /// Whole-line operating state for the line page header
+    /// (user 2026-12-17: 线路页加运营状态，已结束显示
+    /// 已结束运营）: true while any known station/direction
+    /// on the line is still running, false once every known
+    /// direction has ended, nil when the line has no usable
+    /// first/last data at all (nothing invented — the header
+    /// then shows no status). Deferred / construction-closed
+    /// stations do not vote. Short-turn lasts count too: a
+    /// 区间车 can still be running after the full-route last
+    /// at a station. Shanghai Fri/Sat extended lasts and
+    /// Beijing full-day tables are honoured via the same
+    /// effectiveDir / opStatus path as the station badges.
+    func lineOperatingStatus(lineKey: String, stations: [String],
+                             now: Date = Date()) -> Bool? {
+        var sawKnown = false
+        for station in stations
+        where !isDeferred(station: station, lineKey: lineKey) {
+            for rawDir in data.timetable[station]?[lineKey] ?? [] {
+                let dir = effectiveDir(rawDir, line: lineKey,
+                                       station: station, now: now)
+                let s = opStatus(station: station, line: lineKey,
+                                 dir: dir, now: now)
+                if s.running == true { return true }
+                if s.running == false { sawKnown = true }
+                if let shortLast = dir.shortLast, dir.first != nil {
+                    var short = dir
+                    short.last = shortLast
+                    let ss = opStatus(short, now: now)
+                    if ss.running == true { return true }
+                    if ss.running == false { sawKnown = true }
+                }
+            }
+        }
+        return sawKnown ? false : nil
+    }
+
     // MARK: Next trains (web nextTrains — up to 3 departures)
 
     struct NextTrainsResult {

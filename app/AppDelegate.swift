@@ -1,4 +1,5 @@
 import UIKit
+import SwiftUI
 import WebKit
 import CoreLocation
 import Network // 26E127 fix 7: NWPathMonitor for the cellular-download gate
@@ -29,6 +30,58 @@ final class NoScrollSwitch: UISwitch {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesCancelled(touches, with: event)
         scrollViewToFreeze?.isScrollEnabled = true
+    }
+}
+
+// Welcome-page hero (user 2026-12-17): the user's own Beijing
+// track-layout diagram pair — light artwork on white, dark
+// artwork on black — filling the top of the page and fading
+// into the matching background above the title and button.
+// Decorative only; the update-notes page keeps its sheet layout.
+final class WhatsNewHeroImageView: UIView {
+    private let imageView = UIImageView()
+    private let fade = CAGradientLayer()
+
+    init(dark: Bool, fadeColor: UIColor) {
+        super.init(frame: .zero)
+        clipsToBounds = true
+        isUserInteractionEnabled = false
+        backgroundColor = fadeColor
+        // Loose .jpg in the bundle (decoded from app/welcome-diagram*.b64
+        // by build.sh): UIImage(named:) can miss a bare .jpg, so load
+        // by explicit path first, like the splash posters.
+        let name = dark ? "WelcomeDiagramDark" : "WelcomeDiagram"
+        var image: UIImage?
+        if let path = Bundle.main.path(forResource: name, ofType: "jpg") {
+            image = UIImage(contentsOfFile: path)
+        }
+        if image == nil { image = UIImage(named: name) }
+        if image == nil, name != "WelcomeDiagram",
+           let path = Bundle.main.path(forResource: "WelcomeDiagram", ofType: "jpg") {
+            image = UIImage(contentsOfFile: path)
+        }
+        imageView.image = image
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        addSubview(imageView)
+        // Full-screen artwork (user 2026-12-17 reference):
+        // clear over the diagram, dissolving into the page
+        // background through the lower third so the title,
+        // subtitle and button sit on solid ground.
+        fade.colors = [fadeColor.withAlphaComponent(0).cgColor,
+                       fadeColor.withAlphaComponent(0).cgColor,
+                       fadeColor.withAlphaComponent(0.88).cgColor,
+                       fadeColor.cgColor]
+        fade.locations = [0, 0.42, 0.68, 1]
+        layer.addSublayer(fade)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        imageView.frame = bounds
+        fade.frame = bounds
     }
 }
 
@@ -610,6 +663,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // mapCardView stays as the glass container it rides in.
     var mapCardView: UIView!
     var mapCardHost: MapStationCardHost!
+    // Selected-station name label on the line/track map
+    // (user 2026-12-17 「选中站名标签改原生液态玻璃」):
+    // a native UIGlassEffect chip (metroGlassEffect) whose
+    // frame/text the web reports via mapLabelFrame as the
+    // map pans/zooms; zh over en, no hand backing/tint.
+    var mapLabelGlass: UIVisualEffectView?
+    var mapLabelZh: UILabel?
+    var mapLabelEn: UILabel?
     // 1.1.1 (26A01): semi-opaque plate under the map card's clear
     // glass (iOS 26+ only) so the map stops showing through the
     // card text in dark mode. Nil on the pre-26 solid path.
@@ -1216,6 +1277,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var whatsNewQueue: [[String: Any]] = []
     var whatsNewShowing = false
     var whatsNewView: UIView? = nil
+    // Update-notes page is native SwiftUI (user 2026-12-17);
+    // its hosting controller is a child while the page is up
+    // and must be detached on confirm, not just unviewed.
+    var whatsNewHosting: UIHostingController<UpdateNotesView>? = nil
     // New service-notice card (user 2026-12-12 "如果有新的消息，
     // 进入App推一个卡片" / 轨道交通运营消息 / 当前所在城市的）:
     // on entering the app (cold start past splash/privacy/What's
@@ -1260,6 +1325,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var mapToolsFallbackTrailing: NSLayoutConstraint?
     var mapCardWebTrailing: NSLayoutConstraint?
     var mapCardFallbackTrailing: NSLayoutConstraint?
+    // 26B13 (user 2026-12-17 「站卡下移底对齐原底栏」):
+    // card bottom aligns with the floating tab bar's bottom
+    // edge (~21pt above the screen bottom) once the bar hides
+    // for the card; fallback keeps the old safe-area -84
+    // where the bar is not a bottom bar (iPad top bar / Duo).
+    var mapCardBottomAligned: NSLayoutConstraint?
+    var mapCardBottomFallback: NSLayoutConstraint?
     // iPad top anchors to the system tab bar's bottom edge
     // (padBarBottomAnchor): UITabBarController puts its tab bar
     // into the view hierarchy only during its first layout, so
@@ -1456,6 +1528,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "search.card": ["交通卡", "交通卡", "Transit card"],
         "search.cash": ["现金", "現金", "Cash"],
         "search.avoidOut": ["避开出站换乘", "避開出站換乘", "Avoid out-of-station transfers"],
+        "search.mode": ["查询模式", "查詢模式", "Search mode"],
+        "search.departSub": ["按出发时间规划", "按出發時間規劃", "Plan by departure time"],
+        "search.arriveSub": ["按抵达时间规划", "按抵達時間規劃", "Plan by arrival time"],
+        "search.departTime": ["出发时间", "出發時間", "Departure time"],
+        "search.arriveTime": ["到达时间", "到達時間", "Arrival time"],
+        "search.date": ["日期", "日期", "Date"],
+        "search.special": ["特殊查询", "特殊查詢", "Special search"],
+        "search.firstSub": ["查询首班车时间", "查詢首班車時間", "First train times"],
+        "search.lastSub": ["查询末班车时间", "查詢末班車時間", "Last train times"],
+        "search.payment": ["支付方式", "支付方式", "Payment"],
+        "search.avoidOutSub": ["将排除需要出站再进站的方案", "將排除需要出站再進站的方案", "Routes needing exit and re-entry are demoted"],
+        "search.nowSub": ["立即开始搜索", "立即開始搜索", "Search right away"],
         "search.applepay": ["Apple Pay", "Apple Pay", "Apple Pay"],
         "search.applepay.unavailable.title": ["无法打开钱包", "無法打開錢包", "Wallet unavailable"],
         "search.applepay.unavailable.message": ["无法打开 Apple Pay / 钱包，请确认钱包应用已安装。", "無法打開 Apple Pay / 錢包，請確認錢包應用已安裝。", "Apple Pay / Wallet could not be opened. Please make sure the Wallet app is installed."],
@@ -1620,6 +1704,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         config.userContentController.add(self, name: "switchFrame")
         config.userContentController.add(self, name: "profileFrame")
         config.userContentController.add(self, name: "mapCardFrame")
+        config.userContentController.add(self, name: "mapLabelFrame")
         config.userContentController.add(self, name: "stationPicked")
         config.userContentController.add(self, name: "fastNote")
         config.userContentController.add(self, name: "note")
@@ -5614,6 +5699,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // instead of covering its lower end (user 2026-12-05:
         // Duo 时间/控制栏不要和按钮打架). Activates lazily via
         // syncWebAnchoredChrome; safe-area fallback until then.
+        mapCardBottomAligned = mapCardView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -21)
+        mapCardBottomFallback = mapCardView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -84)
         mapCardWebTrailing = mapCardView.trailingAnchor.constraint(equalTo: webView.trailingAnchor, constant: -16)
         mapCardFallbackTrailing = mapCardView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16)
         NSLayoutConstraint.activate([
@@ -5623,7 +5710,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             hostVC.view.bottomAnchor.constraint(equalTo: mapCardView.bottomAnchor),
             mapCardView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
             mapCardFallbackTrailing!,
-            mapCardView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -84),
+            mapCardBottomFallback!,
         ])
         // 26A22 (user 2026-12-06 前门截图：服务设施展开后
         // 卡片顶出屏幕、站名挤到状态栏）: hard ceiling so
@@ -5671,7 +5758,80 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func hideMapCard() {
         mapCardView?.isHidden = true
+        mapLabelGlass?.isHidden = true
         setLineMapCardOpen(false)
+    }
+
+    // Selected-station label chip (user 2026-12-17): the
+    // web reports the label rect in screen coords on every
+    // pan/zoom frame; native draws ONE system glass surface
+    // (metroGlassEffect — UIGlassEffect .regular on iOS 26+,
+    // ordinary material when glass is off / below 26) with
+    // the zh/en names on it. No backing plate, tint, stroke
+    // or shadow. Registered in generalGlassViews so the
+    // one-key glass switch refreshes it with the rest.
+    func placeMapLabel(_ dict: [String: Any]) {
+        guard (dict["show"] as? Bool) == true,
+              currentTab == "map", !splashShowing,
+              !whatsNewShowing, !PrivacyGate.shared.isShowing,
+              let x = (dict["x"] as? NSNumber)?.doubleValue,
+              let y = (dict["y"] as? NSNumber)?.doubleValue,
+              let w = (dict["width"] as? NSNumber)?.doubleValue,
+              let h = (dict["height"] as? NSNumber)?.doubleValue,
+              w > 4, h > 4 else {
+            mapLabelGlass?.isHidden = true
+            return
+        }
+        let glass: UIVisualEffectView
+        let zhLabel: UILabel
+        let enLabel: UILabel
+        if let g = mapLabelGlass, let z = mapLabelZh, let e = mapLabelEn {
+            glass = g; zhLabel = z; enLabel = e
+        } else {
+            glass = UIVisualEffectView(effect: metroGlassEffect())
+            glass.isUserInteractionEnabled = false
+            glass.clipsToBounds = true
+            zhLabel = UILabel()
+            zhLabel.textAlignment = .center
+            zhLabel.textColor = .label
+            zhLabel.adjustsFontSizeToFitWidth = true
+            zhLabel.minimumScaleFactor = 0.5
+            enLabel = UILabel()
+            enLabel.textAlignment = .center
+            enLabel.textColor = .secondaryLabel
+            enLabel.adjustsFontSizeToFitWidth = true
+            enLabel.minimumScaleFactor = 0.5
+            glass.contentView.addSubview(zhLabel)
+            glass.contentView.addSubview(enLabel)
+            view.addSubview(glass)
+            generalGlassViews.append(glass)
+            mapLabelGlass = glass
+            mapLabelZh = zhLabel
+            mapLabelEn = enLabel
+        }
+        // Above the web map, below the station card.
+        if let card = mapCardView, card.superview === view {
+            view.insertSubview(glass, belowSubview: card)
+        } else {
+            view.bringSubviewToFront(glass)
+        }
+        glass.frame = CGRect(x: x, y: y, width: w, height: h)
+        glass.layer.cornerRadius = min(
+            (dict["r"] as? NSNumber)?.doubleValue ?? 8, h / 2)
+        let en = dict["en"] as? String ?? ""
+        zhLabel.text = dict["zh"] as? String ?? ""
+        enLabel.text = en
+        enLabel.isHidden = en.isEmpty
+        let zhFs = (dict["zhFs"] as? NSNumber)?.doubleValue ?? 14
+        let enFs = (dict["enFs"] as? NSNumber)?.doubleValue ?? 8.5
+        zhLabel.font = .systemFont(ofSize: max(zhFs, 6), weight: .semibold)
+        enLabel.font = .systemFont(ofSize: max(enFs, 5), weight: .medium)
+        // Same zh/en split as the old SVG label (15/34, 27/34
+        // baselines): zh block top ~56%, en below it.
+        let zhH = en.isEmpty ? h : h * 0.56
+        zhLabel.frame = CGRect(x: 0, y: 0, width: w, height: zhH)
+        enLabel.frame = CGRect(x: 0, y: zhH, width: w, height: h - zhH)
+        glass.isHidden = false
     }
 
     // MARK: - Creator redemption (26E122)
@@ -6261,6 +6421,20 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func setTransferMeetingOpen(_ open: Bool) {
         if open == transferMeetingOpen { return }
         transferMeetingOpen = open
+        updateSideBarLayout()
+        transferHosting?.view.setNeedsLayout()
+    }
+    // Route-results page open (user 2026-12-17 "点击搜索
+    // 进入新界面"): pushed by a successful transfer search,
+    // hides the bar like the other secondary pages — except
+    // while the route detail is on top of it, which keeps
+    // the bar (2026-12-05 rule; see updateSideBarLayout).
+    // Fed by the TransferStore's resultsOpen didSet through
+    // the bridge.
+    var transferResultsOpen = false
+    func setTransferResultsOpen(_ open: Bool) {
+        if open == transferResultsOpen { return }
+        transferResultsOpen = open
         updateSideBarLayout()
         transferHosting?.view.setNeedsLayout()
     }
@@ -7436,72 +7610,177 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         } else {
             whatsNewQueue = []
         }
+        // Update notes: native SwiftUI Home-style sheet
+        // (user 2026-12-17; UpdateNotesView.swift). The
+        // welcome page below keeps its diagram hero.
         let dark = splashDarkResolved()
-        let page = UIView()
-        page.translatesAutoresizingMaskIntoConstraints = false
-        page.backgroundColor = dark ? .black : UIColor(red: 242.0 / 255.0, green: 242.0 / 255.0, blue: 247.0 / 255.0, alpha: 1)
         let fg: UIColor = dark ? .white : .black
-        // The notes live on a floating Liquid Glass card (corner
-        // 20) over the solid gate background; the confirm button
-        // stays pinned inside the card's bottom, above the safe
-        // area, so it can never slide under the tab bar (the
-        // 26E124 failure this page replaced).
-        let card = UIVisualEffectView(effect: whatsNewGlassEffect())
-        card.translatesAutoresizingMaskIntoConstraints = false
-        card.layer.cornerRadius = 20
-        card.clipsToBounds = true
-        let titleLabel = UILabel()
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        titleLabel.text = (payload["title"] as? String) ?? ""
-        titleLabel.font = .boldSystemFont(ofSize: 22)
-        titleLabel.textColor = fg
-        titleLabel.numberOfLines = 0
-        let body = UITextView()
-        body.translatesAutoresizingMaskIntoConstraints = false
-        body.isEditable = false
-        body.isScrollEnabled = true
-        body.backgroundColor = .clear
-        body.textColor = fg
-        body.font = .systemFont(ofSize: 16)
-        body.text = ((payload["lines"] as? [String]) ?? []).joined(separator: "\n\n")
-        body.textContainerInset = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
-        body.textContainer.lineFragmentPadding = 0
-        let confirmButton = UIButton(type: .system)
-        confirmButton.translatesAutoresizingMaskIntoConstraints = false
-        confirmButton.setTitle((payload["confirm"] as? String) ?? "", for: .normal)
-        confirmButton.titleLabel?.font = .boldSystemFont(ofSize: 17)
-        confirmButton.setTitleColor(.white, for: .normal)
-        confirmButton.backgroundColor = .systemBlue
-        confirmButton.layer.cornerRadius = 14
-        confirmButton.addTarget(self, action: #selector(dismissWhatsNewPage), for: .touchUpInside)
-        card.contentView.addSubview(titleLabel)
-        card.contentView.addSubview(body)
-        card.contentView.addSubview(confirmButton)
-        page.addSubview(card)
-        view.addSubview(page)
-        view.bringSubviewToFront(page)
+        let secondary: UIColor = dark
+            ? UIColor(white: 1, alpha: 0.55)
+            : UIColor(white: 0, alpha: 0.55)
+        // Feature rows: structured items from the web payload,
+        // falling back to the plain lines (bullet blocks split
+        // into rows, icon picked by keyword) so an old payload
+        // still renders in the new layout.
+        func fallbackIcon(_ text: String) -> String {
+            let pairs: [(String, String)] = [
+                ("线路图", "map"), ("line map", "map"),
+                ("换乘", "arrow.triangle.swap"), ("transfer", "arrow.triangle.swap"),
+                ("票价", "ticket.fill"), ("fare", "ticket.fill"),
+                ("首末", "clock"), ("first", "clock"),
+                ("Siri", "waveform"),
+                ("小组件", "square.grid.2x2"), ("widget", "square.grid.2x2"),
+                ("灵动岛", "capsule"), ("Dynamic Island", "capsule"),
+                ("资讯", "bell.badge"), ("news", "bell.badge"),
+                ("车站", "mappin.and.ellipse"), ("station", "mappin.and.ellipse"),
+                ("搜索", "magnifyingglass"), ("search", "magnifyingglass"),
+            ]
+            for (key, icon) in pairs where text.localizedCaseInsensitiveContains(key) { return icon }
+            return "sparkles"
+        }
+        var items: [(icon: String, title: String, body: String)] = []
+        if let raw = payload["items"] as? [[String: Any]], !raw.isEmpty {
+            items = raw.map { (icon: ($0["icon"] as? String) ?? "sparkles",
+                               title: ($0["title"] as? String) ?? "",
+                               body: ($0["body"] as? String) ?? "") }
+        } else {
+            for line in (payload["lines"] as? [String]) ?? [] {
+                for part in line.components(separatedBy: "\n") {
+                    let text = part.trimmingCharacters(in: .whitespaces)
+                    guard !text.isEmpty else { continue }
+                    let clean = text.hasPrefix("•") || text.hasPrefix("·")
+                        ? String(text.dropFirst()).trimmingCharacters(in: .whitespaces) : text
+                    if clean.count <= 24 {
+                        items.append((fallbackIcon(clean), clean, ""))
+                    } else {
+                        items.append((fallbackIcon(clean), "", clean))
+                    }
+                }
+            }
+        }
+        // Welcome page (user 2026-12-17): user's track-layout
+        // diagram hero + big title + blue capsule button.
+        // Only the introduction page carries style "cardwall";
+        // the update-notes page keeps the Home-style sheet below.
+        if (payload["style"] as? String) == "cardwall" {
+            // Pure white / black so the diagram artwork's own
+            // background blends seamlessly into the page.
+            let bg: UIColor = dark ? .black : .white
+            let page = UIView()
+            page.translatesAutoresizingMaskIntoConstraints = false
+            page.backgroundColor = bg
+            let wall = WhatsNewHeroImageView(dark: dark, fadeColor: bg)
+            wall.translatesAutoresizingMaskIntoConstraints = false
+            let heroTitle = UILabel()
+            heroTitle.translatesAutoresizingMaskIntoConstraints = false
+            heroTitle.text = (payload["heroTitle"] as? String)
+                ?? (payload["title"] as? String) ?? ""
+            heroTitle.font = .boldSystemFont(ofSize: 38)
+            heroTitle.textColor = fg
+            heroTitle.numberOfLines = 0
+            let heroSubtitle = UILabel()
+            heroSubtitle.translatesAutoresizingMaskIntoConstraints = false
+            heroSubtitle.text = (payload["subtitle"] as? String) ?? ""
+            heroSubtitle.font = .systemFont(ofSize: 17)
+            heroSubtitle.textColor = secondary
+            heroSubtitle.numberOfLines = 0
+            heroSubtitle.isHidden = (heroSubtitle.text ?? "").isEmpty
+            let heroFootnote = UILabel()
+            heroFootnote.translatesAutoresizingMaskIntoConstraints = false
+            heroFootnote.text = (payload["footnote"] as? String) ?? ""
+            heroFootnote.font = .systemFont(ofSize: 13)
+            heroFootnote.textColor = secondary
+            heroFootnote.numberOfLines = 0
+            heroFootnote.isHidden = (heroFootnote.text ?? "").isEmpty
+            let heroButton = UIButton(type: .system)
+            heroButton.translatesAutoresizingMaskIntoConstraints = false
+            heroButton.setTitle((payload["confirm"] as? String) ?? "", for: .normal)
+            heroButton.titleLabel?.font = .systemFont(ofSize: 18, weight: .semibold)
+            heroButton.setTitleColor(.white, for: .normal)
+            heroButton.backgroundColor = UIColor(red: 0.05, green: 0.55, blue: 1.0, alpha: 1)
+            heroButton.layer.cornerRadius = 29
+            heroButton.addTarget(self, action: #selector(dismissWhatsNewPage), for: .touchUpInside)
+            page.addSubview(wall)
+            page.addSubview(heroTitle)
+            page.addSubview(heroSubtitle)
+            page.addSubview(heroFootnote)
+            page.addSubview(heroButton)
+            view.addSubview(page)
+            view.bringSubviewToFront(page)
+            let columnWidth = heroTitle.widthAnchor.constraint(equalTo: page.widthAnchor, constant: -56)
+            columnWidth.priority = .defaultHigh
+            columnWidth.isActive = true
+            // Reference layout (user 2026-12-17): diagram fills
+            // the whole screen and fades out at the bottom;
+            // title / subtitle / blue 开始 button anchor to
+            // the bottom over the faded ground.
+            NSLayoutConstraint.activate([
+                page.topAnchor.constraint(equalTo: view.topAnchor),
+                page.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                page.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                page.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                wall.topAnchor.constraint(equalTo: page.topAnchor),
+                wall.leadingAnchor.constraint(equalTo: page.leadingAnchor),
+                wall.trailingAnchor.constraint(equalTo: page.trailingAnchor),
+                wall.bottomAnchor.constraint(equalTo: page.bottomAnchor),
+                heroTitle.leadingAnchor.constraint(greaterThanOrEqualTo: page.leadingAnchor, constant: 28),
+                heroTitle.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -28),
+                heroTitle.centerXAnchor.constraint(equalTo: page.centerXAnchor),
+                heroTitle.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
+                heroTitle.bottomAnchor.constraint(equalTo: heroSubtitle.topAnchor, constant: -14),
+                heroSubtitle.leadingAnchor.constraint(equalTo: heroTitle.leadingAnchor),
+                heroSubtitle.trailingAnchor.constraint(equalTo: heroTitle.trailingAnchor),
+                heroSubtitle.bottomAnchor.constraint(equalTo: heroFootnote.isHidden
+                    ? heroButton.topAnchor : heroFootnote.topAnchor, constant: -24),
+                heroFootnote.leadingAnchor.constraint(equalTo: heroTitle.leadingAnchor),
+                heroFootnote.trailingAnchor.constraint(equalTo: heroTitle.trailingAnchor),
+                heroFootnote.bottomAnchor.constraint(equalTo: heroButton.topAnchor, constant: -14),
+                heroButton.leadingAnchor.constraint(equalTo: heroTitle.leadingAnchor),
+                heroButton.trailingAnchor.constraint(equalTo: heroTitle.trailingAnchor),
+                heroButton.bottomAnchor.constraint(equalTo: page.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+                heroButton.heightAnchor.constraint(equalToConstant: 58)
+            ])
+            whatsNewView = page
+            return
+        }
+        let root = UpdateNotesView(
+            title: (payload["title"] as? String) ?? "",
+            subtitle: (payload["subtitle"] as? String) ?? "",
+            items: items.map {
+                UpdateNotesItem(icon: $0.icon, title: $0.title, body: $0.body)
+            },
+            footnote: (payload["footnote"] as? String) ?? "",
+            confirmTitle: (payload["confirm"] as? String) ?? "",
+            dark: dark,
+            onConfirm: { [weak self] in self?.dismissWhatsNewPage() }
+        )
+        let hosting = UIHostingController(rootView: root)
+        hosting.view.translatesAutoresizingMaskIntoConstraints = false
+        hosting.view.backgroundColor = dark ? .black : .systemGray5
+        addChild(hosting)
+        view.addSubview(hosting.view)
+        hosting.didMove(toParent: self)
+        view.bringSubviewToFront(hosting.view)
         NSLayoutConstraint.activate([
-            page.topAnchor.constraint(equalTo: view.topAnchor),
-            page.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            page.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            page.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            card.topAnchor.constraint(equalTo: page.safeAreaLayoutGuide.topAnchor, constant: 16),
-            card.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 16),
-            card.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -16),
-            card.bottomAnchor.constraint(equalTo: page.safeAreaLayoutGuide.bottomAnchor, constant: -16),
-            titleLabel.topAnchor.constraint(equalTo: card.contentView.topAnchor, constant: 20),
-            titleLabel.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 20),
-            titleLabel.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -20),
-            body.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 12),
-            body.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 20),
-            body.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -20),
-            body.bottomAnchor.constraint(equalTo: confirmButton.topAnchor, constant: -16),
-            confirmButton.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 20),
-            confirmButton.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -20),
-            confirmButton.bottomAnchor.constraint(equalTo: card.contentView.bottomAnchor, constant: -20),
-            confirmButton.heightAnchor.constraint(equalToConstant: 52)
+            hosting.view.topAnchor.constraint(equalTo: view.topAnchor),
+            hosting.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            hosting.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            hosting.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-        whatsNewView = page
+        whatsNewHosting = hosting
+        whatsNewView = hosting.view
+    }
+
+    func removeWhatsNewPageView() {
+        if let hosting = whatsNewHosting {
+            hosting.willMove(toParent: nil)
+            hosting.view.removeFromSuperview()
+            hosting.removeFromParent()
+            whatsNewHosting = nil
+        } else {
+            whatsNewView?.removeFromSuperview()
+        }
+        whatsNewView = nil
     }
 
     // Confirm: record the seen build in the web store (the same key
@@ -7513,8 +7792,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // app; only the last page's confirm does that below.
         if !whatsNewQueue.isEmpty {
             let next = whatsNewQueue.removeFirst()
-            whatsNewView?.removeFromSuperview()
-            whatsNewView = nil
+            removeWhatsNewPageView()
             whatsNewShowing = false
             pendingWhatsNew = next
             showWhatsNewPage()
@@ -7528,8 +7806,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let buildVersion = Bundle.main.infoDictionary?["MetroTrainBuild"] as? String ?? SettingsData.fallbackBuild
         let buildEscaped = buildVersion.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
         webView.evaluateJavaScript("try{localStorage.setItem('metro-lastSeenVersion','\(buildEscaped)')}catch(e){}", completionHandler: nil)
-        whatsNewView?.removeFromSuperview()
-        whatsNewView = nil
+        removeWhatsNewPageView()
         // 26H08: in the first-launch flow the permission step comes
         // after the update notes, before the main UI is revealed.
         if PrivacyGate.shared.firstFlowActive {
@@ -7815,6 +8092,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             "search.card": L("search.card"),
             "search.cash": L("search.cash"),
             "search.avoidOut": L("search.avoidOut"),
+            "search.mode": L("search.mode"),
+            "search.departSub": L("search.departSub"),
+            "search.arriveSub": L("search.arriveSub"),
+            "search.departTime": L("search.departTime"),
+            "search.arriveTime": L("search.arriveTime"),
+            "search.date": L("search.date"),
+            "search.special": L("search.special"),
+            "search.firstSub": L("search.firstSub"),
+            "search.lastSub": L("search.lastSub"),
+            "search.payment": L("search.payment"),
+            "search.avoidOutSub": L("search.avoidOutSub"),
+            "search.nowSub": L("search.nowSub"),
             "search.applepay": L("search.applepay"),
             "search.applepay.unavailable.title": L("search.applepay.unavailable.title"),
             "search.applepay.unavailable.message": L("search.applepay.unavailable.message"),
@@ -8540,12 +8829,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let searchHidesBar = searchSubPageOpen && currentTab == "stations"
         let transferPickerHidesBar = transferCityPickerOpen && currentTab == "transfer"
         let meetingHidesBar = transferMeetingOpen && currentTab == "transfer"
+        // Results page hides the bar; the route detail pushed
+        // on top of it keeps it (detail exception above).
+        let resultsHidesBar = transferResultsOpen && currentTab == "transfer" && !routeDetailOpenNative
         let notesHidesBar = notesSubPageOpen && currentTab == "notes"
         // Station card up on the map tab hides the bar (user
         // 2026-12-17); closing the card restores it.
         let stationCardHidesBar = (lineMapCardOpen || realMapCardOpen) && currentTab == "map"
         let padChromeHidesBar = UIDevice.current.userInterfaceIdiom == .pad && topChromeHidden
-        tabBar.isHidden = splashShowing || whatsNewShowing || detailHidesBar || settingsHidesBar || searchHidesBar || transferPickerHidesBar || meetingHidesBar || notesHidesBar || stationCardHidesBar || padChromeHidesBar
+        tabBar.isHidden = splashShowing || whatsNewShowing || detailHidesBar || settingsHidesBar || searchHidesBar || transferPickerHidesBar || meetingHidesBar || resultsHidesBar || notesHidesBar || stationCardHidesBar || padChromeHidesBar
         reportBarFrame()
     }
 
@@ -8567,6 +8859,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             if f.width > f.height && f.minY > view.bounds.height / 2 {
                 clearance = max(0, view.bounds.height - f.minY)
             }
+        }
+        // 26B13: remember whether the bar is a bottom bar so
+        // the station card's bottom can align with where the
+        // bar sat after it hides for the card.
+        if !tabBar.isHidden {
+            let f = tabBar.convert(tabBar.bounds, to: view)
+            let isBottomBar = f.width > f.height && f.minY > view.bounds.height / 2
+            mapCardBottomAligned?.isActive = isBottomBar
+            mapCardBottomFallback?.isActive = !isBottomBar
         }
         if abs(clearance - lastBarClearance) < 0.5 { return }
         lastBarClearance = clearance
@@ -9045,6 +9346,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // 26E124: the map station card's state — the whole
             // card is native (placeMapCard).
             placeMapCard(dict)
+        } else if message.name == "mapLabelFrame",
+                  let dict = message.body as? [String: Any] {
+            // Selected-station glass label frame/text from
+            // the web's pan/zoom reporter (placeMapLabel).
+            placeMapLabel(dict)
         } else if message.name == "stationPicked",
                   let dict = message.body as? [String: Any] {
             // The user tapped a web suggestion row: mirror the picked

@@ -1689,19 +1689,116 @@ struct LegalDocView: View {
 struct WhatsNewView: View {
     @EnvironmentObject var store: SettingsStore
 
+    /// One Home-style feature row (user 2026-12-17, Apple “家庭”
+    /// 新功能 sheet): orange symbol, bold headline, grey body.
+    private struct Row: Identifiable {
+        let id: Int
+        let icon: String
+        let title: String
+        let body: String
+    }
+
+    /// Icons chosen to fit each feature, in body order: 乘车 /
+    /// 线路图 / 搜索 / 车站信息 / 运营信息 / 备忘录 / 系统功能,
+    /// then the 如何使用 steps.
+    private static let featureIcons = ["tram.fill", "map", "magnifyingglass",
+                                       "mappin.and.ellipse", "bell.badge",
+                                       "note.text", "square.grid.2x2"]
+    private static let stepIcons = ["building.2", "arrow.triangle.swap",
+                                    "location", "map"]
+
+    /// Parse more.features.body (intro / 主要功能 bullets / 如何使用
+    /// steps) into rows; the copy itself is unchanged.
+    private var parsed: (intro: String, features: [Row], stepsTitle: String, steps: [Row]) {
+        let lines = store.t("more.features.body")
+            .components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        var intro = ""
+        var features: [Row] = []
+        var steps: [Row] = []
+        var stepsTitle = ""
+        var inSteps = false
+        for line in lines where !line.isEmpty {
+            if line.hasPrefix("·") || line.hasPrefix("•") {
+                let text = String(line.dropFirst()).trimmingCharacters(in: .whitespaces)
+                let parts = text.components(separatedBy: CharacterSet(charactersIn: "：:"))
+                let title = parts.first ?? text
+                let body = parts.dropFirst().joined(separator: "：")
+                    .trimmingCharacters(in: .whitespaces)
+                let icon = Self.featureIcons[min(features.count, Self.featureIcons.count - 1)]
+                features.append(Row(id: features.count, icon: icon, title: title, body: body))
+            } else if let first = line.first, first.isNumber, line.contains(".") {
+                inSteps = true
+                let text = line.drop(while: { $0.isNumber || $0 == "." || $0 == " " })
+                let icon = Self.stepIcons[min(steps.count, Self.stepIcons.count - 1)]
+                steps.append(Row(id: steps.count, icon: icon, title: String(text), body: ""))
+            } else if intro.isEmpty {
+                intro = line
+            } else if !inSteps && features.isEmpty {
+                // Section heading （主要功能 / Features): the rows
+                // below carry it, no separate label like Home.
+                continue
+            } else {
+                stepsTitle = line
+            }
+        }
+        return (intro, features, stepsTitle, steps)
+    }
+
+    @ViewBuilder private func row(_ row: Row) -> some View {
+        HStack(alignment: .top, spacing: 18) {
+            Image(systemName: row.icon)
+                .font(.system(size: 30, weight: .regular))
+                .foregroundColor(.orange)
+                .frame(width: 44, alignment: .center)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(row.title)
+                    .font(.system(size: 17, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if !row.body.isEmpty {
+                    Text(row.body)
+                        .font(.system(size: 17))
+                        .foregroundColor(.secondary)
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
     var body: some View {
+        let content = parsed
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(store.t("more.rel.title", vars: ["v": "1.0.0"]))
-                    .font(.title3.weight(.semibold))
-                Text(store.t("more.whatsnew.date"))
-                    .font(.subheadline).foregroundColor(.secondary)
-                Text(store.t("more.features.body"))
-                    .font(.body).lineSpacing(4)
+            VStack(alignment: .leading, spacing: 30) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(store.t("wn.homeTitle"))
+                        .font(.system(size: 28, weight: .bold))
+                    Text(store.t("more.whatsnew.date"))
+                        .font(.subheadline).foregroundColor(.secondary)
+                    if !content.intro.isEmpty {
+                        Text(content.intro)
+                            .font(.system(size: 17))
+                            .foregroundColor(.secondary)
+                            .lineSpacing(3)
+                            .padding(.top, 4)
+                    }
+                }
+                ForEach(content.features) { row($0) }
+                if !content.steps.isEmpty {
+                    if !content.stepsTitle.isEmpty {
+                        Text(content.stepsTitle)
+                            .font(.system(size: 22, weight: .bold))
+                            .padding(.top, 6)
+                    }
+                    ForEach(content.steps) { row($0) }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
+            .padding(.horizontal, 36)
+            .padding(.top, 28)
+            .padding(.bottom, 40)
         }
         .navigationTitle(store.t("more.whatsnew.title"))
         .navigationBarTitleDisplayMode(.inline)
