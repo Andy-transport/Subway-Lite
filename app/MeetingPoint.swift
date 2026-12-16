@@ -446,6 +446,9 @@ struct MeetingPointView: View {
             .foregroundColor(.primary)
             .frame(maxWidth: .infinity)
             .frame(height: 56)
+            .adjustableGlass(
+                in: RoundedRectangle(cornerRadius: 16, style: .continuous),
+                interactive: true, backing: true)
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(style: StrokeStyle(lineWidth: 1.5,
@@ -839,9 +842,9 @@ struct MeetingPointView: View {
 /// secondary fill — legible in light and dark).
 struct MeetCard: ViewModifier {
     func body(content: Content) -> some View {
-        content.background(
-            Color(uiColor: .secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        content.adjustableGlass(
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous),
+            backing: true)
     }
 }
 
