@@ -19,4 +19,23 @@ workflows:
           bash build.sh
     artifacts:
       - build/*.ipa
+  duo-sim-probe:
+    name: Duo simulator probe (duo-sim-test)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: "27.2"
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: duo-sim-test
+          include: true
+          source: true
+    scripts:
+      - name: Probe iPhone Duo simulator
+        script: |
+          bash duo-sim-probe.sh
+    artifacts:
+      - duo-artifacts/*
 # native-26h iOS IPA
