@@ -1399,17 +1399,19 @@ final class TrainsStore: ObservableObject {
         if updated.isEmpty { updated = seed.updated ?? "" }
     }
 
-    /// Same matching as the web (template.html trainResults): strip
-    /// 地铁/轨道交通/城市轨道交通 + whitespace, then city-name hit shows
-    /// the whole city, city+line narrows by line, else model/maker/line hit.
-    func results(for rawQuery: String) -> [(city: TrainCity, trains: [TrainEntry])] {
+    /// Same matching as the web (template.html trainResults), scoped to
+    /// the current city only (user 2026-12-17 车型检索切换哪座城市只能看
+    /// 哪座城市的列车）: strip 地铁/轨道交通/城市轨道交通 + whitespace,
+    /// then city-name hit shows the whole city, city+line narrows by
+    /// line, else model/maker/line hit — never another city's trains.
+    func results(for rawQuery: String, city key: String) -> [(city: TrainCity, trains: [TrainEntry])] {
         var q = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if q.isEmpty { return [] }
         q = q.replacingOccurrences(of: "城市轨道交通", with: "").replacingOccurrences(of: "轨道交通", with: "")
             .replacingOccurrences(of: "地铁", with: "").replacingOccurrences(of: " ", with: "")
         if q.isEmpty { return [] }
         var out: [(TrainCity, [TrainEntry])] = []
-        for c in cities {
+        for c in cities where c.key == key {
             let cn = c.name.lowercased(), en = (c.name_en ?? "").lowercased()
             let cityHit = (!cn.isEmpty && cn.contains(q)) || (!en.isEmpty && en.contains(q))
             var trains: [TrainEntry] = []
@@ -1421,8 +1423,12 @@ final class TrainsStore: ObservableObject {
                 if !en.isEmpty { rest = rest.replacingOccurrences(of: en, with: "") }
                 trains = c.trains.filter { lineMatches(rest, line: $0.line) }
             } else {
+                // Paren-insensitive so SFM01B still finds SFM01(B).
+                let qp = q.replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
                 trains = c.trains.filter {
-                    (($0.model + " " + $0.maker + " " + $0.line).lowercased().contains(q))
+                    (($0.model + " " + $0.maker + " " + $0.line).lowercased()
+                        .replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
+                        .contains(qp))
                 }
             }
             if !trains.isEmpty { out.append((c, trains)) }

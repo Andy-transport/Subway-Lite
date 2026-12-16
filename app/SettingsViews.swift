@@ -541,6 +541,7 @@ struct CityView: View {
         .navigationTitle(store.t("more.switchCity"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $cityQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: store.t("city.searchPh"))
+        .onChange(of: store.city) { _ in cityQuery = "" }
         .confirmationDialog(store.t("map.deleteAllConfirm"), isPresented: $confirmDeleteAllMaps, titleVisibility: .visible) {
             Button(store.t("map.deleteAll"), role: .destructive) { store.deleteAllMaps() }
             Button(store.t("native.cancel"), role: .cancel) {}
@@ -1319,6 +1320,20 @@ struct LastTrainAlertPickerView: View {
                     if let data = data {
                         loadedEngine = TransferEngine(data: data, lang: store.effectiveLanguage)
                     }
+                }
+            }
+        }
+        // Search isolation (user 2026-12-17 搜索只搜当前城市）:
+        // a city switch clears both queries and reloads the
+        // engine, so no line/station from the old city can
+        // surface (or be armed) in the new one.
+        .onChange(of: store.city) { newCity in
+            query = ""
+            stationQuery = ""
+            loadedEngine = nil
+            NativeCityDataCache.shared.load(newCity) { data in
+                if let data = data, store.city == newCity {
+                    loadedEngine = TransferEngine(data: data, lang: store.effectiveLanguage)
                 }
             }
         }
@@ -2625,8 +2640,9 @@ private struct SearchCancelButtonStyle: ButtonStyle {
     }
 }
 
-/// by model / maker / line across all cities; with an empty query the
-/// current city's trains are listed. Cities without bundled data show
+/// by model / maker / line within the current city only (user
+/// 2026-12-17: 切换哪座城市只能看哪座城市的列车）; with an empty query
+/// the current city's trains are listed. Cities without bundled data show
 /// 「暂无数据」. Tapping a train opens its detail page.
 struct TrainsView: View {
     @EnvironmentObject var store: SettingsStore
@@ -2638,7 +2654,7 @@ struct TrainsView: View {
     }
 
     private var groups: [(city: TrainCity, trains: [TrainEntry])] {
-        isSearching ? trains.results(for: query) : []
+        isSearching ? trains.results(for: query, city: store.city) : []
     }
 
     /// Current city's trains grouped by line, in data order.
@@ -2656,7 +2672,9 @@ struct TrainsView: View {
         List {
             if isSearching {
                 if groups.isEmpty {
-                    Text(store.t("more.trains.none")).foregroundColor(.secondary)
+                    Text(store.t(trains.trains(forCity: store.city).isEmpty
+                                 ? "more.trains.nodata" : "more.trains.none"))
+                        .foregroundColor(.secondary)
                 }
                 ForEach(groups.indices, id: \.self) { gi in
                     let group = groups[gi]
@@ -2689,6 +2707,10 @@ struct TrainsView: View {
         }
         .navigationTitle(store.t("more.trains"))
         .navigationBarTitleDisplayMode(.inline)
+        // City switch clears the query (user 2026-12-17
+        // 搜索只搜当前城市）: results already filter to the
+        // current city; the typed text must not carry over.
+        .onChange(of: store.city) { _ in query = "" }
     }
 
     private func trainRow(_ tr: TrainEntry, cityName: String?, cityKey: String) -> some View {
@@ -2979,6 +3001,9 @@ struct ReservedView: View {
         .navigationTitle(store.t("more.reserved"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if store.city == "bj" || store.city == "sh" || store.city == "sy" || store.city == "sz" { reserved.fetchChips(city: store.city, bridge: store.bridge) } }
+        // City switch clears the query (user 2026-12-17
+        // 搜索只搜当前城市）.
+        .onChange(of: store.city) { _ in query = "" }
     }
 }
 

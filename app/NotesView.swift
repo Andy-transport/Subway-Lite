@@ -295,6 +295,10 @@ final class NotesStore: ObservableObject {
 
     private func cityDidChange(_ c: String) {
         city = c
+        // History search is per-city (user 2026-12-17
+        // 搜索只搜当前城市）: never filter the new city's
+        // chains with the old city's query.
+        historyQuery = ""
         slots = [nil, nil]
         editorText = ""
         invalidTokens = []

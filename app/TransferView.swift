@@ -3407,6 +3407,7 @@ struct TransferCityPickerView: View {
         // 26A60; .always keeps the drawer open under the inline
         // title instead of hiding until pull-down.
         .searchable(text: $cityQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: settings.t("city.searchPh"))
+        .onChange(of: store.city) { _ in cityQuery = "" }
         .onAppear {
             settings.fetchMapState()
             // Keep download states fresh while this page is up
@@ -4532,11 +4533,7 @@ struct RouteDetailView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundColor(tr.through ? Color(red: 0x17 / 255, green: 0x72 / 255, blue: 0x45 / 255) : .primary)
                         Spacer()
-                        Button(store.t("trd.otherTrains")) {
-                            store.expandedTrains = store.expandedTrains == i ? -1 : i
-                        }
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(.accentColor)
+                        otherTrainsEntry(r, e, i: i, tr: tr)
                     }
                     if store.expandedTrains == i {
                         ForEach(leg.alternatives, id: \.departMin) { alt in
@@ -4562,6 +4559,48 @@ struct RouteDetailView: View {
                     .foregroundColor(leg.state == .afterLast ? .red : .orange)
                     .padding(.leading, 14)
             }
+        }
+    }
+
+    /// 「其他班次」 entry (user 2026-12-17 「也做成新版
+    /// 时刻表」): when this segment's boarding station /
+    /// line / direction has a harvested full-day table,
+    /// push the same new timetable page as station detail
+    /// （概要卡 / 工作日·节假日·切换方向 / 下一班 /
+    /// 分钟网格区间圈图例）, opened at that station, line
+    /// and direction. Segments without a full-day table
+    /// keep the original expandable 其他班次 list below
+    /// (alternatives + 更多班次， estimates labelled).
+    @ViewBuilder
+    private func otherTrainsEntry(_ r: RouteOption,
+                                  _ e: TransferEngine,
+                                  i: Int,
+                                  tr: AnchoredTrain) -> some View {
+        let seg = r.segments[i]
+        if e.fullDayTable(station: seg.from, line: seg.line,
+                          dir: tr.direction, weekend: false) != nil
+            || e.fullDayTable(station: seg.from, line: seg.line,
+                              dir: tr.direction, weekend: true) != nil {
+            NavigationLink {
+                StationsFullDayTimetableView(
+                    translate: { store.t($0, $1) },
+                    engine: e,
+                    station: seg.from,
+                    lineKey: seg.line,
+                    dirName: tr.direction,
+                    now: Date())
+            } label: {
+                Text(store.t("trd.otherTrains"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.accentColor)
+            }
+            .buttonStyle(.plain)
+        } else {
+            Button(store.t("trd.otherTrains")) {
+                store.expandedTrains = store.expandedTrains == i ? -1 : i
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundColor(.accentColor)
         }
     }
 

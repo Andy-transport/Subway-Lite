@@ -424,6 +424,22 @@ struct MeetingPointView: View {
             history = MeetingSearchHistory.load()
             prefill()
         }
+        // City switch resets every field/result (user
+        // 2026-12-17 搜索只搜当前城市）: station picks and
+        // queries from the old city must not resolve against
+        // same-name stations in the new one. History itself
+        // is stored per city and only shown for this city.
+        .onChange(of: store.city) { _ in
+            queries = Array(repeating: "", count: 6)
+            stations = Array(repeating: nil, count: 6)
+            result = nil
+            errorText = ""
+            prefilled = false
+            showResult = false
+            showHistory = false
+            focused = nil
+            history = MeetingSearchHistory.load()
+        }
     }
 
     private var pageBackground: Color {
