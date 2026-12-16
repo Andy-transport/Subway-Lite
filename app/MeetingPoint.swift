@@ -124,6 +124,13 @@ extension TransferEngine {
                 let wm = isWalk ? walkMinutesFor(cur.st, nb.0) : 0
                 let nExtra = cur.extra + (wm > 5 ? wm - 5 : 0)
                 let nCost = nStops * 2 + nTransfers * 5 + nExtra
+                // Enqueue pruning: a state no better than the
+                // settled cost for its (station, line) can never
+                // win — dropping it here bounds the queue even
+                // if the data gains a zero-cost cycle.
+                if let settled = best[nb.0 + "|" + nb.1], settled <= nCost {
+                    continue
+                }
                 queue.append(State(cost: nCost, stops: nStops, transfers: nTransfers,
                                    st: nb.0, ln: nb.1, path: cur.path + [(nb.0, nb.1)],
                                    extra: nExtra))
@@ -216,9 +223,25 @@ extension TransferEngine {
         }
         var sides: [MeetingSide] = []
         for i in trips.indices {
-            guard let leg1 = fromMaps[i][b.station],
-                  let leg2 = findRoute(fromName: b.station, toName: trips[i].to)
-            else { return MeetingOutcome(result: nil, fail: .unreachable) }
+            guard let leg1 = fromMaps[i][b.station] else {
+                return MeetingOutcome(result: nil, fail: .unreachable)
+            }
+            // Meeting at this person's destination: leg2 is the
+            // empty route. findRoute(same, same) returns
+            // transfers -1 / minutes -5 (segs.count - 1 on an
+            // empty segment list) — negative minutes then fed
+            // the result bars/progress and crashed rendering
+            // (user 2026-12-17: search still crashes).
+            let leg2: RouteOption
+            if b.station == trips[i].to {
+                leg2 = RouteOption(stops: 0, transfers: 0, segments: [],
+                                   minutes: 0, stations: [b.station])
+            } else if let r = findRoute(fromName: b.station,
+                                         toName: trips[i].to) {
+                leg2 = r
+            } else {
+                return MeetingOutcome(result: nil, fail: .unreachable)
+            }
             sides.append(MeetingSide(leg1: leg1, leg2: leg2,
                                      detour: b.detours[i]))
         }
@@ -243,6 +266,7 @@ struct MeetingPointView: View {
     @State private var result: MeetingResult?
     @State private var errorText = ""
     @State private var prefilled = false
+    @State private var showResult = false
 
     private static let personColors: [Color] = [.blue, .orange, .purple]
     private static let personLetters = ["A", "B", "C"]
@@ -281,11 +305,8 @@ struct MeetingPointView: View {
                         .font(.subheadline)
                         .foregroundColor(.red)
                 }
-                if let r = result, let e = store.engine {
-                    resultSection(r, e)
-                } else if !computing && errorText.isEmpty {
-                    emptyState
-                }
+                bottomCard
+                tipSection
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)
@@ -293,7 +314,9 @@ struct MeetingPointView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(pageBackground)
-        .safeAreaInset(edge: .bottom) { bottomBar }
+        .navigationDestination(isPresented: $showResult) {
+            resultPage
+        }
         .navigationTitle(store.t("meet.title"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { prefill() }
@@ -304,6 +327,36 @@ struct MeetingPointView: View {
             trait.userInterfaceStyle == .dark ? .black
                 : .systemGroupedBackground
         })
+    }
+
+    private var resultPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let r = result, let e = store.engine {
+                    resultSection(r, e)
+                } else if !errorText.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "mappin.slash")
+                            .font(.system(size: 36))
+                            .foregroundColor(.secondary)
+                        Text(errorText)
+                            .font(.body)
+                            .foregroundColor(.primary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
+                    .padding(.horizontal, 16)
+                    .modifier(MeetCard())
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 20)
+        }
+        .background(pageBackground)
+        .navigationTitle(store.t("meet.title"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func prefill() {
@@ -323,12 +376,12 @@ struct MeetingPointView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Text(Self.personLetters[min(p, Self.personLetters.count - 1)])
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 20, weight: .bold))
                     .foregroundColor(.white)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 44, height: 44)
                     .background(Circle().fill(Self.personColors[min(p, Self.personColors.count - 1)]))
                 Text(store.t("meet.person\(p + 1)"))
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 21, weight: .semibold))
                     .foregroundColor(.primary)
                 Spacer()
                 if p == 2 {
@@ -370,12 +423,12 @@ struct MeetingPointView: View {
                     Image(systemName: "arrow.up.arrow.down")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(.primary)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 48, height: 48)
                         .background(Circle().fill(
                             Color(uiColor: .tertiarySystemFill)))
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 26)
+                .padding(.top, 30)
             }
         }
         .padding(16)
@@ -445,66 +498,85 @@ struct MeetingPointView: View {
             personCount = 3
             result = nil; errorText = ""
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 14) {
                 Image(systemName: "plus")
-                Text(store.t("meet.addThird"))
-            }
-            .font(.system(size: 17, weight: .medium))
-            .foregroundColor(.primary)
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .adjustableGlass(
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous),
-                interactive: true, backing: true)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(style: StrokeStyle(lineWidth: 1.5,
-                                                     dash: [6, 5]))
-                    .foregroundColor(.secondary.opacity(0.6)))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 6) {
-            Text(store.t("meet.emptyTitle"))
-                .font(.headline)
-                .foregroundColor(.secondary)
-            Text(store.t("meet.emptyBody"))
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 28)
-    }
-
-    private var bottomBar: some View {
-        VStack(spacing: 8) {
-            if missingCount > 0 {
-                Text(store.t("meet.remaining", ["n": String(missingCount)]))
-                    .font(.subheadline)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(.white)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(Color.blue))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(store.t("meet.addThird"))
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundColor(.primary)
+                    Text(store.t("meet.addThirdSub"))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.secondary)
             }
+            .padding(16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .modifier(MeetCard())
+    }
+
+    private var bottomCard: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 8) {
+                Image(systemName: "mappin.circle.fill")
+                    .foregroundColor(.blue)
+                Text(missingCount > 0
+                     ? store.t("meet.remaining",
+                               ["n": String(missingCount)])
+                     : store.t("meet.ready"))
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundColor(.primary)
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
             Button {
                 compute()
             } label: {
-                Text(store.t("meet.find"))
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 34)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                    Text(store.t("meet.find"))
+                }
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
             }
             .modifier(TransferActionButtonStyle(
                 nativeGlass: true, prominentBlue: true,
                 tint: CityLogoTint.color(for: store.city)))
-            .frame(height: 52)
+            .frame(height: 56)
             .opacity(missingCount > 0 ? 0.55 : 1)
             .disabled(computing)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
-        .background(.ultraThinMaterial)
+        .padding(16)
+        .modifier(MeetCard())
+    }
+
+    private var tipSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Divider()
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "lightbulb")
+                    .foregroundColor(.secondary)
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(store.t("meet.tipTitle"))
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundColor(.primary)
+                    Text(store.t("meet.tipBody"))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .padding(.top, 4)
     }
 
     @ViewBuilder
@@ -604,16 +676,27 @@ struct MeetingPointView: View {
         let trips = (0..<personCount).map {
             (from: stations[$0 * 2]!.n, to: stations[$0 * 2 + 1]!.n)
         }
+        // Background work runs on a cloned engine: the shared
+        // store engine has mutable caches (odFareCache,
+        // lineRankCache) and transfer-page line pins, and the
+        // main thread keeps rendering badges/suggestions with
+        // it while we compute — concurrent mutation of those
+        // caches is a data race. The clone shares the
+        // read-only city data, carries no line pins (meeting
+        // legs must not inherit the transfer page's pins).
+        let bg = TransferEngine(data: e.data, lang: e.lang)
+        bg.departTime = e.departTime
+        bg.searchDate = e.searchDate
         DispatchQueue.global(qos: .userInitiated).async {
-            var outcome = e.meetingPoint(trips: trips)
+            var outcome = bg.meetingPoint(trips: trips)
             if var r = outcome.result {
                 for i in r.sides.indices where i < trips.count {
-                    e.decorateRoute(&r.sides[i].leg1,
-                                    fromName: trips[i].from,
-                                    toName: r.station)
-                    e.decorateRoute(&r.sides[i].leg2,
-                                    fromName: r.station,
-                                    toName: trips[i].to)
+                    bg.decorateRoute(&r.sides[i].leg1,
+                                     fromName: trips[i].from,
+                                     toName: r.station)
+                    bg.decorateRoute(&r.sides[i].leg2,
+                                     fromName: r.station,
+                                     toName: trips[i].to)
                 }
                 outcome.result = r
             }
@@ -621,6 +704,7 @@ struct MeetingPointView: View {
                 computing = false
                 if let r = outcome.result {
                     result = r
+                    showResult = true
                 } else {
                     switch outcome.fail {
                     case .detour(let m):
@@ -632,6 +716,7 @@ struct MeetingPointView: View {
                     default:
                         errorText = store.t("meet.noMatch")
                     }
+                    showResult = true
                 }
             }
         }
@@ -705,7 +790,7 @@ struct MeetingPointView: View {
 
     private func barHeight(_ minutes: Int, r: MeetingResult) -> CGFloat {
         let maxM = max(1, r.sides.map { $0.leg1.minutes }.max() ?? 1)
-        return 18 + 54 * CGFloat(minutes) / CGFloat(maxM)
+        return 18 + 54 * CGFloat(max(0, minutes)) / CGFloat(maxM)
     }
 
     /// Rough punctuality ESTIMATE (user 2026-12-16: estimate
@@ -759,7 +844,8 @@ struct MeetingPointView: View {
                     // the meeting station, bubble = those minutes.
                     GeometryReader { geo in
                         let frac = total > 0
-                            ? CGFloat(side.leg1.minutes) / CGFloat(total) : 0
+                            ? min(1, max(0, CGFloat(side.leg1.minutes)
+                                         / CGFloat(total))) : 0
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color(uiColor: .tertiarySystemFill))
                             Capsule().fill(color)
@@ -853,8 +939,7 @@ struct MeetingPointView: View {
 struct MeetCard: ViewModifier {
     func body(content: Content) -> some View {
         content.adjustableGlass(
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous),
-            backing: true)
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
 

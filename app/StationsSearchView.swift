@@ -1498,32 +1498,22 @@ struct TintedGlassCircle: View {
             } else {
                 Circle().fill(color)
             }
+        } else if #available(iOS 26.0, *) {
+            // 系统原生一层染色玻璃（2026-12-17 玻璃审计）：
+            // 去掉 ultraThinMaterial 底 + 染色 + 高光渐变 +
+            // 描边四层手搭，只留系统 tinted glassEffect。
+            // 始发空车用 .clear 保空心感，其余 .regular。
+            let tint = color.opacity(
+                Self.tintAlpha(dark: dark, hollow: hollow))
+            if hollow {
+                Color.clear.glassEffect(.clear.tint(tint), in: Circle())
+            } else {
+                Color.clear.glassEffect(.regular.tint(tint), in: Circle())
+            }
         } else {
-        ZStack {
-            // Frosted base at reduced opacity so the circle
-            // stays see-through (timetable circles only).
-            Circle().fill(.ultraThinMaterial).opacity(0.55)
+            // Below iOS 26: single translucent tint disc.
             Circle().fill(color.opacity(
                 Self.tintAlpha(dark: dark, hollow: hollow)))
-            // Specular sweep: bright at the top, settling
-            // into a slight shade at the bottom.
-            Circle().fill(LinearGradient(
-                stops: [
-                    .init(color: .white.opacity(dark ? 0.22 : 0.28),
-                          location: 0),
-                    .init(color: .white.opacity(0.03), location: 0.45),
-                    .init(color: .black.opacity(dark ? 0.07 : 0.04),
-                          location: 1),
-                ],
-                startPoint: .topLeading, endPoint: .bottomTrailing))
-            // Highlight edge: white hairline at the top
-            // fading into the terminus colour below.
-            Circle().strokeBorder(LinearGradient(
-                colors: [.white.opacity(dark ? 0.75 : 0.90),
-                         color.opacity(hollow ? 0.95 : 0.65)],
-                startPoint: .topLeading, endPoint: .bottomTrailing),
-                lineWidth: hollow ? 1.5 : 1)
-        }
         }
     }
 }

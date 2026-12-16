@@ -190,8 +190,9 @@ final class GlassBackgroundView: UIVisualEffectView {
                 effect = glass
             }
         } else {
+            // 单层材质，不再叠染色底（2026-12-17 玻璃审计）。
             effect = UIBlurEffect(style: .systemUltraThinMaterial)
-            contentView.backgroundColor = color
+            contentView.backgroundColor = nil
         }
     }
 }

@@ -4860,7 +4860,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             var cfg = btn.configuration ?? themeButtonConfig()
             if i == idx {
                 cfg.baseForegroundColor = accentColor()
-                cfg.baseBackgroundColor = accentColor().withAlphaComponent(0.15)
+                // 系统原生一层：选中不再往玻璃上叠 accent 底色。
+                cfg.baseBackgroundColor = nil
             } else {
                 cfg.baseForegroundColor = .label
                 cfg.baseBackgroundColor = nil
@@ -5008,8 +5009,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // white (secondarySystemGroupedBackground)
             // backing was invisible on white pages, leaving
             // only an outline (2026-12-13 真机「没改」).
-            glass.backgroundColor = UIColor.tertiarySystemFill
-                .resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+            // 系统原生一层（2026-12-17 玻璃审计）：玻璃下
+            // 不再垫 tertiarySystemFill。
+            glass.backgroundColor = .clear
         }
     }
 

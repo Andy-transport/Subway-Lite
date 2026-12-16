@@ -2670,41 +2670,20 @@ struct RealMapRouteDotView: View {
 /// reads as a floating surface in both colour schemes.
 struct NativeGlassCardBackground: ViewModifier {
     var cornerRadius: CGFloat = 20
-    // 26A22 (user 2026-12-06 「卡片背景太透，底下线路图透
-    // 出来、文字看不清」): optional readability floor — a
-    // systemBackground fill at this opacity BEHIND the
-    // glass/material (the glass frosts it, same structure
-    // as the map card's UIKit plate, mapCardBaseColor
-    // 0.85). Glass style unchanged, only opacity up.
-    // Default 0 keeps the other cards (Notes, chips)
-    // exactly as before; the station cards pass 0.85.
-    var backingOpacity: Double = 0.72
     @ObservedObject private var glass = GlassTintModel.shared
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
-            // Native glass (26A17, user 2026-12-05 「车站卡片
-            // 也用原生液态玻璃优化」): the system's own
-            // .regular glassEffect, untinted — no slider tint,
-            // no custom blur.
-            content
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                .background {
-                    if backingOpacity > 0 {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(Color(uiColor: .systemBackground).opacity(backingOpacity))
-                    }
-                }
-        } else {
-            content
-                .background(.regularMaterial,
-                            in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                .background {
-                    if backingOpacity > 0 {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(Color(uiColor: .systemBackground).opacity(backingOpacity))
-                    }
-                }
+        let shape = RoundedRectangle(cornerRadius: cornerRadius,
+                                     style: .continuous)
+        Group {
+            if #available(iOS 26.0, *), glass.enabled {
+                // 系统原生一层（2026-12-17 玻璃审计）：去掉
+                // systemBackground 0.72 衬底，站卡/备忘卡/
+                // 选中站标签不再玻璃套实色。
+                content.glassEffect(.regular, in: shape)
+            } else {
+                content.background(.regularMaterial, in: shape)
+            }
         }
     }
 }

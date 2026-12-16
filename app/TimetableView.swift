@@ -199,15 +199,14 @@ struct NativeGlassSearchFieldBackground: ViewModifier {
         // fields have neither; the glass rim provides the
         // edge highlight.
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        // 系统原生一层（2026-12-17 玻璃审计）：去掉玻璃下
+        // tertiarySystemFill 衬底。
         Group {
             if #available(iOS 26.0, *), glass.enabled {
                 content.glassEffect(.regular, in: shape)
             } else {
                 content.background(.regularMaterial, in: shape)
             }
-        }
-        .background {
-            shape.fill(Color(uiColor: .tertiarySystemFill))
         }
     }
 }
@@ -221,15 +220,13 @@ struct NativeGlassSearchFieldBackground: ViewModifier {
 struct NativeGlassCapsuleSurface: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
+        // 系统原生一层（2026-12-17 玻璃审计）：无衬底。
         Group {
             if #available(iOS 26.0, *), glass.enabled {
                 content.glassEffect(.regular, in: Capsule())
             } else {
                 content.background(.regularMaterial, in: Capsule())
             }
-        }
-        .background {
-            Capsule().fill(Color(uiColor: .tertiarySystemFill))
         }
     }
 }

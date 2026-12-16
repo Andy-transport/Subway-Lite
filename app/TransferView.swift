@@ -1920,13 +1920,9 @@ struct TransferSolidCard: ViewModifier {
     }
 }
 
-/// From/to fields card (user 2026-12-16 「出发/到达卡改
-/// 系统原生液态玻璃，不要太透，站名清晰，深浅色适配」):
-/// system .regular glassEffect over a near-opaque semantic
-/// backing (secondarySystemGroupedBackground at 0.82 — white
-/// in light, dark grey in dark), so the glass reads as glass
-/// at the edges/highlights but station names (.primary text)
-/// stay fully legible in both appearances. Glass switched
+/// From/to fields card + suggestion panel: system .regular
+/// glassEffect only, no backing fill under it (2026-12-17
+/// 全 App 玻璃审计，用户「都是双层玻璃？」). Glass switched
 /// off (or below iOS 26) = the solid card colour, unchanged.
 /// English station name under a station-card/detail title,
 /// only when the data carries one (see
@@ -1952,23 +1948,16 @@ struct StationEnglishSubtitle: View {
 }
 
 struct TransferFieldsGlassCard: ViewModifier {
-    // Backing opacity: fields card 0.82 (near-opaque, station
-    // names clear); suggestion panel 0.58 (user 2026-12-17
-    // 「也改成液态玻璃」— transparent but not too transparent,
-    // rows/badges still legible over the action row below).
-    var backingOpacity: Double = 0.82
     @ObservedObject private var glass = GlassTintModel.shared
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         Group {
             if #available(iOS 26.0, *), glass.enabled {
-                content
-                    .glassEffect(.regular, in: shape)
-                    .background {
-                        shape.fill(Color(uiColor: .secondarySystemGroupedBackground)
-                            .opacity(backingOpacity))
-                    }
+                // 系统原生一层（2026-12-17 玻璃审计）：去掉
+                // secondarySystemGroupedBackground 衬底，
+                // 不再玻璃套实色。
+                content.glassEffect(.regular, in: shape)
             } else {
                 content.background(Color(uiColor: .secondarySystemGroupedBackground),
                                    in: shape)
@@ -2743,7 +2732,7 @@ struct TransferHomeView: View {
             })
         }
         .frame(height: min(suggestContentHeight, 300))
-        .modifier(TransferFieldsGlassCard(backingOpacity: 0.58))
+        .modifier(TransferFieldsGlassCard())
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .shadow(color: Color.black.opacity(0.18), radius: 12, y: 4)
     }
