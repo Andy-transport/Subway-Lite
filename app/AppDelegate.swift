@@ -7657,7 +7657,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                 systemName: item.icon,
                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 30, weight: .regular)))
             iconView.translatesAutoresizingMaskIntoConstraints = false
-            iconView.tintColor = .systemOrange
+            iconView.tintColor = UIColor(red: 0.05, green: 0.55, blue: 1.0, alpha: 1)
             iconView.contentMode = .scaleAspectFit
             iconView.widthAnchor.constraint(equalToConstant: 44).isActive = true
             let textStack = UIStackView()
@@ -7702,7 +7702,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         confirmButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
         confirmButton.setTitleColor(.white, for: .normal)
         // Blue capsule (user 2026-12-17), matching the welcome
-        // page's hero button; row icons stay orange.
+        // page hero button; row icons are blue too.
         confirmButton.backgroundColor = UIColor(red: 0.05, green: 0.55, blue: 1.0, alpha: 1)
         confirmButton.layer.cornerRadius = 28
         confirmButton.addTarget(self, action: #selector(dismissWhatsNewPage), for: .touchUpInside)

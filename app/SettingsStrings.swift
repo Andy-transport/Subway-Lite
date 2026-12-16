@@ -1026,7 +1026,7 @@ enum SettingsStrings {
         "upcoming.sz13": ["深圳13号线南延", "深圳13號線南延", "Shenzhen Line 13 (south extension)"],
         "upcoming.tjZ2": ["天津Z2线", "天津Z2線", "Tianjin Line Z2"],
         "wn.homeTitle": ["“轻地铁”新功能", "“輕地鐵”新功能", "What’s New in Subway Lite"],
-        "wn.confirm": ["知道了", "知道了", "Got It"],
+        "wn.confirm": ["继续", "繼續", "Continue"],
         "wn.introTitle": ["简介", "簡介", "Introduction"],
         "wn.next": ["下一步", "下一步", "Next"],
         "wn.heroTitle": ["轻地铁，\n随时掌握城市轨道", "輕地鐵，\n隨時掌握城市軌道", "Subway Lite,\nurban rail at a glance"],
