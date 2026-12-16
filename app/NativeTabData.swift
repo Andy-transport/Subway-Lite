@@ -344,6 +344,23 @@ extension TransferEngine {
         !(data.fullTimetable[station]?.isEmpty ?? true)
     }
 
+    /// Line-level full-table presence (user 2026-12-17
+    /// 「没有时刻表就不留时刻表入口了」): true when any
+    /// station on the line has a harvested full-day table.
+    /// Line-level, not station-level — a station missing
+    /// its own table on a covered line keeps its entry and
+    /// the page falls back to first/last there.
+    /// Lines with no table anywhere （亦庄T1 / 西郊线 / 22号线，
+    /// and every line in cities without a `-full.json`) get
+    /// no timetable entry at all.
+    func hasFullTimetable(line: String) -> Bool {
+        data.fullTimetable.values.contains { byLine in
+            byLine[line]?.values.contains {
+                !$0.weekday.isEmpty || !$0.weekend.isEmpty
+            } ?? false
+        }
+    }
+
     /// Service-day context for the full table: before 04:00 the
     /// previous day's service still runs, so the day type and
     /// the "now" minute both roll back (same 04:00 rule as the
@@ -705,6 +722,18 @@ extension TransferEngine {
             term = weekend ? ft.terminusWeekday : ft.terminusWeekend
         }
         guard !raw.isEmpty else { return nil }
+        // Legend must cover every terminus actually used in
+        // this day type's table, or those circles fall back
+        // to grey (4号线 新宫/黄村西大街 were missing from
+        // most stations' lg, 1526 grey circles, 2026-12-17).
+        // Synthesise any missing entry; the display palette
+        // recolours by terminus name, so the placeholder
+        // colour here is never what the user sees.
+        var legend = ft.legend
+        let legendTermini = Set(legend.map(\.terminus))
+        for t in Set(term.values).subtracting(legendTermini).sorted() {
+            legend.append((color: "#888888", terminus: t))
+        }
         var byHour: [Int: [Int]] = [:]
         for m in raw { byHour[m / 60, default: []].append(m % 60) }
         // Service-day order: 04:00 first, after-midnight last.
@@ -714,7 +743,7 @@ extension TransferEngine {
             short: short,
             weekend: weekend,
             terminus: term,
-            legend: ft.legend)
+            legend: legend)
     }
 
     /// Whether "today" (service-day) uses the weekend table.

@@ -148,6 +148,11 @@ protocol RealMapBridge: AnyObject {
     /// Set one transfer endpoint (web state, like the map card)
     /// and switch to the transfer tab.
     func realMapSetEndpoint(isFrom: Bool, stationName: String)
+    /// Current transfer endpoints (raw station names) for the
+    /// departure/destination markers; nil tuple = transfer
+    /// store not created yet (keep whatever the map already
+    /// knows from stationPicked / its own card).
+    var realMapEndpoints: (from: String?, to: String?)? { get }
     /// The traced route appeared / disappeared on the real map
     /// (syncRoute / cancelRoute). The shell uses this to dedupe
     /// its trip-cancel button against the map's own top-right
@@ -206,6 +211,13 @@ final class RealMapStore: ObservableObject {
         didSet { bridge?.realMapRouteDidChange() }
     }
     @Published var routeVersion = 0
+    /// Transfer endpoints shown as map markers (user
+    /// 2026-12-17): departure = blue hollow circle,
+    /// destination = green hollow square, matching the
+    /// station-card icons — distinct from the selected
+    /// station's larger blue ring, and both can coexist.
+    @Published var fromStationName: String?
+    @Published var toStationName: String?
     /// 快速定位 (user 2026-12-13: 切换为地图模式时快速定位
     /// 失效): shell locate button centres the real map here.
     @Published var centerVersion = 0
@@ -350,6 +362,10 @@ final class RealMapStore: ObservableObject {
 
     func syncFromShell() {
         guard let bridge = bridge else { return }
+        if let ep = bridge.realMapEndpoints {
+            fromStationName = ep.from
+            toStationName = ep.to
+        }
         syncRoute()
         let c = bridge.realMapCurrentCity
         let d = UserDefaults.standard
@@ -1793,18 +1809,18 @@ struct RealMap17View: View {
                                                lineCap: .round))
             }
             // Route trace (same route the line-map page
-            // marks): per-segment polylines in segment
-            // colours over a thin halo hugging the line —
-            // white in dark mode, grey in light (mirrors the
-            // web trace); virtual segments dashed.
+            // marks): per-segment polylines in deepened
+            // segment colours over a white casing hugging
+            // the line (user 2026-12-17: grey border ->
+            // white line, line deepened; basemap
+            // unchanged); virtual segments dashed.
             ForEach(store.routeSegPaths()) { seg in
                 MapPolyline(coordinates: seg.coords)
-                    .stroke(colorScheme == .dark ? Color.white
-                            : Color(red: 136.0 / 255.0, green: 136.0 / 255.0, blue: 136.0 / 255.0),
-                            style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+                    .stroke(Color.white,
+                            style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
                 MapPolyline(coordinates: seg.coords)
-                    .stroke(transferColor(fromHex: seg.colorHex),
-                            style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round,
+                    .stroke(deepenedRouteColor(fromHex: seg.colorHex),
+                            style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round,
                                                dash: seg.virtual ? [8, 6] : []))
             }
             ForEach(visiblePins()) { pin in
@@ -1838,14 +1854,16 @@ struct RealMap17View: View {
                 Annotation("", coordinate: pin.coord,
                            anchor: UnitPoint(x: 0.5, y: anchorY)) {
                     RealMapPinView(pin: pin, selected: store.selected == pin.name,
-                                   showLabel: labelShown)
+                                   showLabel: labelShown,
+                                   isFrom: store.fromStationName == pin.name,
+                                   isTo: store.toStationName == pin.name)
                         .onTapGesture { store.selected = pin.name }
                 }
             }
             // Route station dots on top of the network pins,
             // always shown (no zoom gate — the route is the
-            // focus). White fill; ring grey in light mode,
-            // segment colour in dark (web trace rule).
+            // focus). White fill, deepened segment-colour
+            // ring (grey ring replaced, user 2026-12-17).
             // Origin / transfer / destination dots bigger.
             ForEach(store.routeDots()) { dot in
                 Annotation("", coordinate: dot.coord, anchor: .center) {
@@ -1982,13 +2000,17 @@ struct RealMap17View: View {
     private func visiblePins() -> [RealMapStore.StationPin] {
         let all = store.stationPins()
         guard showPins else {
-            return all.filter { store.selected == $0.name }
+            return all.filter { store.selected == $0.name
+                || store.fromStationName == $0.name
+                || store.toStationName == $0.name }
         }
         guard let c = cullRegion else { return all }
         let padLat = c.span.latitudeDelta * 0.95
         let padLng = c.span.longitudeDelta * 0.95
         return all.filter {
             store.selected == $0.name
+                || store.fromStationName == $0.name
+                || store.toStationName == $0.name
                 || (abs($0.coord.latitude - c.center.latitude) <= padLat
                     && abs($0.coord.longitude - c.center.longitude) <= padLng)
         }
@@ -2008,6 +2030,23 @@ final class RealMapSpanBox {
     var spanLat: CLLocationDegrees = 0.5
     var region: MKCoordinateRegion?
     var settleTask: Task<Void, Never>?
+}
+
+
+/// Deepened line colour for the planned-route trace (user
+/// 2026-12-17 「灰色边框换成白色线条，线条加深」): the
+/// segment colour scaled toward black so it reads stronger
+/// over the white casing. Basemap unchanged.
+func deepenedRouteColor(fromHex hex: String) -> Color {
+    var h = hex.trimmingCharacters(in: .whitespaces)
+    if h.hasPrefix("#") { h = String(h.dropFirst()) }
+    guard h.count == 6, let v = UInt32(h, radix: 16) else {
+        return transferColor(fromHex: hex)
+    }
+    let f = 0.78
+    return Color(red: Double((v >> 16) & 0xff) / 255.0 * f,
+                 green: Double((v >> 8) & 0xff) / 255.0 * f,
+                 blue: Double(v & 0xff) / 255.0 * f)
 }
 
 // MARK: iOS 16 MKMapView fallback
@@ -2120,24 +2159,21 @@ struct RealMap16View: UIViewRepresentable {
                 line.lineWidth = 1.25
                 overlays.append(line)
             }
-            // Route trace over the network lines: halo first
-            // (white in dark mode, grey in light — dynamic
-            // colour so it tracks the appearance), then the
-            // segment-coloured line, dashed for virtual
-            // segments. Overlay order = draw order.
-            let haloColor = UIColor { trait in
-                trait.userInterfaceStyle == .dark
-                    ? .white
-                    : UIColor(red: 136.0 / 255.0, green: 136.0 / 255.0, blue: 136.0 / 255.0, alpha: 1)
-            }
+            // Route trace over the network lines: white
+            // casing first (grey border replaced, user
+            // 2026-12-17), then the deepened segment line,
+            // dashed for virtual segments. Basemap
+            // unchanged. Overlay order = draw order.
+            let haloColor = UIColor.white
             for seg in store.routeSegPaths() {
                 let halo = RealMapPolyline(coordinates: seg.coords, count: seg.coords.count)
                 halo.strokeUIColor = haloColor
-                halo.lineWidth = 8
+                halo.lineWidth = 9
                 overlays.append(halo)
                 let line = RealMapPolyline(coordinates: seg.coords, count: seg.coords.count)
-                line.colorHex = seg.colorHex
-                line.lineWidth = 5
+                line.strokeUIColor = UIColor(
+                    deepenedRouteColor(fromHex: seg.colorHex))
+                line.lineWidth = 6
                 line.dashed = seg.virtual
                 overlays.append(line)
             }
@@ -2147,6 +2183,7 @@ struct RealMap16View: UIViewRepresentable {
                 + store.routeDots().map { RealMapRouteAnnotation(dot: $0) })
             lastPinSpan = nil
             lastPinSelected = nil
+            lastPinEndpoints = nil
             // Re-fit only on data (city/language) reloads —
             // a route-only change must not yank the camera
             // away from where the user is looking. A pending
@@ -2172,6 +2209,7 @@ struct RealMap16View: UIViewRepresentable {
         /// too (same rule as the iOS 17 path).
         private var lastPinSpan: CLLocationDegrees?
         private var lastPinSelected: String??
+        private var lastPinEndpoints: String?
 
         /// Selected station circled + bilingual glass label
         /// (user 2026-12-17), iOS 16 path mirror of
@@ -2201,6 +2239,43 @@ struct RealMap16View: UIViewRepresentable {
                                 width: rd, height: rd)
             ring.layer.cornerRadius = rd / 2
             ring.isHidden = !selected
+            // Endpoint markers (user 2026-12-17), iOS 16
+            // mirror of RealMapPinView: departure blue
+            // hollow circle (tag 81, d+7), destination
+            // green hollow square (tag 82, d+11), selected
+            // ring above at d+14 — distinct, can coexist.
+            let fromMark = (view.subviews.first { $0.tag == 81 }) ?? {
+                let r = UIView()
+                r.tag = 81
+                r.isUserInteractionEnabled = false
+                r.backgroundColor = .clear
+                r.layer.borderColor = UIColor(
+                    red: 0.04, green: 0.52, blue: 1.0, alpha: 1).cgColor
+                r.layer.borderWidth = 3
+                view.addSubview(r)
+                return r
+            }()
+            let fd = d + 7
+            fromMark.frame = CGRect(x: (tap - fd) / 2, y: (tap - fd) / 2,
+                                    width: fd, height: fd)
+            fromMark.layer.cornerRadius = fd / 2
+            fromMark.isHidden = store.fromStationName != pin.name
+            let toMark = (view.subviews.first { $0.tag == 82 }) ?? {
+                let r = UIView()
+                r.tag = 82
+                r.isUserInteractionEnabled = false
+                r.backgroundColor = .clear
+                r.layer.borderColor = UIColor(
+                    red: 0.19, green: 0.82, blue: 0.35, alpha: 1).cgColor
+                r.layer.borderWidth = 3
+                r.layer.cornerRadius = 3
+                view.addSubview(r)
+                return r
+            }()
+            let td = d + 11
+            toMark.frame = CGRect(x: (tap - td) / 2, y: (tap - td) / 2,
+                                  width: td, height: td)
+            toMark.isHidden = store.toStationName != pin.name
             guard let chip = view.subviews.first(where: { $0.tag == 77 })
                     as? UIVisualEffectView,
                   let label = chip.contentView.subviews
@@ -2260,17 +2335,23 @@ struct RealMap16View: UIViewRepresentable {
         /// nor the selection changed since the last apply.
         func applyPinVisibility(_ map: MKMapView, force: Bool = false) {
             let span = map.region.span.latitudeDelta
+            let epKey = (store.fromStationName ?? "") + "|"
+                + (store.toStationName ?? "")
             if !force, lastPinSpan == span,
-               lastPinSelected == store.selected { return }
+               lastPinSelected == store.selected,
+               lastPinEndpoints == epKey { return }
             lastPinSpan = span
             lastPinSelected = store.selected
+            lastPinEndpoints = epKey
             let showPins = span < realMapPinSpanThreshold
             let showLabels = span < realMapLabelSpanThreshold
             for ann in map.annotations {
                 guard let a = ann as? RealMapAnnotation,
                       let v = map.view(for: a) else { continue }
                 let selected = store.selected == a.pin.name
-                v.isHidden = !(showPins || selected)
+                let endpoint = store.fromStationName == a.pin.name
+                    || store.toStationName == a.pin.name
+                v.isHidden = !(showPins || selected || endpoint)
                 configureSelected(v, pin: a.pin, selected: selected)
                 if let label = v.subviews.first(where: { $0.tag == 77 }) {
                     label.isHidden = !(showLabels || selected)
@@ -2293,9 +2374,9 @@ struct RealMap16View: UIViewRepresentable {
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if let ann = annotation as? RealMapRouteAnnotation {
-                // Route station dot: white-filled ring (grey
-                // ring in light mode, segment colour in dark
-                // — dynamic colour), bigger at origin /
+                // Route station dot: white-filled, deepened
+                // segment-colour ring (grey ring replaced,
+                // user 2026-12-17), bigger at origin /
                 // transfer / destination. Always visible (no
                 // zoom gate, unlike the network pins).
                 let id = "routeDot"
@@ -2317,12 +2398,8 @@ struct RealMap16View: UIViewRepresentable {
                 }()
                 ring.frame = view.bounds
                 ring.fillOverride = .white
-                let segColor = UIColor(transferColor(fromHex: ann.dot.colorHex))
-                ring.colors = [UIColor { trait in
-                    trait.userInterfaceStyle == .dark
-                        ? segColor
-                        : UIColor(red: 136.0 / 255.0, green: 136.0 / 255.0, blue: 136.0 / 255.0, alpha: 1)
-                }]
+                ring.colors = [UIColor(
+                    deepenedRouteColor(fromHex: ann.dot.colorHex))]
                 ring.lineWidth = big ? 2.5 : 2
                 ring.setNeedsDisplay()
                 return view
@@ -2387,7 +2464,9 @@ struct RealMap16View: UIViewRepresentable {
             let span = mapView.region.span.latitudeDelta
             let selected = store.selected == ann.pin.name
             configureSelected(view, pin: ann.pin, selected: selected)
-            view.isHidden = !(span < realMapPinSpanThreshold || selected)
+            view.isHidden = !(span < realMapPinSpanThreshold || selected
+                || store.fromStationName == ann.pin.name
+                || store.toStationName == ann.pin.name)
             chip.isHidden = !(span < realMapLabelSpanThreshold || selected)
             return view
         }
@@ -2487,10 +2566,9 @@ final class RealMapRingView: UIView {
         // Station pins (no fill override) get a bold outer
         // border so the dot stands out on the basemap
         // (user 2026-12-06 「不够明显边框用黑色标注」, then
-        // 「变成灰色」): mid grey in light mode, white at
-        // night (a dark rim would vanish on the dark
-        // basemap). Drawn wider than the line-colour arcs
-        // and underneath them, so a grey/white rim hugs the
+        // 「变成灰色」, then white 2026-12-17): white rim in
+        // both modes. Drawn wider than the line-colour arcs
+        // and underneath them, so a white rim hugs the
         // ring on both sides. Route dots (fillOverride set)
         // keep their old look.
         if fillOverride == nil {
@@ -2498,10 +2576,7 @@ final class RealMapRingView: UIView {
                                       startAngle: 0, endAngle: 2 * .pi,
                                       clockwise: true)
             border.lineWidth = lineWidth + 1.6
-            (traitCollection.userInterfaceStyle == .dark
-                ? UIColor.white
-                : UIColor(red: 136.0 / 255.0, green: 136.0 / 255.0,
-                          blue: 136.0 / 255.0, alpha: 1)).setStroke()
+            UIColor.white.setStroke()
             border.stroke()
         }
         if aboveGround {
@@ -2533,6 +2608,8 @@ struct RealMapPinView: View {
     let pin: RealMapStore.StationPin
     let selected: Bool
     var showLabel: Bool = false
+    var isFrom: Bool = false
+    var isTo: Bool = false
 
     /// The dot's ring, split into one arc per serving line at
     /// interchanges (two lines = two half rings, three = three
@@ -2573,11 +2650,7 @@ struct RealMapPinView: View {
                 // at night (a dark rim would vanish on the
                 // dark basemap). Wider than the ring arcs, so
                 // a rim shows on both sides of them.
-                .overlay(Circle().stroke(colorScheme == .dark
-                                         ? Color.white
-                                         : Color(red: 136.0 / 255.0,
-                                                 green: 136.0 / 255.0,
-                                                 blue: 136.0 / 255.0),
+                .overlay(Circle().stroke(Color.white,
                                          lineWidth: 3))
                 .overlay(ring)
                 // Above-ground / mixed station: outer dashed
@@ -2588,6 +2661,21 @@ struct RealMapPinView: View {
                             style: StrokeStyle(lineWidth: 1.5,
                                                dash: [2.5, 2]))
                     .frame(width: d + 5, height: d + 5))
+                // Endpoint markers (user 2026-12-17):
+                // departure blue hollow circle inside,
+                // destination green hollow square outside
+                // it, selected ring (below) larger still —
+                // all three can coexist and stay distinct.
+                .overlay(RoundedRectangle(cornerRadius: 3)
+                    .stroke(Color(red: 0.19, green: 0.82, blue: 0.35)
+                                .opacity(isTo ? 1 : 0),
+                            lineWidth: 3)
+                    .frame(width: d + 11, height: d + 11))
+                .overlay(Circle().stroke(
+                    Color(red: 0.04, green: 0.52, blue: 1.0)
+                        .opacity(isFrom ? 1 : 0),
+                    lineWidth: 3)
+                    .frame(width: d + 7, height: d + 7))
                 // Selected station circled (user 2026-12-17
                 // 选中站圈出）: accent ring well outside the
                 // dot, over a white halo so it reads on any
@@ -2653,9 +2741,9 @@ struct RealMapPinView: View {
     }
 }
 
-/// Route station dot for the iOS 17 map path: white-filled
-/// ring (grey ring in light mode, segment colour in dark —
-/// the web trace's rule), bigger at the origin, transfer
+/// Route station dot for the iOS 17 map path: white-filled,
+/// deepened segment-colour ring (grey ring replaced, user
+/// 2026-12-17), bigger at the origin, transfer
 /// stations and the destination.
 @available(iOS 17.0, *)
 struct RealMapRouteDotView: View {
@@ -2668,10 +2756,9 @@ struct RealMapRouteDotView: View {
         Circle()
             .fill(Color.white)
             .frame(width: d, height: d)
-            .overlay(Circle().stroke(colorScheme == .dark
-                                     ? transferColor(fromHex: dot.colorHex)
-                                     : Color(red: 136.0 / 255.0, green: 136.0 / 255.0, blue: 136.0 / 255.0),
-                                     lineWidth: big ? 2.5 : 2))
+            .overlay(Circle().stroke(
+                deepenedRouteColor(fromHex: dot.colorHex),
+                lineWidth: big ? 2.5 : 2))
             .contentShape(Rectangle().inset(by: -10))
     }
 }

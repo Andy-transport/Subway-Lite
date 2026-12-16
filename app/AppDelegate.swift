@@ -1448,12 +1448,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "map.firstLast": ["首末班", "首末班", "First / Last"],
         // Station elevation tag （地上站/高架站， OSM-derived;
         // values mirror SettingsStrings / template I18N).
-        "elev.elevated": ["高架站", "高架站", "Elevated station"],
+        "elev.elevated": ["地上站", "地上站", "Above-ground station"],
         "elev.underground": ["地下站", "地下站", "Underground station"],
-        "elev.surface": ["地上站", "地上站", "Surface station"],
-        "elev.elevatedPartial": ["部分高架", "部分高架", "Partly elevated"],
-        "elev.surfacePartial": ["部分地上", "部分地上", "Partly at surface"],
-        "elev.surfaceElevated": ["地上+高架", "地上+高架", "Surface + elevated"],
+        "elev.surface": ["地上站", "地上站", "Above-ground station"],
+        "elev.elevatedPartial": ["部分地上", "部分地上", "Partly above ground"],
+        "elev.surfacePartial": ["部分地上", "部分地上", "Partly above ground"],
+        "elev.surfaceElevated": ["地上站", "地上站", "Above-ground station"],
         "elev.mixed": ["地上+地下", "地上+地下", "Above + underground"],
         "map.facilities": ["服务设施", "服務設施", "Facilities"],
         "tt.nodata": ["暂无数据", "暫無數據", "No data"],
@@ -9361,8 +9361,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             let line = dict["line"] as? [String: Any]
             if which == "from" {
                 fromField.text = name
+                realMapStore?.fromStationName = name.isEmpty ? nil : name
             } else {
                 toField.text = name
+                realMapStore?.toStationName = name.isEmpty ? nil : name
             }
             // 26E110 P: the post carries ALL lines of the station;
             // show one pill per line. Older posts fall back to the

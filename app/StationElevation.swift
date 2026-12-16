@@ -41,12 +41,12 @@ enum StationElevationStore {
         var labelKey: String? {
             let partial = unknownLines > 0 && lines.count + unknownLines > 1
             switch type {
-            case "elevated":
-                return partial ? "elev.elevatedPartial" : "elev.elevated"
-            case "surface":
+            case "elevated", "surface":
+                // 高架/地面统一显示「地上站」(user 2026-12-17);
+                // data types unchanged.
                 return partial ? "elev.surfacePartial" : "elev.surface"
             case "surface_elevated":
-                return "elev.surfaceElevated"
+                return "elev.surface"
             case "mixed":
                 return "elev.mixed"
             case "underground":
@@ -60,7 +60,7 @@ enum StationElevationStore {
         /// only when that line is unclassified.
         func lineLabelKey(_ lineKey: String) -> String? {
             switch lines[lineKey] {
-            case "elevated": return "elev.elevated"
+            case "elevated": return "elev.surface"
             case "surface": return "elev.surface"
             case "underground": return "elev.underground"
             default: return nil

@@ -204,7 +204,16 @@ extension MapViewController: RealMapBridge {
         updateSideBarLayout()
     }
 
+    var realMapEndpoints: (from: String?, to: String?)? {
+        guard let t = transferStore else { return nil }
+        return (t.fromStation?.n, t.toStation?.n)
+    }
+
     func realMapSetEndpoint(isFrom: Bool, stationName: String) {
+        // Marker state first, so returning to the map shows
+        // the blue circle / green square on this station.
+        if isFrom { realMapStore?.fromStationName = stationName }
+        else { realMapStore?.toStationName = stationName }
         let which = isFrom ? "from" : "to"
         let js = "(function(){var a=window.metroApp;if(!a)return;"
             + "a.\(which)Station=a.resolveStation(\(jsString(stationName)));"
