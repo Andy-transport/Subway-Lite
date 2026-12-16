@@ -1651,7 +1651,7 @@
 		.rsv-st { font-size: 16px; font-weight: 700; }
 		.rsv-badges { display: inline-flex; align-items: stretch; gap: 6px; flex-wrap: wrap; }
 		.rsv-ln { flex: none; }
-		.rsv-grey { display: inline-flex; align-items: center; justify-content: center; background: #8e8e93; color: #fff; border-radius: 8px; padding: 5px 10px; font-size: 16px; font-weight: 800; line-height: 1; }
+		.rsv-grey { display: inline-flex; align-items: center; justify-content: center; background: #8e8e93; color: #fff; border-radius: 8px; padding: 0 10px; height: 32px; box-sizing: border-box; font-size: 16px; font-weight: 800; line-height: 1; white-space: nowrap; }
 		.rsv-kv { display: flex; gap: 10px; margin-top: 6px; font-size: 14px; }
 		.rsv-k { flex: none; width: 64px; color: #8e8e93; }
 		.rsv-v { white-space: pre-line; }
@@ -2537,6 +2537,8 @@
 		.deferred-tag { font-size: 13px; font-weight: 400; color: #ff3b30; margin-left: 6px; }
 		.elev-tag { font-size: 13px; font-weight: 600; color: #007a75; background: rgba(0,165,158,.14); border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: middle; white-space: nowrap; }
 		.dark .elev-tag { color: #59e6dc; background: rgba(0,165,158,.28); }
+		.elev-tag.underground { color: #40598c; background: rgba(102,133,199,.16); }
+		.dark .elev-tag.underground { color: #b8ccf2; background: rgba(102,133,199,.30); }
 		.closed-tag { font-size: 13px; font-weight: 400; color: #ff3b30; margin-left: 6px; }
 		.tt-branch-st { margin-left: 24px; }
 		html.dark .tt-st-name { color: #eee; }
@@ -2817,12 +2819,12 @@
 				<div v-else-if="ttStation" class="tt-view">
 					<div class="tt-title">
 						<button class="tt-back" @click="ttStation=null"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 L8 12 L15 19"/></svg></button>
-						<span class="tt-st-name">{{ stNameStr(ttStation) }}<span class="elev-tag" v-if="elevationLabel(ttStation)">{{ elevationLabel(ttStation) }}</span></span>
+						<span class="tt-st-name">{{ stNameStr(ttStation) }}<span class="elev-tag" :class="{ underground: elevationIsUnderground(ttStation) }" v-if="!elevationPerLine(ttStation) && elevationLabel(ttStation)">{{ elevationLabel(ttStation) }}</span></span>
 					</div>
 					<div class="tt-countdown" v-if="ttNextLast">{{ t('tt.countdown') }} · {{ t('tt.countdownTo', {d: stNameStr(ttNextLast.dir), t: ttNextLast.text}) }}</div>
 					<div class="tt-lines">
 						<div class="tt-station" v-for="blk in ttStationLines" :key="blk.line.key">
-							<div class="tt-st-name"><span class="tt-badge ln-badge" :class="{ named: badgeParts(blk.line).named }" :style="{ background: '#' + blk.line.color, color: blk.line.text }"><span class="ln-num">{{ badgeParts(blk.line).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(blk.line).top }}</span><span class="ln-en">{{ badgeParts(blk.line).bottom }}</span></span></span><span class="deferred-dot" v-if="isDeferred(ttStation, blk.line.key)"></span><span :class="isConstructionClosed(ttStation, blk.line.key) ? 'closed-tag' : 'deferred-tag'" v-if="isDeferred(ttStation, blk.line.key)">{{ t(isConstructionClosed(ttStation, blk.line.key) ? 'tt.constructionClosed' : 'tt.deferred') }}</span><span class="elev-tag" v-if="elevationLineLabel(ttStation, blk.line.key)">{{ elevationLineLabel(ttStation, blk.line.key) }}</span></div>
+							<div class="tt-st-name"><span class="tt-badge ln-badge" :class="{ named: badgeParts(blk.line).named }" :style="{ background: '#' + blk.line.color, color: blk.line.text }"><span class="ln-num">{{ badgeParts(blk.line).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(blk.line).top }}</span><span class="ln-en">{{ badgeParts(blk.line).bottom }}</span></span></span><span class="deferred-dot" v-if="isDeferred(ttStation, blk.line.key)"></span><span :class="isConstructionClosed(ttStation, blk.line.key) ? 'closed-tag' : 'deferred-tag'" v-if="isDeferred(ttStation, blk.line.key)">{{ t(isConstructionClosed(ttStation, blk.line.key) ? 'tt.constructionClosed' : 'tt.deferred') }}</span><span class="elev-tag" :class="{ underground: elevationLineIsUnderground(ttStation, blk.line.key) }" v-if="elevationPerLine(ttStation) && elevationLineLabel(ttStation, blk.line.key)">{{ elevationLineLabel(ttStation, blk.line.key) }}</span></div>
 							<div v-if="blk.dirs.length">
 								<div class="tt-dir" v-for="d in blk.dirs" :key="d.dir">
 									<span class="tt-dir-name">{{ t('tt.to', {d: stNameStr(d.dir)}) }}</span>
@@ -3106,9 +3108,9 @@
 						<div class="more-city-search"><input type="search" v-model="cityQuery" :placeholder="t('city.searchPh')"></div>
 						<div class="more-city-empty" v-if="filteredCityList.length === 0">{{ t('city.noResult') }}</div>
 						<div v-for="c in filteredCityList" :key="c.key">
-							<div class="more-city-row" @click="onCityRowTap(c.key)"><span class="more-city-name"><img class="more-city-logo" v-if="!useOriginalCityTextBadges" :src="cityLogoFor(c.key)" alt=""><span class="city-text-badge" v-else>{{ c.name.charAt(0) }}</span><span>{{ c.name }}</span></span><span class="more-city-dot" v-if="city === c.key"></span><span class="more-city-size" v-if="!nativeApp && mapSizeFor(c.key)">{{ fmtMapSize(mapSizeFor(c.key)) }}</span><span class="more-city-dl" v-if="!nativeApp && mapState[c.key] === 'ready'" @click.stop="deleteCityMap(c.key)">{{ t('map.delete') }}</span><span class="more-city-dl" v-else-if="!nativeApp && c.key !== 'bj' && mapState[c.key] !== 'ready'">{{ mapState[c.key] === 'loading' ? t('map.downloadingShort') + (downloadProgressText(mapBytesProgress[c.key]) ? ' ' + downloadProgressText(mapBytesProgress[c.key]) : '') : (mapState[c.key] === 'error' ? t('map.retry') : t('map.download')) }}</span><span class="more-city-dl-slot" v-if="nativeApp && (c.key !== 'bj' || mapState[c.key] === 'ready')" :data-city="c.key"></span></div>
-						<!-- Beijing 建设图 download row (web fallback; native renders its own in CityView): only while the 建设图检索 switch is on — off hides all construction content. The plan map is not in mapState, so without this row it had no download button at all. -->
-						<div class="more-city-row" v-if="!nativeApp && c.key === 'bj' && planSearchOn"><span class="more-city-name"><span>{{ c.name }} · {{ t('more.planmap') }}</span></span><span class="more-city-dl" v-if="mapPlanState === 'ready'" @click.stop="deletePlanMap">{{ t('map.delete') }}</span><span class="more-city-dl" v-else @click.stop="downloadPlanMap">{{ mapPlanState === 'loading' ? t('map.downloadingShort') + (downloadProgressText(mapBytesProgress['bjplan']) ? ' ' + downloadProgressText(mapBytesProgress['bjplan']) : '') : (mapPlanState === 'error' ? t('map.retry') : t('map.download')) }}</span></div>
+							<div class="more-city-row" @click="onCityRowTap(c.key)"><span class="more-city-name"><img class="more-city-logo" v-if="!useOriginalCityTextBadges" :src="cityLogoFor(c.key)" alt=""><span class="city-text-badge" v-else>{{ c.name.charAt(0) }}</span><span>{{ c.name }}</span></span><span class="more-city-dot" v-if="city === c.key"></span><span class="more-city-size" v-if="!nativeApp && mapSizeFor(c.key)">{{ fmtMapSize(mapSizeFor(c.key)) }}</span><span class="more-city-dl" v-if="!nativeApp && mapState[c.key] === 'ready'" @click.stop="deleteCityMap(c.key)">{{ t('map.delete') }}</span><span class="more-city-dl" v-else-if="!nativeApp && c.key !== 'bj' && mapState[c.key] !== 'ready'">{{ mapState[c.key] === 'loading' ? t('map.downloadingShort') + (downloadProgressText(mapBytesProgress[c.key]) ? ' ' + downloadProgressText(mapBytesProgress[c.key]) : '') : (mapState[c.key] === 'error' ? t('map.retry') : t('map.download')) }}</span><span class="more-city-dl-slot" v-if="nativeApp && (c.key !== 'bj' || mapState[c.key] === 'ready')" :data-city="c.key"></span><span class="more-city-dl" v-if="!nativeApp && c.key === 'bj' && planSearchOn" @click.stop="bjMapExpanded = !bjMapExpanded">{{ bjMapExpanded ? '▾' : '▸' }}</span></div>
+						<!-- Beijing 建设图 download row (web fallback; native renders its own in CityView): only while the 建设图检索 switch is on AND the Beijing row is expanded (collapsed by default; tap Beijing while current, or its chevron, to expand — user 2026-12-17). Off hides all construction content. -->
+						<div class="more-city-row" v-if="!nativeApp && c.key === 'bj' && planSearchOn && bjMapExpanded"><span class="more-city-name"><span>{{ c.name }} · {{ t('more.planmap') }}</span></span><span class="more-city-dl" v-if="mapPlanState === 'ready'" @click.stop="deletePlanMap">{{ t('map.delete') }}</span><span class="more-city-dl" v-else @click.stop="downloadPlanMap">{{ mapPlanState === 'loading' ? t('map.downloadingShort') + (downloadProgressText(mapBytesProgress['bjplan']) ? ' ' + downloadProgressText(mapBytesProgress['bjplan']) : '') : (mapPlanState === 'error' ? t('map.retry') : t('map.download')) }}</span></div>
 						</div>
 					</div>
 					<div class="more-section">{{ t('more.citiesSoon') }}</div>
@@ -3404,6 +3406,10 @@
 						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>麻条条Matt</span></div>
 						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>飞鱼-Dophin</span></div>
 						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>白猫.Libing</span></div>
+						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>小欣Cynthia</span></div>
+						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>DKZ4G-01002</span></div>
+						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>京丰0006.📸</span></div>
+						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>wma-ce</span></div>
 					</div>
 					<div class="more-section">{{ t('more.team.ops') }}</div>
 					<div class="more-card">
@@ -4439,6 +4445,7 @@ var I18N = {
   'featured.tag': ['特色站', '特色站', 'Featured station'],
   'featured.title': ['车站特色', '車站特色', 'Station features'],
   'elev.elevated': ['高架站', '高架站', 'Elevated station'],
+  'elev.underground': ['地下站', '地下站', 'Underground station'],
   'elev.surface': ['地上站', '地上站', 'Surface station'],
   'elev.elevatedPartial': ['部分高架', '部分高架', 'Partly elevated'],
   'elev.surfacePartial': ['部分地上', '部分地上', 'Partly at surface'],
@@ -6388,6 +6395,14 @@ function titlePy(py) {
 					// switch; the name is kept for its existing callers.
 					switchCityKeepSettings(c) { this.switchCity(c); },
 					onCityRowTap(key) {
+						// Re-tapping Beijing while it is already current
+						// with 建设图检索 on expands/collapses the
+						// 建设图 row (collapsed by default, user
+						// 2026-12-17) instead of switching/closing.
+						if (key === 'bj' && this.planSearchOn && this.city === 'bj') {
+							this.bjMapExpanded = !this.bjMapExpanded;
+							return;
+						}
 						// Every row switches at once (Beijing included;
 						// its map-type choice lives on the map page).
 						// 26E126 J: not downloaded yet — download first,
@@ -9619,6 +9634,7 @@ function titlePy(py) {
 						if (e.t === 'surface') return this.t(partial ? 'elev.surfacePartial' : 'elev.surface');
 						if (e.t === 'surface_elevated') return this.t('elev.surfaceElevated');
 						if (e.t === 'mixed') return this.t('elev.mixed');
+						if (e.t === 'underground') return this.t('elev.underground');
 						return '';
 					},
 					elevationLineLabel(name, lineKey) {
@@ -9626,7 +9642,29 @@ function titlePy(py) {
 						var lt = e && e.lines ? e.lines[lineKey] : null;
 						if (lt === 'elevated') return this.t('elev.elevated');
 						if (lt === 'surface') return this.t('elev.surface');
+						if (lt === 'underground') return this.t('elev.underground');
 						return '';
+					},
+					// One chip only (user 2026-12-17): aggregate at
+					// the top unless shown lines differ in type,
+					// then per-line chips instead. Native mirror.
+					elevationPerLine(name) {
+						var e = this.elevationEntry(name);
+						if (!e || !e.lines) return false;
+						var types = {};
+						this.ttStationLines.forEach(function(blk) {
+							var lt = e.lines[blk.line.key];
+							if (lt) types[lt] = true;
+						});
+						return Object.keys(types).length > 1;
+					},
+					elevationIsUnderground(name) {
+						var e = this.elevationEntry(name);
+						return !!e && e.t === 'underground';
+					},
+					elevationLineIsUnderground(name, lineKey) {
+						var e = this.elevationEntry(name);
+						return !!e && !!e.lines && e.lines[lineKey] === 'underground';
 					},
 					isDeferred(name, lineKey) { // 暂缓开通 + 虚线圆形 (user 2026-12-12; native mirror)
 						if (this.city !== 'bj') return false;
@@ -9955,7 +9993,81 @@ function titlePy(py) {
 					// (parts pre-split by badgeParts, line colour, the
 					// text colour, the pinned flag); the native side
 					// draws them at 60% of the web badge size.
+					// Selected station circled on the line/track map
+					// with a Chinese+English glass label (user
+					// 2026-12-17): an SVG group in map coordinates
+					// (accent ring around the station dot + a
+					// translucent rounded label above it, zh over
+					// en), so it tracks pan/zoom with the map.
+					// Pointer-events none — taps still hit the map.
+					// Sizes scale by viewBox width like mapTapAt's
+					// tolerance (Beijing track map is 5000 wide).
+					drawSelectedStationMarker() {
+						try {
+							var old = document.getElementById('metroSelectedStation');
+							if (old && old.parentNode) old.parentNode.removeChild(old);
+							if (!this.mapCard || !this.mapCard.st || this.mapCard.st.x == null || this.mapCard.st.y == null) return;
+							var svg = document.getElementById('svg8');
+							if (!svg) return;
+							var st = this.mapCard.st;
+							var vbW = 1664;
+							try { var _vb = svg.viewBox && svg.viewBox.baseVal; if (_vb && _vb.width) vbW = _vb.width; } catch (e) {}
+							if (vbW === 1664 && this.city === 'bj' && this.bjMapType !== 'line') vbW = 5000;
+							var v = vbW / 1664;
+							var NS = 'http://www.w3.org/2000/svg';
+							var g = document.createElementNS(NS, 'g');
+							g.setAttribute('id', 'metroSelectedStation');
+							g.setAttribute('pointer-events', 'none');
+							var ring = function(r, stroke, w, opacity) {
+								var c = document.createElementNS(NS, 'circle');
+								c.setAttribute('cx', st.x); c.setAttribute('cy', st.y);
+								c.setAttribute('r', r);
+								c.setAttribute('fill', 'none');
+								c.setAttribute('stroke', stroke);
+								c.setAttribute('stroke-width', w);
+								if (opacity) c.setAttribute('stroke-opacity', opacity);
+								g.appendChild(c);
+							};
+							ring(13 * v, this.darkNow ? '#000000' : '#ffffff', 5 * v, '0.85');
+							ring(13 * v, '#0a84ff', 2.5 * v, null);
+							var zh = this.stName(st);
+							var en = String(st.en || '').replace(/\s+/g, ' ').replace(/\(\s*\)/g, '').trim();
+							if (en === zh) en = '';
+							var textW = function(t, fs) {
+								var w = 0;
+								for (var i = 0; i < t.length; i++) w += (t.charCodeAt(i) > 255 ? fs : fs * 0.55);
+								return w;
+							};
+							var zhFs = 14 * v, enFs = 8.5 * v;
+							var lw = Math.max(textW(zh, zhFs), en ? textW(en, enFs) : 0) + 18 * v;
+							var lh = (en ? 34 : 22) * v;
+							var lx = st.x - lw / 2, ly = st.y - 17 * v - lh;
+							var rect = document.createElementNS(NS, 'rect');
+							rect.setAttribute('x', lx); rect.setAttribute('y', ly);
+							rect.setAttribute('width', lw); rect.setAttribute('height', lh);
+							rect.setAttribute('rx', 8 * v);
+							rect.setAttribute('fill', this.darkNow ? 'rgba(28,28,30,0.62)' : 'rgba(255,255,255,0.72)');
+							rect.setAttribute('stroke', this.darkNow ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.9)');
+							rect.setAttribute('stroke-width', 1 * v);
+							g.appendChild(rect);
+							var mkText = function(t, y, fs, weight, fill) {
+								var el = document.createElementNS(NS, 'text');
+								el.setAttribute('x', st.x); el.setAttribute('y', y);
+								el.setAttribute('text-anchor', 'middle');
+								el.setAttribute('font-size', fs);
+								el.setAttribute('font-weight', weight);
+								el.setAttribute('fill', fill);
+								el.textContent = t;
+								g.appendChild(el);
+							};
+							mkText(zh, ly + (en ? 15 : 15) * v, zhFs, '600', this.darkNow ? '#ffffff' : '#111111');
+							if (en) mkText(en, ly + 27 * v, enFs, '500', this.darkNow ? 'rgba(255,255,255,0.72)' : 'rgba(0,0,0,0.58)');
+							var vp = svg.querySelector('.svg-pan-zoom_viewport') || svg;
+							vp.appendChild(g);
+						} catch (e) {}
+					},
 					reportMapCard() {
+						this.drawSelectedStationMarker();
 						var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mapCardFrame;
 						if (!h) return;
 						if (!this.mapCard) { h.postMessage({ show: false }); return; }
