@@ -18,6 +18,7 @@
 #     (simulator test does not need Siri registration). The branch
 #     build.sh itself is untouched.
 set -u
+set -o pipefail
 ROOT="$PWD"
 ART="$ROOT/duo-artifacts"
 mkdir -p "$ART"
@@ -187,8 +188,17 @@ if [ ! -d "$APP" ]; then log "FAIL app bundle missing: $APP"; exit 6; fi
 # main app is the test target. Remove them before signing/install.
 rm -rf "$APP/PlugIns" "$APP/Watch"
 log "skipped_extensions=PlugIns,Watch (main app only)"
+# Iteration 2 fix: build #4 install failed "Missing bundle ID" while
+# CFBundleIdentifier was present; CFBundleSupportedPlatforms likely
+# still ['iPhoneOS'] (sed pattern did not match the generated plist),
+# which simulator installd rejects. Force simulator platform keys
+# on the built bundle and log them before install.
+plutil -replace CFBundleSupportedPlatforms -json '["iPhoneSimulator"]' "$APP/Info.plist"
+plutil -replace DTPlatformName -string iphonesimulator "$APP/Info.plist" || true
 plutil -extract CFBundleIdentifier raw "$APP/Info.plist" | tee -a "$SUMMARY"
+plutil -extract CFBundleExecutable raw "$APP/Info.plist" | tee -a "$SUMMARY"
 plutil -extract CFBundleSupportedPlatforms json "$APP/Info.plist" | tee -a "$SUMMARY" || true
+ls -la "$APP" >> "$SUMMARY"
 codesign -f -s - --entitlements "$BUILD_DIR/app/SubwayTools.entitlements" "$APP" || {
   log "FAIL codesign app bundle"; exit 7; }
 
@@ -200,7 +210,11 @@ else
   log "FAIL install"; exit 8
 fi
 xcrun simctl privacy "$UDID" grant all "$APP_ID" || true
-xcrun simctl launch "$UDID" "$APP_ID" 2>&1 | tee "$ART/launch.log"
+if ! xcrun simctl launch "$UDID" "$APP_ID" 2>&1 | tee "$ART/launch.log"; then
+  log "FAIL launch (see launch.log); aborting page matrix"
+  shot launch-failed
+  exit 9
+fi
 sleep 8;  shot first-launch-8s
 sleep 17; shot first-launch-25s
 
