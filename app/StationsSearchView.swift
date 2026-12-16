@@ -1836,17 +1836,42 @@ private struct BlueGreyGlassCapsule: ViewModifier {
     }
 }
 
+/// Blue-tinted system Liquid Glass thumb for the
+/// timetable day-type sliding control (user 2026-12-17):
+/// iOS 26+ `.regular.tint(.blue).interactive()`, single
+/// layer, no backing plate; follows the one-tap glass
+/// switch — off / below iOS 26 = solid blue, white label
+/// unchanged in both schemes.
+private struct DayTypeThumbGlass: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), glass.enabled {
+            content.glassEffect(.regular.tint(.blue).interactive(),
+                                in: RoundedRectangle(cornerRadius: 12))
+        } else {
+            content.background(Color.blue,
+                               in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+}
+
 // MARK: Full-day timetable page (pushed, not inline)
 //
 // User 2026-12-17: layout follows the supplied mock —
 // large station name, line · direction, day-type segmented
-// control, first/last/status summary card, poster hour grid
-// in one card, next-train bar and direction/date-type cards
-// pinned at the bottom. Every card/control is system native
+// control, first/last/status summary card, then the
+// next-train bar and direction/date-type cards, then the
+// poster hour grid in one card. The next-train/direction/
+// date-type group used to be pinned at the bottom, where it
+// covered the grid; user 2026-12-17 circled it and pointed
+// to below the summary card, so it now sits there in the
+// scroll flow. Every card/control is system native
 // single-layer Liquid Glass (adjustableGlass, no backing
 // plate); short-route tinted-glass circles are unchanged.
 // Data is real only: the table has weekday/weekend sets
-// (no holiday set is invented), first/last are the selected
+// only, so the 节假日 segment (user 2026-12-17, three-way
+// sliding glass) shows 暂无数据 — the weekend table is
+// never passed off as a holiday table. First/last are the selected
 // table's actual first/last departures, status/next train
 // are derived from the selected direction's table at `now`
 // and only claimed for today's service-day type.
@@ -1860,8 +1885,27 @@ struct StationsFullDayTimetableView: View {
     let lineKey: String
     let dirName: String
     let now: Date
-    /// Day-type picker; nil = follow today's service day.
-    @State private var fullWeekend: Bool?
+    /// Three-way day type (user 2026-12-17): 工作日 /
+    /// 双休日 / 节假日. The data layer only has weekday
+    /// and weekend sets, so 节假日 has no table and shows
+    /// 暂无数据 until a real holiday set exists.
+    enum DayType: CaseIterable {
+        case weekday, weekend, holiday
+        var titleKey: String {
+            switch self {
+            case .weekday: return "tt.weekday"
+            case .weekend: return "tt.weekend"
+            case .holiday: return "tt.holiday"
+            }
+        }
+    }
+
+    /// Day-type picker; nil = follow today's service day
+    /// (weekday/weekend only — today is never auto-holiday
+    /// without a real holiday calendar/table).
+    @State private var pickedDayType: DayType?
+    /// Sliding-thumb namespace for the day-type control.
+    @Namespace private var dayTypeThumb
     /// Direction switch; nil = the direction pushed from.
     @State private var pickedDir: String?
 
@@ -1896,20 +1940,31 @@ struct StationsFullDayTimetableView: View {
     }
 
     var body: some View {
-        let weekend = fullWeekend ?? engine.fullIsWeekend(now: now)
-        let table = engine.fullDayTable(station: station,
-                                        line: lineKey,
-                                        dir: dir,
-                                        weekend: weekend)
+        let dayType = pickedDayType
+            ?? (engine.fullIsWeekend(now: now) ? .weekend : .weekday)
+        let weekend = dayType == .weekend
+        // 节假日: no real holiday set in the data layer, so
+        // no table — 暂无数据 below, never the weekend set.
+        let table = dayType == .holiday ? nil
+            : engine.fullDayTable(station: station,
+                                  line: lineKey,
+                                  dir: dir,
+                                  weekend: weekend)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
-                dayTypeControl(weekend: weekend)
+                dayTypeControl(dayType: dayType)
                 if let table = table {
                     summaryCard(table: table, weekend: weekend)
+                    // Next-train bar + direction/date-type
+                    // cards: below the summary, above the
+                    // grid (user 2026-12-17), in the scroll
+                    // flow — no longer pinned over the grid.
+                    topControls(table: table, weekend: weekend, dayType: dayType)
                     gridCard(table: table, weekend: weekend)
                     legend(table: table)
                 } else {
+                    topControls(table: nil, weekend: weekend, dayType: dayType)
                     Text(store.t("tt.nodata"))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
@@ -1925,25 +1980,12 @@ struct StationsFullDayTimetableView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color(uiColor: .systemBackground))
-        .safeAreaInset(edge: .bottom) {
-            bottomBar(table: table, weekend: weekend)
-        }
         .navigationTitle(store.t("tt.timetable"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button(store.t("tt.weekday")) { fullWeekend = false }
-                    Button(store.t("tt.weekend")) { fullWeekend = true }
-                } label: {
-                    Image(systemName: "calendar")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 38, height: 38)
-                        .contentShape(Circle())
-                }
-                .adjustableGlass(in: Circle(), interactive: true)
-            }
-        }
+        // No top-right calendar button (user 2026-12-17):
+        // day type switches only via the three-segment
+        // sliding control and the 日期类型 card below,
+        // both bound to the same pickedDayType state.
     }
 
     // MARK: Header
@@ -1960,30 +2002,54 @@ struct StationsFullDayTimetableView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: Day type (weekday / weekend — the only sets
-    // the data actually has; no holiday table is invented)
+    // MARK: Day type (工作日 / 双休日 / 节假日 sliding
+    // glass, user 2026-12-17; the data only has weekday /
+    // weekend sets, so 节假日 shows 暂无数据, never an
+    // invented or borrowed table)
 
-    private func dayTypeControl(weekend: Bool) -> some View {
+    /// Three segments on one single-layer native-glass
+    /// track; the selected thumb is blue-tinted system
+    /// glass sliding between segments (matched geometry),
+    /// no hand-built backing/border/shadow. Glass off or
+    /// below iOS 26: track falls back to material and the
+    /// thumb to solid blue, sliding animation unchanged.
+    private func dayTypeControl(dayType: DayType) -> some View {
         HStack(spacing: 4) {
-            dayTypeSegment(title: store.t("tt.weekday"),
-                           selected: !weekend) { fullWeekend = false }
-            dayTypeSegment(title: store.t("tt.weekend"),
-                           selected: weekend) { fullWeekend = true }
+            ForEach(DayType.allCases, id: \.self) { type in
+                dayTypeSegment(type: type,
+                               selected: type == dayType)
+            }
         }
         .padding(4)
         .adjustableGlass(in: RoundedRectangle(cornerRadius: 16))
+        .animation(.spring(response: 0.35, dampingFraction: 0.85),
+                   value: dayType)
     }
 
-    private func dayTypeSegment(title: String, selected: Bool,
-                                action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
+    private func dayTypeSegment(type: DayType,
+                                selected: Bool) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.35,
+                                  dampingFraction: 0.85)) {
+                pickedDayType = type
+            }
+        } label: {
+            Text(store.t(type.titleKey))
                 .font(.body.weight(selected ? .semibold : .regular))
                 .foregroundColor(selected ? .white : .primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
                 .frame(maxWidth: .infinity)
                 .frame(height: 42)
-                .background(selected ? Color.blue : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 12))
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color.clear)
+                            .modifier(DayTypeThumbGlass())
+                            .matchedGeometryEffect(id: "dayTypeThumb",
+                                                   in: dayTypeThumb)
+                    }
+                }
                 .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
@@ -2221,7 +2287,7 @@ struct StationsFullDayTimetableView: View {
         }
     }
 
-    // MARK: Next train + bottom cards
+    // MARK: Next train + direction/date-type cards (below summary)
 
     /// Next actual departure in the selected direction,
     /// only for today's service-day set. Before the first
@@ -2237,8 +2303,9 @@ struct StationsFullDayTimetableView: View {
         return nil
     }
 
-    private func bottomBar(table: TransferEngine.FullDayTable?,
-                           weekend: Bool) -> some View {
+    private func topControls(table: TransferEngine.FullDayTable?,
+                           weekend: Bool,
+                           dayType: DayType) -> some View {
         VStack(spacing: 10) {
             if let table = table {
                 nextBar(table: table, weekend: weekend)
@@ -2248,7 +2315,7 @@ struct StationsFullDayTimetableView: View {
                     Button {
                         pickedDir = next
                     } label: {
-                        bottomCard(icon: "arrow.left.arrow.right",
+                        controlCard(icon: "arrow.left.arrow.right",
                                    title: store.t("tt.switchDirection"),
                                    subtitle: store.t("tt.toDirection",
                                                      ["d": engine.stNameStr(next)]))
@@ -2256,20 +2323,22 @@ struct StationsFullDayTimetableView: View {
                     .buttonStyle(.plain)
                 }
                 Menu {
-                    Button(store.t("tt.weekday")) { fullWeekend = false }
-                    Button(store.t("tt.weekend")) { fullWeekend = true }
+                    ForEach(DayType.allCases, id: \.self) { type in
+                        Button(store.t(type.titleKey)) {
+                            withAnimation(.spring(response: 0.35,
+                                                  dampingFraction: 0.85)) {
+                                pickedDayType = type
+                            }
+                        }
+                    }
                 } label: {
-                    bottomCard(icon: "calendar.badge.clock",
+                    controlCard(icon: "calendar.badge.clock",
                                title: store.t("tt.dateType"),
-                               subtitle: store.t(weekend ? "tt.weekend" : "tt.weekday"))
+                               subtitle: store.t(dayType.titleKey))
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
-        .frame(maxWidth: 680)
         .frame(maxWidth: .infinity)
     }
 
@@ -2301,7 +2370,7 @@ struct StationsFullDayTimetableView: View {
         .adjustableGlass(in: RoundedRectangle(cornerRadius: 14))
     }
 
-    private func bottomCard(icon: String, title: String,
+    private func controlCard(icon: String, title: String,
                             subtitle: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon)

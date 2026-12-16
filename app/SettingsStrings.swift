@@ -1019,6 +1019,7 @@ enum SettingsStrings {
         "tt.totalLines": ["共 {n} 条线路", "共 {n} 條線路", "{n} lines"],
         "tt.weekday": ["工作日", "工作日", "Weekdays"],
         "tt.weekend": ["双休日", "雙休日", "Weekends"],
+        "tt.holiday": ["节假日", "節假日", "Holidays"],
         "upcoming.bj22": ["北京22号线", "北京22號線", "Beijing Line 22"],
         "upcoming.bjjx": ["京雄快线（一期）", "京雄快線（一期）", "Jingxiong Express (Phase 1)"],
         "upcoming.cdS5": ["成都S5线", "成都S5線", "Chengdu Line S5"],
