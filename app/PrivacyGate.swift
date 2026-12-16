@@ -528,7 +528,7 @@ final class PrivacyGate: NSObject {
             let status = UILabel()
             status.translatesAutoresizingMaskIntoConstraints = false
             status.font = UIFontMetrics(forTextStyle: .subheadline)
-                .scaledFont(for: .semiboldSystemFont(ofSize: 14))
+                .scaledFont(for: .systemFont(ofSize: 14, weight: .semibold))
             status.adjustsFontForContentSizeCategory = true
             status.textColor = secondary
             status.numberOfLines = 0
