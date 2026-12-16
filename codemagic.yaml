@@ -29,7 +29,7 @@ workflows:
       events:
         - push
       branch_patterns:
-        - pattern: duo-sim-test
+        - pattern: duo-sim-test-paused
           include: true
           source: true
     scripts:
