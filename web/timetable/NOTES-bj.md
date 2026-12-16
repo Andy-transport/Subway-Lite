@@ -353,3 +353,52 @@ westbound existing 04:51/22:48 vs official 04:49/22:48 (+short-turn
 2 min, left as-is pending the network-wide westbound re-verification
 above. Firsts at both stations are depot-start values (non-monotonic
 vs neighbours, same pattern as 慈寿寺/草房 — kept as sourced).
+
+## Addendum 2026-12-16 — official bjsubway first/last audit & fix
+
+User: many timetables wrong, fix against
+https://www.bjsubway.com/station/smcsj/ . That page loads
+`/api/guanwang/v2/getTimeinfos` (found in its inline JS);
+downloaded the full JSON (27 lines, 2026-12-16) and compared
+every (station, line, direction) first + full-train last
+against `bj.json`, preserving app semantics: non-loop last =
+last FULL train to the named terminus (official 分段/区间
+half lasts not used); Line 2 last = full-loop; Line 10 last =
+last to 巴沟 (内环) / 车道沟 (外环) as before; terminus
+outward direction stays null/null (official arrival times
+there are not departures); FS 往燕山 last kept (official
+房山线 table ends at 阎村东, through-train 燕山 lasts are
+not in it — firsts verified equal).
+
+Result: **325 direction entries changed** (6号线 63, 10号线
+46, 15号线 37, 2号线 32, 7号线 31, 13号线 24, 亦庄线 19,
+9号线 16, 5号线 14, 1号线 12, 西郊线 12, 19号线 7, 8号线
+3, 大兴机场线 3, 房山线 2, 昌平线 2, 首都机场线 2; mostly
+1–3 min, some large: 10号线内环首车 ~16 min earlier,
+8号线育知路/平西府/回龙观东大街往朱辛庄首车 04:57/04:54/
+04:51 not 06:09/06:06/06:03, 大兴机场线草桥首车 05:30 not
+06:00, 1号线苹果园 05:09/22:47 not 05:10/22:55).
+3/4/11/12/13/14/16/17/18号线, S1, 燕房线 already matched
+official exactly. Re-audit after fix: 0 diffs vs official
+under the semantics above (except 阎村东 FS has no 往燕山
+entry — covered by its 燕房线 entry 05:05/22:30).
+Not in the official API, left as-is and still unverified:
+亦庄T1 (incl. est entries 经海路/同济南路/荣京东街),
+22号线 (construction), 安贞门 8号线 est entries (official
+8号线 table omits 安贞门). 八角游乐园 official ——/——
+(closed), no app entry, correct.
+
+## 2026-12-16 mobile recheck (bjsubway.com/mobile/station/)
+- Mobile station list/detail APIs (`allLine`, `getStationsByLineId`,
+  `getStationDetail`) fetched for all 28 lines / 423 stations.
+  Full (non-half) first/last match bj.json after the desktop
+  getTimeinfos fix, except loop half-train lasts and terminus
+  arrival times (app keeps terminus direction null).
+- Added `shortDir`/`shortLast` to 259 direction entries where the
+  mobile half-train last is later than the full-train last
+  (1:54, 2:34, 4:23, 6:55, 7:27, 10:25, 13:17, 15:8, 18:7, CP:9),
+  so the interval last is shown instead of appearing missing.
+- Full-day posters: mobile `trainSchedules` lists the same 1439
+  images / 19 lines as the 2026-12-01 harvest; bj-full.json still
+  has OCR gaps and terminus mislabels under re-parse. Lines
+  4/14/16/17/19/DAX/XJ/YF/T1 have no bjsubway posters.
