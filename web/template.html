@@ -10012,11 +10012,17 @@ function titlePy(py) {
 					// text colour, the pinned flag); the native side
 					// draws them at 60% of the web badge size.
 					// Selected station circled on the line/track map
-					// with a Chinese+English glass label (user
-					// 2026-12-17): an SVG group in map coordinates
-					// (accent ring around the station dot + a
-					// translucent rounded label above it, zh over
-					// en), so it tracks pan/zoom with the map.
+					// with a Chinese+English label (user 2026-12-17
+					// 「选中站名标签改原生液态玻璃」): the accent
+					// ring stays an SVG group in map coordinates so
+					// it tracks pan/zoom, but the label itself is
+					// NOT hand-drawn SVG any more — its map-coord
+					// rect is reported to the native shell
+					// (mapLabelFrame, screen coords via the viewport
+					// CTM, re-posted on pan/zoom by rAF) and native
+					// draws it as a real UIGlassEffect chip. Only
+					// the plain-web build (no native handler) keeps
+					// the old translucent SVG rect + text.
 					// Pointer-events none — taps still hit the map.
 					// Sizes scale by viewBox width like mapTapAt's
 					// tolerance (Beijing track map is 5000 wide).
@@ -10024,9 +10030,9 @@ function titlePy(py) {
 						try {
 							var old = document.getElementById('metroSelectedStation');
 							if (old && old.parentNode) old.parentNode.removeChild(old);
-							if (!this.mapCard || !this.mapCard.st || this.mapCard.st.x == null || this.mapCard.st.y == null) return;
+							if (!this.mapCard || !this.mapCard.st || this.mapCard.st.x == null || this.mapCard.st.y == null) { this._selLabel = null; this.reportSelectedLabel(); return; }
 							var svg = document.getElementById('svg8');
-							if (!svg) return;
+							if (!svg) { this._selLabel = null; this.reportSelectedLabel(); return; }
 							var st = this.mapCard.st;
 							var vbW = 1664;
 							try { var _vb = svg.viewBox && svg.viewBox.baseVal; if (_vb && _vb.width) vbW = _vb.width; } catch (e) {}
@@ -10060,29 +10066,78 @@ function titlePy(py) {
 							var lw = Math.max(textW(zh, zhFs), en ? textW(en, enFs) : 0) + 18 * v;
 							var lh = (en ? 34 : 22) * v;
 							var lx = st.x - lw / 2, ly = st.y - 17 * v - lh;
-							var rect = document.createElementNS(NS, 'rect');
-							rect.setAttribute('x', lx); rect.setAttribute('y', ly);
-							rect.setAttribute('width', lw); rect.setAttribute('height', lh);
-							rect.setAttribute('rx', 8 * v);
-							rect.setAttribute('fill', this.darkNow ? 'rgba(28,28,30,0.62)' : 'rgba(255,255,255,0.72)');
-							rect.setAttribute('stroke', this.darkNow ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.9)');
-							rect.setAttribute('stroke-width', 1 * v);
-							g.appendChild(rect);
-							var mkText = function(t, y, fs, weight, fill) {
-								var el = document.createElementNS(NS, 'text');
-								el.setAttribute('x', st.x); el.setAttribute('y', y);
-								el.setAttribute('text-anchor', 'middle');
-								el.setAttribute('font-size', fs);
-								el.setAttribute('font-weight', weight);
-								el.setAttribute('fill', fill);
-								el.textContent = t;
-								g.appendChild(el);
-							};
-							mkText(zh, ly + (en ? 15 : 15) * v, zhFs, '600', this.darkNow ? '#ffffff' : '#111111');
-							if (en) mkText(en, ly + 27 * v, enFs, '500', this.darkNow ? 'rgba(255,255,255,0.72)' : 'rgba(0,0,0,0.58)');
+							var labelHandler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mapLabelFrame;
+							if (labelHandler) {
+								// Native glass chip: hand the label rect
+								// (map coords) to the reporter; the ring
+								// group below is all that stays in SVG.
+								this._selLabel = { zh: zh, en: en, x: lx, y: ly, w: lw, h: lh, zhFs: zhFs, enFs: enFs, r: 8 * v };
+								this.reportSelectedLabel();
+							} else {
+								this._selLabel = null;
+								var rect = document.createElementNS(NS, 'rect');
+								rect.setAttribute('x', lx); rect.setAttribute('y', ly);
+								rect.setAttribute('width', lw); rect.setAttribute('height', lh);
+								rect.setAttribute('rx', 8 * v);
+								rect.setAttribute('fill', this.darkNow ? 'rgba(28,28,30,0.62)' : 'rgba(255,255,255,0.72)');
+								rect.setAttribute('stroke', this.darkNow ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.9)');
+								rect.setAttribute('stroke-width', 1 * v);
+								g.appendChild(rect);
+								var mkText = function(t, y, fs, weight, fill) {
+									var el = document.createElementNS(NS, 'text');
+									el.setAttribute('x', st.x); el.setAttribute('y', y);
+									el.setAttribute('text-anchor', 'middle');
+									el.setAttribute('font-size', fs);
+									el.setAttribute('font-weight', weight);
+									el.setAttribute('fill', fill);
+									el.textContent = t;
+									g.appendChild(el);
+								};
+								mkText(zh, ly + 15 * v, zhFs, '600', this.darkNow ? '#ffffff' : '#111111');
+								if (en) mkText(en, ly + 27 * v, enFs, '500', this.darkNow ? 'rgba(255,255,255,0.72)' : 'rgba(0,0,0,0.58)');
+							}
 							var vp = svg.querySelector('.svg-pan-zoom_viewport') || svg;
 							vp.appendChild(g);
 						} catch (e) {}
+					},
+					// Native selected-station glass label reporter:
+					// converts the label's map-coord rect to screen
+					// coords through the pan-zoom viewport CTM and
+					// posts it (mapLabelFrame); an rAF loop re-posts
+					// while the rect moves (pan/zoom), so the native
+					// UIGlassEffect chip tracks the map exactly.
+					// No label / no handler = one hide post, loop off.
+					reportSelectedLabel() {
+						var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mapLabelFrame;
+						if (!h) return;
+						var self = this;
+						var post = function() {
+							var L = self._selLabel;
+							if (!L) {
+								if (self._selLabelKey !== '') { self._selLabelKey = ''; h.postMessage({ show: false }); }
+								return false;
+							}
+							var svg = document.getElementById('svg8');
+							var vp = svg && (svg.querySelector('.svg-pan-zoom_viewport') || svg);
+							var m = vp && vp.getScreenCTM && vp.getScreenCTM();
+							if (!m) return true;
+							var x = m.a * L.x + m.c * L.y + m.e;
+							var y = m.b * L.x + m.d * L.y + m.f;
+							var w = Math.abs(m.a) * L.w, hh = Math.abs(m.d) * L.h;
+							var key = [L.zh, L.en, x.toFixed(1), y.toFixed(1), w.toFixed(1), hh.toFixed(1)].join('|');
+							if (key !== self._selLabelKey) {
+								self._selLabelKey = key;
+								h.postMessage({ show: true, zh: L.zh, en: L.en, x: x, y: y, width: w, height: hh, zhFs: Math.abs(m.d) * L.zhFs, enFs: Math.abs(m.d) * L.enFs, r: Math.abs(m.d) * L.r });
+							}
+							return true;
+						};
+						if (!post()) return;
+						if (this._selLabelRaf) return;
+						var tick = function() {
+							self._selLabelRaf = null;
+							if (post()) self._selLabelRaf = requestAnimationFrame(tick);
+						};
+						this._selLabelRaf = requestAnimationFrame(tick);
 					},
 					reportMapCard() {
 						this.drawSelectedStationMarker();
