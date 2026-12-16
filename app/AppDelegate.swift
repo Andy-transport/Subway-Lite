@@ -8361,8 +8361,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // raised to 0.85 in both modes.
     func mapCardBaseColor() -> UIColor {
         return splashDarkResolved()
-            ? UIColor(white: 0, alpha: 0.90)
-            : UIColor(white: 1, alpha: 0.90)
+            ? UIColor(white: 0, alpha: 0.72)
+            : UIColor(white: 1, alpha: 0.72)
     }
     // 26F130 (fold-in 6): the PROFILE page's cards/rows are white in
     // light mode (system-style), not the #e9e9ea the transfer

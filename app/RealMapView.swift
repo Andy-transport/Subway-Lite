@@ -2562,7 +2562,7 @@ struct NativeGlassCardBackground: ViewModifier {
     // 0.85). Glass style unchanged, only opacity up.
     // Default 0 keeps the other cards (Notes, chips)
     // exactly as before; the station cards pass 0.85.
-    var backingOpacity: Double = 0
+    var backingOpacity: Double = 0.72
     @ObservedObject private var glass = GlassTintModel.shared
 
     func body(content: Content) -> some View {
@@ -2609,7 +2609,7 @@ struct RealMapStationSheetStyle: ViewModifier {
                 // 偏实 (user 2026-12-16): regular material
                 // sheet background, text stays clear over
                 // the map; still the system sheet glass.
-                .presentationBackground(.regularMaterial)
+                .presentationBackground(.thinMaterial)
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         } else {
             content
