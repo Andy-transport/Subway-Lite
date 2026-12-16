@@ -2835,7 +2835,9 @@ struct ReservedView: View {
                                     Text(chip.name)
                                         .font(.system(size: 11, weight: .bold))
                                         .foregroundColor(Color(hex: chip.text))
-                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 6)
+                                        .frame(height: 20)
                                         .background(Color(hex: chip.color))
                                         .clipShape(RoundedRectangle(cornerRadius: 5))
                                 }
@@ -2843,7 +2845,9 @@ struct ReservedView: View {
                                     Text(r)
                                         .font(.system(size: 11, weight: .bold))
                                         .foregroundColor(.white)
-                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 6)
+                                        .frame(height: 20)
                                         .background(Color.gray)
                                         .clipShape(RoundedRectangle(cornerRadius: 5))
                                 }

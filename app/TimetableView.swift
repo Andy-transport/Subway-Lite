@@ -599,12 +599,13 @@ struct TimetableStationView: View {
                                 }
                                 if let r = e.reserved, !r.isEmpty {
                                     Text(r)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundColor(.secondary)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 3)
-                                        .background(Color(uiColor: .systemGray5),
-                                                    in: RoundedRectangle(cornerRadius: 6))
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundColor(.white)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 10)
+                                        .frame(height: 32)
+                                        .background(Color(hex: "8e8e93"),
+                                                    in: RoundedRectangle(cornerRadius: 8))
                                 }
                             }
                             if let loc = e.location, !loc.isEmpty {
