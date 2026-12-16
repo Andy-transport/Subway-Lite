@@ -760,7 +760,7 @@ struct StationsSearchHomeView: View {
     /// 2026-12-10: 通长上面按图标准改，颜色自动匹配线路色）
     /// the banner background is the line colour itself,
     /// auto-matched per line, with the line's auto-contrast
-    /// text colour on it; the badge sits on a white plate
+    /// text colour on it; the badge sits on a thin (1pt) white plate
     /// so it stays visible against its own colour.
     private func diagramBanner(engine e: TransferEngine,
                                line: TransferEngine.TtLineInfo) -> some View {
@@ -774,9 +774,9 @@ struct StationsSearchHomeView: View {
                 textHex: line.text,
                 large: true
             )
-            .padding(2)
+            .padding(1)
             .background(Color.white)
-            .cornerRadius(3)
+            .cornerRadius(2)
             VStack(alignment: .leading, spacing: 2) {
                 if line.loop {
                     DiagramText(lineDiagramStore.t(lineDiagramStore.reversed ? "ld.outer" : "ld.inner"),
