@@ -678,6 +678,11 @@ final class RealMapStore: ObservableObject {
         /// stationLines order) — the dot's ring is split into
         /// one arc per line at interchanges.
         var colorHexes: [String] = []
+        /// Above-ground / mixed station (StationElevationStore,
+        /// OSM-derived): the dot gets an outer dashed teal ring
+        /// so 地上/高架 stations read at a glance. Underground
+        /// and unknown stations keep the plain dot.
+        var aboveGround: Bool = false
     }
 
     // MARK: Smooth (Catmull-Rom) line drawing
@@ -1367,7 +1372,10 @@ final class RealMapStore: ObservableObject {
                               coord: coord,
                               interchange: lines.count > 1,
                               colorHex: lines.first?.color ?? "8e8e93",
-                              colorHexes: lines.map { $0.color })
+                              colorHexes: lines.map { $0.color },
+                              aboveGround: StationElevationStore
+                                  .entry(city: e.city, station: st.n)?
+                                  .isAboveGround ?? false)
         }
     }
 
@@ -2256,6 +2264,7 @@ struct RealMap16View: UIViewRepresentable {
             ring.colors = hexes.map { UIColor(transferColor(fromHex: $0)) }
             ring.lineWidth = ann.pin.interchange ? 1.6 : 1.2
             ring.isInterchange = ann.pin.interchange
+            ring.aboveGround = ann.pin.aboveGround
             ring.setNeedsDisplay()
             // Station-name label under the dot, on a small
             // ultra-thin-material chip (the iOS 16 stand-in for
@@ -2364,6 +2373,9 @@ final class RealMapRingView: UIView {
     /// Fixed fill (route dots stay white in both modes);
     /// nil = appearance fill (white light / grey dark).
     var fillOverride: UIColor?
+    /// Above-ground / mixed station: outer dashed teal ring
+    /// (mirrors RealMapPinView; route dots leave it false).
+    var aboveGround = false
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
@@ -2399,6 +2411,16 @@ final class RealMapRingView: UIView {
                 : UIColor(red: 136.0 / 255.0, green: 136.0 / 255.0,
                           blue: 136.0 / 255.0, alpha: 1)).setStroke()
             border.stroke()
+        }
+        if aboveGround {
+            let outer = UIBezierPath(arcCenter: center,
+                                     radius: radius + 2.5,
+                                     startAngle: 0, endAngle: 2 * .pi,
+                                     clockwise: true)
+            outer.lineWidth = 1.5
+            outer.setLineDash([2.5, 2], count: 2, phase: 0)
+            UIColor(red: 0.0, green: 0.62, blue: 0.60, alpha: 1).setStroke()
+            outer.stroke()
         }
         for i in 0..<n {
             let start = -CGFloat.pi / 2 + CGFloat(i) * 2 * .pi / CGFloat(n)
@@ -2466,6 +2488,14 @@ struct RealMapPinView: View {
                                                  blue: 136.0 / 255.0),
                                          lineWidth: 3))
                 .overlay(ring)
+                // Above-ground / mixed station: outer dashed
+                // teal ring (StationElevationStore).
+                .overlay(Circle()
+                    .stroke(Color(red: 0.0, green: 0.62, blue: 0.60)
+                                .opacity(pin.aboveGround ? 1 : 0),
+                            style: StrokeStyle(lineWidth: 1.5,
+                                               dash: [2.5, 2]))
+                    .frame(width: d + 5, height: d + 5))
                 .overlay(Circle().stroke(Color.primary.opacity(selected ? 0.55 : 0),
                                          lineWidth: 2)
                             .frame(width: d + 6, height: d + 6))
@@ -2533,9 +2563,10 @@ struct NativeGlassCardBackground: ViewModifier {
     // Default 0 keeps the other cards (Notes, chips)
     // exactly as before; the station cards pass 0.85.
     var backingOpacity: Double = 0
+    @ObservedObject private var glass = GlassTintModel.shared
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), glass.enabled {
             // Native glass (26A17, user 2026-12-05 「车站卡片
             // 也用原生液态玻璃优化」): the system's own
             // .regular glassEffect, untinted — no slider tint,
@@ -2550,7 +2581,7 @@ struct NativeGlassCardBackground: ViewModifier {
                 }
         } else {
             content
-                .background(.ultraThinMaterial,
+                .background(.regularMaterial,
                             in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
                 .background {
                     if backingOpacity > 0 {
@@ -2575,6 +2606,10 @@ struct RealMapStationSheetStyle: ViewModifier {
             content
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+                // 偏实 (user 2026-12-16): regular material
+                // sheet background, text stays clear over
+                // the map; still the system sheet glass.
+                .presentationBackground(.regularMaterial)
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         } else {
             content
@@ -2598,16 +2633,52 @@ struct RealMapStationCard: View {
     var onEndpoint: (Bool) -> Void
     var onClose: () -> Void
 
+    /// 首末班 items from the existing timetable data only
+    /// (effectiveDir applies Fri/Sat extended last where
+    /// one exists; deferred lines labelled, estimated
+    /// rows carry 预估）. No data = empty = 暂无数据.
+    private var firstLastItems: [String] {
+        var out: [String] = []
+        for line in engine.stationLines(name) {
+            if engine.isDeferred(station: name, lineKey: line.key) {
+                out.append(engine.lineName(line.name, line.key) + " "
+                    + store.t(engine.isConstructionClosed(
+                        station: name, lineKey: line.key)
+                        ? "tt.constructionClosed" : "tt.deferred"))
+            }
+            for dir0 in engine.data.timetable[name]?[line.key] ?? [] {
+                let dir = engine.effectiveDir(dir0, line: line.key,
+                                              station: name, now: Date())
+                if dir.first == nil && dir.last == nil { continue }
+                var s = engine.lineName(line.name, line.key) + " "
+                    + store.t("tt.to", ["d": engine.stNameStr(dir.dir)])
+                    + " \(store.t("tt.first")) \(dir.first ?? "—")"
+                    + " \(store.t("tt.last")) \(dir.last ?? "—")"
+                if let short = dir.shortLast {
+                    s += "（\(store.t("tt.shortRouteTerminus", ["s": engine.stNameStr(dir.shortDir ?? "")])) \(short)）"
+                }
+                if dir.estimated { s += "（\(store.t("tt.est"))）" }
+                out.append(s)
+            }
+        }
+        return out
+    }
+
     var body: some View {
+        // Redesigned station card (user 2026-12-16 按图),
+        // shared components with the line-map card.
         let lines = engine.stationLines(name)
         VStack(spacing: 0) {
-            HStack(alignment: .center) {
-                Text(engine.stNameStr(name))
-                    .font(.title2.weight(.semibold))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .layoutPriority(1)
-                Spacer()
+            HStack(alignment: .top) {
+                StationCardTitle(
+                    name: engine.stNameStr(name),
+                    englishName: engine.stationEnglishName(name) ?? "",
+                    isTransfer: lines.count > 1,
+                    transferLabel: store.t("map.transfer"),
+                    elevationLabel: StationElevationStore.entry(
+                        city: store.city, station: name)?.labelKey
+                        .map { store.t($0) } ?? "")
+                Spacer(minLength: 8)
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.system(size: 14, weight: .semibold))
@@ -2624,113 +2695,57 @@ struct RealMapStationCard: View {
             List {
                 if !lines.isEmpty {
                     Section {
-                        // Official badges, no border (user
-                        // 2026-12-01 「不要边」/「不要私自更改
-                        // 样式」) — same LineBadgeView as before.
                         MapBadgeFlowLayout(spacing: 6) {
                             ForEach(lines, id: \.key) { line in
-                                LineBadgeView(parts: engine.badgeParts(line),
-                                              colorHex: line.color, textHex: line.text)
+                                StationLineCapsule(
+                                    colorHex: line.color,
+                                    name: engine.lineName(line.name,
+                                                          line.key))
                             }
                         }
                         .listRowSeparator(.hidden)
                     }
-                    Section {
-                        // First/last summary per line & direction
-                        // (Fri/Sat extended last applied where
-                        // one exists — Shanghai lastExt, same as
-                        // the station page). Deferred-opening
-                        // lines are labelled 暂缓开通 with a
-                        // dashed circle (user 2026-12-12);
-                        // estimated rows carry 预估.
-                        ForEach(lines, id: \.key) { line in
-                            if engine.isDeferred(station: name, lineKey: line.key) {
-                                HStack(spacing: 6) {
-                                    Circle()
-                                        .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
-                                        .foregroundColor(.secondary)
-                                        .frame(width: 12, height: 12)
-                                    Text(engine.lineName(line.name, line.key))
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundColor(transferColor(fromHex: line.color))
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Text(store.t(engine.isConstructionClosed(station: name, lineKey: line.key)
-                                                 ? "tt.constructionClosed" : "tt.deferred"))
-                                        .font(.subheadline)
-                                        .foregroundColor(.red)
-                                    Spacer()
-                                }
-                            }
-                            ForEach(engine.data.timetable[name]?[line.key] ?? [], id: \.dir) { dir0 in
-                                let dir = engine.effectiveDir(dir0, line: line.key,
-                                                              station: name, now: Date())
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(engine.lineName(line.name, line.key))
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundColor(transferColor(fromHex: line.color))
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .layoutPriority(1)
-                                    Text(store.t("tt.to", ["d": engine.stNameStr(dir.dir)]))
-                                        .font(.subheadline.weight(.semibold))
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    if dir.first != nil || dir.last != nil {
-                                        Text("\(store.t("tt.first")) \(dir.first ?? "—")  \(store.t("tt.last")) \(dir.last ?? "—")\(dir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.stNameStr(dir.shortDir ?? "")])) \($0)）" } ?? "")\(dir.estimated ? "（\(store.t("tt.est"))）" : "")")
-                                            .font(.subheadline)
-                                            .foregroundColor(.secondary)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    } else {
-                                        Text(store.t("tt.terminus"))
-                                            .font(.subheadline)
-                                            .foregroundColor(.secondary)
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                            }
-                        }
-                    }
                 }
-                // 出入口 / 服务设施（station-info 数据）：原生
-                // DisclosureGroup，默认折叠；无数据时显示
-                // 暂无数据。.id 带站名，换站后回到收起。
                 Section {
-                    RealMapInfoSection(title: store.t("map.exits"),
-                                       items: store.stationExits(name),
-                                       noDataText: store.t("tt.nodata"))
+                    StationSummarySection(
+                        title: store.t("map.exits"),
+                        summary: StationCardSummary.labels(
+                            store.stationExits(name)),
+                        rawItems: store.stationExits(name),
+                        noDataText: store.t("tt.nodata"))
                         .id(name + "|exits")
-                }
-                Section {
-                    RealMapInfoSection(title: store.t("map.facilities"),
-                                       items: store.stationFacilities(name),
-                                       noDataText: store.t("tt.nodata"))
+                    StationSummarySection(
+                        title: store.t("map.facilities"),
+                        summary: StationCardSummary.labels(
+                            store.stationFacilities(name)),
+                        rawItems: store.stationFacilities(name),
+                        noDataText: store.t("tt.nodata"))
                         .id(name + "|facilities")
+                    StationSummarySection(
+                        title: store.t("map.firstLast"),
+                        summary: StationCardSummary.firstItem(
+                            firstLastItems),
+                        rawItems: firstLastItems,
+                        noDataText: store.t("tt.nodata"))
+                        .id(name + "|firstlast")
                 }
             }
             .listStyle(.insetGrouped)
         }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 10) {
-                cardButton(title: store.t("map.setFrom"),
-                           tint: Color(uiColor: .systemBlue)) { onEndpoint(true) }
-                cardButton(title: store.t("map.setTo"),
-                           tint: Color(red: 229.0 / 255.0, green: 72.0 / 255.0, blue: 77.0 / 255.0)) { onEndpoint(false) }
+                TintedGlassEndpointButton(
+                    title: store.t("map.setFrom"),
+                    tint: Color(uiColor: .systemBlue)) { onEndpoint(true) }
+                TintedGlassEndpointButton(
+                    title: store.t("map.setTo"),
+                    tint: Color(red: 229.0 / 255.0, green: 72.0 / 255.0,
+                                blue: 77.0 / 255.0)) { onEndpoint(false) }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
             .background(.bar)
         }
-    }
-
-    // Native glass capsule buttons (NativeGlassCapsuleButtonStyle:
-    // .glass on iOS 26+, bordered capsule below); tint keeps
-    // the blue/red from/to colour coding.
-    private func cardButton(title: String, tint: Color, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .modifier(NativeGlassCapsuleButtonStyle())
-            .tint(tint)
-            .controlSize(.large)
-            .frame(maxWidth: .infinity)
     }
 }
 
@@ -2759,6 +2774,14 @@ struct RealMapInfoSection: View {
             while t.contains("口口") {
                 t = t.replacingOccurrences(of: "口口", with: "口")
             }
+            // 采集数据里有整段空格（表格单元格填充，北京
+            // 设施文本最长 800+ 字里夹几十个连续空格）：
+            // 原样渲染会把换行顶得参差、行首缩进不一。
+            // 显示前把所有空白串压成单个空格并去首尾，
+            // 内容本身不动。
+            t = t.split(whereSeparator: { $0.isWhitespace })
+                .joined(separator: " ")
+            guard !t.isEmpty else { return nil }
             return seen.insert(t).inserted ? t : nil
         }
     }
@@ -2770,21 +2793,40 @@ struct RealMapInfoSection: View {
         // chevron button; works as a List row in the real-map
         // sheet and as a plain section in the line-map card.
         if items.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(noDataText)
                     .font(.footnote)
                     .foregroundColor(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 12)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             DisclosureGroup(isExpanded: $expanded) {
-                ForEach(items, id: \.self) { item in
-                    Text(item)
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                // 统一左对齐 + 固定缩进：每条占满行宽、
+                // 多行左对齐整齐换行、不裁切；条目间距
+                // 一致（此前无 frame/间距，条目按内容宽
+                // 居中排布、长短不一显得混乱）。
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(items, id: \.self) { item in
+                        Text(item)
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.leading)
+                            .lineSpacing(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity,
+                                   alignment: .leading)
+                    }
                 }
+                .padding(.leading, 12)
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
             } label: {
                 Text(title)
                     .font(.subheadline.weight(.semibold))

@@ -278,7 +278,7 @@ final class SettingsHostingController: UIViewController {
         // edges; leading/trailing follow the safe area.
         let constraints: [NSLayoutConstraint] = [
             hc.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            hc.view.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -view.duoContentTrailingInset),
+            hc.view.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: view.duoTrailingConstant),
             hc.view.topAnchor.constraint(equalTo: view.topAnchor),
             hc.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ]
@@ -415,9 +415,16 @@ extension MapViewController: SettingsBridge {
     func dismissNativeSettings() {
         guard settingsHosting != nil else { return }
         settingsActive = false
-        // 26H08: a city switch can dismiss Settings from a
-        // pushed sub-page — never leave the bar hidden. The
-        // host itself stays embedded in its tab (26A18).
-        setSettingsSubPageOpen(false)
+        // Do NOT clear the sub-page flag here: the host stays
+        // embedded with its NavigationStack path intact, so
+        // clearing it popped the tab bar over the still-open
+        // sub-page (Switch City, user 2026-12-16 「再点已下载
+        // 地图，底栏会跳出来」) and left the bar showing when
+        // returning to that sub-page. Bar visibility is
+        // settingsSubPageOpen && currentTab == "more"
+        // (updateSideBarLayout), so leaving the tab restores
+        // the bar on the destination root by itself; the flag
+        // only changes when the stack actually pushes/pops.
+        updateSideBarLayout()
     }
 }

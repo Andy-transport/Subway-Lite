@@ -1,18 +1,25 @@
 import UIKit
+import ActivityKit
 import CoreLocation
 import UserNotifications
 
 // First-launch privacy gate (26H08, user: 开屏先取得隐私政策允许).
 // Flow: splash -> privacy consent -> What's New (existing page) ->
 // location permission -> notification permission -> main UI.
-// Native full-screen pages in the WhatsNew style (26E125): the body
-// scrolls, the buttons stay pinned above the safe area, and the page
-// covers the webView and every native control. Consent is stored as
-// the agreed policy version, so a future policy bump re-asks once.
+// 2026-12-16 (user): consent is a large-radius Liquid Glass card
+// （隐私政策提示） over a dimmed backdrop — summary text with a
+// tappable 《隐私政策》 link opening the full text in the card, a
+// checkbox that must be ticked before 同意并继续 enables, and
+// 不同意，仅浏览 entering browse mode (no consent stored, no
+// location/notification ask; the full policy stays in Settings).
+// The old full-screen consent page is deleted — this card is the
+// only first-launch privacy UI. Consent is stored as the agreed
+// policy version, so a future policy bump re-asks once.
 final class PrivacyGate {
     static let shared = PrivacyGate()
     static let policyVersion = "2026-12-08"
     private static let versionKey = "metro-privacyPolicyVersion"
+    private static let browseKey = "metro-privacyBrowseOnlyVersion"
 
     private(set) var isShowing = false
     // True from the moment consent is agreed in this launch until the
@@ -27,9 +34,27 @@ final class PrivacyGate {
     private var notifStatusLabel: UILabel?
     private var locEnableButton: UIButton?
     private var notifEnableButton: UIButton?
+    private var liveStatusLabel: UILabel?
+    private var liveEnableButton: UIButton?
+    private var consentChecked = false
+    private var consentShowingFull = false
+    private weak var consentAgreeButton: UIButton?
+    private weak var consentCheckButton: UIButton?
+    private weak var consentBodyView: UITextView?
+    private var consentDark = false
 
     func needsConsent() -> Bool {
-        UserDefaults.standard.string(forKey: Self.versionKey) != Self.policyVersion
+        if UserDefaults.standard.string(forKey: Self.versionKey) == Self.policyVersion {
+            return false
+        }
+        // Browse-only choice for this policy version: do not
+        // re-ask every launch; a policy bump re-asks once.
+        return UserDefaults.standard.string(forKey: Self.browseKey) != Self.policyVersion
+    }
+
+    var browseOnly: Bool {
+        UserDefaults.standard.string(forKey: Self.browseKey) == Self.policyVersion
+            && UserDefaults.standard.string(forKey: Self.versionKey) != Self.policyVersion
     }
 
     private func t(_ key: String) -> String {
@@ -42,15 +67,38 @@ final class PrivacyGate {
         guard !isShowing else { return }
         host = vc
         isShowing = true
+        consentChecked = false
+        consentShowingFull = false
         let dark = vc.splashDarkResolved()
-        let page = makePage(dark: dark)
+        consentDark = dark
         let fg: UIColor = dark ? .white : .black
+        let secondary: UIColor = dark ? UIColor(white: 1, alpha: 0.65)
+                                      : UIColor(white: 0, alpha: 0.6)
+
+        // Dimmed backdrop; the card floats centred over the
+        // splash/main UI (Starbucks-style prompt, 2026-12-16
+        // user), adapted to 轻地铁's actual policy — no
+        // third-party sharing list, because there is none.
+        let page = UIView()
+        page.translatesAutoresizingMaskIntoConstraints = false
+        page.backgroundColor = UIColor.black.withAlphaComponent(0.35)
+        page.overrideUserInterfaceStyle = dark ? .dark : .light
+
+        let card = UIVisualEffectView(effect: Self.glassEffect())
+        card.translatesAutoresizingMaskIntoConstraints = false
+        card.layer.cornerRadius = 28
+        card.clipsToBounds = true
+        if #available(iOS 26.0, *) {
+            card.cornerConfiguration = .corners(radius: .fixed(28))
+        }
+        let content = card.contentView
 
         let titleLabel = UILabel()
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        titleLabel.text = t("more.privacy")
-        titleLabel.font = .boldSystemFont(ofSize: 22)
+        titleLabel.text = t("privacy.consent.title")
+        titleLabel.font = .boldSystemFont(ofSize: 20)
         titleLabel.textColor = fg
+        titleLabel.textAlignment = .center
         titleLabel.numberOfLines = 0
 
         let body = UITextView()
@@ -59,29 +107,54 @@ final class PrivacyGate {
         body.isScrollEnabled = true
         body.backgroundColor = .clear
         body.textColor = fg
-        body.attributedText = Self.formattedDoc(t("privacy.body"), fg: fg)
-        body.textContainerInset = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
+        body.delegate = self
+        body.linkTextAttributes = [.foregroundColor: UIColor.systemBlue]
+        body.attributedText = summaryText(fg: fg)
+        body.textContainerInset = .zero
         body.textContainer.lineFragmentPadding = 0
+        consentBodyView = body
+
+        // Checkbox row: native SF Symbol square/checkmark;
+        // tapping anywhere on the row toggles it.
+        let checkButton = UIButton(type: .system)
+        checkButton.translatesAutoresizingMaskIntoConstraints = false
+        checkButton.tintColor = .systemBlue
+        checkButton.setImage(UIImage(systemName: "square"), for: .normal)
+        checkButton.addTarget(self, action: #selector(consentCheckTapped), for: .touchUpInside)
+        checkButton.accessibilityLabel = t("privacy.consent.check")
+        consentCheckButton = checkButton
+
+        let checkLabel = UILabel()
+        checkLabel.translatesAutoresizingMaskIntoConstraints = false
+        checkLabel.text = t("privacy.consent.check")
+        checkLabel.font = .systemFont(ofSize: 15)
+        checkLabel.textColor = fg
+        checkLabel.numberOfLines = 0
+        checkLabel.isUserInteractionEnabled = true
+        checkLabel.addGestureRecognizer(
+            UITapGestureRecognizer(target: self, action: #selector(consentCheckTapped)))
 
         let agreeButton = UIButton(type: .system)
         agreeButton.translatesAutoresizingMaskIntoConstraints = false
-        agreeButton.setTitle(t("privacy.consent.agree"), for: .normal)
-        agreeButton.titleLabel?.font = .boldSystemFont(ofSize: 17)
-        agreeButton.setTitleColor(.white, for: .normal)
-        agreeButton.backgroundColor = .systemBlue
-        agreeButton.layer.cornerRadius = 14
+        agreeButton.configuration = Self.primaryButtonConfig(title: t("privacy.consent.agree"))
+        agreeButton.isEnabled = false
+        agreeButton.alpha = 0.4
         agreeButton.addTarget(self, action: #selector(agreeTapped), for: .touchUpInside)
+        consentAgreeButton = agreeButton
 
-        let disagreeButton = UIButton(type: .system)
-        disagreeButton.translatesAutoresizingMaskIntoConstraints = false
-        disagreeButton.setTitle(t("privacy.consent.disagree"), for: .normal)
-        disagreeButton.titleLabel?.font = .systemFont(ofSize: 16)
-        disagreeButton.addTarget(self, action: #selector(disagreeTapped), for: .touchUpInside)
+        let browseButton = UIButton(type: .system)
+        browseButton.translatesAutoresizingMaskIntoConstraints = false
+        browseButton.configuration = Self.plainButtonConfig(title: t("privacy.consent.browse"),
+                                                           color: secondary)
+        browseButton.addTarget(self, action: #selector(browseTapped), for: .touchUpInside)
 
-        page.addSubview(titleLabel)
-        page.addSubview(body)
-        page.addSubview(agreeButton)
-        page.addSubview(disagreeButton)
+        content.addSubview(titleLabel)
+        content.addSubview(body)
+        content.addSubview(checkButton)
+        content.addSubview(checkLabel)
+        content.addSubview(agreeButton)
+        content.addSubview(browseButton)
+        page.addSubview(card)
         vc.view.addSubview(page)
         vc.view.bringSubviewToFront(page)
         NSLayoutConstraint.activate([
@@ -89,78 +162,117 @@ final class PrivacyGate {
             page.leadingAnchor.constraint(equalTo: vc.view.leadingAnchor),
             page.trailingAnchor.constraint(equalTo: vc.view.trailingAnchor),
             page.bottomAnchor.constraint(equalTo: vc.view.bottomAnchor),
-            titleLabel.topAnchor.constraint(equalTo: page.safeAreaLayoutGuide.topAnchor, constant: 24),
-            titleLabel.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 24),
-            titleLabel.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -24),
-            body.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 16),
-            body.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 24),
-            body.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -24),
-            body.bottomAnchor.constraint(equalTo: agreeButton.topAnchor, constant: -16),
-            agreeButton.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 24),
-            agreeButton.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -24),
-            agreeButton.bottomAnchor.constraint(equalTo: disagreeButton.topAnchor, constant: -8),
+            card.centerXAnchor.constraint(equalTo: page.centerXAnchor),
+            card.centerYAnchor.constraint(equalTo: page.centerYAnchor),
+            card.leadingAnchor.constraint(greaterThanOrEqualTo: page.leadingAnchor, constant: 20),
+            card.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -20),
+            card.widthAnchor.constraint(lessThanOrEqualToConstant: 560),
+            card.topAnchor.constraint(greaterThanOrEqualTo: page.safeAreaLayoutGuide.topAnchor, constant: 20),
+            card.bottomAnchor.constraint(lessThanOrEqualTo: page.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+            titleLabel.topAnchor.constraint(equalTo: content.topAnchor, constant: 24),
+            titleLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            titleLabel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            body.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 14),
+            body.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            body.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            body.heightAnchor.constraint(lessThanOrEqualToConstant: 420),
+            checkButton.topAnchor.constraint(equalTo: body.bottomAnchor, constant: 16),
+            checkButton.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            checkButton.widthAnchor.constraint(equalToConstant: 28),
+            checkButton.heightAnchor.constraint(equalToConstant: 28),
+            checkLabel.centerYAnchor.constraint(equalTo: checkButton.centerYAnchor),
+            checkLabel.leadingAnchor.constraint(equalTo: checkButton.trailingAnchor, constant: 8),
+            checkLabel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            checkLabel.topAnchor.constraint(greaterThanOrEqualTo: body.bottomAnchor, constant: 12),
+            agreeButton.topAnchor.constraint(equalTo: checkButton.bottomAnchor, constant: 18),
+            agreeButton.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            agreeButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
             agreeButton.heightAnchor.constraint(equalToConstant: 52),
-            disagreeButton.centerXAnchor.constraint(equalTo: page.centerXAnchor),
-            disagreeButton.bottomAnchor.constraint(equalTo: page.safeAreaLayoutGuide.bottomAnchor, constant: -12),
-            disagreeButton.heightAnchor.constraint(equalToConstant: 44)
+            browseButton.topAnchor.constraint(equalTo: agreeButton.bottomAnchor, constant: 6),
+            browseButton.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            browseButton.heightAnchor.constraint(equalToConstant: 44),
+            browseButton.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -14)
         ])
         self.page = page
     }
 
-    // Reference layout: large centered title, updated/effective lines,
-    // numbered bold headings, **bold labels** in the body.
-    private static func formattedDoc(_ text: String, fg: UIColor) -> NSAttributedString {
-        let out = NSMutableAttributedString()
-        let blocks = text.components(separatedBy: "\n\n")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        func appendRich(_ s: String, size: CGFloat, color: UIColor) {
-            var bold = false
-            for part in s.components(separatedBy: "**") {
-                if !part.isEmpty {
-                    out.append(NSAttributedString(string: part, attributes: [
-                        .font: bold ? UIFont.boldSystemFont(ofSize: size) : UIFont.systemFont(ofSize: size),
-                        .foregroundColor: color
-                    ]))
-                }
-                bold.toggle()
-            }
+    // System Liquid Glass on iOS 26+, native material below
+    // (same pattern as the What's New card / tab bar glass).
+    private static func glassEffect() -> UIVisualEffect {
+        metroGlassEffect()
+    }
+
+    private static func primaryButtonConfig(title: String) -> UIButton.Configuration {
+        var cfg: UIButton.Configuration
+        if #available(iOS 26.0, *) {
+            cfg = metroGlassButtonConfiguration()
+            cfg.baseBackgroundColor = .systemBlue
+            cfg.baseForegroundColor = .white
+        } else {
+            cfg = UIButton.Configuration.filled()
+            cfg.baseBackgroundColor = .systemBlue
+            cfg.baseForegroundColor = .white
         }
-        for (i, block) in blocks.enumerated() {
-            if i == 0 {
-                let style = NSMutableParagraphStyle()
-                style.alignment = .center
-                style.paragraphSpacing = 18
-                out.append(NSAttributedString(string: block + "\n", attributes: [
-                    .font: UIFont.boldSystemFont(ofSize: 24),
-                    .foregroundColor: fg,
-                    .paragraphStyle: style
-                ]))
-            } else if i == 1 {
-                appendRich(block, size: 14, color: fg.withAlphaComponent(0.6))
-                out.append(NSAttributedString(string: "\n\n"))
-            } else {
-                let lines = block.components(separatedBy: "\n")
-                if let head = lines.first, head.first?.isNumber == true {
-                    out.append(NSAttributedString(string: head + "\n", attributes: [
-                        .font: UIFont.boldSystemFont(ofSize: 17),
-                        .foregroundColor: fg
-                    ]))
-                    if lines.count > 1 {
-                        appendRich(lines.dropFirst().joined(separator: "\n"), size: 16, color: fg)
-                        out.append(NSAttributedString(string: "\n\n"))
-                    }
-                } else {
-                    appendRich(block, size: 16, color: fg)
-                    out.append(NSAttributedString(string: "\n\n"))
-                }
+        cfg.title = title
+        cfg.cornerStyle = .capsule
+        cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
+            var a = attrs
+            a.font = .boldSystemFont(ofSize: 17)
+            return a
+        }
+        return cfg
+    }
+
+    private static func plainButtonConfig(title: String, color: UIColor) -> UIButton.Configuration {
+        var cfg = UIButton.Configuration.plain()
+        cfg.title = title
+        cfg.baseForegroundColor = color
+        cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
+            var a = attrs
+            a.font = .systemFont(ofSize: 16)
+            return a
+        }
+        return cfg
+    }
+
+    // Summary with a tappable 《隐私政策》 link (the link
+    // text comes from the string table, marked with {link}).
+    private func summaryText(fg: UIColor) -> NSAttributedString {
+        let raw = t("privacy.consent.summary")
+        let linkText = t("privacy.consent.link")
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 4
+        let base: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 15),
+            .foregroundColor: fg,
+            .paragraphStyle: style
+        ]
+        let out = NSMutableAttributedString()
+        let parts = raw.components(separatedBy: "{link}")
+        for (i, part) in parts.enumerated() {
+            if i > 0 {
+                var attrs = base
+                attrs[.link] = URL(string: "metro-privacy://full")!
+                out.append(NSAttributedString(string: linkText, attributes: attrs))
             }
+            out.append(NSAttributedString(string: part, attributes: base))
         }
         return out
     }
 
+    @objc private func consentCheckTapped() {
+        consentChecked.toggle()
+        consentCheckButton?.setImage(
+            UIImage(systemName: consentChecked ? "checkmark.square.fill" : "square"),
+            for: .normal)
+        consentAgreeButton?.isEnabled = consentChecked
+        consentAgreeButton?.alpha = consentChecked ? 1 : 0.4
+    }
+
     @objc private func agreeTapped() {
+        guard consentChecked else { return }
         UserDefaults.standard.set(Self.policyVersion, forKey: Self.versionKey)
+        UserDefaults.standard.removeObject(forKey: Self.browseKey)
         firstFlowActive = true
         dismissPage()
         guard let host = host else { return }
@@ -172,11 +284,20 @@ final class PrivacyGate {
         }
     }
 
-    @objc private func disagreeTapped() {
+    // 不同意，仅浏览： no consent stored, no location /
+    // notification ask — straight into the app in browse
+    // mode. Permission-gated features keep their existing
+    // on-use prompts/logic.
+    @objc private func browseTapped() {
+        UserDefaults.standard.set(Self.policyVersion, forKey: Self.browseKey)
+        firstFlowActive = false
+        UserDefaults.standard.set(true, forKey: "metro-locAsked")
+        dismissPage()
         guard let host = host else { return }
-        let alert = UIAlertController(title: t("more.privacy"), message: t("privacy.consent.exitHint"), preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .default))
-        host.present(alert, animated: true)
+        host.updateSideBarLayout()
+        host.updatePillVisibility()
+        host.presentNativeTransferIfNeeded()
+        host.checkNewServiceNotices()
     }
 
     // MARK: - Permission page (location, then notifications)
@@ -258,10 +379,17 @@ final class PrivacyGate {
 
         let (locRow, locStatus, locEnable) = makeRow(titleKey: "more.loc", descKey: "privacy.perm.locDesc", action: #selector(enableLocationTapped))
         let (notifRow, notifStatus, notifEnable) = makeRow(titleKey: "privacy.perm.notif", descKey: "privacy.perm.notifDesc", action: #selector(enableNotifTapped))
+        // Live Activity （灵动岛）: no system prompt exists —
+        // the row reads ActivityAuthorizationInfo live and
+        // its button opens this app's system Settings page
+        // (where the 实时活动 toggle lives).
+        let (liveRow, liveStatus, liveEnable) = makeRow(titleKey: "privacy.perm.live", descKey: "privacy.perm.liveDesc", action: #selector(enableLiveTapped))
         locStatusLabel = locStatus
         notifStatusLabel = notifStatus
         locEnableButton = locEnable
         notifEnableButton = notifEnable
+        liveStatusLabel = liveStatus
+        liveEnableButton = liveEnable
 
         let doneButton = UIButton(type: .system)
         doneButton.translatesAutoresizingMaskIntoConstraints = false
@@ -281,6 +409,7 @@ final class PrivacyGate {
         page.addSubview(titleLabel)
         page.addSubview(locRow)
         page.addSubview(notifRow)
+        page.addSubview(liveRow)
         page.addSubview(doneButton)
         page.addSubview(laterButton)
         vc.view.addSubview(page)
@@ -299,6 +428,9 @@ final class PrivacyGate {
             notifRow.topAnchor.constraint(equalTo: locRow.bottomAnchor, constant: 28),
             notifRow.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 24),
             notifRow.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -24),
+            liveRow.topAnchor.constraint(equalTo: notifRow.bottomAnchor, constant: 28),
+            liveRow.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 24),
+            liveRow.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -24),
             doneButton.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 24),
             doneButton.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -24),
             doneButton.bottomAnchor.constraint(equalTo: laterButton.topAnchor, constant: -8),
@@ -326,7 +458,28 @@ final class PrivacyGate {
         host?.requestTripNotificationPermission()
     }
 
+    @objc private func enableLiveTapped() {
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
+    }
+
+    // Real system state, never guessed: iOS 16.1+ reads
+    // ActivityAuthorizationInfo; below that Live Activities
+    // do not exist. Devices without Dynamic Island still
+    // show the activity on the lock screen — the desc text
+    // says so; there is no public API to detect the island.
+    static func liveActivityStatusKey() -> String {
+        if #available(iOS 16.1, *) {
+            return ActivityAuthorizationInfo().areActivitiesEnabled
+                ? "privacy.perm.liveOn" : "privacy.perm.liveOff"
+        }
+        return "privacy.perm.liveUnsupported"
+    }
+
     private func refreshStatuses() {
+        liveStatusLabel?.text = t(Self.liveActivityStatusKey())
+        liveEnableButton?.isHidden = Self.liveActivityStatusKey() != "privacy.perm.liveOff"
         switch CLLocationManager.authorizationStatus() {
         case .authorizedWhenInUse, .authorizedAlways:
             locStatusLabel?.text = t("more.loc.granted")
@@ -396,5 +549,31 @@ final class PrivacyGate {
         notifStatusLabel = nil
         locEnableButton = nil
         notifEnableButton = nil
+        liveStatusLabel = nil
+        liveEnableButton = nil
+        consentAgreeButton = nil
+        consentCheckButton = nil
+        consentBodyView = nil
+    }
+}
+
+// 《隐私政策》 link in the consent summary: swap the card
+// body to the full policy text (same text as Settings).
+extension PrivacyGate: UITextViewDelegate {
+    func textView(_ textView: UITextView,
+                  shouldInteractWith URL: URL,
+                  in characterRange: NSRange,
+                  interaction: UITextItemInteraction) -> Bool {
+        guard URL.scheme == "metro-privacy" else { return true }
+        if consentShowingFull {
+            consentShowingFull = false
+            textView.attributedText = summaryText(fg: consentDark ? .white : .black)
+        } else {
+            consentShowingFull = true
+            textView.attributedText = Self.formattedDoc(
+                t("privacy.body"), fg: consentDark ? .white : .black)
+        }
+        textView.setContentOffset(.zero, animated: false)
+        return false
     }
 }

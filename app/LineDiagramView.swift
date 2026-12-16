@@ -10,7 +10,11 @@ import Combine
 // station names (Chinese + English), plain white dots for normal
 // stations and a transfer marker + coloured arrow + 换乘X号线 for
 // interchanges. Out-of-station transfers （木樨地 1<->16, user
-// 2026-12-15) draw that arrow strip grey and append 出站换乘. Loop lines are drawn as a ring instead (user
+// 2026-12-15, restyled 2026-12-16) grey only the arrows
+// inside the interchange circle — the arrow band keeps the
+// target line's colour （木樨地换16号线带为16号线色） — and
+// append 「·出站换乘」. Same rule every city (registry-driven,
+// no per-city list). Loop lines are drawn as a ring instead (user
 // 2026-12-02): stations equally spaced on an official-colour
 // circle, names radial outside, direction arrowheads on the
 // ring. Rendered natively from the same TransferEngine data as
@@ -268,7 +272,9 @@ final class LineDiagramStore: ObservableObject {
 
     /// Out-of-station transfer between two lines at one station
     /// name （木樨地 1<->16: user 2026-12-15 「木樨地是出站换乘，
-    /// 提示出站换乘，箭头灰色」). Judged from the same
+    /// 提示出站换乘，箭头灰色」; 2026-12-16 clarified the grey
+    /// is the arrows inside the circle, the band keeps the
+    /// target line colour). Judged from the same
     /// transfers.json registry the router uses — no second
     /// hand-kept list: a same-name entry (no `other`) whose
     /// `pairs` (Shanghai) or `lines` cover both keys, or a
@@ -298,16 +304,15 @@ final class LineDiagramStore: ObservableObject {
         return false
     }
 
-    /// Arrow-strip colours for a station's transfer bar: the
-    /// connecting line's colour, grey for an out-of-station
-    /// strip (user 2026-12-15).
+    /// Arrow-band colours for a station's transfer bar:
+    /// always the connecting (target) line's own colour,
+    /// out-of-station included (user 2026-12-16: 木樨地换
+    /// 16号线带为16色 — the grey moved to the arrows inside
+    /// the interchange circle, see InterchangeIcon).
     func transferArrowColors(station: String, from: String,
                              others: [LineBadgeInfo]) -> [Color] {
-        others.map {
-            isOutOfStationTransfer(station: station, from: from, to: $0.key)
-                ? Color(UIColor.systemGray)
-                : transferColor(fromHex: $0.color)
-        }
+        _ = station; _ = from
+        return others.map { transferColor(fromHex: $0.color) }
     }
 
     func hasOutOfStationTransfer(station: String, from: String,
@@ -1037,7 +1042,7 @@ struct LineDiagramContentView: View {
         let transferText: String? = isInterchange
             ? store.t("ld.transferTo", ["name": mergedLineNames(others, station: name)])
                 + (store.hasOutOfStationTransfer(station: name, from: line.key, others: others)
-                   ? " · " + store.t("ld.outOfStation") : "")
+                   ? "·" + store.t("ld.outOfStation") : "")
             : nil
         let alignment: Alignment
         let stackAlignment: HorizontalAlignment
@@ -1087,7 +1092,9 @@ struct LineDiagramContentView: View {
             } label: {
                 Group {
                     if isInterchange {
-                        InterchangeIcon()
+                        InterchangeIcon(arrowColor: store.hasOutOfStationTransfer(
+                            station: name, from: line.key, others: others)
+                            ? Color(UIColor.systemGray) : .black)
                             .frame(width: iconSize, height: iconSize)
                     } else if store.engine?.isDeferred(station: name, lineKey: line.key) == true {
                         // Deferred-opening station: dashed
@@ -1275,7 +1282,9 @@ struct LineDiagramContentView: View {
                     }
                     stationDot(isTerminus: isDestination || isOrigin,
                                isInterchange: !others.isEmpty,
-                               isDeferred: store.engine?.isDeferred(station: name, lineKey: line.key) == true)
+                               isDeferred: store.engine?.isDeferred(station: name, lineKey: line.key) == true,
+                               outOfStation: store.hasOutOfStationTransfer(
+                                   station: name, from: line.key, others: others))
                 }
                 .frame(width: 34, height: 64)
                 .zIndex(1)
@@ -1304,14 +1313,14 @@ struct LineDiagramContentView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             DiagramText(store.t("ld.transferTo", ["name": mergedLineNames(others, station: name)])
                                         + (store.hasOutOfStationTransfer(station: name, from: line.key, others: others)
-                                           ? " · " + store.t("ld.outOfStation") : ""),
+                                           ? "·" + store.t("ld.outOfStation") : ""),
                                         size: 15, bold: true, relativeTo: .subheadline)
                                 .foregroundColor(.primary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                             DiagramText("Transfer to \(mergedLineNamesEn(others, station: name))"
                                         + (store.hasOutOfStationTransfer(station: name, from: line.key, others: others)
-                                           ? " · Out-of-station transfer" : ""),
+                                           ? "·Out-of-station transfer" : ""),
                                         size: 11, relativeTo: .caption2)
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
@@ -1411,15 +1420,20 @@ struct LineDiagramContentView: View {
 
     @ViewBuilder
     private func stationDot(isTerminus: Bool, isInterchange: Bool,
-                            isDeferred: Bool = false) -> some View {
+                            isDeferred: Bool = false,
+                            outOfStation: Bool = false) -> some View {
         if isInterchange {
             // Official interchange pictogram (user-supplied
             // artwork, 2026-12-01): thick black ring, white disc,
             // two curved arrows — drawn natively to match. Same
             // diameter as a normal station dot (user 2026-12-02:
             // 换乘站图标和文字和其他站保持一致）, terminus
-            // interchanges included.
-            InterchangeIcon()
+            // interchanges included. Out-of-station: the
+            // arrows inside the circle go grey, ring stays
+            // black and the band keeps the target colour
+            // (user 2026-12-16).
+            InterchangeIcon(arrowColor: outOfStation
+                            ? Color(UIColor.systemGray) : .black)
                 .frame(width: 18, height: 18)
         } else {
             // Same 18pt outer diameter as the interchange
@@ -1458,13 +1472,17 @@ struct LineDiagramContentView: View {
 /// look like the official icon (user 2026-12-02); every part
 /// here is a filled shape with the SVG's own geometry.
 struct InterchangeIcon: View {
+    /// Colour of the two curved arrows inside the circle:
+    /// black normally, system grey for an out-of-station
+    /// transfer (user 2026-12-16). Ring/disc unchanged.
+    var arrowColor: Color = .black
     var body: some View {
         ZStack {
             Circle().fill(Color.white)
             InterchangeRing()
                 .fill(Color.black, style: FillStyle(eoFill: true))
             InterchangeArrows()
-                .fill(Color.black)
+                .fill(arrowColor)
         }
     }
 }
@@ -1522,9 +1540,10 @@ private struct InterchangeArrows: Shape {
     }
 }
 
-/// Right-pointing arrow bar split into stacked horizontal
-/// colour strips, one per connecting line — grey where
-/// that transfer is out-of-station (the signage
+/// Right-pointing arrow band split into stacked horizontal
+/// colour strips, one per connecting line, always in the
+/// target line's colour — out-of-station included (user
+/// 2026-12-16; only the circle's arrows go grey). The signage
 /// transfer arrow: rectangle + triangular tip; multi-line
 /// interchanges stack the strips top-to-bottom in label
 /// order — first line on top — user 2026-12-06; was

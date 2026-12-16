@@ -10,12 +10,19 @@ final class GlassTintModel: ObservableObject {
     static let shared = GlassTintModel()
 
     @Published var tint: CGFloat = GlassSettings.tint
+    /// Liquid Glass on/off (default on); every SwiftUI glass
+    /// modifier observes this model, so flipping the switch
+    /// re-renders them all to material/solid at once.
+    @Published var enabled: Bool = GlassSettings.enabled
     private var bag = Set<AnyCancellable>()
 
     private init() {
         NotificationCenter.default.publisher(for: .glassTintChanged)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.tint = GlassSettings.tint }
+            .sink { [weak self] _ in
+                self?.tint = GlassSettings.tint
+                self?.enabled = GlassSettings.enabled
+            }
             .store(in: &bag)
     }
 }
@@ -73,7 +80,11 @@ struct AdjustableGlass<S: InsettableShape>: ViewModifier {
         // 留在可用性块内。
         let useClear = !backing && model.tint <= clearUntil
         Group {
-            if #available(iOS 26.0, *) {
+            if !model.enabled {
+                // Glass off: ordinary material (backing plate
+                // below still applies when requested).
+                content.background(.regularMaterial, in: shape)
+            } else if #available(iOS 26.0, *) {
                 if useClear {
                     if interactive {
                         content

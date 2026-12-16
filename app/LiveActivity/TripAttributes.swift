@@ -35,6 +35,12 @@ struct TripAttributes: ActivityAttributes {
     var fromLabel: String      // e.g. "起始站" / "Origin"
     var toLabel: String        // e.g. "终到站" / "Destination"
     var remainLabel: String    // e.g. "剩余" / "Remaining"
+    // Shown in the waiting-countdown slot once the next train
+    // reaches the origin station (user 2026-12-16: 列车到站,
+    // not 0:00 / disappearing). Optional + default nil so an
+    // activity started by an older build still decodes; the
+    // widget falls back to 列车到站.
+    var trainArrivedLabel: String? = nil
 
     struct ContentState: Codable, Hashable {
         var nextStation: String
@@ -46,10 +52,12 @@ struct TripAttributes: ActivityAttributes {
         var lineName: String
         var themeHex: String   // 6-digit hex, current line colour
         // Estimated arrival of the next train at the ORIGIN
-        // station, computed at trip start (first-train + 6-min
-        // grid estimate). The island/lock screen show a
-        // countdown to it while the user is still waiting to
-        // board, and drop the countdown once it passes.
+        // station, computed at trip start (real Beijing
+        // full-table departure, else first-train + grid
+        // estimate). The island/lock screen show a countdown
+        // to it while the user is still waiting to board, then
+        // 列车到站 in the countdown slot once it passes, until
+        // the next trip update clears it (boarded/advanced).
         // Optional + default nil: states encoded before this
         // field existed decode as nil (no countdown).
         var trainArrivalDate: Date? = nil

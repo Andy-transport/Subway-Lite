@@ -29,35 +29,35 @@ enum SettingsSeedData {
      "color": "#C23A30"
     },
     {
-     "model": "SFM01",
+     "model": "SFM01B",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
      "line": "1号线(含八通线)",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 27组 · 2003造",
      "color": "#C23A30"
     },
     {
-     "model": "SFM02",
+     "model": "SFM02B",
      "maker": "中车青岛四方机车车辆股份有限公司",
      "line": "1号线(含八通线)",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 5组 · 2003造",
      "color": "#C23A30"
     },
     {
-     "model": "SFM04",
+     "model": "SFM04B",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
      "line": "1号线(含八通线)",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 20组 · 2006造",
      "color": "#C23A30"
     },
     {
-     "model": "SFM04A",
+     "model": "SFM04AB",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
      "line": "1号线(含八通线)",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 19组 · 2011造",
      "color": "#C23A30"
     },
     {
-     "model": "SFM07",
+     "model": "SFM07B",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
      "line": "1号线(含八通线)",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 6组 · 2014造",
@@ -106,7 +106,7 @@ enum SettingsSeedData {
      "color": "#006098"
     },
     {
-     "model": "DKZ16",
+     "model": "DKZ16B",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "2号线",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 30组 · 2007-2008造",
@@ -134,14 +134,14 @@ enum SettingsSeedData {
      "color": "#008E9C"
     },
     {
-     "model": "DKZ13",
+     "model": "DKZ13B",
      "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司",
      "line": "5号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 61组 · 2006-2011造",
      "color": "#A6217F"
     },
     {
-     "model": "DKZ47",
+     "model": "DKZ47B",
      "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司",
      "line": "6号线",
      "spec": "110 km/h · 8B · 6M2T · GoA2 · 64组 · 2011-2014造",
@@ -176,7 +176,7 @@ enum SettingsSeedData {
      "color": "#F6C582"
     },
     {
-     "model": "SFM12",
+     "model": "SFM12B",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
      "line": "8号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 39组 · 2010-2012造",
@@ -190,7 +190,7 @@ enum SettingsSeedData {
      "color": "#009B6B"
     },
     {
-     "model": "DKZ33",
+     "model": "DKZ33B",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "9号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 24组 · 2011-2012造",
@@ -204,24 +204,17 @@ enum SettingsSeedData {
      "color": "#8FC31F"
     },
     {
-     "model": "DKZ15",
+     "model": "DKZ15B",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "10号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 43组 · 2007造",
      "color": "#009BC0"
     },
     {
-     "model": "DKZ34",
+     "model": "DKZ34B",
      "maker": "中车长春轨道客车股份有限公司/中车大连机车车辆有限公司",
      "line": "10号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 41组 · 2011-2012造",
-     "color": "#009BC0"
-    },
-    {
-     "model": "DKZ34",
-     "maker": "中车长春轨道客车股份有限公司/中车大连机车车辆有限公司",
-     "line": "10号线",
-     "spec": "90 km/h · 6B · 3M3T · GoA2 · 32组 · 2013-2014造",
      "color": "#009BC0"
     },
     {
@@ -246,14 +239,14 @@ enum SettingsSeedData {
      "color": "#9C4F01"
     },
     {
-     "model": "DKZ6",
+     "model": "DKZ6B",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "13号线",
      "spec": "80 km/h · 6B · 3M3T · GoA1 · 1组 · 2002造",
      "color": "#F9E700"
     },
     {
-     "model": "DKZ5(G)",
+     "model": "DKZ5B(G)",
      "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司",
      "line": "13号线",
      "spec": "80 km/h · 6B · 3M3T · GoA1 · 55组 · 2002-2004造",
@@ -372,7 +365,7 @@ enum SettingsSeedData {
      "color": "#F4C1CA"
     },
     {
-     "model": "DKZ32",
+     "model": "DKZ32B",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "亦庄线(24号线)",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 23组 · 2010造",
@@ -421,7 +414,7 @@ enum SettingsSeedData {
      "color": "#B35A20"
     },
     {
-     "model": "SFM13",
+     "model": "SFM13B",
      "maker": "中车青岛四方机车车辆股份有限公司",
      "line": "昌平线(27号线)",
      "spec": "135 km/h · 6B · 4M2T · GoA2 · 15组 · 2010-2011造",
@@ -463,7 +456,7 @@ enum SettingsSeedData {
      "color": "#E50619"
     },
     {
-     "model": "QKZ5",
+     "model": "QKZ5B",
      "maker": "长春长客-庞巴迪轨道车辆有限公司",
      "line": "首都机场线",
      "spec": "110 km/h · 4LA · 4M · GoA3 · 10组 · 2007-2008造",

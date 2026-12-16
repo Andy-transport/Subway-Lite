@@ -290,17 +290,25 @@ struct TripLockScreenView: View {
                         // Waiting countdown (trip start only): while
                         // the next train hasn't reached the origin
                         // station yet, count down to its estimated
-                        // arrival; once it passes (boarded) the
-                        // countdown disappears.
-                        if let trainArrival = state.trainArrivalDate, Date() < trainArrival {
-                            HStack(spacing: 4) {
-                                Text(attrs.remainLabel)
-                                    .font(.caption2)
-                                    .foregroundColor(.secondary)
-                                    .lineLimit(1)
-                                Text(trainArrival, style: .timer)
+                        // arrival; once it passes the slot reads
+                        // 列车到站 (user 2026-12-16) until the next
+                        // trip update clears it (boarded/advanced).
+                        if let trainArrival = state.trainArrivalDate {
+                            if Date() < trainArrival {
+                                HStack(spacing: 4) {
+                                    Text(attrs.remainLabel)
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                        .lineLimit(1)
+                                    Text(trainArrival, style: .timer)
+                                        .font(.subheadline).fontWeight(.semibold)
+                                        .monospacedDigit()
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.7)
+                                }
+                            } else {
+                                Text(attrs.trainArrivedLabel ?? "列车到站")
                                     .font(.subheadline).fontWeight(.semibold)
-                                    .monospacedDigit()
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.7)
                             }
@@ -420,8 +428,9 @@ struct TripIslandBottom: View {
         // request (2026-11-30); what came back is only the
         // waiting countdown — at trip start, while the next
         // train hasn't reached the origin station, the bottom
-        // right counts down to its estimated arrival, and it
-        // disappears once that time passes (boarded).
+        // right counts down to its estimated arrival, then
+        // reads 列车到站 once that time passes (2026-12-16),
+        // until the next trip update clears it (boarded).
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -448,21 +457,34 @@ struct TripIslandBottom: View {
                 }
                 Spacer()
                 if state.status != "arrived",
-                   let trainArrival = state.trainArrivalDate, Date() < trainArrival {
+                   let trainArrival = state.trainArrivalDate {
                     VStack(alignment: .trailing, spacing: 1) {
-                        Text(context.attributes.remainLabel)
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
-                        // Fixed 68pt trailing width (the old timer
-                        // fix): the timer's ideal width otherwise
-                        // squeezes the next-station name.
-                        Text(trainArrival, style: .timer)
-                            .font(.title3).fontWeight(.bold)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .frame(width: 68, alignment: .trailing)
+                        if Date() < trainArrival {
+                            Text(context.attributes.remainLabel)
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                            // Fixed 68pt trailing width (the old timer
+                            // fix): the timer's ideal width otherwise
+                            // squeezes the next-station name.
+                            Text(trainArrival, style: .timer)
+                                .font(.title3).fontWeight(.bold)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .frame(width: 68, alignment: .trailing)
+                        } else {
+                            // Arrival minute: 列车到站 in the
+                            // countdown slot (user 2026-12-16),
+                            // until the next trip update clears it.
+                            Text(context.attributes.trainArrivedLabel ?? "列车到站")
+                                .font(.title3).fontWeight(.bold)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .allowsTightening(true)
+                                .truncationMode(.tail)
+                                .frame(width: 68, alignment: .trailing)
+                        }
                     }
                 }
             }

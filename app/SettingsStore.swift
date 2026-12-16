@@ -214,6 +214,12 @@ enum RemoteData {
     static let dataRef = "test/structure"
     /// briefing.json lives on main (daily briefing job).
     static let briefingRef = "main"
+    /// 特色卡面 artwork: web/cardface-*.b64 on native-26h
+    /// (verified 2026-12-16: all 37 files present there; the
+    /// branch root carries no CardFace*.jpg). Downloaded on
+    /// demand, never bundled. Repo name stays the old
+    /// Andy-transport/Subway-Tools (hardcoded data address).
+    static let cardFaceRef = "native-26h"
     /// Expected SHA-256 (hex) per path, from a future signed/pinned
     /// manifest. Empty today: no manifest exists yet, so no hash is
     /// invented — downloads are checked for HTTP 200, non-empty,
@@ -289,6 +295,111 @@ enum RemoteData {
     }
 }
 
+// MARK: - 特色卡面 on-demand download + file cache
+//
+// Card artwork is NOT bundled (37 JPEGs, ~11.9 MiB decoded).
+// The remote source of truth is web/cardface-*.b64 on
+// native-26h (all 37 verified present 2026-12-16; no
+// CardFace*.jpg exists at that branch's root, so no new
+// files need pushing). First view downloads the .b64 via
+// jsDelivr (primary) / alternate jsDelivr hosts / GitHub
+// raw (backup, RemoteData.urls), decodes it, validates it
+// as an image and caches the JPEG under
+// Caches/CardFaces/<name>.jpg; later views (and the
+// download-to-Photos button) read the cache, so the page
+// works offline once a card has been seen. No network and
+// no cache -> nil, and the UI shows cardface.offline.
+enum CardFaceRemote {
+    /// Bundled-name (UI identity) -> remote .b64 path.
+    static let files: [String: String] = [
+        "CardFaceBJCITY": "web/cardface-bj-city.b64",
+        "CardFaceBJ22": "web/cardface-bj-22.b64",
+        "CardFaceBJXiong": "web/cardface-bj-xiong.b64",
+        "CardFaceSY": "web/cardface-sy.b64",
+        "CardFaceSH": "web/cardface-sh.b64",
+        "CardFaceKM": "web/cardface-km.b64",
+        "CardFaceNC": "web/cardface-nc.b64",
+        "CardFaceHK": "web/cardface-hk.b64",
+        "CardFaceXZ": "web/cardface-xz.b64",
+        "CardFaceXM": "web/cardface-xm.b64",
+        "CardFaceWUHU": "web/cardface-wuhu.b64",
+        "CardFaceWZ": "web/cardface-wz.b64",
+        "CardFaceWLMQ": "web/cardface-wlmq.b64",
+        "CardFaceSX": "web/cardface-sx.b64",
+        "CardFaceNB": "web/cardface-nb.b64",
+        "CardFaceMO": "web/cardface-mo.b64",
+        "CardFaceHB": "web/cardface-hb.b64",
+        "CardFaceDL": "web/cardface-dl.b64",
+        "CardFaceJH": "web/cardface-jh.b64",
+        "CardFaceCZ": "web/cardface-cz.b64",
+        "CardFaceCQ": "web/cardface-cq.b64",
+        "CardFaceSZ": "web/cardface-sz.b64",
+        "CardFaceCC": "web/cardface-cc.b64",
+        "CardFaceCD": "web/cardface-cd.b64",
+        "CardFaceQD": "web/cardface-qd.b64",
+        "CardFaceSJZ": "web/cardface-sjz.b64",
+        "CardFaceTJ": "web/cardface-tj.b64",
+        "CardFaceWX": "web/cardface-wx.b64",
+        "CardFaceLY": "web/cardface-ly.b64",
+        "CardFaceDG": "web/cardface-dg.b64",
+        "CardFaceTY": "web/cardface-ty.b64",
+        "CardFaceNT": "web/cardface-nt.b64",
+        "CardFaceLZ": "web/cardface-lz.b64",
+        "CardFaceHHHT": "web/cardface-hhht.b64",
+        "CardFaceTZ": "web/cardface-tz.b64",
+        "CardFaceGZ": "web/cardface-gz.b64",
+        "CardFaceGZ13": "web/cardface-gz13.b64",
+    ]
+
+    private static func cacheURL(_ name: String) -> URL? {
+        guard files[name] != nil,
+              let caches = FileManager.default.urls(
+                for: .cachesDirectory, in: .userDomainMask).first
+        else { return nil }
+        return caches.appendingPathComponent("CardFaces", isDirectory: true)
+            .appendingPathComponent(name + ".jpg")
+    }
+
+    /// Cached copy only (no network); nil when never downloaded
+    /// or the cached file no longer decodes as an image.
+    static func cachedImage(_ name: String) -> UIImage? {
+        guard let url = cacheURL(name),
+              let data = try? Data(contentsOf: url), !data.isEmpty
+        else { return nil }
+        return UIImage(data: data)
+    }
+
+    /// Cache first, then jsDelivr -> GitHub raw download.
+    /// A successful download is written to the file cache
+    /// before returning; every failure path returns nil.
+    static func image(_ name: String) async -> UIImage? {
+        if let img = cachedImage(name) { return img }
+        guard let path = files[name] else { return nil }
+        for url in RemoteData.urls(path: path, ref: RemoteData.cardFaceRef,
+                                   forceRefresh: false) {
+            var req = URLRequest(url: url)
+            req.timeoutInterval = 20
+            guard let (data, response) = try? await URLSession.shared.data(for: req),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  data.count <= RemoteData.maxBytes,
+                  let text = String(data: data, encoding: .utf8),
+                  let jpeg = Data(base64Encoded: text.trimmingCharacters(
+                    in: .whitespacesAndNewlines),
+                    options: .ignoreUnknownCharacters),
+                  let img = UIImage(data: jpeg)
+            else { continue }
+            if let dest = cacheURL(name) {
+                try? FileManager.default.createDirectory(
+                    at: dest.deletingLastPathComponent(),
+                    withIntermediateDirectories: true)
+                try? jpeg.write(to: dest, options: .atomic)
+            }
+            return img
+        }
+        return nil
+    }
+}
+
 final class SettingsStore: ObservableObject {
     weak var bridge: SettingsBridge?
 
@@ -344,6 +455,10 @@ final class SettingsStore: ObservableObject {
     // turned it on by hand) is read back in reloadFromDefaults
     // and kept.
     @Published var planSearch: Bool = false
+    /// Liquid Glass on/off （外观 → Liquid Glass, default on,
+    /// user 2026-12-16). Mirrors GlassSettings.enabled, which
+    /// every glass surface observes; tab bar untouched.
+    @Published var liquidGlassEnabled: Bool = GlassSettings.enabled
     /// China-mainland App Store storefront (CHN): Siri entry
     /// hidden and intents disabled outright (2026-12-11 user).
     /// Cached in UserDefaults so AppIntents can gate synchronously;
@@ -351,6 +466,13 @@ final class SettingsStore: ObservableObject {
     @Published var storefrontCHN: Bool = UserDefaults.standard.bool(forKey: "metro-storefront-chn")
     // Per-city map download state (web mapState: '' / loading / ready / error).
     @Published var mapState: [String: String] = [:]
+    // Beijing 建设图 download state (web mapPlanState, same
+    // values). It lives outside mapState — the plan map is not
+    // a city line map — so it needs its own published mirror or
+    // the Switch City download button for it can never render
+    // (the Beijing row itself only shows a button once its LINE
+    // map is ready). Shown only while planSearch is on.
+    @Published var planMapState: String = ""
     @Published var mapDownloadingAll: Bool = false
     /// Per-city line-map byte progress mirrored from the web
     /// (mapBytesProgress), plus 下载全部 count progress.
@@ -461,6 +583,7 @@ final class SettingsStore: ObservableObject {
         if let v = d.object(forKey: "metro-plan-search") as? Bool {
             planSearch = v
         }
+        liquidGlassEnabled = GlassSettings.enabled
         if let v = d.object(forKey: "metro-info-refresh") as? Bool {
             infoRefresh = v
         }
@@ -516,9 +639,18 @@ final class SettingsStore: ObservableObject {
 
     func setCity(_ key: String) {
         guard SettingsData.cities.contains(where: { $0.key == key }) else { return }
+        // Re-tapping the current (already-downloaded) city on
+        // the Switch City sub-page must not close Settings or
+        // pop the tab bar over the sub-page (user 2026-12-16
+        // 「再点已下载地图，底栏会跳出来」): re-sync the web
+        // (drift backstop, pickCity no-ops when already there)
+        // and stay on this page, bar hidden.
+        let sameCity = (key == city)
         city = key
         bridge?.settingsPickCity(key) // writes metro-city, then web switchCity()
-        bridge?.settingsCitySwitched() // web lands on the transfer tab -> close Settings
+        if !sameCity {
+            bridge?.settingsCitySwitched() // web lands on the transfer tab -> close Settings
+        }
     }
 
     func setTheme(_ key: String) {
@@ -597,12 +729,13 @@ final class SettingsStore: ObservableObject {
     // MARK: - City map downloads (web mapState mechanism)
 
     func fetchMapState() {
-        bridge?.settingsEvaluateJS("JSON.stringify(window.metroApp ? {state: window.metroApp.mapState, all: window.metroApp.mapDownloadingAll, bytes: window.metroApp.mapBytesProgress || {}, prog: window.metroApp.mapDownloadProgress} : {})") { [weak self] result in
+        bridge?.settingsEvaluateJS("(function(){var a=window.metroApp; if(!a) return JSON.stringify({}); if(a.refreshPlanMapState) a.refreshPlanMapState(); return JSON.stringify({state: a.mapState, plan: a.mapPlanState || '', all: a.mapDownloadingAll, bytes: a.mapBytesProgress || {}, prog: a.mapDownloadProgress});})()") { [weak self] result in
             guard let str = result as? String, let data = str.data(using: .utf8),
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
             DispatchQueue.main.async {
                 guard let self else { return }
                 if let state = obj["state"] as? [String: String] { self.mapState = state }
+                if let plan = obj["plan"] as? String { self.planMapState = plan }
                 if let all = obj["all"] as? Bool { self.mapDownloadingAll = all }
                 if let bytes = obj["bytes"] as? [String: [String: Any]] {
                     var parsed: [String: DownloadProgressState] = [:]
@@ -654,6 +787,21 @@ final class SettingsStore: ObservableObject {
         mapState[key] = ""
     }
 
+    /// Beijing 建设图 manual download (Switch City row under
+    /// Beijing, planSearch on only — the web method re-checks
+    /// the switch, so a stale tap with it off downloads
+    /// nothing). Downloads only; never switches map type.
+    func downloadPlanMap() {
+        guard planSearch else { return }
+        planMapState = "loading"
+        bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.downloadPlanMap && window.metroApp.downloadPlanMap()", completion: nil)
+    }
+
+    func deletePlanMap() {
+        bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.deletePlanMap && window.metroApp.deletePlanMap()", completion: nil)
+        planMapState = ""
+    }
+
     /// Delete every downloaded line map (Switch City 删除所有
     /// 线路图， user 2026-12-13): web clears each city's cache,
     /// rows flip back to 下载 and the count returns to zero.
@@ -703,6 +851,14 @@ final class SettingsStore: ObservableObject {
             "window.metroApp && window.metroApp.setTab && window.metroApp.setTab('map')",
             completion: nil)
         bridge?.settingsCitySwitched() // dismisses Settings
+    }
+
+    func setLiquidGlassEnabled(_ on: Bool) {
+        liquidGlassEnabled = on
+        GlassSettings.enabled = on // posts glassEnabled/TintChanged -> all surfaces refresh
+        bridge?.settingsEvaluateJS(
+            "window.__setGlassEnabled && window.__setGlassEnabled(\(on))",
+            completion: nil)
     }
 
     func setPlanSearch(_ on: Bool) {

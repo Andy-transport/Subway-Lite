@@ -51,7 +51,13 @@
          iPad splash-ipad pair, light/dark, make_iconset.py + actool),
          the same artwork the native splash presents — so the first
          frame already matches the splash instead of a ~1s blank
-         white/black beat. The poster is not per-city, so this does
+         white/black beat. iPad portrait exception (2026-12-16):
+         the native/web splash shows the iPhone poster enlarged
+         aspect-fill, but a launch storyboard has no iPad
+         orientation trait (regular/regular both ways), so this
+         first frame still shows the iPad landscape poster cropped
+         until the native splash covers it; landscape unchanged.
+         The poster is not per-city, so this does
          not revive the build-45 problem (a static Beijing splash
          flashing for other cities). Background stays the adaptive
          system background (white light / black dark), matching the

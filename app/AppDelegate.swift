@@ -212,6 +212,31 @@ extension UIView {
         (bounds.width > 520 && safeAreaInsets.right > 90)
             ? 88 : safeAreaInsets.right
     }
+    // 2026-12-16 (user Duo English screenshot: content still
+    // ~60% wide, placeholders/buttons truncated — B04 inset
+    // did not take effect). Root cause: the system tab
+    // controller narrows the host view's FRAME itself for
+    // the Duo sidebar, so bounds.width is already the
+    // squeezed width and safeAreaInsets.right is small;
+    // anchoring inside that frame can never widen content.
+    // Compute against the WINDOW instead: on a wide window
+    // where the total right reservation (frame gap to the
+    // window edge + right safe area) exceeds the sidebar
+    // capsule strip, place content's trailing edge 88pt
+    // from the window edge — the constant may be positive
+    // (extending past the narrowed host frame). Folded
+    // phone (window <= 520) and iPad (no oversized right
+    // reservation) keep the plain safe-area behaviour.
+    var duoTrailingConstant: CGFloat {
+        guard let win = window, win.bounds.width > 520 else {
+            return -safeAreaInsets.right
+        }
+        let frameInWindow = convert(bounds, to: win)
+        let gapRight = win.bounds.width - frameInWindow.maxX
+        let reserved = gapRight + safeAreaInsets.right
+        guard reserved > 90 else { return -safeAreaInsets.right }
+        return gapRight - 88
+    }
     // Excess right safe area to cancel on child hosting
     // controllers (negative additionalSafeAreaInsets), or
     // SwiftUI would re-apply the oversized inset inside
@@ -1329,6 +1354,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // 服务设施 sections (same copy as the real-map card;
         // values mirror SettingsStrings / template I18N).
         "map.exits": ["出入口", "出入口", "Entrances & Exits"],
+        "map.transfer": ["换乘站", "換乘站", "Transfer station"],
+        "map.firstLast": ["首末班", "首末班", "First / Last"],
+        // Station elevation tag （地上站/高架站， OSM-derived;
+        // values mirror SettingsStrings / template I18N).
+        "elev.elevated": ["高架站", "高架站", "Elevated station"],
+        "elev.surface": ["地上站", "地上站", "Surface station"],
+        "elev.elevatedPartial": ["部分高架", "部分高架", "Partly elevated"],
+        "elev.surfacePartial": ["部分地上", "部分地上", "Partly at surface"],
+        "elev.surfaceElevated": ["地上+高架", "地上+高架", "Surface + elevated"],
+        "elev.mixed": ["地上+地下", "地上+地下", "Above + underground"],
         "map.facilities": ["服务设施", "服務設施", "Facilities"],
         "tt.nodata": ["暂无数据", "暫無數據", "No data"],
         "more.theme.options": ["选项", "選項", "Options"],
@@ -1421,6 +1456,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "live.from": ["起始站", "起始站", "Origin"],
         "live.to": ["终到站", "終到站", "Destination"],
         "live.remain": ["剩余", "剩餘", "Remaining"],
+        "live.trainArrived": ["列车到站", "列車到站", "Train arriving"],
         "live.notifyBody": ["{from} → {to}，下一站 {next}", "{from} → {to}，下一站 {next}", "{from} → {to} — next stop {next}"],
     ]
     // System per-app language (iOS Settings > Subway Tools > Language).
@@ -1717,7 +1753,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         backButton.tintColor = .label
         let backChevron = UIImage(systemName: "chevron.left")
         if #available(iOS 26.0, *) {
-            var backConfig = UIButton.Configuration.glass()
+            var backConfig = metroGlassButtonConfiguration()
             backConfig.image = backChevron
             backConfig.cornerStyle = .capsule
             backConfig.baseForegroundColor = .label
@@ -1773,7 +1809,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // The web buttons are now hidden in the native app (template.html:
         // html.native-app .more-sub-back / .tt-back { visibility: hidden }),
         // so this native button is the only one. On iOS 26+ it uses the
-        // SDK 27.2 UIButton.Configuration.glass() (real Liquid Glass);
+        // SDK 27.2 metroGlassButtonConfiguration() (real Liquid Glass);
         // below that it falls back to a makeGlassEffectView() subview
         // (UIGlassEffect .regular / .systemMaterial), same as the tab bar.
         // The chevron uses the adaptive label colour (.label: black in
@@ -1786,7 +1822,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // (what UINavigationBar renders), not a custom bold glyph.
         let subViewBackChevron = UIImage(systemName: "chevron.left")
         if #available(iOS 26.0, *) {
-            var subViewBackConfig = UIButton.Configuration.glass()
+            var subViewBackConfig = metroGlassButtonConfiguration()
             subViewBackConfig.image = subViewBackChevron
             subViewBackConfig.cornerStyle = .capsule
             subViewBackConfig.baseForegroundColor = .label
@@ -1850,7 +1886,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         flowRefreshButton.tintColor = .label
         let flowRefreshSymbol = UIImage(systemName: "arrow.clockwise")?.withConfiguration(UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
         if #available(iOS 26.0, *) {
-            var flowRefreshConfig = UIButton.Configuration.glass()
+            var flowRefreshConfig = metroGlassButtonConfiguration()
             flowRefreshConfig.image = flowRefreshSymbol
             flowRefreshConfig.cornerStyle = .capsule
             flowRefreshConfig.baseForegroundColor = .label
@@ -2076,7 +2112,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // 26B04: web content fills Duo width (see
         // duoContentTrailingInset); constant-only update.
         if let c = mapTabContainer?.view, webViewTrailingToView != nil {
-            let inset = -c.duoContentTrailingInset
+            let inset = c.duoTrailingConstant
             if abs(webViewTrailingToView.constant - inset) > 0.5 {
                 webViewTrailingToView.constant = inset
             }
@@ -2195,7 +2231,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func loadMap() {
         if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "web") {
-            // Read access to bundle root: card faces referenced as ../CardFace*.jpg
+            // Read access to bundle root (web/ assets); card
+            // faces are no longer bundled — the template
+            // downloads them on demand (see CardFaceRemote).
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent().deletingLastPathComponent())
         }
     }
@@ -3185,7 +3223,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // MARK: - Native Liquid Glass top pills
 
     // The two top pills are native UIButtons with Apple's true Liquid
-    // Glass (UIButton.Configuration.glass(), iOS 26+; a frosted blur
+    // Glass (metroGlassButtonConfiguration(), iOS 26+; a frosted blur
     // fallback on older iOS). CSS backdrop-filter can only approximate
     // Liquid Glass, which is why the web pills kept being rejected.
     // Beijing keeps its blue theme; Shenyang uses gold.
@@ -3230,7 +3268,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         var toolsHost = mapToolsPill!
         if #available(iOS 26.0, *) {
             let container = UIVisualEffectView(
-                effect: UIGlassEffect(style: .regular))
+                effect: metroGlassEffect())
             container.layer.cornerRadius = 18
             container.layer.cornerCurve = .continuous
             container.clipsToBounds = true
@@ -3639,7 +3677,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let name: String
         name = L("city." + currentCity)
         if #available(iOS 26.0, *) {
-            var config = UIButton.Configuration.glass()
+            var config = metroGlassButtonConfiguration()
             config.title = name + "  ▾"
             config.image = cityPillLogoImage()?.withRenderingMode(.alwaysOriginal)
             config.imagePlacement = .leading
@@ -4063,7 +4101,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var departButtonUsesGlass = false
     func departButtonConfig() -> UIButton.Configuration? {
         if #available(iOS 26.0, *) {
-            var cfg = UIButton.Configuration.glass()
+            var cfg = metroGlassButtonConfiguration()
             cfg.cornerStyle = .capsule
             cfg.image = departButtonIcon
             cfg.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
@@ -4262,7 +4300,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func extButtonConfig() -> UIButton.Configuration {
         var cfg: UIButton.Configuration
         if #available(iOS 26.0, *) {
-            cfg = UIButton.Configuration.glass()
+            cfg = metroGlassButtonConfiguration()
         } else {
             cfg = UIButton.Configuration.filled()
             cfg.baseBackgroundColor = solidCardColor()
@@ -4758,7 +4796,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func themeButtonConfig() -> UIButton.Configuration {
         var cfg: UIButton.Configuration
         if #available(iOS 26.0, *) {
-            cfg = UIButton.Configuration.glass()
+            cfg = metroGlassButtonConfiguration()
         } else {
             cfg = UIButton.Configuration.filled()
         }
@@ -5500,7 +5538,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             base.translatesAutoresizingMaskIntoConstraints = false
             mapCardView.addSubview(base)
             mapCardBaseView = base
-            let glass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+            let glass = UIVisualEffectView(effect: metroGlassEffect())
             glass.translatesAutoresizingMaskIntoConstraints = false
             mapCardView.addSubview(glass)
             NSLayoutConstraint.activate([
@@ -5592,10 +5630,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             return
         }
         mapCardHost.update(name: name,
+                           englishName: dict["englishName"] as? String ?? "",
                            city: currentCity,
                            rawLines: lines,
                            fromLabel: dict["fromLabel"] as? String ?? "",
                            toLabel: dict["toLabel"] as? String ?? "",
+                           elevationLabel: StationElevationStore.entry(city: currentCity, station: name)?.labelKey.map { L($0) } ?? "",
+                           firstLast: dict["firstLast"] as? [String] ?? [],
+                           transferLabel: L("map.transfer"),
+                           firstLastTitle: L("map.firstLast"),
                            exitsTitle: L("map.exits"),
                            facilitiesTitle: L("map.facilities"),
                            noDataText: L("tt.nodata"))
@@ -5689,7 +5732,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // UIGlassEffect .clear on iOS 26+ (thinnest material below) — pure
     // transparent glass, no colour tint at all (user 2026-11-17
     // "不要渲染颜色 就要透明"): the background shows straight through.
-    // The search button uses UIButton.Configuration.glass() like the
+    // The search button uses metroGlassButtonConfiguration() like the
     // top pills.
     func setupTransferControls() {
         // Card container (frame-positioned from the web .tr-fields rect).
@@ -5849,10 +5892,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // .regular; transfer-card query surfaces stay .clear,
         // the designed thinnest material). opacity is kept
         // for call-site compatibility and ignored.
-        if #available(iOS 26.0, *) {
-            return UIGlassEffect(style: clear ? .clear : .regular)
-        }
-        return UIBlurEffect(style: clear ? .systemUltraThinMaterial : .systemMaterial)
+        return metroGlassEffect(clear: clear)
     }
 
     // 26H05: apply the Liquid Glass slider values everywhere —
@@ -5890,6 +5930,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         applyGlassSettings()
         if notifyWeb {
             webView.evaluateJavaScript("window.__setGlass && window.__setGlass(\(glassTab), \(glassGeneral), \(glassQuery))", completionHandler: nil)
+            webView.evaluateJavaScript("window.__setGlassEnabled && window.__setGlassEnabled(\(GlassSettings.enabled))", completionHandler: nil)
         }
     }
 
@@ -5901,6 +5942,56 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     @objc private func glassTintDidChange() {
         let t = Double(GlassSettings.tint)
         setGlassOpacity(tab: t, general: t, query: t)
+        refreshGlassChrome()
+    }
+
+    /// Liquid Glass on/off flipped (or tint moved): re-apply
+    /// every UIKit glass surface from the helpers so off =
+    /// ordinary material/solid everywhere at once, on =
+    /// native glass restored. The system tab bar is never
+    /// touched here (system decides).
+    func refreshGlassChrome() {
+        applyGlassSettings()
+        if cityPill != nil { updateCityPill() }
+        if mapToolsPill != nil { updateSearchPill() }
+        mapToolsGlassContainer?.effect = metroGlassEffect()
+        updateMapExitButton()
+        updateTripCancelButton()
+        // One-time-configured glass circles (back / sub-view
+        // back / flow refresh): rebuild config, keep image.
+        for btn in [backButton, subViewBackButton, flowRefreshButton] {
+            guard let btn = btn, btn.configuration != nil else { continue }
+            var cfg = metroGlassButtonConfiguration()
+            cfg.image = btn.configuration?.image
+            cfg.cornerStyle = .capsule
+            cfg.baseForegroundColor = .label
+            btn.configuration = cfg
+        }
+        // Config-factory buttons: re-apply preserving titles.
+        for btn in themeButtons {
+            var cfg = themeButtonConfig()
+            cfg.title = btn.configuration?.title
+            btn.configuration = cfg
+        }
+        if let btn = departButton { btn.configuration = departButtonConfig() }
+        for btn in [transitAppButton, nearbyStationsButton, applePayButton] {
+            guard let btn = btn else { continue }
+            var cfg = actionButtonConfig()
+            cfg.title = btn.configuration?.title
+            cfg.image = btn.configuration?.image
+            btn.configuration = cfg
+        }
+        for btn in [railButton, airportButton, cityAppButton] {
+            guard let btn = btn, btn.configuration != nil else { continue }
+            var cfg = extButtonConfig()
+            cfg.title = btn.configuration?.title
+            cfg.image = btn.configuration?.image
+            btn.configuration = cfg
+        }
+        refreshSearchFieldGlassChrome()
+        webView?.evaluateJavaScript(
+            "window.__setGlassEnabled && window.__setGlassEnabled(\(GlassSettings.enabled))",
+            completionHandler: nil)
     }
 
     func makeGlassEffectView() -> UIVisualEffectView {
@@ -6375,7 +6466,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // their solid layered colours.
         var cfg: UIButton.Configuration
         if #available(iOS 26.0, *) {
-            cfg = UIButton.Configuration.glass()
+            cfg = metroGlassButtonConfiguration()
         } else {
             cfg = UIButton.Configuration.filled()
             cfg.baseBackgroundColor = solidCardColor()
@@ -7059,7 +7150,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         btn.overrideUserInterfaceStyle = effectiveDarkResolved() ? .dark : .light
         let img = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
         if #available(iOS 26.0, *) {
-            var config = UIButton.Configuration.glass()
+            var config = metroGlassButtonConfiguration()
             config.image = img
             config.baseForegroundColor = accentColor()
             config.cornerStyle = .capsule
@@ -7081,7 +7172,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         guard let btn = tripCancelButton else { return }
         let title = L("native.cancel")
         if #available(iOS 26.0, *) {
-            var config = UIButton.Configuration.glass()
+            var config = metroGlassButtonConfiguration()
             config.title = title
             config.baseForegroundColor = accentColor()
             config.cornerStyle = .capsule
@@ -7158,10 +7249,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // dark/light only (no per-city selection anymore). The
         // per-city posters stay in the bundle unreferenced for a
         // possible later re-enable.
-        // iPad (26A78): user-supplied landscape poster pair,
-        // aspect-fill in both orientations (portrait = same image
-        // enlarged, centre crop). iPhone keeps SplashST.
-        let splashName = UIDevice.current.userInterfaceIdiom == .pad ? "SplashIPad" : "SplashST"
+        // iPad landscape (26A78): user-supplied landscape poster
+        // pair, aspect-fill. iPad PORTRAIT (user 2026-12-16): the
+        // iPhone SplashST pair enlarged aspect-fill (centre crop,
+        // never stretched) instead of the landscape poster cropped
+        // down. iPhone keeps SplashST in both orientations.
+        // viewDidLayoutSubviews re-runs this on every size change,
+        // so rotating while the splash is up swaps the poster.
+        let isPadDevice = UIDevice.current.userInterfaceIdiom == .pad
+        let usePadPoster = isPadDevice && view.bounds.width > view.bounds.height
+        let splashName = usePadPoster ? "SplashIPad" : "SplashST"
         // Dark variant per splashDarkResolved() (26E109): this
         // session's web report once it lands; before that, the
         // scene-connection-time resolution (persisted mode + scene
@@ -7204,10 +7301,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // (light) / deep navy (dark) edge-to-edge, so matching the
         // background to the picked variant's top-edge colour makes
         // any area outside the image invisible.
-        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        // Edge colour follows the poster shown (iPad portrait now
+        // shows the iPhone poster, so it takes the iPhone edges).
         iv.backgroundColor = useDark
-            ? UIColor(red: 0/255, green: (isPad ? 13 : 15)/255, blue: (isPad ? 39 : 42)/255, alpha: 1)
-            : UIColor(red: (isPad ? 64 : 63)/255, green: (isPad ? 136 : 134)/255, blue: (isPad ? 247 : 248)/255, alpha: 1)
+            ? UIColor(red: 0/255, green: (usePadPoster ? 13 : 15)/255, blue: (usePadPoster ? 39 : 42)/255, alpha: 1)
+            : UIColor(red: (usePadPoster ? 64 : 63)/255, green: (usePadPoster ? 136 : 134)/255, blue: (usePadPoster ? 247 : 248)/255, alpha: 1)
         // Always fill (user 2026-12-12, 自动适配屏幕大小): the poster
         // covers the whole screen on every size (iPhone / iPad / Duo,
         // portrait or landscape), centre-cropping the overflow — no
@@ -7281,10 +7379,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // below. This page is UIKit, so the effect view is the
     // counterpart of that modifier.
     func whatsNewGlassEffect() -> UIVisualEffect {
-        if #available(iOS 26.0, *) {
-            return UIGlassEffect(style: .regular)
-        }
-        return UIBlurEffect(style: .systemUltraThinMaterial)
+        metroGlassEffect()
     }
 
     func showWhatsNewPage() {
@@ -8119,6 +8214,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // down with it (the mode itself stays remembered).
         if key != "map" && realMapActive { dismissNativeRealMap() }
         currentTab = key
+        // Bar visibility folds in currentTab (sub-page flags
+        // only hide their own tab's bar) — recompute on every
+        // tab change or a sub-page flag cleared/set on the
+        // previous tab leaves the bar wrong on this one.
+        updateSideBarLayout()
         // 26H08: jump mode is a map-tab state — clear it on any
         // other tab entry (backstop for paths where the web's
         // setTab clear never runs: the native transfer/more tabs
@@ -8261,8 +8361,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // raised to 0.85 in both modes.
     func mapCardBaseColor() -> UIColor {
         return splashDarkResolved()
-            ? UIColor(white: 0, alpha: 0.85)
-            : UIColor(white: 1, alpha: 0.85)
+            ? UIColor(white: 0, alpha: 0.90)
+            : UIColor(white: 1, alpha: 0.90)
     }
     // 26F130 (fold-in 6): the PROFILE page's cards/rows are white in
     // light mode (system-style), not the #e9e9ea the transfer
@@ -8539,7 +8639,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             arrivedLabel: L("live.arrived"),
             fromLabel: L("live.from"),
             toLabel: L("live.to"),
-            remainLabel: L("live.remain")
+            remainLabel: L("live.remain"),
+            trainArrivedLabel: L("live.trainArrived")
         )
         // lineName/themeHex live in the state (26H08) so an update
         // can switch the badge to the new line at a transfer.
@@ -8622,8 +8723,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let line = dict["line"] as? String ?? activity.content.state.lineName
         let theme = dict["themeHex"] as? String ?? activity.content.state.themeHex
         // Waiting countdown: updates don't carry trainArrivalMs,
-        // so keep the start state's estimate until it passes,
-        // then clear it (boarded — no more countdown).
+        // so keep the start state's estimate while it is still
+        // ahead; once it passes the island slot has read
+        // 列车到站 and this update clears it (boarded/advanced).
         var trainArrival = awaiting ? nil : (dict["trainArrivalMs"] as? Double)
             .map { Date(timeIntervalSince1970: $0 / 1000) }
             ?? activity.content.state.trainArrivalDate
@@ -8715,6 +8817,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
            let tab = message.body as? String,
            let idx = tabKeys.firstIndex(of: tab) {
             currentTab = tab
+            updateSideBarLayout() // bar follows tab + sub-page flags (see setWebTab)
             // 26H08: same jump-mode backstop as setWebTab.
             if tab != "map" && mapJumpMode { setMapJumpMode(false) }
             if tab != "map" { stationMapJumpName = nil }
@@ -9178,18 +9281,32 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                   let dict = message.body as? [String: Any],
                   let cid = dict["id"] as? String {
             // 特色卡面 web download button (top-right): save the
-            // bundled 1536x969 design to Photos
-            // (add-only). Whitelisted ids only.
+            // 1536x969 design to Photos (add-only). Artwork is
+            // not bundled: CardFaceRemote serves the Caches/
+            // CardFaces copy or downloads web/cardface-*.b64
+            // (jsDelivr -> GitHub raw) first. Whitelisted ids
+            // only; offline without cache saves nothing (the
+            // web page shows the offline hint in the frame).
             let names = ["bj22": "CardFaceBJ22", "bjxiong": "CardFaceBJXiong",
                          "sy": "CardFaceSY", "km": "CardFaceKM", "nc": "CardFaceNC", "hk": "CardFaceHK", "xz": "CardFaceXZ", "xm": "CardFaceXM", "wuhu": "CardFaceWUHU", "wz": "CardFaceWZ", "wlmq": "CardFaceWLMQ", "sx": "CardFaceSX", "nb": "CardFaceNB", "mo": "CardFaceMO",
                          "hb": "CardFaceHB", "dl": "CardFaceDL", "jh": "CardFaceJH", "cz": "CardFaceCZ", "cq": "CardFaceCQ", "sz": "CardFaceSZ", "cc": "CardFaceCC", "cd": "CardFaceCD", "qd": "CardFaceQD", "sjz": "CardFaceSJZ", "tj": "CardFaceTJ", "wx": "CardFaceWX", "ly": "CardFaceLY", "dg": "CardFaceDG", "ty": "CardFaceTY", "nt": "CardFaceNT", "lz": "CardFaceLZ", "hhht": "CardFaceHHHT", "tz": "CardFaceTZ", "gz": "CardFaceGZ", "gz13": "CardFaceGZ13", "bjcity": "CardFaceBJCITY", "sh": "CardFaceSH"]
-            if let name = names[cid],
-               let img = UIImage(named: name + ".jpg")
-                   ?? Bundle.main.path(forResource: name, ofType: "jpg")
-                       .flatMap(UIImage.init(contentsOfFile:)) {
-                UIImageWriteToSavedPhotosAlbum(
-                    img, self,
-                    #selector(cardFaceSaved(_:didFinishSavingWithError:contextInfo:)), nil)
+            if let name = names[cid] {
+                if let img = CardFaceRemote.cachedImage(name) {
+                    UIImageWriteToSavedPhotosAlbum(
+                        img, self,
+                        #selector(cardFaceSaved(_:didFinishSavingWithError:contextInfo:)), nil)
+                } else {
+                    Task { [weak self] in
+                        guard let self,
+                              let img = await CardFaceRemote.image(name)
+                        else { return }
+                        await MainActor.run {
+                            UIImageWriteToSavedPhotosAlbum(
+                                img, self,
+                                #selector(cardFaceSaved(_:didFinishSavingWithError:contextInfo:)), nil)
+                        }
+                    }
+                }
             }
         } else if message.name == "notifAuth" {
             // 26H06: Siri settings page asks for notification
@@ -9478,6 +9595,8 @@ final class PhoneTabBarView: UIView {
     private var titleLabels: [UILabel] = []
 
     override init(frame: CGRect) {
+        // Bottom bar: system decides — the Liquid Glass
+        // on/off switch must NOT touch it.
         if #available(iOS 26.0, *) {
             glassView = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
         } else {

@@ -58,7 +58,7 @@ final class RealMapHostingController: UIViewController {
         // 26B04: constant-only Duo width update (no
         // constraint churn — see installLayoutConstraints).
         if let c = trailingConstraint {
-            let inset = -view.duoContentTrailingInset
+            let inset = view.duoTrailingConstant
             if abs(c.constant - inset) > 0.5 { c.constant = inset }
             hosting?.additionalSafeAreaInsets = UIEdgeInsets(
                 top: 0, left: 0, bottom: 0,
@@ -111,7 +111,7 @@ final class RealMapHostingController: UIViewController {
         // edges; leading/trailing follow the safe area.
         trailingConstraint = hc.view.trailingAnchor.constraint(
             equalTo: view.trailingAnchor,
-            constant: -view.duoContentTrailingInset)
+            constant: view.duoTrailingConstant)
         NSLayoutConstraint.activate([
             hc.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             trailingConstraint!,

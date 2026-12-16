@@ -122,7 +122,7 @@ final class NotesHostingController: UIViewController {
         // edges; leading/trailing follow the safe area.
         let constraints: [NSLayoutConstraint] = [
             hc.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            hc.view.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -view.duoContentTrailingInset),
+            hc.view.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: view.duoTrailingConstant),
             hc.view.topAnchor.constraint(equalTo: view.topAnchor),
             hc.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ]

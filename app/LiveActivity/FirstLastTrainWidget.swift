@@ -580,6 +580,8 @@ struct FirstLastTrainView: View {
                 let est = WidgetData.fullNextEstimate(city: entry.cityKey,
                                                       station: entry.stationName,
                                                       line: line.key, dir: d.dir,
+                                                      officialFirst: d.first,
+                                                      officialLast: effLast,
                                                       at: entry.date)
                     ?? nextTrainEstimate(first: d.first, last: effLast, at: entry.date,
                                          headwayAt: WidgetData.shHeadwayAt(

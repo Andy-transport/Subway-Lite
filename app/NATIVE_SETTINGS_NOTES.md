@@ -79,7 +79,7 @@
 - **切城后落点（已按网页行为实现）**：网页点城市后落到换乘 tab；原生版 `setCity` 后经 `settingsCitySwitched()` 关闭整个设置页，用户同样落在换乘页（新增桥方法，见 `SettingsStore.swift` / `SettingsHosting.swift`）。
 - **定位行（有意的偏离，已记录）**：网页该行点按是直接跳系统设置本 App 页（`openExternal('app-settings')`）；原生版改为：未请求/已允许时先在应用内弹系统授权框（走 `requestLocationPermission` 桥），仅拒绝/受限时才跳系统设置并在行下显示 `more.loc.hint`。这更符合 brief「走系统权限流程」的要求；如需与网页完全一致，改回一律跳转即可。
 - **雄安（以副本代码为准）**：切换城市子页里雄安与其它 43 个未开通城市行为完全一致（灰色行，点后 2.5 秒提示「即将支持，敬请期待」），**不是**不可点占位。记忆中「雄安不可点」与本副本代码不符，原生版按代码实现。
-- **Siri 深浅图标实为同一文件**：`app/siri-icon.b64` 与 `app/siri-icon-dark.b64` 解码后字节完全相同（SHA-256 前缀 `57fef347…`，各 38,976 字节），深浅切换无视觉差别——与网页行为一致，不改。
+- **Siri 图标去重**：原 `app/siri-icon*.b64`、`app/seticon-siriheader*.b64` 与 `web/seticon-siri*.b64` 逐字节相同，已只留 `web/seticon-siri.b64` / `web/seticon-siri-dark.b64` 一份；原生设置行与 Siri 页头共用包内 `SetIconSiri` / `SetIconSiriDark`。
 - **通用页外观行图标**：已补为用户提供的 `app/appearance-icon.b64`（18,499 字节 PNG，`build.sh` 解码为 `AppearanceIcon.png`），与网页一致。
 - **车型检索无结果文案沿用原文**：`more.trains.none` 仍写「仅支持…13 个城市」，而 `trains.json` 实际已有 15 城——这是网页原文滞后，按 brief「不改文案含义」原样保留，未擅自改写。
 - 未开通城市数：代码实为 **44 条（含雄安）**，不是任务初稿说的 46；以代码为准。

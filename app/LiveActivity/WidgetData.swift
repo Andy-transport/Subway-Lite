@@ -375,12 +375,20 @@ enum WidgetData {
     }
 
     /// Real next departure from the Beijing full-day table, or
-    /// nil when the direction has no full table (caller keeps
-    /// the 6-minute-grid estimate). Same 04:00 service-day
-    /// rule as the app: before 04:00 counts as yesterday's
-    /// service, after-midnight minutes roll past 1440.
+    /// nil when the direction has no usable full table (caller
+    /// keeps the grid estimate, labelled 预估）. Same 04:00
+    /// service-day rule as the app: before 04:00 counts as
+    /// yesterday's service, after-midnight minutes roll past
+    /// 1440. A harvested list that does not cover the official
+    /// first/last window (truncated/shifted buckets exist,
+    /// e.g. a first departure ~1 h after the official first)
+    /// is rejected exactly like the app's fullNext — corrupt
+    /// minutes must never override the official first/last or
+    /// dress an estimate up as a real departure.
     static func fullNextEstimate(city: String, station: String,
                                  line: String, dir: String,
+                                 officialFirst: String? = nil,
+                                 officialLast: String? = nil,
                                  at date: Date) -> NextTrainEstimate? {
         guard city == "bj",
               let buckets = bjFull()[station]?[line]?[dir] else { return nil }
@@ -400,7 +408,23 @@ enum WidgetData {
         }
         guard !raw.isEmpty else { return nil }
         func svc(_ m: Int) -> Int { m < 240 ? m + 1440 : m }
-        let deps = raw.map(svc).sorted()
+        var deps = raw.map(svc).sorted()
+        func mins(_ s: String?) -> Int? {
+            guard let s else { return nil }
+            let p = s.split(separator: ":").compactMap { Int($0) }
+            return p.count == 2 ? p[0] * 60 + p[1] : nil
+        }
+        if let f0 = mins(officialFirst), let l0 = mins(officialLast) {
+            let f = svc(f0)
+            var l = svc(l0)
+            if l < f { l += 1440 }
+            deps = deps.filter { $0 >= f - 90 && $0 <= l + 90 }
+            if deps.isEmpty
+                || (deps.min() ?? Int.max) > f + 60
+                || (deps.max() ?? Int.min) < l - 60 {
+                return nil
+            }
+        }
         let shortSvc = Set(short.map(svc))
         let nowSvc = hour < 4 ? nowM + 1440 : nowM
         func fmt(_ m: Int) -> String {
@@ -573,7 +597,7 @@ enum WidgetData {
         "widget.short": ["区间车", "區間車", "short-route"],
         "widget.aboutMins": ["约 {n} 分钟", "約 {n} 分鐘", "in ~{n} min"],
         "widget.inMins": ["还有 {n} 分钟", "還有 {n} 分鐘", "in {n} min"],
-        "widget.soon": ["即将到站", "即將到站", "due"],
+        "widget.soon": ["列车到站", "列車到站", "train arriving"],
         "widget.passed": ["末班车已过", "末班車已過", "Last train gone"],
         "widget.lastTrain": ["末班车", "末班車", "last train"],
     ]

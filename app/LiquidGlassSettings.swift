@@ -5,6 +5,7 @@ import PhotosUI
 
 extension Notification.Name {
     static let glassTintChanged = Notification.Name("glassTintChanged")
+    static let glassEnabledChanged = Notification.Name("glassEnabledChanged")
 }
 
 enum GlassSettings {
@@ -42,6 +43,27 @@ enum GlassSettings {
         }
     }
 
+    /// One-tap Liquid Glass on/off (user 2026-12-16, 设置 →
+    /// 外观 switch, default ON). Off = every app glass control
+    /// falls back to ordinary material / solid fills; the
+    /// system tab bar is NOT touched (system decides, same
+    /// ruling as the slider). Stored separately from the tint
+    /// slider so turning it back on restores the exact prior
+    /// glass look.
+    static var enabled: Bool {
+        get {
+            (UserDefaults.standard.object(forKey: "metro-liquid-glass-enabled") as? Bool) ?? true
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "metro-liquid-glass-enabled")
+            NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
+            // GlassBackgroundView / GlassTintModel already
+            // observe the tint notification — reuse it so every
+            // existing glass surface refreshes at once.
+            NotificationCenter.default.post(name: .glassTintChanged, object: nil)
+        }
+    }
+
     /// 色调最大不透明度，可按效果调整
     /// 2026-12-04 26A11 真机反馈「改成磨砂的效果有点弱」：
     /// 上限 0.45 → 0.65 加强磨砂，基色仍中性灰/白不发黑，
@@ -57,6 +79,31 @@ enum GlassSettings {
     static var tintBase: UIColor {
         UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.5, alpha: 1) : .white }
     }
+}
+
+// MARK: - Glass on/off helpers (UIKit)
+
+/// Glass button configuration, or the solid fallback when
+/// Liquid Glass is switched off (ordinary filled capsule,
+/// semantic colours so light/dark both read correctly).
+/// Call sites keep setting image/title/cornerStyle after.
+func metroGlassButtonConfiguration() -> UIButton.Configuration {
+    if #available(iOS 26.0, *), GlassSettings.enabled {
+        return UIButton.Configuration.glass()
+    }
+    var cfg = UIButton.Configuration.filled()
+    cfg.baseBackgroundColor = .secondarySystemBackground
+    cfg.baseForegroundColor = .label
+    return cfg
+}
+
+/// Glass visual effect, or ordinary material when Liquid
+/// Glass is switched off.
+func metroGlassEffect(clear: Bool = false) -> UIVisualEffect {
+    if #available(iOS 26.0, *), GlassSettings.enabled {
+        return UIGlassEffect(style: clear ? .clear : .regular)
+    }
+    return UIBlurEffect(style: clear ? .systemThinMaterial : .systemMaterial)
 }
 
 // MARK: - 可复用的玻璃背景（全 App 通用，自动跟随滑块）
@@ -81,11 +128,12 @@ final class GlassBackgroundView: UIVisualEffectView {
             clipsToBounds = true
         }
         apply(animated: false)
-        if followsSlider {
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(refresh),
-                name: .glassTintChanged, object: nil)
-        }
+        // Always observe: the on/off switch posts the same
+        // notification, and even fixed native-glass surfaces
+        // (followsSlider: false) must fall back when it is off.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(refresh),
+            name: .glassTintChanged, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -105,6 +153,12 @@ final class GlassBackgroundView: UIVisualEffectView {
     @objc private func refresh() { apply(animated: window != nil) }
 
     private func apply(animated: Bool) {
+        if !GlassSettings.enabled {
+            // Glass off: ordinary material, no tint layer.
+            effect = UIBlurEffect(style: .systemMaterial)
+            contentView.backgroundColor = nil
+            return
+        }
         if !followsSlider {
             // System native glass, untinted, fixed — the
             // slider does not touch real UI any more
