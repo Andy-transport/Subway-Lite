@@ -135,11 +135,19 @@ def pair_direction(station, line_key, full_dir, app_dirs, line):
         return None
     i = sts.index(station)
     if line.get("loop"):
+        # Ring direction depends on station-list order: routes.json
+        # lists Line 2 counter-clockwise (next station = outer ring)
+        # and Line 10 clockwise (next = inner ring). Mirrors the
+        # app's TransferLabels.ringForwardIsInner (bj 2=false, 10=true).
+        # Assuming next=inner for both swapped Line 2 in bj-full
+        # (found 2026-12-17 audit).
         n = len(sts)
+        fwd = "外环" if line_key == "2" else "内环"
+        back = "内环" if line_key == "2" else "外环"
         if full_dir == sts[(i + 1) % n]:
-            return "内环"
+            return fwd
         if full_dir == sts[(i - 1 + n) % n]:
-            return "外环"
+            return back
         return None
     # Non-loop: try each 、-separated part as a station on the line.
     for part in full_dir.replace("站、", "、").split("、"):
@@ -178,7 +186,7 @@ def pair_direction(station, line_key, full_dir, app_dirs, line):
     return None
 
 
-def derived_direction(station, full_dir, line):
+def derived_direction(station, full_dir, line, line_key=None):
     """App-style direction name when the app has no timetable
     entry for this station+line at all (full-only data)."""
     sts = line.get("stations") or []
@@ -187,10 +195,12 @@ def derived_direction(station, full_dir, line):
     i = sts.index(station)
     if line.get("loop"):
         n = len(sts)
+        fwd = "外环" if line_key == "2" else "内环"
+        back = "内环" if line_key == "2" else "外环"
         if full_dir == sts[(i + 1) % n]:
-            return "内环"
+            return fwd
         if full_dir == sts[(i - 1 + n) % n]:
-            return "外环"
+            return back
         return None
     if full_dir in sts and full_dir != station:
         return sts[-1] if sts.index(full_dir) > i else sts[0]
@@ -220,7 +230,7 @@ def main():
                 if not ad and len(app_names) == 1:
                     ad = app_names[0]
                 if not ad and not app_names:
-                    ad = derived_direction(station, fd, line)
+                    ad = derived_direction(station, fd, line, key)
                     if ad:
                         full_only.append((station, raw_key, fd, ad))
                 if not ad:
