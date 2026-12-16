@@ -2857,12 +2857,16 @@ struct TransferHomeView: View {
     // without overflow (long transit-app names / "Meeting
     // Point" shrink instead of truncating).
     private var actionsRow: some View {
-        // Equal widths enforced by measured row width: the
-        // label's maxWidth alone left the first button
-        // （一卡通） narrower than the other three on device
-        // (user 2026-12-13: 把按钮都修复成大小一样的）.
-        GeometryReader { geo in
-        let buttonWidth = max(0, (geo.size.width - 24) / 4)
+        // System native Liquid Glass (user 2026-12-17):
+        // SearchRowGlassCapsule draws the system's own
+        // .regular.interactive() glassEffect on the label
+        // (plain button style, so nothing re-sizes it),
+        // replacing the hand-backed glass that rendered
+        // as solid white capsules in light mode. Equal
+        // widths via HStack distribution: every button
+        // and label takes maxWidth .infinity, so the row
+        // splits the padded width into four equal columns
+        // minus spacing and cannot overflow the screen.
         HStack(spacing: 8) {
             Button {
                 store.bridge?.transferOpenTransitApp()
@@ -2873,16 +2877,16 @@ struct TransferHomeView: View {
                         .font(.subheadline)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
+                        .allowsTightening(true)
                         .multilineTextAlignment(.center)
                 }
                 .foregroundColor(.primary)
-                .frame(width: buttonWidth, height: 50)
-                .adjustableGlass(in: Capsule(), interactive: true,
-                                 backing: true)
+                .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+                .modifier(SearchRowGlassCapsule(prominentBlue: false))
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .frame(width: buttonWidth, height: 50)
+            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
             Button {
                 store.requestNearby()
             } label: {
@@ -2893,6 +2897,7 @@ struct TransferHomeView: View {
                         .font(.subheadline)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
+                        .allowsTightening(true)
                         .multilineTextAlignment(.center)
                     if store.nearbyLoading {
                         Text(store.t("tr.nearby.locating"))
@@ -2900,13 +2905,12 @@ struct TransferHomeView: View {
                     }
                 }
                 .foregroundColor(.primary)
-                .frame(width: buttonWidth, height: 50)
-                .adjustableGlass(in: Capsule(), interactive: true,
-                                 backing: true)
+                .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+                .modifier(SearchRowGlassCapsule(prominentBlue: false))
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .frame(width: buttonWidth, height: 50)
+            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
             Button {
                 store.bridge?.transferOpenExternal(url: "wallet://", fallback: nil)
             } label: {
@@ -2914,15 +2918,15 @@ struct TransferHomeView: View {
                     .font(.subheadline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    .allowsTightening(true)
                     .multilineTextAlignment(.center)
                     .foregroundColor(.primary)
-                    .frame(width: buttonWidth, height: 50)
-                    .adjustableGlass(in: Capsule(), interactive: true,
-                                     backing: true)
+                    .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+                    .modifier(SearchRowGlassCapsule(prominentBlue: false))
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .frame(width: buttonWidth, height: 50)
+            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
             // 集结点 entry (user 2026-12-06), now beside
             // Apple Pay. Meeting destination stays on this
             // button's own view (same one-per-source-view
@@ -2937,21 +2941,21 @@ struct TransferHomeView: View {
                         .font(.subheadline)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
+                        .allowsTightening(true)
                         .multilineTextAlignment(.center)
                 }
                 .foregroundColor(.primary)
-                .frame(width: buttonWidth, height: 50)
-                .adjustableGlass(in: Capsule(), interactive: true,
-                                 backing: true)
+                .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+                .modifier(SearchRowGlassCapsule(prominentBlue: false))
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .frame(width: buttonWidth, height: 50)
+            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
             .navigationDestination(isPresented: $store.meetingOpen) {
                 MeetingPointView()
             }
         }
-        }
+        .frame(maxWidth: .infinity)
         .frame(height: 50)
     }
 

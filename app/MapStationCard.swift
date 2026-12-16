@@ -501,20 +501,27 @@ struct StationSummarySection: View {
 }
 
 /// Bottom endpoint buttons, scheme B (user 2026-12-17):
-/// one white plate, blue-ring 出发 on the left, green-square
+/// one plate, blue-ring 出发 on the left, green-square
 /// 到达 on the right, hairline divider between. The icons
-/// are redrawn here with SwiftUI shapes (blue circle ring /
-/// green square ring, filled centre marks) — not the
-/// supplied image, no image asset. Shared by the line-map
-/// card and the real-map sheet.
+/// are redrawn here with SwiftUI shapes — hollow blue
+/// circle ring / hollow green square ring only, no centre
+/// marks (user 2026-12-17 「去掉中间实心点，只留空心
+/// 圈框」) — not the supplied image, no image asset.
+/// Shared by the line-map card and the real-map sheet.
 ///
-/// Hit-testing (user 2026-12-17 「点不了」 on the previous
-/// tinted-glass version): plain Buttons whose labels carry
-/// .contentShape(Rectangle()) over the full half-plate, and
-/// NO glassEffect / overlay layer anywhere in the plate —
-/// the white backing is the container's .background, behind
-/// both buttons, so nothing intercepts the tap. Pressed
-/// feedback is a plain grey wash from the button style.
+/// Plate (user 2026-12-17 「改液态玻璃」「不要按钮按压
+/// 效果，静态玻璃」): the white backing + tinted halves
+/// are gone; the plate is the system's own static
+/// .regular glassEffect (NOT .interactive(), so no press
+/// morph/refraction), and the button style adds no pressed
+/// wash — taps register with no visual press effect.
+/// Glass switched off / below iOS 26 = regularMaterial.
+///
+/// Hit-testing (user 2026-12-17 「点不了」 on an earlier
+/// version): plain Buttons whose labels carry
+/// .contentShape(Rectangle()) over the full half-plate;
+/// the glass is the container's background shape behind
+/// both buttons, so nothing intercepts the tap.
 struct StationEndpointButtons: View {
     let fromTitle: String
     let toTitle: String
@@ -525,22 +532,16 @@ struct StationEndpointButtons: View {
         HStack(spacing: 0) {
             Button(action: onFrom) {
                 HStack(spacing: 8) {
-                    // Departure: blue ring with centre dot.
-                    ZStack {
-                        Circle()
-                            .stroke(Color(red: 0.10, green: 0.45,
-                                          blue: 0.95),
-                                    lineWidth: 3)
-                            .frame(width: 18, height: 18)
-                        Circle()
-                            .fill(Color(red: 0.10, green: 0.45,
-                                        blue: 0.95))
-                            .frame(width: 6, height: 6)
-                    }
-                    .allowsHitTesting(false)
+                    // Departure: hollow blue ring only.
+                    Circle()
+                        .stroke(Color(red: 0.10, green: 0.45,
+                                      blue: 0.95),
+                                lineWidth: 3)
+                        .frame(width: 18, height: 18)
+                        .allowsHitTesting(false)
                     Text(fromTitle)
                         .font(.body.weight(.semibold))
-                        .foregroundColor(.black)
+                        .foregroundColor(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
@@ -551,28 +552,21 @@ struct StationEndpointButtons: View {
             .buttonStyle(EndpointHalfButtonStyle())
             // Middle divider.
             Rectangle()
-                .fill(Color.black.opacity(0.14))
+                .fill(Color.primary.opacity(0.14))
                 .frame(width: 1, height: 28)
                 .allowsHitTesting(false)
             Button(action: onTo) {
                 HStack(spacing: 8) {
-                    // Destination: green square ring with
-                    // centre square.
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 3)
-                            .stroke(Color(red: 0.08, green: 0.65,
-                                          blue: 0.35),
-                                    lineWidth: 3)
-                            .frame(width: 17, height: 17)
-                        RoundedRectangle(cornerRadius: 1.5)
-                            .fill(Color(red: 0.08, green: 0.65,
-                                        blue: 0.35))
-                            .frame(width: 6, height: 6)
-                    }
-                    .allowsHitTesting(false)
+                    // Destination: hollow green square ring only.
+                    RoundedRectangle(cornerRadius: 3)
+                        .stroke(Color(red: 0.08, green: 0.65,
+                                      blue: 0.35),
+                                lineWidth: 3)
+                        .frame(width: 17, height: 17)
+                        .allowsHitTesting(false)
                     Text(toTitle)
                         .font(.body.weight(.semibold))
-                        .foregroundColor(.black)
+                        .foregroundColor(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
@@ -582,27 +576,38 @@ struct StationEndpointButtons: View {
             }
             .buttonStyle(EndpointHalfButtonStyle())
         }
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white)
-                .shadow(color: Color.black.opacity(0.10),
-                        radius: 6, y: 2))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.black.opacity(0.08), lineWidth: 1)
-                .allowsHitTesting(false))
-        .clipShape(RoundedRectangle(cornerRadius: 14,
-                                    style: .continuous))
+        .modifier(StationEndpointGlassPlate())
     }
 }
 
-/// Pressed wash for one half of the endpoint plate; the
-/// style adds no layer above the label.
+/// Static native Liquid Glass plate for the endpoint
+/// buttons: system .regular glassEffect, untinted and
+/// NOT .interactive() — no press morph, no refraction
+/// change on tap (user 2026-12-17 「静态玻璃」). Follows
+/// the one-key glass switch; glass off / below iOS 26
+/// falls back to regularMaterial in the same shape.
+/// No hand backing, tint, stroke or shadow layer.
+private struct StationEndpointGlassPlate: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14,
+                                     style: .continuous)
+        if #available(iOS 26.0, *), glass.enabled {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(.regularMaterial, in: shape)
+        }
+    }
+}
+
+/// No press effect for one half of the endpoint plate
+/// (user 2026-12-17 「不要按钮按压效果」): the label is
+/// returned unchanged whether pressed or not — no wash,
+/// no dimming, no scale.
 private struct EndpointHalfButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(configuration.isPressed
-                        ? Color.black.opacity(0.06) : Color.clear)
     }
 }
 
