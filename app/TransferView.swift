@@ -1932,6 +1932,11 @@ struct StationEnglishSubtitle: View {
     let engine: TransferEngine
     let station: String
     var font: Font = .subheadline
+    /// Station detail (nav-bar Chinese title, centred) passes
+    /// .center so the English name sits centred directly
+    /// under the Chinese title (user 2026-12-17); inline
+    /// title rows keep the default leading alignment.
+    var alignment: Alignment = .leading
 
     var body: some View {
         if let en = engine.stationEnglishName(station),
@@ -1939,10 +1944,10 @@ struct StationEnglishSubtitle: View {
             Text(en)
                 .font(font)
                 .foregroundColor(.secondary)
-                .multilineTextAlignment(.leading)
+                .multilineTextAlignment(alignment == .center ? .center : .leading)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: alignment)
         }
     }
 }

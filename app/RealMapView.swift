@@ -2209,6 +2209,21 @@ struct RealMap16View: UIViewRepresentable {
                   let label = chip.contentView.subviews
                     .first(where: { $0.tag == 79 }) as? UILabel
             else { return }
+            // Native Liquid Glass chip (user 2026-12-17
+            // 「选中站名标签改原生液态玻璃」): metroGlassEffect
+            // is UIGlassEffect .regular on iOS 26+ (ordinary
+            // material when glass is switched off / below 26).
+            // Re-applied here only when the effect kind no
+            // longer matches the on/off state, so toggling
+            // glass updates live chips without resetting the
+            // effect on every visibility pass.
+            if #available(iOS 26.0, *) {
+                let isGlass = chip.effect is UIGlassEffect
+                if isGlass != GlassSettings.enabled {
+                    chip.effect = metroGlassEffect()
+                }
+            }
+            chip.layer.cornerRadius = selected ? 8 : 6
             if selected && !pin.englishName.isEmpty {
                 label.numberOfLines = 2
                 label.textAlignment = .center
@@ -2352,13 +2367,15 @@ struct RealMap16View: UIViewRepresentable {
             ring.aboveGround = ann.pin.aboveGround
             ring.setNeedsDisplay()
             // Station-name label under the dot, on a small
-            // ultra-thin-material chip (the iOS 16 stand-in for
-            // the iOS 17 path's liquid glass), shown only when
-            // zoomed in (regionDidChange toggles it).
+            // native Liquid Glass chip (metroGlassEffect:
+            // UIGlassEffect .regular on iOS 26+, ordinary
+            // material below / glass off — same surface as
+            // the iOS 17 path's glassEffect chip), shown only
+            // when zoomed in (regionDidChange toggles it).
             let chip = (view.subviews.first { $0.tag == 77 } as? UIVisualEffectView) ?? {
-                let c = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+                let c = UIVisualEffectView(effect: metroGlassEffect())
                 c.tag = 77
-                c.layer.cornerRadius = 5
+                c.layer.cornerRadius = 6
                 c.clipsToBounds = true
                 let l = UILabel()
                 l.tag = 79

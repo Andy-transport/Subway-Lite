@@ -326,7 +326,7 @@ struct MapBadgeFlowLayout: Layout {
 // station name + English + 换乘站 marker, line capsules
 // (colour dot + line name, every line), three expandable
 // summary rows （出入口 / 服务设施 / 首末班）, and blue/red
-// tinted-glass endpoint buttons. Summaries are derived
+// endpoint bar fused into the card glass. Summaries are derived
 // from the existing data only; no data = 暂无数据.
 
 struct StationCardTitle: View {
@@ -509,19 +509,21 @@ struct StationSummarySection: View {
 /// 圈框」) — not the supplied image, no image asset.
 /// Shared by the line-map card and the real-map sheet.
 ///
-/// Plate (user 2026-12-17 「改液态玻璃」「不要按钮按压
-/// 效果，静态玻璃」): the white backing + tinted halves
-/// are gone; the plate is the system's own static
-/// .regular glassEffect (NOT .interactive(), so no press
-/// morph/refraction), and the button style adds no pressed
-/// wash — taps register with no visual press effect.
-/// Glass switched off / below iOS 26 = regularMaterial.
+/// Plate (user 2026-12-17 「出发到达条与站卡玻璃融为
+/// 一体」): NO plate of its own — no glass, no material,
+/// no backing, no border. The two halves sit directly on
+/// the station card's own glass surface, so the bar and
+/// the card read as one piece of glass; only the middle
+/// hairline divider separates 出发 from 到达. (Earlier
+/// same-day steps — white plate, then its own static
+/// glass plate — are superseded.) The button style adds
+/// no pressed wash — taps register with no visual press
+/// effect (user 2026-12-17 「不要按钮按压效果」).
 ///
 /// Hit-testing (user 2026-12-17 「点不了」 on an earlier
 /// version): plain Buttons whose labels carry
-/// .contentShape(Rectangle()) over the full half-plate;
-/// the glass is the container's background shape behind
-/// both buttons, so nothing intercepts the tap.
+/// .contentShape(Rectangle()) over the full half-bar, so
+/// nothing intercepts the tap.
 struct StationEndpointButtons: View {
     let fromTitle: String
     let toTitle: String
@@ -576,32 +578,11 @@ struct StationEndpointButtons: View {
             }
             .buttonStyle(EndpointHalfButtonStyle())
         }
-        .modifier(StationEndpointGlassPlate())
+        // No plate modifier: fused into the card glass.
     }
 }
 
-/// Static native Liquid Glass plate for the endpoint
-/// buttons: system .regular glassEffect, untinted and
-/// NOT .interactive() — no press morph, no refraction
-/// change on tap (user 2026-12-17 「静态玻璃」). Follows
-/// the one-key glass switch; glass off / below iOS 26
-/// falls back to regularMaterial in the same shape.
-/// No hand backing, tint, stroke or shadow layer.
-private struct StationEndpointGlassPlate: ViewModifier {
-    @ObservedObject private var glass = GlassTintModel.shared
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14,
-                                     style: .continuous)
-        if #available(iOS 26.0, *), glass.enabled {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content.background(.regularMaterial, in: shape)
-        }
-    }
-}
-
-/// No press effect for one half of the endpoint plate
+/// No press effect for one half of the endpoint bar
 /// (user 2026-12-17 「不要按钮按压效果」): the label is
 /// returned unchanged whether pressed or not — no wash,
 /// no dimming, no scale.
@@ -617,8 +598,8 @@ struct MapStationCardView: View {
     var body: some View {
         // Redesigned station card (user 2026-12-16 按图):
         // big name + English + 换乘站 marker, line capsules,
-        // three expandable summary rows, tinted-glass
-        // endpoint buttons. Card backplate stays the UIKit
+        // three expandable summary rows, endpoint bar fused
+        // into the card glass. Card backplate stays the UIKit
         // native glass + 0.90 readability plate (偏实）.
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {

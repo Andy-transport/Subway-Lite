@@ -662,6 +662,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // mapCardView stays as the glass container it rides in.
     var mapCardView: UIView!
     var mapCardHost: MapStationCardHost!
+    // Selected-station name label on the line/track map
+    // (user 2026-12-17 「选中站名标签改原生液态玻璃」):
+    // a native UIGlassEffect chip (metroGlassEffect) whose
+    // frame/text the web reports via mapLabelFrame as the
+    // map pans/zooms; zh over en, no hand backing/tint.
+    var mapLabelGlass: UIVisualEffectView?
+    var mapLabelZh: UILabel?
+    var mapLabelEn: UILabel?
     // 1.1.1 (26A01): semi-opaque plate under the map card's clear
     // glass (iOS 26+ only) so the map stops showing through the
     // card text in dark mode. Nil on the pre-26 solid path.
@@ -1508,6 +1516,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "search.card": ["交通卡", "交通卡", "Transit card"],
         "search.cash": ["现金", "現金", "Cash"],
         "search.avoidOut": ["避开出站换乘", "避開出站換乘", "Avoid out-of-station transfers"],
+        "search.mode": ["查询模式", "查詢模式", "Search mode"],
+        "search.departSub": ["按出发时间规划", "按出發時間規劃", "Plan by departure time"],
+        "search.arriveSub": ["按抵达时间规划", "按抵達時間規劃", "Plan by arrival time"],
+        "search.departTime": ["出发时间", "出發時間", "Departure time"],
+        "search.arriveTime": ["到达时间", "到達時間", "Arrival time"],
+        "search.date": ["日期", "日期", "Date"],
+        "search.special": ["特殊查询", "特殊查詢", "Special search"],
+        "search.firstSub": ["查询首班车时间", "查詢首班車時間", "First train times"],
+        "search.lastSub": ["查询末班车时间", "查詢末班車時間", "Last train times"],
+        "search.payment": ["支付方式", "支付方式", "Payment"],
+        "search.avoidOutSub": ["将排除需要出站再进站的方案", "將排除需要出站再進站的方案", "Routes needing exit and re-entry are demoted"],
+        "search.nowSub": ["立即开始搜索", "立即開始搜索", "Search right away"],
         "search.applepay": ["Apple Pay", "Apple Pay", "Apple Pay"],
         "search.applepay.unavailable.title": ["无法打开钱包", "無法打開錢包", "Wallet unavailable"],
         "search.applepay.unavailable.message": ["无法打开 Apple Pay / 钱包，请确认钱包应用已安装。", "無法打開 Apple Pay / 錢包，請確認錢包應用已安裝。", "Apple Pay / Wallet could not be opened. Please make sure the Wallet app is installed."],
@@ -1672,6 +1692,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         config.userContentController.add(self, name: "switchFrame")
         config.userContentController.add(self, name: "profileFrame")
         config.userContentController.add(self, name: "mapCardFrame")
+        config.userContentController.add(self, name: "mapLabelFrame")
         config.userContentController.add(self, name: "stationPicked")
         config.userContentController.add(self, name: "fastNote")
         config.userContentController.add(self, name: "note")
@@ -5723,7 +5744,80 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func hideMapCard() {
         mapCardView?.isHidden = true
+        mapLabelGlass?.isHidden = true
         setLineMapCardOpen(false)
+    }
+
+    // Selected-station label chip (user 2026-12-17): the
+    // web reports the label rect in screen coords on every
+    // pan/zoom frame; native draws ONE system glass surface
+    // (metroGlassEffect — UIGlassEffect .regular on iOS 26+,
+    // ordinary material when glass is off / below 26) with
+    // the zh/en names on it. No backing plate, tint, stroke
+    // or shadow. Registered in generalGlassViews so the
+    // one-key glass switch refreshes it with the rest.
+    func placeMapLabel(_ dict: [String: Any]) {
+        guard (dict["show"] as? Bool) == true,
+              currentTab == "map", !splashShowing,
+              !whatsNewShowing, !PrivacyGate.shared.isShowing,
+              let x = (dict["x"] as? NSNumber)?.doubleValue,
+              let y = (dict["y"] as? NSNumber)?.doubleValue,
+              let w = (dict["width"] as? NSNumber)?.doubleValue,
+              let h = (dict["height"] as? NSNumber)?.doubleValue,
+              w > 4, h > 4 else {
+            mapLabelGlass?.isHidden = true
+            return
+        }
+        let glass: UIVisualEffectView
+        let zhLabel: UILabel
+        let enLabel: UILabel
+        if let g = mapLabelGlass, let z = mapLabelZh, let e = mapLabelEn {
+            glass = g; zhLabel = z; enLabel = e
+        } else {
+            glass = UIVisualEffectView(effect: metroGlassEffect())
+            glass.isUserInteractionEnabled = false
+            glass.clipsToBounds = true
+            zhLabel = UILabel()
+            zhLabel.textAlignment = .center
+            zhLabel.textColor = .label
+            zhLabel.adjustsFontSizeToFitWidth = true
+            zhLabel.minimumScaleFactor = 0.5
+            enLabel = UILabel()
+            enLabel.textAlignment = .center
+            enLabel.textColor = .secondaryLabel
+            enLabel.adjustsFontSizeToFitWidth = true
+            enLabel.minimumScaleFactor = 0.5
+            glass.contentView.addSubview(zhLabel)
+            glass.contentView.addSubview(enLabel)
+            view.addSubview(glass)
+            generalGlassViews.append(glass)
+            mapLabelGlass = glass
+            mapLabelZh = zhLabel
+            mapLabelEn = enLabel
+        }
+        // Above the web map, below the station card.
+        if let card = mapCardView, card.superview === view {
+            view.insertSubview(glass, belowSubview: card)
+        } else {
+            view.bringSubviewToFront(glass)
+        }
+        glass.frame = CGRect(x: x, y: y, width: w, height: h)
+        glass.layer.cornerRadius = min(
+            (dict["r"] as? NSNumber)?.doubleValue ?? 8, h / 2)
+        let en = dict["en"] as? String ?? ""
+        zhLabel.text = dict["zh"] as? String ?? ""
+        enLabel.text = en
+        enLabel.isHidden = en.isEmpty
+        let zhFs = (dict["zhFs"] as? NSNumber)?.doubleValue ?? 14
+        let enFs = (dict["enFs"] as? NSNumber)?.doubleValue ?? 8.5
+        zhLabel.font = .systemFont(ofSize: max(zhFs, 6), weight: .semibold)
+        enLabel.font = .systemFont(ofSize: max(enFs, 5), weight: .medium)
+        // Same zh/en split as the old SVG label (15/34, 27/34
+        // baselines): zh block top ~56%, en below it.
+        let zhH = en.isEmpty ? h : h * 0.56
+        zhLabel.frame = CGRect(x: 0, y: 0, width: w, height: zhH)
+        enLabel.frame = CGRect(x: 0, y: zhH, width: w, height: h - zhH)
+        glass.isHidden = false
     }
 
     // MARK: - Creator redemption (26E122)
@@ -8068,6 +8162,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             "search.card": L("search.card"),
             "search.cash": L("search.cash"),
             "search.avoidOut": L("search.avoidOut"),
+            "search.mode": L("search.mode"),
+            "search.departSub": L("search.departSub"),
+            "search.arriveSub": L("search.arriveSub"),
+            "search.departTime": L("search.departTime"),
+            "search.arriveTime": L("search.arriveTime"),
+            "search.date": L("search.date"),
+            "search.special": L("search.special"),
+            "search.firstSub": L("search.firstSub"),
+            "search.lastSub": L("search.lastSub"),
+            "search.payment": L("search.payment"),
+            "search.avoidOutSub": L("search.avoidOutSub"),
+            "search.nowSub": L("search.nowSub"),
             "search.applepay": L("search.applepay"),
             "search.applepay.unavailable.title": L("search.applepay.unavailable.title"),
             "search.applepay.unavailable.message": L("search.applepay.unavailable.message"),
@@ -9298,6 +9404,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // 26E124: the map station card's state — the whole
             // card is native (placeMapCard).
             placeMapCard(dict)
+        } else if message.name == "mapLabelFrame",
+                  let dict = message.body as? [String: Any] {
+            // Selected-station glass label frame/text from
+            // the web's pan/zoom reporter (placeMapLabel).
+            placeMapLabel(dict)
         } else if message.name == "stationPicked",
                   let dict = message.body as? [String: Any] {
             // The user tapped a web suggestion row: mirror the picked

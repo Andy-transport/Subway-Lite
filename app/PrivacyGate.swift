@@ -446,66 +446,157 @@ final class PrivacyGate: NSObject {
         isShowing = true
         let dark = vc.splashDarkResolved()
         let page = makePage(dark: dark)
+        page.overrideUserInterfaceStyle = dark ? .dark : .light
         let fg: UIColor = dark ? .white : .black
-        let secondary: UIColor = dark ? UIColor(white: 1, alpha: 0.6) : UIColor(white: 0, alpha: 0.55)
+        let secondary: UIColor = dark ? UIColor(white: 1, alpha: 0.66)
+                                      : UIColor(white: 0, alpha: 0.58)
+
+        // Scrollable, centred column (max 680pt on iPad/Duo)
+        // so long descriptions, large text and small screens
+        // never push the buttons off-screen.
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.alwaysBounceVertical = true
+        let content = UIView()
+        content.translatesAutoresizingMaskIntoConstraints = false
+        let column = UIView()
+        column.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(content)
+        content.addSubview(column)
+        page.addSubview(scroll)
 
         let titleLabel = UILabel()
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.text = t("privacy.perm.title")
-        titleLabel.font = .boldSystemFont(ofSize: 22)
+        titleLabel.font = UIFontMetrics(forTextStyle: .largeTitle)
+            .scaledFont(for: .boldSystemFont(ofSize: 32))
+        titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = fg
+        titleLabel.numberOfLines = 0
 
-        func makeRow(titleKey: String, descKey: String, action: Selector) -> (UIView, UILabel, UIButton) {
-            let row = UIView()
-            row.translatesAutoresizingMaskIntoConstraints = false
+        let subtitleLabel = UILabel()
+        subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
+        subtitleLabel.text = t("privacy.perm.subtitle")
+        subtitleLabel.font = .preferredFont(forTextStyle: .body)
+        subtitleLabel.adjustsFontForContentSizeCategory = true
+        subtitleLabel.textColor = secondary
+        subtitleLabel.numberOfLines = 0
+
+        // One native single-layer Liquid Glass card per
+        // permission (no backing/tint layer under the glass;
+        // ordinary material when glass is off / pre-iOS 26).
+        func makeRow(icon: String, color: UIColor, titleKey: String,
+                     descKey: String, action: Selector)
+            -> (UIView, UILabel, UIButton) {
+            let card = UIVisualEffectView(effect: Self.glassEffect())
+            card.translatesAutoresizingMaskIntoConstraints = false
+            card.layer.cornerRadius = 24
+            card.clipsToBounds = true
+            if #available(iOS 26.0, *) {
+                card.cornerConfiguration = .corners(radius: .fixed(24))
+            }
+            let inner = card.contentView
+
+            let iconView = UIImageView(image: UIImage(
+                systemName: icon,
+                withConfiguration: UIImage.SymbolConfiguration(
+                    pointSize: 21, weight: .semibold)))
+            iconView.translatesAutoresizingMaskIntoConstraints = false
+            iconView.tintColor = color
+            iconView.contentMode = .center
+            iconView.backgroundColor = color.withAlphaComponent(0.16)
+            iconView.layer.cornerRadius = 22
+            iconView.clipsToBounds = true
+
             let name = UILabel()
             name.translatesAutoresizingMaskIntoConstraints = false
             name.text = t(titleKey)
-            name.font = .boldSystemFont(ofSize: 17)
+            name.font = UIFontMetrics(forTextStyle: .headline)
+                .scaledFont(for: .boldSystemFont(ofSize: 18))
+            name.adjustsFontForContentSizeCategory = true
             name.textColor = fg
+            name.numberOfLines = 0
+
             let desc = UILabel()
             desc.translatesAutoresizingMaskIntoConstraints = false
             desc.text = t(descKey)
-            desc.font = .systemFont(ofSize: 14)
+            desc.font = .preferredFont(forTextStyle: .subheadline)
+            desc.adjustsFontForContentSizeCategory = true
             desc.textColor = secondary
             desc.numberOfLines = 0
+
             let status = UILabel()
             status.translatesAutoresizingMaskIntoConstraints = false
-            status.font = .systemFont(ofSize: 14)
+            status.font = UIFontMetrics(forTextStyle: .subheadline)
+                .scaledFont(for: .semiboldSystemFont(ofSize: 14))
+            status.adjustsFontForContentSizeCategory = true
             status.textColor = secondary
+            status.numberOfLines = 0
+
             let enable = UIButton(type: .system)
             enable.translatesAutoresizingMaskIntoConstraints = false
-            enable.setTitle(t("privacy.perm.enable"), for: .normal)
-            enable.titleLabel?.font = .boldSystemFont(ofSize: 15)
+            var cfg = metroGlassButtonConfiguration()
+            cfg.title = t("privacy.perm.enable")
+            cfg.cornerStyle = .capsule
+            cfg.baseForegroundColor = .systemBlue
+            cfg.contentInsets = NSDirectionalEdgeInsets(
+                top: 8, leading: 18, bottom: 8, trailing: 18)
+            cfg.titleTextAttributesTransformer =
+                UIConfigurationTextAttributesTransformer { attrs in
+                    var a = attrs
+                    a.font = .boldSystemFont(ofSize: 15)
+                    return a
+                }
+            enable.configuration = cfg
+            enable.accessibilityLabel =
+                t(titleKey) + " " + t("privacy.perm.enable")
             enable.addTarget(self, action: action, for: .touchUpInside)
-            row.addSubview(name)
-            row.addSubview(desc)
-            row.addSubview(status)
-            row.addSubview(enable)
+
+            inner.addSubview(iconView)
+            inner.addSubview(name)
+            inner.addSubview(desc)
+            inner.addSubview(status)
+            inner.addSubview(enable)
             NSLayoutConstraint.activate([
-                name.topAnchor.constraint(equalTo: row.topAnchor),
-                name.leadingAnchor.constraint(equalTo: row.leadingAnchor),
-                name.trailingAnchor.constraint(equalTo: enable.leadingAnchor, constant: -12),
-                enable.centerYAnchor.constraint(equalTo: name.centerYAnchor),
-                enable.trailingAnchor.constraint(equalTo: row.trailingAnchor),
-                desc.topAnchor.constraint(equalTo: name.bottomAnchor, constant: 4),
-                desc.leadingAnchor.constraint(equalTo: row.leadingAnchor),
-                desc.trailingAnchor.constraint(equalTo: row.trailingAnchor),
-                status.topAnchor.constraint(equalTo: desc.bottomAnchor, constant: 4),
-                status.leadingAnchor.constraint(equalTo: row.leadingAnchor),
-                status.trailingAnchor.constraint(equalTo: row.trailingAnchor),
-                status.bottomAnchor.constraint(equalTo: row.bottomAnchor)
+                iconView.topAnchor.constraint(equalTo: inner.topAnchor, constant: 18),
+                iconView.leadingAnchor.constraint(equalTo: inner.leadingAnchor, constant: 18),
+                iconView.widthAnchor.constraint(equalToConstant: 44),
+                iconView.heightAnchor.constraint(equalToConstant: 44),
+                name.topAnchor.constraint(equalTo: inner.topAnchor, constant: 20),
+                name.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 14),
+                name.trailingAnchor.constraint(equalTo: inner.trailingAnchor, constant: -18),
+                desc.topAnchor.constraint(equalTo: name.bottomAnchor, constant: 6),
+                desc.leadingAnchor.constraint(equalTo: name.leadingAnchor),
+                desc.trailingAnchor.constraint(equalTo: inner.trailingAnchor, constant: -18),
+                status.topAnchor.constraint(equalTo: desc.bottomAnchor, constant: 12),
+                status.leadingAnchor.constraint(equalTo: name.leadingAnchor),
+                status.trailingAnchor.constraint(
+                    lessThanOrEqualTo: enable.leadingAnchor, constant: -12),
+                status.heightAnchor.constraint(greaterThanOrEqualToConstant: 38),
+                enable.trailingAnchor.constraint(equalTo: inner.trailingAnchor, constant: -18),
+                enable.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+                enable.heightAnchor.constraint(greaterThanOrEqualToConstant: 38),
+                status.bottomAnchor.constraint(equalTo: inner.bottomAnchor, constant: -18)
             ])
-            return (row, status, enable)
+            return (card, status, enable)
         }
 
-        let (locRow, locStatus, locEnable) = makeRow(titleKey: "more.loc", descKey: "privacy.perm.locDesc", action: #selector(enableLocationTapped))
-        let (notifRow, notifStatus, notifEnable) = makeRow(titleKey: "privacy.perm.notif", descKey: "privacy.perm.notifDesc", action: #selector(enableNotifTapped))
+        let (locRow, locStatus, locEnable) = makeRow(
+            icon: "location.fill", color: .systemBlue,
+            titleKey: "more.loc", descKey: "privacy.perm.locDesc",
+            action: #selector(enableLocationTapped))
+        let (notifRow, notifStatus, notifEnable) = makeRow(
+            icon: "bell.badge.fill", color: .systemOrange,
+            titleKey: "privacy.perm.notif", descKey: "privacy.perm.notifDesc",
+            action: #selector(enableNotifTapped))
         // Live Activity （灵动岛）: no system prompt exists —
         // the row reads ActivityAuthorizationInfo live and
         // its button opens this app's system Settings page
         // (where the 实时活动 toggle lives).
-        let (liveRow, liveStatus, liveEnable) = makeRow(titleKey: "privacy.perm.live", descKey: "privacy.perm.liveDesc", action: #selector(enableLiveTapped))
+        let (liveRow, liveStatus, liveEnable) = makeRow(
+            icon: "dot.radiowaves.left.and.right", color: .systemPurple,
+            titleKey: "privacy.perm.live", descKey: "privacy.perm.liveDesc",
+            action: #selector(enableLiveTapped))
         locStatusLabel = locStatus
         notifStatusLabel = notifStatus
         locEnableButton = locEnable
@@ -515,25 +606,35 @@ final class PrivacyGate: NSObject {
 
         let doneButton = UIButton(type: .system)
         doneButton.translatesAutoresizingMaskIntoConstraints = false
-        doneButton.setTitle(t("privacy.perm.done"), for: .normal)
-        doneButton.titleLabel?.font = .boldSystemFont(ofSize: 17)
-        doneButton.setTitleColor(.white, for: .normal)
-        doneButton.backgroundColor = .systemBlue
-        doneButton.layer.cornerRadius = 14
-        doneButton.addTarget(self, action: #selector(finishTapped), for: .touchUpInside)
+        var doneCfg = metroGlassButtonConfiguration()
+        doneCfg.title = t("privacy.perm.done")
+        doneCfg.cornerStyle = .capsule
+        doneCfg.baseBackgroundColor = .systemBlue
+        doneCfg.baseForegroundColor = .white
+        doneCfg.titleTextAttributesTransformer =
+            UIConfigurationTextAttributesTransformer { attrs in
+                var a = attrs
+                a.font = .boldSystemFont(ofSize: 18)
+                return a
+            }
+        doneButton.configuration = doneCfg
+        doneButton.addTarget(self, action: #selector(finishTapped),
+                             for: .touchUpInside)
 
         let laterButton = UIButton(type: .system)
         laterButton.translatesAutoresizingMaskIntoConstraints = false
-        laterButton.setTitle(t("privacy.perm.later"), for: .normal)
-        laterButton.titleLabel?.font = .systemFont(ofSize: 16)
-        laterButton.addTarget(self, action: #selector(finishTapped), for: .touchUpInside)
+        laterButton.configuration = Self.plainButtonConfig(
+            title: t("privacy.perm.later"), color: secondary)
+        laterButton.addTarget(self, action: #selector(finishTapped),
+                              for: .touchUpInside)
 
-        page.addSubview(titleLabel)
-        page.addSubview(locRow)
-        page.addSubview(notifRow)
-        page.addSubview(liveRow)
-        page.addSubview(doneButton)
-        page.addSubview(laterButton)
+        column.addSubview(titleLabel)
+        column.addSubview(subtitleLabel)
+        column.addSubview(locRow)
+        column.addSubview(notifRow)
+        column.addSubview(liveRow)
+        column.addSubview(doneButton)
+        column.addSubview(laterButton)
         vc.view.addSubview(page)
         vc.view.bringSubviewToFront(page)
         NSLayoutConstraint.activate([
@@ -541,26 +642,55 @@ final class PrivacyGate: NSObject {
             page.leadingAnchor.constraint(equalTo: vc.view.leadingAnchor),
             page.trailingAnchor.constraint(equalTo: vc.view.trailingAnchor),
             page.bottomAnchor.constraint(equalTo: vc.view.bottomAnchor),
-            titleLabel.topAnchor.constraint(equalTo: page.safeAreaLayoutGuide.topAnchor, constant: 24),
-            titleLabel.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 24),
-            titleLabel.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -24),
-            locRow.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 24),
-            locRow.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 24),
-            locRow.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -24),
-            notifRow.topAnchor.constraint(equalTo: locRow.bottomAnchor, constant: 28),
-            notifRow.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 24),
-            notifRow.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -24),
-            liveRow.topAnchor.constraint(equalTo: notifRow.bottomAnchor, constant: 28),
-            liveRow.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 24),
-            liveRow.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -24),
-            doneButton.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 24),
-            doneButton.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -24),
-            doneButton.bottomAnchor.constraint(equalTo: laterButton.topAnchor, constant: -8),
-            doneButton.heightAnchor.constraint(equalToConstant: 52),
-            laterButton.centerXAnchor.constraint(equalTo: page.centerXAnchor),
-            laterButton.bottomAnchor.constraint(equalTo: page.safeAreaLayoutGuide.bottomAnchor, constant: -12),
-            laterButton.heightAnchor.constraint(equalToConstant: 44)
+            scroll.topAnchor.constraint(equalTo: page.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: page.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: page.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: page.bottomAnchor),
+            content.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            content.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            content.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            column.topAnchor.constraint(equalTo: content.topAnchor),
+            column.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            column.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            column.leadingAnchor.constraint(
+                greaterThanOrEqualTo: content.leadingAnchor, constant: 20),
+            column.trailingAnchor.constraint(
+                lessThanOrEqualTo: content.trailingAnchor, constant: -20),
+            column.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
+            titleLabel.topAnchor.constraint(
+                equalTo: column.safeAreaLayoutGuide.topAnchor, constant: 28),
+            titleLabel.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            titleLabel.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 8),
+            subtitleLabel.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            subtitleLabel.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            locRow.topAnchor.constraint(equalTo: subtitleLabel.bottomAnchor, constant: 24),
+            locRow.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            locRow.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            notifRow.topAnchor.constraint(equalTo: locRow.bottomAnchor, constant: 16),
+            notifRow.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            notifRow.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            liveRow.topAnchor.constraint(equalTo: notifRow.bottomAnchor, constant: 16),
+            liveRow.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            liveRow.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            doneButton.topAnchor.constraint(equalTo: liveRow.bottomAnchor, constant: 28),
+            doneButton.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            doneButton.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            doneButton.heightAnchor.constraint(equalToConstant: 58),
+            laterButton.topAnchor.constraint(equalTo: doneButton.bottomAnchor, constant: 8),
+            laterButton.centerXAnchor.constraint(equalTo: column.centerXAnchor),
+            laterButton.heightAnchor.constraint(equalToConstant: 44),
+            laterButton.bottomAnchor.constraint(
+                equalTo: column.safeAreaLayoutGuide.bottomAnchor, constant: -16)
         ])
+        // Prefer full column width; the 680pt cap above wins
+        // on iPad/Duo.
+        let columnWidth = column.widthAnchor.constraint(
+            equalTo: content.widthAnchor, constant: -40)
+        columnWidth.priority = .defaultHigh
+        columnWidth.isActive = true
         self.page = page
         refreshStatuses()
         // The location prompt has no completion callback reachable from
@@ -601,19 +731,26 @@ final class PrivacyGate: NSObject {
 
     private func refreshStatuses() {
         liveStatusLabel?.text = t(Self.liveActivityStatusKey())
+        liveStatusLabel?.textColor =
+            Self.liveActivityStatusKey() == "privacy.perm.liveOn"
+            ? .systemGreen : .secondaryLabel
         liveEnableButton?.isHidden = Self.liveActivityStatusKey() != "privacy.perm.liveOff"
         switch CLLocationManager.authorizationStatus() {
         case .authorizedWhenInUse, .authorizedAlways:
             locStatusLabel?.text = t("more.loc.granted")
+            locStatusLabel?.textColor = .systemGreen
             locEnableButton?.isHidden = true
         case .denied:
             locStatusLabel?.text = t("more.loc.denied")
+            locStatusLabel?.textColor = .systemRed
             locEnableButton?.isHidden = true
         case .restricted:
             locStatusLabel?.text = t("more.loc.restricted")
+            locStatusLabel?.textColor = .systemRed
             locEnableButton?.isHidden = true
         default:
             locStatusLabel?.text = t("more.loc.unknown")
+            locStatusLabel?.textColor = .secondaryLabel
             locEnableButton?.isHidden = false
         }
         UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
@@ -622,12 +759,15 @@ final class PrivacyGate: NSObject {
                 switch settings.authorizationStatus {
                 case .authorized, .provisional, .ephemeral:
                     self.notifStatusLabel?.text = self.t("more.loc.granted")
+                    self.notifStatusLabel?.textColor = .systemGreen
                     self.notifEnableButton?.isHidden = true
                 case .denied:
                     self.notifStatusLabel?.text = self.t("more.loc.denied")
+                    self.notifStatusLabel?.textColor = .systemRed
                     self.notifEnableButton?.isHidden = true
                 default:
                     self.notifStatusLabel?.text = self.t("more.loc.unknown")
+                    self.notifStatusLabel?.textColor = .secondaryLabel
                     self.notifEnableButton?.isHidden = false
                 }
             }
