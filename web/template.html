@@ -3266,8 +3266,8 @@
 						<div class="more-sub-title">{{ t('more.trains') }}</div>
 					</div>
 					<div class="more-search"><input class="more-search-input" type="text" v-model="trainQuery" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-					<template v-if="trainQuery.trim()">
-						<div class="more-card train-site-card" v-if="trainOfficialSite()"><div class="more-row" @click="openTrainSite()"><span>{{ t('more.trains.site', {name: trainOfficialSite().name}) }}</span><span class="more-chev">↗</span></div></div>
+					<template>
+						<div class="more-card train-site-card" v-if="trainQuery.trim() && trainOfficialSite()"><div class="more-row" @click="openTrainSite()"><span>{{ t('more.trains.site', {name: trainOfficialSite().name}) }}</span><span class="more-chev">↗</span></div></div>
 						<template v-for="g in trainResults()" :key="g.key">
 							<div class="more-section">{{ g.name }}</div>
 							<div class="more-card">
@@ -3279,9 +3279,9 @@
 								</div>
 							</div>
 						</template>
-						<div class="more-up-note" v-if="!trainResults().length">{{ t('more.trains.none') }}</div>
+						<div class="more-up-note" v-if="!trainResults().length">{{ t(trainQuery.trim() && trainCityHasData() ? 'more.trains.none' : 'more.trains.nodata') }}</div>
+						<div class="more-up-note" v-if="!trainQuery.trim() && trainResults().length">{{ t('more.trains.hint') }}</div>
 					</template>
-					<div class="more-up-note" v-else>{{ t('more.trains.hint') }}</div>
 									</div>
 				</transition>
 				<transition name="more-sub" :duration="{ enter: 300, leave: 280 }">
@@ -4373,7 +4373,7 @@ var I18N = {
   'more.nearbySmart.desc': ['开启后，换乘页会根据定位智能显示 1.5 公里内的最近车站；关闭后只显示普通附近车站列表。', '開啟後，換乘頁會根據定位智能顯示 1.5 公里內的最近車站；關閉後只顯示普通附近車站列表。', 'When on, the Transfer tab smartly shows the nearest stations within 1.5 km based on your location; when off, only the regular nearby list is shown.'],
   'more.trains': ['车型检索', '車型檢索', 'Train Model Search'],
   'more.trains.ph': ['输入城市名、列车型号或线路（如沈阳地铁1号线）', '輸入城市名、列車型號或線路（如瀋陽地鐵1號線）', 'Enter a city, train model or line (e.g. Shenyang Metro Line 1)'],
-  'more.trains.hint': ['输入城市名（如北京）、列车型号（如 DKZ4）或线路（如沈阳地铁1号线）进行搜索。', '輸入城市名（如北京）、列車型號（如 DKZ4）或線路（如瀋陽地鐵1號線）進行搜尋。', 'Enter a city (e.g. Beijing), a train model (e.g. DKZ4) or a line (e.g. Shenyang Metro Line 1) to search.'],
+  'more.trains.hint': ['输入列车型号（如 DKZ4）或线路（如1号线）搜索本城市列车。', '輸入列車型號（如 DKZ4）或線路（如1號線）搜尋本城市列車。', 'Enter a train model (e.g. DKZ4) or a line (e.g. Line 1) to search this city\'s trains.'],
   'more.trains.none': ['未找到相关列车。', '未找到相關列車。', 'No matching train.'],
   'more.trains.site': ['{name}地铁官网', '{name}地鐵官網', '{name} Metro official site'],
   'more.trains.nodata': ['暂无数据', '暫無數據', 'No data available'],
@@ -4449,12 +4449,12 @@ var I18N = {
   'flow.current': ['当前城市', '當前城市', 'Current city'],
   'featured.tag': ['特色站', '特色站', 'Featured station'],
   'featured.title': ['车站特色', '車站特色', 'Station features'],
-  'elev.elevated': ['高架站', '高架站', 'Elevated station'],
+  'elev.elevated': ['地上站', '地上站', 'Above-ground station'],
   'elev.underground': ['地下站', '地下站', 'Underground station'],
-  'elev.surface': ['地上站', '地上站', 'Surface station'],
-  'elev.elevatedPartial': ['部分高架', '部分高架', 'Partly elevated'],
-  'elev.surfacePartial': ['部分地上', '部分地上', 'Partly at surface'],
-  'elev.surfaceElevated': ['地上+高架', '地上+高架', 'Surface + elevated'],
+  'elev.surface': ['地上站', '地上站', 'Above-ground station'],
+  'elev.elevatedPartial': ['部分地上', '部分地上', 'Partly above ground'],
+  'elev.surfacePartial': ['部分地上', '部分地上', 'Partly above ground'],
+  'elev.surfaceElevated': ['地上站', '地上站', 'Above-ground station'],
   'elev.mixed': ['地上+地下', '地上+地下', 'Above + underground'],
   'flow.refresh': ['刷新', '刷新', 'Refresh'],
   'flow.shareFailed': ['生成长图失败，请重试', '生成長圖失敗，請重試', 'Failed to create the long image. Please try again.'],
@@ -7445,6 +7445,9 @@ function titlePy(py) {
 						this.departTime = null; this.routeTab = 'rec';
 						this.nearbyList = []; this.nearbyMsg = ''; this.nearbyLoading = false; this.nearbyNote = '';
 						this.ttLine = null; this.ttStation = null; this.ttQuery = '';
+						// Search isolation (user 2026-12-17 搜索只搜当前城市）: train / reserved / city-picker queries and live suggestion text belong to the old city — clear them too (results already filter to this.city).
+						this.trainQuery = ''; this.reservedQuery = ''; this.cityQuery = '';
+						this.fromQueryLive = ''; this.toQueryLive = '';
 						this.suggestFor = null; this.pickFor = null;
 						this.query = '';
 						this.showTransfer = false;
@@ -9531,17 +9534,19 @@ function titlePy(py) {
 						var done = function (d) { if (d && d.cities) self.trainItems = d.cities; };
 						fetch('trains.json').then(function (r) { return r.json(); }).then(done).catch(function () {});
 					},
-					// Train search results, grouped by city. A city-name
-					// match returns that city's whole list; otherwise only
-					// trains whose model / maker / line match. Empty query
-					// returns no groups (the hint is shown instead).
+					// Train search results for the current city only (user
+					// 2026-12-17 车型检索切换哪座城市只能看哪座城市的列车）. A
+					// city-name match returns that city's whole list; otherwise
+					// only trains whose model / maker / line match. Empty query
+					// lists the current city's trains; no-data city returns [].
 					trainResults() {
+						var items = (this.trainItems || []).filter(function (c) { return c.key === this.city; }, this);
 						var q = (this.trainQuery || '').trim().toLowerCase();
-						if (!q) return [];
+						if (!q) return items.filter(function (c) { return (c.trains || []).length; })
+							.map(function (c) { return { key: c.key, name: c.name, name_en: c.name_en, trains: c.trains }; });
 						q = q.replace(/城市轨道交通/g, '').replace(/轨道交通/g, '').replace(/地铁/g, '').replace(/\s+/g, '');
 						if (!q) return [];
 						var groups = [];
-						var items = this.trainItems || [];
 						for (var i = 0; i < items.length; i++) {
 							var c = items[i];
 							var cn = (c.name || '').toLowerCase(), en = (c.name_en || '').toLowerCase();
@@ -9556,13 +9561,22 @@ function titlePy(py) {
 							} else {
 								for (var j = 0; j < (c.trains || []).length; j++) {
 									var tr = c.trains[j];
-									var hay = ((tr.model || '') + ' ' + (tr.maker || '') + ' ' + (tr.line || '')).toLowerCase();
-									if (hay.indexOf(q) >= 0) trains.push(tr);
+									var hay = ((tr.model || '') + ' ' + (tr.maker || '') + ' ' + (tr.line || '')).toLowerCase().replace(/[()]/g, '');
+									if (hay.indexOf(q.replace(/[()]/g, '')) >= 0) trains.push(tr);
 								}
 							}
 							if (trains.length) groups.push({ key: c.key, name: c.name, name_en: c.name_en, trains: trains });
 						}
 						return groups;
+					},
+					// Whether the current city has any bundled trains
+					// (drives 暂无数据 vs 未找到相关列车 empty state).
+					trainCityHasData() {
+						var items = this.trainItems || [];
+						for (var i = 0; i < items.length; i++) {
+							if (items[i].key === this.city) return (items[i].trains || []).length > 0;
+						}
+						return false;
 					},
 					// Official-site entry (26E123, item 10): only when
 					// the results resolve to exactly one city AND that
@@ -9649,9 +9663,9 @@ function titlePy(py) {
 						if (!e) return '';
 						var lineCount = Object.keys(e.lines || {}).length;
 						var partial = e.unknownLines > 0 && lineCount + e.unknownLines > 1;
-						if (e.t === 'elevated') return this.t(partial ? 'elev.elevatedPartial' : 'elev.elevated');
+						if (e.t === 'elevated') return this.t(partial ? 'elev.surfacePartial' : 'elev.surface');
 						if (e.t === 'surface') return this.t(partial ? 'elev.surfacePartial' : 'elev.surface');
-						if (e.t === 'surface_elevated') return this.t('elev.surfaceElevated');
+						if (e.t === 'surface_elevated') return this.t('elev.surface');
 						if (e.t === 'mixed') return this.t('elev.mixed');
 						if (e.t === 'underground') return this.t('elev.underground');
 						return '';
@@ -9659,7 +9673,7 @@ function titlePy(py) {
 					elevationLineLabel(name, lineKey) {
 						var e = this.elevationEntry(name);
 						var lt = e && e.lines ? e.lines[lineKey] : null;
-						if (lt === 'elevated') return this.t('elev.elevated');
+						if (lt === 'elevated') return this.t('elev.surface');
 						if (lt === 'surface') return this.t('elev.surface');
 						if (lt === 'underground') return this.t('elev.underground');
 						return '';
@@ -9688,7 +9702,7 @@ function titlePy(py) {
 					isDeferred(name, lineKey) { // 暂缓开通 + 虚线圆形 (user 2026-12-12; native mirror)
 						if (this.city !== 'bj') return false;
 						// 红庙 removed 2026-12-13: opens with 22号线 in construction mode, no deferred label
-						var table = { '陶然桥': ['14'], '八角游乐园': ['1'], '九号村': ['T1'], '老观里': ['T1'], '台湖西': ['YZ'], '安贞门': ['8'], '经海路': ['T1'], '同济南路': ['T1'], '荣京东街': ['T1'], '龙泽西': ['18'], '昝岗': ['JXB', 'DAX'], '雄州': ['DAX'], '大学': ['DAX'], '金融岛': ['DAX'], '丽泽商务区': ['DAX'] }; // +建设图 open=false 四站 (user 2026-12-13)
+						var table = { '陶然桥': ['14'], '八角游乐园': ['1'], '九号村': ['T1'], '老观里': ['T1'], '台湖西': ['YZ'], '经海路': ['T1'], '同济南路': ['T1'], '荣京东街': ['T1'], '龙泽西': ['18'], '昝岗': ['JXB', 'DAX'], '雄州': ['DAX'], '大学': ['DAX'], '金融岛': ['DAX'], '丽泽商务区': ['DAX'] }; // +建设图 open=false 四站 (user 2026-12-13)
 						var keys = table[name];
 						if (!keys) return false;
 						return lineKey ? keys.indexOf(lineKey) >= 0 : true;
@@ -9994,6 +10008,34 @@ function titlePy(py) {
 						this.mapCard = null;
 						return null;
 					},
+					// Auto-alternate endpoint picking (user
+					// 2026-12-17): after manually setting one end
+					// from the station card, the NEXT station
+					// tapped on the line map automatically becomes
+					// the other end (departure -> next tap is the
+					// destination/green square; destination ->
+					// next tap is the departure/blue circle).
+					// Only while the other end is still empty;
+					// tapping the already-set station, empty map,
+					// or closing the card cancels/keeps manual
+					// control, and the card buttons can always
+					// override either end manually.
+					selectMapStation(st) {
+						var next = this._mapAutoNext;
+						if (next === 'to' && this.fromStation && !this.toStation
+						    && st.n !== this.fromStation.n) {
+							this.mapCard = { st: st, pinKey: null };
+							this.mapSetEndpoint('to');
+							return;
+						}
+						if (next === 'from' && this.toStation && !this.fromStation
+						    && st.n !== this.toStation.n) {
+							this.mapCard = { st: st, pinKey: null };
+							this.mapSetEndpoint('from');
+							return;
+						}
+						this.mapCard = { st: st, pinKey: null };
+					},
 					mapCardLines() {
 						return this.mapCard ? this.stationLines(this.mapCard.st.n) : [];
 					},
@@ -10027,6 +10069,79 @@ function titlePy(py) {
 					// Pointer-events none — taps still hit the map.
 					// Sizes scale by viewBox width like mapTapAt's
 					// tolerance (Beijing track map is 5000 wide).
+					// Endpoint markers (user 2026-12-17): after
+					// 「设为出发站」/「设为到达站」 the station keeps
+					// a persistent marker on the map — blue hollow
+					// circle for departure, green hollow square for
+					// destination, matching the station-card icons —
+					// instead of both ends looking like the plain
+					// selected blue ring. The selected ring/label
+					// (drawSelectedStationMarker, larger radius)
+					// coexists outside these. Coordinates resolve
+					// by station name against the CURRENT map's
+					// station list, so line / track / 建设图 (plan)
+					// coordinate systems each place them correctly.
+					drawEndpointMarkers() {
+						try {
+							var old = document.getElementById('metroEndpointMarkers');
+							if (old && old.parentNode) old.parentNode.removeChild(old);
+							var svg = document.getElementById('svg8');
+							if (!svg) return;
+							var self = this;
+							var resolve = function(st) {
+								if (!st) return null;
+								for (var i = 0; i < self.stations.length; i++) {
+									var c = self.stations[i];
+									if (c.n === st.n && c.x != null && c.y != null) return c;
+								}
+								return (st.x != null && st.y != null) ? st : null;
+							};
+							var from = resolve(this.fromStation);
+							var to = resolve(this.toStation);
+							if (!from && !to) return;
+							var vbW = 1664;
+							try { var _vb = svg.viewBox && svg.viewBox.baseVal; if (_vb && _vb.width) vbW = _vb.width; } catch (e) {}
+							if (vbW === 1664 && this.city === 'bj' && this.bjMapType !== 'line') vbW = 5000;
+							var v = vbW / 1664;
+							var NS = 'http://www.w3.org/2000/svg';
+							var g = document.createElementNS(NS, 'g');
+							g.setAttribute('id', 'metroEndpointMarkers');
+							g.setAttribute('pointer-events', 'none');
+							var halo = this.darkNow ? '#000000' : '#ffffff';
+							if (to) {
+								var sq = function(stroke, w, opacity) {
+									var r = document.createElementNS(NS, 'rect');
+									var half = 10.5 * v;
+									r.setAttribute('x', to.x - half); r.setAttribute('y', to.y - half);
+									r.setAttribute('width', half * 2); r.setAttribute('height', half * 2);
+									r.setAttribute('rx', 3 * v);
+									r.setAttribute('fill', 'none');
+									r.setAttribute('stroke', stroke);
+									r.setAttribute('stroke-width', w);
+									if (opacity) r.setAttribute('stroke-opacity', opacity);
+									g.appendChild(r);
+								};
+								sq(halo, 5.5 * v, '0.85');
+								sq('#30d158', 3 * v, null);
+							}
+							if (from) {
+								var ci = function(stroke, w, opacity) {
+									var c = document.createElementNS(NS, 'circle');
+									c.setAttribute('cx', from.x); c.setAttribute('cy', from.y);
+									c.setAttribute('r', 9 * v);
+									c.setAttribute('fill', 'none');
+									c.setAttribute('stroke', stroke);
+									c.setAttribute('stroke-width', w);
+									if (opacity) c.setAttribute('stroke-opacity', opacity);
+									g.appendChild(c);
+								};
+								ci(halo, 5.5 * v, '0.85');
+								ci('#0a84ff', 3 * v, null);
+							}
+							var vp = svg.querySelector('.svg-pan-zoom_viewport') || svg;
+							vp.appendChild(g);
+						} catch (e) {}
+					},
 					drawSelectedStationMarker() {
 						try {
 							var old = document.getElementById('metroSelectedStation');
@@ -10053,8 +10168,8 @@ function titlePy(py) {
 								if (opacity) c.setAttribute('stroke-opacity', opacity);
 								g.appendChild(c);
 							};
-							ring(13 * v, this.darkNow ? '#000000' : '#ffffff', 5 * v, '0.85');
-							ring(13 * v, '#0a84ff', 2.5 * v, null);
+							ring(16 * v, this.darkNow ? '#000000' : '#ffffff', 5 * v, '0.85');
+							ring(16 * v, '#0a84ff', 2.5 * v, null);
 							var zh = this.stName(st);
 							var en = String(st.en || '').replace(/\s+/g, ' ').replace(/\(\s*\)/g, '').trim();
 							if (en === zh) en = '';
@@ -10066,7 +10181,7 @@ function titlePy(py) {
 							var zhFs = 14 * v, enFs = 8.5 * v;
 							var lw = Math.max(textW(zh, zhFs), en ? textW(en, enFs) : 0) + 18 * v;
 							var lh = (en ? 34 : 22) * v;
-							var lx = st.x - lw / 2, ly = st.y - 17 * v - lh;
+							var lx = st.x - lw / 2, ly = st.y - 20 * v - lh;
 							var labelHandler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mapLabelFrame;
 							if (labelHandler) {
 								// Native glass chip: hand the label rect
@@ -10141,6 +10256,7 @@ function titlePy(py) {
 						this._selLabelRaf = requestAnimationFrame(tick);
 					},
 					reportMapCard() {
+						this.drawEndpointMarkers();
 						this.drawSelectedStationMarker();
 						var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mapCardFrame;
 						if (!h) return;
@@ -10174,7 +10290,7 @@ function titlePy(py) {
 					// the exact web methods the old web card ran.
 					mapCardTap(action, key) {
 						if (!this.mapCard) return;
-						if (action === 'close') { this.mapCard = null; return; }
+						if (action === 'close') { this.mapCard = null; this._mapAutoNext = null; return; }
 						if (action === 'from' || action === 'to') { this.mapSetEndpoint(action); return; }
 						if (action === 'pin') {
 							var lines = this.mapCardLines();
@@ -16934,6 +17050,8 @@ function titlePy(py) {
 					// force-finish (Switch City download-tap offset).
 					anySubViewOpen(open) { this._subToggleAt = Date.now(); this.notifySubView(open); this.clearPressing(); this.fixPadSheetScroll(open); if (!open) this._edgeTouchDown = false; if (!open && !window._metroIsPad) { var _ms = document.getElementById('moreSheet'); if (_ms) _ms.scrollTop = 0; } if (!open) this.resetHomeFit(); this.scheduleSubSettle(); },
 					mapCard() { this.reportMapCard(); },
+					fromStation() { this.drawEndpointMarkers(); this.drawSelectedStationMarker(); },
+					toStation() { this.drawEndpointMarkers(); this.drawSelectedStationMarker(); },
 				},
 				updated: function() {
 					// 26E127 fix 10: nothing in this hook may throw — a map-init failure used to abort the whole hook (setPanZoom on a freshly swapped SVG), so the native frame reports below never ran and the transfer tab stayed blank after a download + city switch. Each step is guarded; the frame batch always runs.
@@ -16951,6 +17069,7 @@ function titlePy(py) {
 						// trip or selected route) went with the
 						// old node — redraw it.
 						try { if (this._mapJump || this._tripRoute || this._selectedRoute) this.drawJumpRoute(); } catch (e) {}
+						try { this.drawEndpointMarkers(); this.drawSelectedStationMarker(); } catch (e) {}
 						if (this.mapLoading) {
 							if (this._mapLoadingTimer) { clearTimeout(this._mapLoadingTimer); this._mapLoadingTimer = null; }
 							var _mu = this;
