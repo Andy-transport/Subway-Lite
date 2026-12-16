@@ -165,6 +165,10 @@ protocol RealMapBridge: AnyObject {
     /// map locate / no-coordinate message instead of leaving
     /// the user on an unfocused real map.
     func realMapFocusFailed(stationName: String)
+    /// Station card sheet opened/closed (selected set/cleared):
+    /// the shell hides the tab bar while the card is up and
+    /// restores it on close (user 2026-12-17).
+    func realMapStationCardDidChange(open: Bool)
 }
 
 final class RealMapStore: ObservableObject {
@@ -191,7 +195,9 @@ final class RealMapStore: ObservableObject {
     @Published var planOverlay = false
     private var loadedPlanOverlay = false
     /// Tapped station (card open); nil = no card.
-    @Published var selected: String?
+    @Published var selected: String? {
+        didSet { bridge?.realMapStationCardDidChange(open: selected != nil) }
+    }
     /// Route marked on the line-map page, mirrored here so
     /// the real map traces it too (user 2026-12-04: 「地图
     /// 也能显示路线」). Same state as the web trace:
@@ -683,6 +689,11 @@ final class RealMapStore: ObservableObject {
         /// so 地上/高架 stations read at a glance. Underground
         /// and unknown stations keep the plain dot.
         var aboveGround: Bool = false
+        /// Official English name (data `en`, cleaned); empty
+        /// when the data has none — never invented. Shown
+        /// under the Chinese name in the selected station's
+        /// glass label (user 2026-12-17).
+        var englishName: String = ""
     }
 
     // MARK: Smooth (Catmull-Rom) line drawing
@@ -1375,7 +1386,8 @@ final class RealMapStore: ObservableObject {
                               colorHexes: lines.map { $0.color },
                               aboveGround: StationElevationStore
                                   .entry(city: e.city, station: st.n)?
-                                  .isAboveGround ?? false)
+                                  .isAboveGround ?? false,
+                              englishName: e.stationEnglishName(st.n) ?? "")
         }
     }
 
@@ -1814,7 +1826,13 @@ struct RealMap17View: View {
                 // chip 17 (13 text + 2×2 padding).
                 let labelShown = showLabels || store.selected == pin.name
                 let d: CGFloat = pin.interchange ? 10 : 6
-                let anchorY: CGFloat = labelShown ? (d / 2) / (d + 1 + 17) : 0.5
+                // Selected chip is taller (bilingual, see
+                // RealMapPinView): 32 with an English name,
+                // 22 without; ordinary label chip stays 17.
+                let labelH: CGFloat = store.selected == pin.name
+                    ? (pin.englishName.isEmpty ? 22 : 32) : 17
+                let anchorY: CGFloat = labelShown
+                    ? (d / 2) / (d + 1 + labelH) : 0.5
                 // Empty title on purpose: this SDK has no
                 // coordinate-only Annotation init, and a real
                 // title would make MapKit draw its own station
@@ -2158,6 +2176,72 @@ struct RealMap16View: UIViewRepresentable {
         private var lastPinSpan: CLLocationDegrees?
         private var lastPinSelected: String??
 
+        /// Selected station circled + bilingual glass label
+        /// (user 2026-12-17), iOS 16 path mirror of
+        /// RealMapPinView: accent ring (tag 80) around the
+        /// dot and the name chip (tag 77) showing Chinese +
+        /// English while selected, plain name otherwise.
+        /// Called from viewFor and applyPinVisibility (a
+        /// selection change does not re-run viewFor).
+        func configureSelected(_ view: MKAnnotationView,
+                               pin: RealMapStore.StationPin,
+                               selected: Bool) {
+            let tap: CGFloat = pin.interchange ? 13 : 8
+            let d: CGFloat = pin.interchange ? 10 : 6
+            let ring = (view.subviews.first { $0.tag == 80 }) ?? {
+                let r = UIView()
+                r.tag = 80
+                r.isUserInteractionEnabled = false
+                r.backgroundColor = .clear
+                r.layer.borderColor = UIColor(
+                    red: 0.04, green: 0.52, blue: 1.0, alpha: 1).cgColor
+                r.layer.borderWidth = 2.5
+                view.addSubview(r)
+                return r
+            }()
+            let rd = d + 14
+            ring.frame = CGRect(x: (tap - rd) / 2, y: (tap - rd) / 2,
+                                width: rd, height: rd)
+            ring.layer.cornerRadius = rd / 2
+            ring.isHidden = !selected
+            guard let chip = view.subviews.first(where: { $0.tag == 77 })
+                    as? UIVisualEffectView,
+                  let label = chip.contentView.subviews
+                    .first(where: { $0.tag == 79 }) as? UILabel
+            else { return }
+            if selected && !pin.englishName.isEmpty {
+                label.numberOfLines = 2
+                label.textAlignment = .center
+                let zh = NSMutableAttributedString(
+                    string: pin.name + "\n",
+                    attributes: [.font: UIFont.systemFont(
+                        ofSize: 11, weight: .semibold)])
+                zh.append(NSAttributedString(
+                    string: pin.englishName,
+                    attributes: [.font: UIFont.systemFont(
+                        ofSize: 8, weight: .medium),
+                                 .foregroundColor: UIColor.secondaryLabel]))
+                label.attributedText = zh
+            } else {
+                label.numberOfLines = 1
+                label.attributedText = nil
+                label.font = .systemFont(
+                    ofSize: selected ? 11 : 10,
+                    weight: selected ? .semibold : .medium)
+                label.text = pin.name
+            }
+            label.sizeToFit()
+            let lw = label.frame.width + (selected ? 16 : 10)
+            let lh = label.frame.height + (selected ? 8 : 4)
+            chip.frame = CGRect(x: (tap - lw) / 2,
+                                y: (tap + d) / 2 + 1,
+                                width: lw, height: lh)
+            label.frame = CGRect(x: (selected ? 8 : 5),
+                                 y: (selected ? 4 : 2),
+                                 width: lw - (selected ? 16 : 10),
+                                 height: lh - (selected ? 8 : 4))
+        }
+
         /// force = camera settled (regionDidChange) or fresh
         /// annotations; unforced calls (every SwiftUI update)
         /// skip the O(annotations) walk when neither the span
@@ -2175,6 +2259,7 @@ struct RealMap16View: UIViewRepresentable {
                       let v = map.view(for: a) else { continue }
                 let selected = store.selected == a.pin.name
                 v.isHidden = !(showPins || selected)
+                configureSelected(v, pin: a.pin, selected: selected)
                 if let label = v.subviews.first(where: { $0.tag == 77 }) {
                     label.isHidden = !(showLabels || selected)
                 }
@@ -2283,18 +2368,11 @@ struct RealMap16View: UIViewRepresentable {
                 view.addSubview(c)
                 return c
             }()
-            let label = chip.contentView.subviews.first { $0.tag == 79 } as? UILabel
-            label?.text = ann.pin.name
-            label?.sizeToFit()
-            let lw = (label?.frame.width ?? 0) + 10
-            let lh = (label?.frame.height ?? 0) + 4
-            chip.frame = CGRect(x: (tap - lw) / 2, y: (tap + d) / 2 + 1, width: lw, height: lh)
-            label?.frame = CGRect(x: 5, y: 2,
-                                  width: lw - 10, height: lh - 4)
             // Dot/label zoom gates (selected station always
             // shows its dot and label).
             let span = mapView.region.span.latitudeDelta
             let selected = store.selected == ann.pin.name
+            configureSelected(view, pin: ann.pin, selected: selected)
             view.isHidden = !(span < realMapPinSpanThreshold || selected)
             chip.isHidden = !(span < realMapLabelSpanThreshold || selected)
             return view
@@ -2496,9 +2574,19 @@ struct RealMapPinView: View {
                             style: StrokeStyle(lineWidth: 1.5,
                                                dash: [2.5, 2]))
                     .frame(width: d + 5, height: d + 5))
-                .overlay(Circle().stroke(Color.primary.opacity(selected ? 0.55 : 0),
-                                         lineWidth: 2)
-                            .frame(width: d + 6, height: d + 6))
+                // Selected station circled (user 2026-12-17
+                // 选中站圈出）: accent ring well outside the
+                // dot, over a white halo so it reads on any
+                // basemap / line colour.
+                .overlay(Circle().stroke(
+                    Color.white.opacity(selected ? 0.9 : 0),
+                    lineWidth: 5)
+                    .frame(width: d + 14, height: d + 14))
+                .overlay(Circle().stroke(
+                    Color(red: 0.04, green: 0.52, blue: 1.0)
+                        .opacity(selected ? 1 : 0),
+                    lineWidth: 2.5)
+                    .frame(width: d + 14, height: d + 14))
             if showLabel {
                 // Station name floats on a small liquid-glass
                 // chip (NativeGlassCardBackground: glassEffect
@@ -2508,16 +2596,43 @@ struct RealMapPinView: View {
                 // because RealMap17View's annotation anchor is
                 // computed from it to keep the dot's centre on
                 // the station coordinate.
-                Text(pin.name)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .frame(height: 13)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .modifier(NativeGlassCardBackground(cornerRadius: 6))
-            }
+                if selected {
+                    // Selected: Chinese + English name on a
+                    // liquid-glass chip (user 2026-12-17
+                    // 中英文站名液态玻璃标签）. Fixed heights
+                    // (zh 14 + en 10 + 2x4 padding = 32; zh
+                    // only = 22) — the annotation anchor in
+                    // RealMap17View is computed from them.
+                    VStack(spacing: 0) {
+                        Text(pin.name)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(height: 14)
+                        if !pin.englishName.isEmpty {
+                            Text(pin.englishName)
+                                .font(.system(size: 8, weight: .medium))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .frame(height: 10)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .modifier(NativeGlassCardBackground(cornerRadius: 8))
+                } else {
+                    Text(pin.name)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(height: 13)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .modifier(NativeGlassCardBackground(cornerRadius: 6))
+                }
         }
         .contentShape(Rectangle().inset(by: -12))
     }
@@ -2604,16 +2719,22 @@ struct RealMapStationSheetStyle: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 16.4, *) {
             content
-                .presentationDetents([.medium, .large])
+                // Shorter card (user 2026-12-17 站卡高度下调）:
+                // opens at 40% of screen height instead of the
+                // medium (~50%) detent; drag up to large for
+                // the full list. Map stays interactive at the
+                // opening detent, as at medium before.
+                .presentationDetents([.fraction(0.40), .large])
                 .presentationDragIndicator(.visible)
                 // 偏实 (user 2026-12-16): regular material
                 // sheet background, text stays clear over
                 // the map; still the system sheet glass.
                 .presentationBackground(.thinMaterial)
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                .presentationBackgroundInteraction(
+                    .enabled(upThrough: .fraction(0.40)))
         } else {
             content
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.fraction(0.40), .large])
                 .presentationDragIndicator(.visible)
         }
     }
@@ -2677,20 +2798,22 @@ struct RealMapStationCard: View {
                     transferLabel: store.t("map.transfer"),
                     elevationLabel: StationElevationStore.entry(
                         city: store.city, station: name)?.labelKey
-                        .map { store.t($0) } ?? "")
+                        .map { store.t($0) } ?? "",
+                    elevationUnderground: StationElevationStore.entry(
+                        city: store.city, station: name)?.type == "underground")
                 Spacer(minLength: 8)
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.secondary)
                         .frame(width: 36, height: 36)
+                        .background(Circle().fill(Color(uiColor: .tertiarySystemFill)))
                 }
-                .modifier(NativeGlassCircleButtonStyle())
-                .controlSize(.regular)
+                .buttonStyle(.plain)
                 .accessibilityLabel(store.t("native.cancel"))
             }
             .padding(.horizontal, 20)
-            .padding(.top, 16)
+            .padding(.top, 12)
             .padding(.bottom, 4)
             List {
                 if !lines.isEmpty {
@@ -2698,9 +2821,9 @@ struct RealMapStationCard: View {
                         MapBadgeFlowLayout(spacing: 6) {
                             ForEach(lines, id: \.key) { line in
                                 StationLineCapsule(
+                                    parts: engine.badgeParts(line),
                                     colorHex: line.color,
-                                    name: engine.lineName(line.name,
-                                                          line.key))
+                                    textHex: line.text)
                             }
                         }
                         .listRowSeparator(.hidden)
@@ -2712,38 +2835,34 @@ struct RealMapStationCard: View {
                         summary: StationCardSummary.labels(
                             store.stationExits(name)),
                         rawItems: store.stationExits(name),
-                        noDataText: store.t("tt.nodata"))
+                        noDataText: store.t("tt.nodata"), icon: "door.left.hand.open")
                         .id(name + "|exits")
                     StationSummarySection(
                         title: store.t("map.facilities"),
                         summary: StationCardSummary.labels(
                             store.stationFacilities(name)),
                         rawItems: store.stationFacilities(name),
-                        noDataText: store.t("tt.nodata"))
+                        noDataText: store.t("tt.nodata"), icon: "building.2")
                         .id(name + "|facilities")
                     StationSummarySection(
                         title: store.t("map.firstLast"),
                         summary: StationCardSummary.firstItem(
                             firstLastItems),
                         rawItems: firstLastItems,
-                        noDataText: store.t("tt.nodata"))
+                        noDataText: store.t("tt.nodata"), icon: "clock")
                         .id(name + "|firstlast")
                 }
             }
             .listStyle(.insetGrouped)
         }
         .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 10) {
-                TintedGlassEndpointButton(
-                    title: store.t("map.setFrom"),
-                    tint: Color(uiColor: .systemBlue)) { onEndpoint(true) }
-                TintedGlassEndpointButton(
-                    title: store.t("map.setTo"),
-                    tint: Color(red: 229.0 / 255.0, green: 72.0 / 255.0,
-                                blue: 77.0 / 255.0)) { onEndpoint(false) }
-            }
+            StationEndpointButtons(
+                fromTitle: store.t("map.setFrom"),
+                toTitle: store.t("map.setTo"),
+                onFrom: { onEndpoint(true) },
+                onTo: { onEndpoint(false) })
             .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            .padding(.vertical, 8)
             .background(.bar)
         }
     }
@@ -2855,7 +2974,10 @@ struct CardScrollArea<Content: View>: View {
     @State private var contentHeight: CGFloat = 0
 
     private var cap: CGFloat {
-        UIScreen.main.bounds.height * 0.45
+        // Shorter card (user 2026-12-17 站卡高度下调）: the
+        // scrollable middle caps at 30% of screen height
+        // (was 45%) before scrolling.
+        UIScreen.main.bounds.height * 0.30
     }
 
     var body: some View {

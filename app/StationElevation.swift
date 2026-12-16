@@ -32,7 +32,9 @@ enum StationElevationStore {
         /// dashed ring and the chip).
         var isAboveGround: Bool { type != "underground" }
 
-        /// i18n key for the aggregate chip, nil underground.
+        /// i18n key for the aggregate chip (user 2026-12-17
+        /// 「地下站也标标签」: underground gets a chip too;
+        /// unknown stations still get none).
         /// At a transfer station where some serving line is still
         /// unclassified, elevated/surface read 部分高架/部分地上
         /// instead of implying the whole station.
@@ -47,17 +49,20 @@ enum StationElevationStore {
                 return "elev.surfaceElevated"
             case "mixed":
                 return "elev.mixed"
+            case "underground":
+                return "elev.underground"
             default:
                 return nil
             }
         }
 
-        /// i18n key for one line's type at this station, nil when
-        /// that line is underground or unclassified.
+        /// i18n key for one line's type at this station, nil
+        /// only when that line is unclassified.
         func lineLabelKey(_ lineKey: String) -> String? {
             switch lines[lineKey] {
             case "elevated": return "elev.elevated"
             case "surface": return "elev.surface"
+            case "underground": return "elev.underground"
             default: return nil
             }
         }
@@ -99,17 +104,26 @@ enum StationElevationStore {
 /// passes the already-localized label.
 struct StationElevationChip: View {
     let text: String
+    /// Underground reads slate instead of teal, arrow down.
+    var isUnderground: Bool = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Label(text, systemImage: "arrow.up.to.line")
+        Label(text, systemImage: isUnderground
+              ? "arrow.down.to.line" : "arrow.up.to.line")
             .font(.caption.weight(.semibold))
-            .foregroundColor(colorScheme == .dark
-                ? Color(red: 0.35, green: 0.90, blue: 0.85)
-                : Color(red: 0.0, green: 0.42, blue: 0.40))
+            .foregroundColor(isUnderground
+                ? (colorScheme == .dark
+                    ? Color(red: 0.72, green: 0.80, blue: 0.95)
+                    : Color(red: 0.25, green: 0.35, blue: 0.55))
+                : (colorScheme == .dark
+                    ? Color(red: 0.35, green: 0.90, blue: 0.85)
+                    : Color(red: 0.0, green: 0.42, blue: 0.40)))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(Color(red: 0.0, green: 0.65, blue: 0.62)
+            .background((isUnderground
+                            ? Color(red: 0.40, green: 0.52, blue: 0.78)
+                            : Color(red: 0.0, green: 0.65, blue: 0.62))
                             .opacity(colorScheme == .dark ? 0.32 : 0.16),
                         in: Capsule())
             .fixedSize(horizontal: true, vertical: false)

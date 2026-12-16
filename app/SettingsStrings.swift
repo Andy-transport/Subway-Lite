@@ -71,6 +71,7 @@ enum SettingsStrings {
         "featured.tag": ["特色站", "特色站", "Featured station"],
         "featured.title": ["车站特色", "車站特色", "Station features"],
         "elev.elevated": ["高架站", "高架站", "Elevated station"],
+        "elev.underground": ["地下站", "地下站", "Underground station"],
         "elev.surface": ["地上站", "地上站", "Surface station"],
         "elev.elevatedPartial": ["部分高架", "部分高架", "Partly elevated"],
         "elev.surfacePartial": ["部分地上", "部分地上", "Partly at surface"],

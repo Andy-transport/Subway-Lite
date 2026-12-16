@@ -1952,6 +1952,11 @@ struct StationEnglishSubtitle: View {
 }
 
 struct TransferFieldsGlassCard: ViewModifier {
+    // Backing opacity: fields card 0.82 (near-opaque, station
+    // names clear); suggestion panel 0.58 (user 2026-12-17
+    // 「也改成液态玻璃」— transparent but not too transparent,
+    // rows/badges still legible over the action row below).
+    var backingOpacity: Double = 0.82
     @ObservedObject private var glass = GlassTintModel.shared
 
     func body(content: Content) -> some View {
@@ -1962,7 +1967,7 @@ struct TransferFieldsGlassCard: ViewModifier {
                     .glassEffect(.regular, in: shape)
                     .background {
                         shape.fill(Color(uiColor: .secondarySystemGroupedBackground)
-                            .opacity(0.82))
+                            .opacity(backingOpacity))
                     }
             } else {
                 content.background(Color(uiColor: .secondarySystemGroupedBackground),
@@ -2738,7 +2743,7 @@ struct TransferHomeView: View {
             })
         }
         .frame(height: min(suggestContentHeight, 300))
-        .modifier(TransferSolidCard())
+        .modifier(TransferFieldsGlassCard(backingOpacity: 0.58))
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .shadow(color: Color.black.opacity(0.18), radius: 12, y: 4)
     }
@@ -2870,10 +2875,13 @@ struct TransferHomeView: View {
                         .minimumScaleFactor(0.6)
                         .multilineTextAlignment(.center)
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: 36)
+                .foregroundColor(.primary)
+                .frame(width: buttonWidth, height: 50)
+                .adjustableGlass(in: Capsule(), interactive: true,
+                                 backing: true)
+                .contentShape(Capsule())
             }
-            .modifier(TransferActionButtonStyle(nativeGlass: true))
+            .buttonStyle(.plain)
             .frame(width: buttonWidth, height: 50)
             Button {
                 store.requestNearby()
@@ -2891,10 +2899,13 @@ struct TransferHomeView: View {
                             .font(.caption)
                     }
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: 36)
+                .foregroundColor(.primary)
+                .frame(width: buttonWidth, height: 50)
+                .adjustableGlass(in: Capsule(), interactive: true,
+                                 backing: true)
+                .contentShape(Capsule())
             }
-            .modifier(TransferActionButtonStyle(nativeGlass: true))
+            .buttonStyle(.plain)
             .frame(width: buttonWidth, height: 50)
             Button {
                 store.bridge?.transferOpenExternal(url: "wallet://", fallback: nil)
@@ -2904,10 +2915,13 @@ struct TransferHomeView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 36)
+                    .foregroundColor(.primary)
+                    .frame(width: buttonWidth, height: 50)
+                    .adjustableGlass(in: Capsule(), interactive: true,
+                                     backing: true)
+                    .contentShape(Capsule())
             }
-            .modifier(TransferActionButtonStyle(nativeGlass: true))
+            .buttonStyle(.plain)
             .frame(width: buttonWidth, height: 50)
             // 集结点 entry (user 2026-12-06), now beside
             // Apple Pay. Meeting destination stays on this
@@ -2925,10 +2939,13 @@ struct TransferHomeView: View {
                         .minimumScaleFactor(0.6)
                         .multilineTextAlignment(.center)
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: 36)
+                .foregroundColor(.primary)
+                .frame(width: buttonWidth, height: 50)
+                .adjustableGlass(in: Capsule(), interactive: true,
+                                 backing: true)
+                .contentShape(Capsule())
             }
-            .modifier(TransferActionButtonStyle(nativeGlass: true))
+            .buttonStyle(.plain)
             .frame(width: buttonWidth, height: 50)
             .navigationDestination(isPresented: $store.meetingOpen) {
                 MeetingPointView()
@@ -3178,6 +3195,10 @@ struct TransferCityPickerView: View {
     @EnvironmentObject var settings: SettingsStore
     @State private var cityQuery = ""
     @State private var pollTimer: Timer? = nil
+    // Beijing 建设图 row collapsed by default, same rule as
+    // Settings → Switch City (user 2026-12-17: 点北京展开/
+    // 折叠才显示建设图行）.
+    @State private var bjPlanExpanded = false
 
     var body: some View {
         List {
@@ -3187,6 +3208,18 @@ struct TransferCityPickerView: View {
             ForEach(CitySearch.filtered(cityQuery), id: \.key) { city in
                 HStack(spacing: 12) {
                     Button(action: {
+                        // Re-tapping Beijing while it is already
+                        // current with 建设图检索 on expands /
+                        // collapses the 建设图 row instead of
+                        // re-picking (user 2026-12-17, same as
+                        // Settings → Switch City).
+                        if city.key == "bj" && settings.planSearch
+                            && store.city == "bj" {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                bjPlanExpanded.toggle()
+                            }
+                            return
+                        }
                         let wasCurrent = store.city == city.key
                         store.bridge?.transferPickCity(city.key)
                         // Belt-and-braces (user 2026-12-07 "在这里
@@ -3229,10 +3262,30 @@ struct TransferCityPickerView: View {
                         Text(size).font(.footnote).foregroundColor(.secondary)
                     }
                     downloadButton(for: city.key)
+                    // Expand/collapse affordance for the 建设图
+                    // row below (Beijing only, 建设图检索 on).
+                    if city.key == "bj" && settings.planSearch {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                bjPlanExpanded.toggle()
+                            }
+                        } label: {
+                            Image(systemName: bjPlanExpanded
+                                  ? "chevron.down" : "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(.secondary)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(settings.t("more.planmap"))
+                    }
                 }
                 // Beijing 建设图 download row, same as Settings
-                // → Switch City: only while 建设图检索 is on.
-                if city.key == "bj" && settings.planSearch {
+                // → Switch City: only while 建设图检索 is on
+                // and the Beijing row is expanded (collapsed
+                // by default, user 2026-12-17).
+                if city.key == "bj" && settings.planSearch && bjPlanExpanded {
                     HStack(spacing: 12) {
                         Text((settings.effectiveLanguage.usesLatinNames ? city.nameEn :
                               (settings.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
@@ -3261,7 +3314,10 @@ struct TransferCityPickerView: View {
                 settings.fetchMapState()
             }
         }
-        .onDisappear { pollTimer?.invalidate(); pollTimer = nil }
+        .onDisappear {
+            pollTimer?.invalidate(); pollTimer = nil
+            bjPlanExpanded = false
+        }
     }
 
     /// Per-city map button, identical to Settings → Switch City

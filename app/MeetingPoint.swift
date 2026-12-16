@@ -104,7 +104,10 @@ extension TransferEngine {
         var queue: [State] = [State(cost: 0, stops: 0, transfers: 0, st: fromName, ln: nil,
                                     path: [(fromName, nil)], extra: 0)]
         var best: [String: Int] = [:]
+        var pops = 0
         while !queue.isEmpty {
+            pops += 1
+            if pops > 200_000 { break }  // data-anomaly guard
             // Same first-minimum linear scan as findRoute.
             var mi = 0
             for i in 1..<queue.count where queue[i].cost < queue[mi].cost { mi = i }
@@ -144,6 +147,10 @@ extension TransferEngine {
     /// Ranking: total detour + arrival span, then worst
     /// detour, then span, then fewest total transfers.
     func meetingPoint(trips: [(from: String, to: String)]) -> MeetingOutcome {
+        guard (2...3).contains(trips.count),
+              trips.allSatisfy({ !$0.from.isEmpty && !$0.to.isEmpty
+                                 && $0.from != $0.to })
+        else { return MeetingOutcome(result: nil, fail: .unreachable) }
         let fromMaps = trips.map { routesFrom($0.from) }
         let toMaps = trips.map { routesFrom($0.to) }
         var directs: [Int] = []
@@ -315,11 +322,11 @@ struct MeetingPointView: View {
     private func personCard(_ p: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Text(Self.personLetters[p])
+                Text(Self.personLetters[min(p, Self.personLetters.count - 1)])
                     .font(.system(size: 15, weight: .bold))
                     .foregroundColor(.white)
                     .frame(width: 30, height: 30)
-                    .background(Circle().fill(Self.personColors[p]))
+                    .background(Circle().fill(Self.personColors[min(p, Self.personColors.count - 1)]))
                 Text(store.t("meet.person\(p + 1)"))
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundColor(.primary)
@@ -342,13 +349,13 @@ struct MeetingPointView: View {
                 // Departure dot — dashed connector — arrival ring,
                 // in the person's colour (user mockup).
                 VStack(spacing: 0) {
-                    Circle().fill(Self.personColors[p])
+                    Circle().fill(Self.personColors[min(p, Self.personColors.count - 1)])
                         .frame(width: 12, height: 12)
                         .padding(.top, 14)
-                    DashedVLine(color: Self.personColors[p].opacity(0.6))
+                    DashedVLine(color: Self.personColors[min(p, Self.personColors.count - 1)].opacity(0.6))
                         .frame(width: 2, height: 44)
                     Circle()
-                        .strokeBorder(Self.personColors[p], lineWidth: 3)
+                        .strokeBorder(Self.personColors[min(p, Self.personColors.count - 1)], lineWidth: 3)
                         .frame(width: 12, height: 12)
                         .padding(.bottom, 14)
                 }
@@ -563,7 +570,7 @@ struct MeetingPointView: View {
     // MARK: Compute
 
     private func compute() {
-        guard let e = store.engine else { return }
+        guard !computing, let e = store.engine else { return }
         let n = personCount * 2
         for i in 0..<n where stations[i] == nil {
             if let st = e.resolveStation(queries[i]) {
@@ -598,18 +605,21 @@ struct MeetingPointView: View {
             (from: stations[$0 * 2]!.n, to: stations[$0 * 2 + 1]!.n)
         }
         DispatchQueue.global(qos: .userInitiated).async {
-            let outcome = e.meetingPoint(trips: trips)
+            var outcome = e.meetingPoint(trips: trips)
+            if var r = outcome.result {
+                for i in r.sides.indices where i < trips.count {
+                    e.decorateRoute(&r.sides[i].leg1,
+                                    fromName: trips[i].from,
+                                    toName: r.station)
+                    e.decorateRoute(&r.sides[i].leg2,
+                                    fromName: r.station,
+                                    toName: trips[i].to)
+                }
+                outcome.result = r
+            }
             DispatchQueue.main.async {
                 computing = false
-                if var r = outcome.result {
-                    for i in r.sides.indices {
-                        e.decorateRoute(&r.sides[i].leg1,
-                                        fromName: trips[i].from,
-                                        toName: r.station)
-                        e.decorateRoute(&r.sides[i].leg2,
-                                        fromName: r.station,
-                                        toName: trips[i].to)
-                    }
+                if let r = outcome.result {
                     result = r
                 } else {
                     switch outcome.fail {
@@ -661,7 +671,7 @@ struct MeetingPointView: View {
                     ForEach(Array(r.sides.enumerated()), id: \.offset) { i, s in
                         VStack(spacing: 4) {
                             RoundedRectangle(cornerRadius: 4)
-                                .fill(Self.personColors[i].opacity(0.75))
+                                .fill(Self.personColors[min(i, Self.personColors.count - 1)].opacity(0.75))
                                 .frame(width: 22,
                                        height: barHeight(s.leg1.minutes,
                                                          r: r))
@@ -722,7 +732,7 @@ struct MeetingPointView: View {
         let fromName = side.leg1.stations.first ?? ""
         let toName = side.leg2.stations.last ?? ""
         let total = side.leg1.minutes + side.leg2.minutes
-        let color = Self.personColors[person]
+        let color = Self.personColors[min(person, Self.personColors.count - 1)]
         let pct = punctualityEstimate(side)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {

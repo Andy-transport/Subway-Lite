@@ -63,6 +63,7 @@ struct MapStationCardLine: Identifiable {
     let left: String
     let top: String
     let bottom: String
+    var named: Bool = false
     let pinned: Bool
     var id: String { key }
 }
@@ -86,6 +87,7 @@ final class MapStationCardModel: ObservableObject {
     /// already localized by AppDelegate; empty = no tag
     /// (underground or unknown — never invented).
     @Published var elevationLabel: String = ""
+    @Published var elevationUnderground: Bool = false
     @Published var firstLast: [String] = []
     @Published var transferLabel: String = ""
     @Published var firstLastTitle: String = ""
@@ -128,9 +130,11 @@ final class MapStationCardModel: ObservableObject {
     func update(name: String, englishName: String = "", city: String, rawLines: [[String: Any]],
                 fromLabel: String, toLabel: String,
                 elevationLabel: String = "",
+                elevationUnderground: Bool = false,
                 firstLast: [String] = [],
                 transferLabel: String = "", firstLastTitle: String = "",
                 exitsTitle: String, facilitiesTitle: String, noDataText: String) {
+        self.elevationUnderground = elevationUnderground
         self.firstLast = firstLast
         self.transferLabel = transferLabel
         self.firstLastTitle = firstLastTitle
@@ -154,6 +158,7 @@ final class MapStationCardModel: ObservableObject {
                 left: line["left"] as? String ?? "",
                 top: line["top"] as? String ?? "",
                 bottom: line["bottom"] as? String ?? "",
+                named: (line["named"] as? Bool) == true,
                 pinned: (line["pinned"] as? Bool) == true
             )
         }
@@ -330,6 +335,7 @@ struct StationCardTitle: View {
     let isTransfer: Bool
     let transferLabel: String
     var elevationLabel: String = ""
+    var elevationUnderground: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -351,7 +357,8 @@ struct StationCardTitle: View {
                         .fixedSize()
                 }
                 if !elevationLabel.isEmpty {
-                    StationElevationChip(text: elevationLabel)
+                    StationElevationChip(text: elevationLabel,
+                                         isUnderground: elevationUnderground)
                 }
             }
             if !englishName.isEmpty && englishName != name {
@@ -368,35 +375,19 @@ struct StationCardTitle: View {
     }
 }
 
-/// Line capsule: colour dot + line name (all lines use
-/// this capsule on the redesigned card). Pinned keeps a
-/// ring in the line colour.
+/// Official line badge plate (user 2026-12-17: the colour-dot
+/// capsule lost the 线路标志 — restore LineBadgeView, the same
+/// official plate used everywhere else; no border, pinned
+/// keeps the locked ring).
 struct StationLineCapsule: View {
+    let parts: BadgeParts
     let colorHex: String
-    let name: String
+    let textHex: String
     var pinned: Bool = false
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let c = mapCardColor(fromHex: colorHex) ?? .gray
-        HStack(spacing: 6) {
-            Circle().fill(c).frame(width: 10, height: 10)
-            Text(name)
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(.primary)
-                .lineLimit(1)
-                .fixedSize()
-        }
-        .padding(.horizontal, 12)
-        .frame(height: 34)
-        .background(c.opacity(colorScheme == .dark ? 0.28 : 0.14),
-                    in: Capsule())
-        .overlay {
-            if pinned {
-                Capsule().strokeBorder(c, lineWidth: 2)
-            }
-        }
-        .contentShape(Capsule())
+        LineBadgeView(parts: parts, colorHex: colorHex,
+                      textHex: textHex, large: true, locked: pinned)
     }
 }
 
@@ -439,15 +430,16 @@ enum StationCardSummary {
     }
 }
 
-/// One expandable summary row: title + one-line summary,
-/// tap to expand the full items (left-aligned, uniform
-/// indent, wrapping — same text rules as RealMapInfoSection).
+/// One summary row (user 2026-12-17 按图): icon + title +
+/// one-line summary + chevron; tap opens a secondary page
+/// (sheet) with the full items, not in-place expansion.
 struct StationSummarySection: View {
     let title: String
     let summary: String
     let rawItems: [String]
     let noDataText: String
-    @State private var expanded = false
+    var icon: String = "info.circle"
+    @State private var showDetail = false
 
     private var items: [String] {
         var seen = Set<String>()
@@ -464,87 +456,153 @@ struct StationSummarySection: View {
     }
 
     var body: some View {
-        if items.isEmpty {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+        Button { if !items.isEmpty { showDetail = true } } label: {
+            HStack(alignment: .center, spacing: 10) {
+                Image(systemName: icon)
+                    .font(.body)
+                    .foregroundColor(.blue)
+                    .frame(width: 24)
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(.primary)
                     .fixedSize()
-                Text(noDataText)
+                Spacer(minLength: 8)
+                Text(items.isEmpty ? noDataText
+                     : (summary.isEmpty
+                        ? StationCardSummary.labels(items) : summary))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            DisclosureGroup(isExpanded: $expanded) {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(items, id: \.self) { item in
-                        Text(item)
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.leading)
-                            .lineSpacing(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity,
-                                   alignment: .leading)
-                    }
-                }
-                .padding(.leading, 12)
-                .padding(.vertical, 4)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.primary)
-                        .fixedSize()
-                    Text(summary.isEmpty
-                         ? StationCardSummary.labels(items) : summary)
-                        .font(.subheadline)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if !items.isEmpty {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
                         .foregroundColor(.secondary)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sheet(isPresented: $showDetail) {
+            NavigationView {
+                List(items, id: \.self) { item in
+                    Text(item)
+                        .font(.body)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .listStyle(.insetGrouped)
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .presentationDetents([.medium, .large])
         }
     }
 }
 
-/// Bottom endpoint button: tinted system Liquid Glass
-/// (blue departure / red destination), near-solid backing
-/// so the label stays clear; glass off or below iOS 26 =
-/// solid tinted capsule.
-struct TintedGlassEndpointButton: View {
-    let title: String
-    let tint: Color
-    let action: () -> Void
-    @ObservedObject private var glass = GlassTintModel.shared
+/// Bottom endpoint buttons, scheme B (user 2026-12-17):
+/// one white plate, blue-ring 出发 on the left, green-square
+/// 到达 on the right, hairline divider between. The icons
+/// are redrawn here with SwiftUI shapes (blue circle ring /
+/// green square ring, filled centre marks) — not the
+/// supplied image, no image asset. Shared by the line-map
+/// card and the real-map sheet.
+///
+/// Hit-testing (user 2026-12-17 「点不了」 on the previous
+/// tinted-glass version): plain Buttons whose labels carry
+/// .contentShape(Rectangle()) over the full half-plate, and
+/// NO glassEffect / overlay layer anywhere in the plate —
+/// the white backing is the container's .background, behind
+/// both buttons, so nothing intercepts the tap. Pressed
+/// feedback is a plain grey wash from the button style.
+struct StationEndpointButtons: View {
+    let fromTitle: String
+    let toTitle: String
+    let onFrom: () -> Void
+    let onTo: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.body.weight(.semibold))
-                .foregroundColor(glass.enabled ? tint : .white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity)
-                .frame(height: 50)
-                .background {
-                    if #available(iOS 26.0, *), glass.enabled {
-                        Capsule()
-                            .fill(tint.opacity(0.16))
-                            .glassEffect(.regular.tint(tint).interactive(),
-                                         in: Capsule())
-                    } else {
-                        Capsule().fill(tint)
+        HStack(spacing: 0) {
+            Button(action: onFrom) {
+                HStack(spacing: 8) {
+                    // Departure: blue ring with centre dot.
+                    ZStack {
+                        Circle()
+                            .stroke(Color(red: 0.10, green: 0.45,
+                                          blue: 0.95),
+                                    lineWidth: 3)
+                            .frame(width: 18, height: 18)
+                        Circle()
+                            .fill(Color(red: 0.10, green: 0.45,
+                                        blue: 0.95))
+                            .frame(width: 6, height: 6)
                     }
+                    .allowsHitTesting(false)
+                    Text(fromTitle)
+                        .font(.body.weight(.semibold))
+                        .foregroundColor(.black)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
-                .contentShape(Capsule())
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(EndpointHalfButtonStyle())
+            // Middle divider.
+            Rectangle()
+                .fill(Color.black.opacity(0.14))
+                .frame(width: 1, height: 28)
+                .allowsHitTesting(false)
+            Button(action: onTo) {
+                HStack(spacing: 8) {
+                    // Destination: green square ring with
+                    // centre square.
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 3)
+                            .stroke(Color(red: 0.08, green: 0.65,
+                                          blue: 0.35),
+                                    lineWidth: 3)
+                            .frame(width: 17, height: 17)
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(Color(red: 0.08, green: 0.65,
+                                        blue: 0.35))
+                            .frame(width: 6, height: 6)
+                    }
+                    .allowsHitTesting(false)
+                    Text(toTitle)
+                        .font(.body.weight(.semibold))
+                        .foregroundColor(.black)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(EndpointHalfButtonStyle())
         }
-        .buttonStyle(.plain)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.white)
+                .shadow(color: Color.black.opacity(0.10),
+                        radius: 6, y: 2))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                .allowsHitTesting(false))
+        .clipShape(RoundedRectangle(cornerRadius: 14,
+                                    style: .continuous))
+    }
+}
+
+/// Pressed wash for one half of the endpoint plate; the
+/// style adds no layer above the label.
+private struct EndpointHalfButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed
+                        ? Color.black.opacity(0.06) : Color.clear)
     }
 }
 
@@ -557,22 +615,23 @@ struct MapStationCardView: View {
         // three expandable summary rows, tinted-glass
         // endpoint buttons. Card backplate stays the UIKit
         // native glass + 0.90 readability plate (偏实）.
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 StationCardTitle(name: model.name,
                                  englishName: model.englishName,
                                  isTransfer: model.lines.count > 1,
                                  transferLabel: model.transferLabel,
-                                 elevationLabel: model.elevationLabel)
+                                 elevationLabel: model.elevationLabel,
+                                 elevationUnderground: model.elevationUnderground)
                 Spacer(minLength: 8)
                 Button { model.onClose?() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.secondary)
                         .frame(width: 36, height: 36)
+                        .background(Circle().fill(Color(uiColor: .tertiarySystemFill)))
                 }
-                .modifier(NativeGlassCircleButtonStyle())
-                .controlSize(.regular)
+                .buttonStyle(.plain)
             }
             CardScrollArea {
                 if !model.lines.isEmpty {
@@ -582,9 +641,12 @@ struct MapStationCardView: View {
                                 model.onPin?(line.key)
                             } label: {
                                 StationLineCapsule(
+                                    parts: BadgeParts(left: line.left,
+                                                      top: line.top,
+                                                      bottom: line.bottom,
+                                                      named: line.named),
                                     colorHex: line.colorHex,
-                                    name: line.name.isEmpty
-                                        ? line.left : line.name,
+                                    textHex: line.textHex,
                                     pinned: line.pinned)
                             }
                             .buttonStyle(.plain)
@@ -595,33 +657,33 @@ struct MapStationCardView: View {
                     title: model.exitsTitle,
                     summary: StationCardSummary.labels(model.exits),
                     rawItems: model.exits,
-                    noDataText: model.noDataText)
+                    noDataText: model.noDataText, icon: "door.left.hand.open")
                     .id(model.name + "|exits")
                 StationSummarySection(
                     title: model.facilitiesTitle,
                     summary: StationCardSummary.labels(model.facilities),
                     rawItems: model.facilities,
-                    noDataText: model.noDataText)
+                    noDataText: model.noDataText, icon: "building.2")
                     .id(model.name + "|facilities")
                 StationSummarySection(
                     title: model.firstLastTitle,
                     summary: StationCardSummary.firstItem(model.firstLast),
                     rawItems: model.firstLast,
-                    noDataText: model.noDataText)
+                    noDataText: model.noDataText, icon: "clock")
                     .id(model.name + "|firstlast")
             }
-            HStack(spacing: 10) {
-                TintedGlassEndpointButton(
-                    title: model.fromLabel,
-                    tint: Color(uiColor: .systemBlue)) { model.onFrom?() }
-                TintedGlassEndpointButton(
-                    title: model.toLabel,
-                    tint: Color(red: 229.0 / 255.0, green: 72.0 / 255.0,
-                                blue: 77.0 / 255.0)) { model.onTo?() }
-            }
+            StationEndpointButtons(
+                fromTitle: model.fromLabel,
+                toTitle: model.toLabel,
+                onFrom: { model.onFrom?() },
+                onTo: { model.onTo?() })
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        // Shorter card (user 2026-12-17): vertical insets
+        // 14 -> 10 (with the 44pt buttons and the lower
+        // CardScrollArea cap, the card sits noticeably
+        // lower-profile over the map).
+        .padding(.vertical, 10)
     }
 }
 
@@ -643,12 +705,14 @@ final class MapStationCardHost {
     func update(name: String, englishName: String = "", city: String, rawLines: [[String: Any]],
                 fromLabel: String, toLabel: String,
                 elevationLabel: String = "",
+                elevationUnderground: Bool = false,
                 firstLast: [String] = [],
                 transferLabel: String = "", firstLastTitle: String = "",
                 exitsTitle: String, facilitiesTitle: String, noDataText: String) {
         model.update(name: name, englishName: englishName, city: city, rawLines: rawLines,
                      fromLabel: fromLabel, toLabel: toLabel,
                      elevationLabel: elevationLabel,
+                     elevationUnderground: elevationUnderground,
                      firstLast: firstLast,
                      transferLabel: transferLabel, firstLastTitle: firstLastTitle,
                      exitsTitle: exitsTitle, facilitiesTitle: facilitiesTitle,

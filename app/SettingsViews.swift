@@ -383,6 +383,12 @@ struct CityView: View {
     @EnvironmentObject var store: SettingsStore
     @State private var cityQuery = ""
     @State private var soonNote: String? = nil
+    // Beijing 建设图 row is collapsed by default (user
+    // 2026-12-17: 切换城市点北京展开/折叠才显示建设图行）:
+    // the chevron on the Beijing row (or re-tapping Beijing
+    // while it is already the current city) expands it;
+    // leaving the page collapses it again.
+    @State private var bjPlanExpanded = false
 
     @State private var confirmDeleteAllMaps = false
     @State private var pollTimer: Timer? = nil
@@ -423,9 +429,21 @@ struct CityView: View {
                 ForEach(CitySearch.filtered(cityQuery), id: \.key) { city in
                     HStack(spacing: 12) {
                         Button(action: {
-                            // Every row switches at once (Beijing included;
-                            // its map-type choice lives on the map page).
-                            store.setCity(city.key)
+                            // Every row switches at once (Beijing
+                            // included; its map-type choice lives
+                            // on the map page) — except re-tapping
+                            // Beijing while it is already current
+                            // with 建设图检索 on, which expands /
+                            // collapses the 建设图 row instead
+                            // (user 2026-12-17).
+                            if city.key == "bj" && store.planSearch
+                                && store.city == "bj" {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    bjPlanExpanded.toggle()
+                                }
+                            } else {
+                                store.setCity(city.key)
+                            }
                         }) {
                             HStack(spacing: 12) {
                                 CityLogoImage(imageName: city.logoImageName, size: 26, label: store.effectiveLanguage.usesLatinNames ? city.nameEn : (store.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans), adaptiveCutout: true)
@@ -455,15 +473,36 @@ struct CityView: View {
                             Text(size).font(.footnote).foregroundColor(.secondary)
                         }
                         downloadButton(for: city.key)
+                        // Expand/collapse affordance for the
+                        // 建设图 row below (Beijing only, and
+                        // only while 建设图检索 is on).
+                        if city.key == "bj" && store.planSearch {
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    bjPlanExpanded.toggle()
+                                }
+                            } label: {
+                                Image(systemName: bjPlanExpanded
+                                      ? "chevron.down" : "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundColor(.secondary)
+                                    .frame(width: 28, height: 28)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(store.t("more.planmap"))
+                        }
                     }
                     // Beijing 建设图 download row: only while the
                     // 建设图检索 switch is on (off = no construction
                     // content anywhere, same gate as the map-type
-                    // menu entry). The plan map is not a city line
-                    // map, so without this row it had no download
-                    // button at all — the Beijing row above only
-                    // shows one once its line map is ready.
-                    if city.key == "bj" && store.planSearch {
+                    // menu entry) AND the Beijing row is expanded
+                    // (collapsed by default, user 2026-12-17).
+                    // The plan map is not a city line map, so
+                    // without this row it had no download button
+                    // at all — the Beijing row above only shows
+                    // one once its line map is ready.
+                    if city.key == "bj" && store.planSearch && bjPlanExpanded {
                         HStack(spacing: 12) {
                             Text((store.effectiveLanguage.usesLatinNames ? city.nameEn :
                                   (store.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
@@ -514,7 +553,10 @@ struct CityView: View {
                 store.fetchMapState()
             }
         }
-        .onDisappear { pollTimer?.invalidate(); pollTimer = nil }
+        .onDisappear {
+            pollTimer?.invalidate(); pollTimer = nil
+            bjPlanExpanded = false
+        }
     }
 
     /// Per-city map button (web .more-city-dl states): ready -> 删除,
@@ -579,6 +621,7 @@ struct CityView: View {
 struct AppearancePageView: View {
     @EnvironmentObject var store: SettingsStore
     @State private var page = "main"
+    @State private var showGlass = false
     @State private var box = AppearancePickerBox()
 
     private var title: String {
@@ -589,8 +632,8 @@ struct AppearancePageView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-        AppearancePickerRepresentable(store: store, page: $page, box: box)
+        AppearancePickerRepresentable(store: store, page: $page, box: box,
+                                      onLiquidGlassTap: { showGlass = true })
             // 2026-12-13 fix (user screenshot: 最下面bug — the
             // last row was cut in half with blank space
             // below it): this is a pushed sub-page, so the tab
@@ -602,10 +645,7 @@ struct AppearancePageView: View {
             // that fold. Extend under the (hidden) bar; the
             // picker's own scroll view + 24pt bottom padding
             // keep the last caption clear of the home indicator.
-            // Main page now has the Liquid Glass entry row
-            // below the picker, so the picker must not expand
-            // over it; inner page keeps the bottom extension.
-            .ignoresSafeArea(.container, edges: page == "main" ? [] : .bottom)
+            .ignoresSafeArea(.container, edges: .bottom)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(page != "main")
@@ -621,31 +661,13 @@ struct AppearancePageView: View {
                     }
                 }
             }
-        // Liquid Glass entry restored (user 2026-12-16): one
-        // row named Liquid Glass on the appearance main page;
-        // inside is only the one-tap on/off switch — the old
-        // slider page is NOT restored.
-        if page == "main" {
-            NavigationLink {
-                LiquidGlassToggleView()
-            } label: {
-                HStack(spacing: 12) {
-                    Text(store.t("more.glass")).foregroundColor(.primary)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundColor(.secondary)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .background(Color(uiColor: .secondarySystemBackground),
-                            in: RoundedRectangle(cornerRadius: 16))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
-        }
+        // Liquid Glass entry restored (user 2026-12-16): the
+        // row lives inside the picker's scroll content below
+        // the caption (a fixed row here overlapped the caption
+        // at the scroll fold, user screenshot 2026-12-17);
+        // tapping it pushes the one-tap on/off page.
+        .navigationDestination(isPresented: $showGlass) {
+            LiquidGlassToggleView()
         }
         .background(Color(uiColor: .systemBackground))
     }
@@ -686,11 +708,13 @@ struct AppearancePickerRepresentable: UIViewRepresentable {
     let store: SettingsStore
     @Binding var page: String
     let box: AppearancePickerBox
+    var onLiquidGlassTap: (() -> Void)?
 
     func makeUIView(context: Context) -> UIView {
         guard let picker = store.makeAppearanceView(onPageChange: { newPage in
             DispatchQueue.main.async { page = newPage }
         }) else { return UIView() }
+        picker.onLiquidGlassTap = onLiquidGlassTap
         box.picker = picker
         return picker
     }
@@ -3257,6 +3281,7 @@ struct TeamView: View {
                     ("小欣Cynthia", nil),
                     ("DKZ4G-01002", nil),
                     ("京丰0006.📸", nil),
+                    ("wma-ce", nil),
                 ])
                 groupRow("more.team.ops", icon: "SetIconTeamOps", members: [
                     ("闫总", nil),

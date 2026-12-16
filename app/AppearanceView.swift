@@ -26,6 +26,11 @@ final class AppearanceView: UIView {
     // 26H06: inner-page changes ("main" | "options") so
     // the host can retitle the native strip.
     var onPageChange: ((String) -> Void)?
+    // Liquid Glass entry (restored 2026-12-16): lives INSIDE
+    // this scroll content below the caption — as a fixed
+    // SwiftUI row under the picker it overlapped the caption
+    // at the scroll fold (user screenshot 2026-12-17).
+    var onLiquidGlassTap: (() -> Void)?
 
     private var autoMode: Bool = true
     private var autoFlavor: String = "system" // "system" | "sunset" | "schedule"
@@ -57,6 +62,9 @@ final class AppearanceView: UIView {
     private let optionsValueLabel = UILabel()
     private let optionsChevron = UILabel()
     private let autoCaptionLabel = UILabel()
+    private let glassRow = UIView()
+    private let glassLabel = UILabel()
+    private let glassChevron = UILabel()
     private var autoDescText: String = ""
     private var systemDescText: String = ""
     // 26H06: inner pages. Options page redesigned 2026-11-30
@@ -169,6 +177,18 @@ final class AppearanceView: UIView {
         autoCaptionLabel.textColor = .secondaryLabel
         autoCaptionLabel.numberOfLines = 0
 
+        glassRow.backgroundColor = .secondarySystemBackground
+        glassRow.applyAppleCorner(radius: 16)
+        glassRow.clipsToBounds = true
+        glassRow.isHidden = !embeddedInNavigationStack
+        glassLabel.text = "Liquid Glass"
+        glassLabel.font = UIFont.systemFont(ofSize: 17, weight: .regular)
+        glassLabel.textColor = .label
+        glassChevron.text = "›"
+        glassChevron.font = UIFont.systemFont(ofSize: 20, weight: .regular)
+        glassChevron.textColor = .tertiaryLabel
+        glassRow.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(glassRowTapped)))
+
         lightColumn.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(lightColumnTapped)))
         darkColumn.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(darkColumnTapped)))
 
@@ -179,6 +199,9 @@ final class AppearanceView: UIView {
         for v in [autoLabel, autoSwitch] { v.translatesAutoresizingMaskIntoConstraints = false; autoRow.addSubview(v) }
         for v in [optionsLabel, optionsValueLabel, optionsChevron] { v.translatesAutoresizingMaskIntoConstraints = false; optionsRow.addSubview(v) }
         autoCaptionLabel.translatesAutoresizingMaskIntoConstraints = false
+        for v in [glassRow, glassLabel, glassChevron] { v.translatesAutoresizingMaskIntoConstraints = false }
+        glassRow.addSubview(glassLabel)
+        glassRow.addSubview(glassChevron)
 
         // 26H05: scroll-view hierarchy first, so the constraint
         // block below installs against a real ancestor chain.
@@ -189,6 +212,7 @@ final class AppearanceView: UIView {
         contentView.addSubview(titleLabel)
         contentView.addSubview(cardView)
         contentView.addSubview(autoCaptionLabel)
+        contentView.addSubview(glassRow)
 
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         let topInset: CGFloat = embeddedInNavigationStack ? 16 : (isPad ? 132 : 64) // Embedded: safe area already clears the system nav bar. Overlay iPad: the top tab bar + native header strip occupy ~106pt, so the title starts below them (user 2026-11-21).
@@ -293,6 +317,17 @@ final class AppearanceView: UIView {
                   : autoCaptionLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 28),
             isPad ? autoCaptionLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -12)
                   : autoCaptionLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -28),
+
+            // Below the caption, aligned with the card, so the
+            // two never overlap at any scroll position.
+            glassRow.topAnchor.constraint(equalTo: autoCaptionLabel.bottomAnchor, constant: 16),
+            glassRow.leadingAnchor.constraint(equalTo: cardView.leadingAnchor),
+            glassRow.trailingAnchor.constraint(equalTo: cardView.trailingAnchor),
+            glassRow.heightAnchor.constraint(equalToConstant: embeddedInNavigationStack ? 52 : 0),
+            glassLabel.leadingAnchor.constraint(equalTo: glassRow.leadingAnchor, constant: 16),
+            glassLabel.centerYAnchor.constraint(equalTo: glassRow.centerYAnchor),
+            glassChevron.trailingAnchor.constraint(equalTo: glassRow.trailingAnchor, constant: -16),
+            glassChevron.centerYAnchor.constraint(equalTo: glassRow.centerYAnchor),
 
         ])
 
@@ -456,7 +491,7 @@ final class AppearanceView: UIView {
             contentView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
             contentView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
             contentView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            autoCaptionLabel.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -24),
+            glassRow.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -24),
         ])
 
         updateRadios()
@@ -512,6 +547,7 @@ final class AppearanceView: UIView {
     }
 
     @objc private func optionsRowTapped() { showPage("options") }
+    @objc private func glassRowTapped() { onLiquidGlassTap?() }
 
     @objc private func sunsetRowTapped() {
         autoFlavor = "sunset"

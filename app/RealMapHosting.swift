@@ -152,6 +152,13 @@ extension MapViewController: RealMapBridge {
         refreshTripCancelButton()
     }
 
+    /// Station card sheet up -> hide the tab bar; closed ->
+    /// restore (user 2026-12-17, same rule as the line-map
+    /// card; updateSideBarLayout folds the flag in).
+    func realMapStationCardDidChange(open: Bool) {
+        setRealMapCardOpen(open)
+    }
+
     /// Jumped here from the route detail's 地图 button
     /// (transferGoRouteOnRealMap sets mapJumpMode directly).
     /// A manual map-tab entry never sets it, so plain 地图
@@ -267,6 +274,7 @@ extension MapViewController: RealMapBridge {
         // a kept `selected` would re-open the card on the next
         // map-tab entry. Close-on-leave, same as the web card.
         realMapStore?.selected = nil
+        setRealMapCardOpen(false)
         realMapStore?.clearPendingFocus()
         host.willMove(toParent: nil)
         host.view.removeFromSuperview()
