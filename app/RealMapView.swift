@@ -2633,6 +2633,7 @@ struct RealMapPinView: View {
                         .padding(.vertical, 2)
                         .modifier(NativeGlassCardBackground(cornerRadius: 6))
                 }
+            }
         }
         .contentShape(Rectangle().inset(by: -12))
     }
