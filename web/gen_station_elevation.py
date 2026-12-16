@@ -13,7 +13,33 @@ reliable signal is the infrastructure the station sits on:
   * the relation's platform member nearest that stop, tagged
     location=* / level=* / layer=*;
   * the stop/station node itself when it does carry
-    location/level/layer.
+    location/level/layer;
+  * (2026-12-17) any classified track way containing the stop
+    node, even when that way is not a member of the route
+    relation (the other direction's track often is not);
+  * (2026-12-17) classified platform / station-building ways
+    near the station (spatial match, station-level evidence).
+    A station building only ever claims elevated/underground
+    from explicit location/level, never surface (an
+    underground station's headhouse is level=0) and never
+    from layer=* (a rendering stacking order — ground and
+    underground station buildings routinely carry layer=1);
+  * (2026-12-17) transition-track evidence: when classified
+    track of BOTH kinds (above-ground and tunnel) passes near
+    an otherwise unclassified station — the station sits in
+    an untagged segment across a portal, e.g. Beijing Tuqiao
+    (viaduct 238 m west, tunnel 467 m east) — the clearly
+    nearer kind wins (medium). Both kinds must be present,
+    so a ground terminus at the end of an elevated approach
+    (only one kind nearby) is never inferred;
+  * (2026-12-17) same-line neighbour inference: an unclassified
+    non-terminus station whose immediate neighbours on the
+    same line are both classified as the same type takes that
+    type (medium confidence, iterated along an unclassified
+    stretch bounded by the same type on both ends). Termini
+    are never inferred from one neighbour — a ground terminus
+    at the end of an elevated approach must not read elevated.
+    A station with conflicting direct evidence is not inferred.
 
 Classification is per (city, station, app line): a transfer station
 can be elevated on one line and underground on another, and the
@@ -238,6 +264,59 @@ def classify(tags, kind):
     return None
 
 
+def classify_building(tags):
+    """(type, strength) from a station building / station-area
+    way, or None. Elevated/underground only: surface claims
+    are deliberately not made from a building, because an
+    underground station's headhouse sits at level=0/layer=0
+    (and may even carry location=surface) while the platforms
+    are below ground."""
+    loc = tags.get("location")
+    if loc == "elevated":
+        return ("elevated", "strong")
+    if loc == "underground":
+        return ("underground", "strong")
+    if tags.get("tunnel") in ("yes", "culvert"):
+        return ("underground", "strong")
+    level = parse_level(tags.get("level"))
+    if level is not None and level != 0:
+        return ("elevated" if level >= 1 else "underground",
+                "strong")
+    # layer=* on a station building is NOT evidence: it is a
+    # rendering stacking order, and ground/underground station
+    # buildings routinely carry layer=1/-1 (Beijing Anheqiaobei
+    # ground station building layer=1, Hong Kong Olympic
+    # underground station building layer=1, University surface
+    # station building layer=-1 — all checked 2026-12-17).
+    # Only explicit location/level/tunnel claims count here.
+    return None
+
+
+def dist_to_way_m(coord, coords):
+    """Min distance (m) from coord to a way polyline."""
+    pts = [c for c in coords if c]
+    if not pts:
+        return None
+    if len(pts) == 1:
+        return hav(coord, pts[0])
+    # Local equirectangular projection around coord.
+    kx = 111320.0 * math.cos(math.radians(coord[0]))
+    ky = 110540.0
+    px, py = coord[1] * kx, coord[0] * ky
+    best = None
+    for i in range(len(pts) - 1):
+        ax, ay = pts[i][1] * kx, pts[i][0] * ky
+        bx, by = pts[i + 1][1] * kx, pts[i + 1][0] * ky
+        dx, dy = bx - ax, by - ay
+        t = 0.0 if dx == dy == 0 else max(
+            0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy)
+                     / (dx * dx + dy * dy)))
+        d = math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+        if best is None or d < best:
+            best = d
+    return best
+
+
 class AppData:
     def __init__(self):
         self.stations = {}      # code -> set(station)
@@ -365,6 +444,119 @@ def load_ways(path, want):
     return ways
 
 
+TRACK_FILTER = TagFilter(
+    *[("railway", v) for v in TRACK_KINDS])
+
+
+def load_track_node_map(path):
+    """node ref -> [(way id, classification)] for every
+    classified passenger track way in the extract, member of
+    a route relation or not. Refs + tags only (no geometry),
+    so this pass is cheap; without a way length the
+    classification is downgraded to medium, the same caution
+    as for a merged multi-km relation way. Service tracks
+    (yard/siding/crossover) are excluded: a depot lead
+    containing a stop node says nothing about the platform."""
+    out = defaultdict(list)
+    fp = osmium.FileProcessor(path).with_filter(TRACK_FILTER)
+    for o in fp:
+        if type(o).__name__ != "Way":
+            continue
+        t = dict(o.tags)
+        if t.get("service"):
+            continue
+        cls = classify(t, "track")
+        if cls is None:
+            continue
+        if cls[1] == "strong":
+            cls = (cls[0], "medium")
+        for n in o.nodes:
+            out[n.ref].append((o.id, cls))
+    return out
+
+
+SPATIAL_WAY_FILTER = TagFilter(
+    ("building", "train_station"),
+    ("railway", "station"), ("railway", "halt"),
+    ("railway", "platform"),
+    ("public_transport", "station"),
+    ("public_transport", "platform"))
+SPATIAL_NODE_FILTER = TagFilter(
+    ("railway", "platform"), ("public_transport", "platform"))
+
+
+def load_spatial_objects(path):
+    """Classified platform / station-building objects for the
+    spatial station-level match: [(obj_key, kind, cls, tags,
+    coords)]. Bus infrastructure is excluded (a bus platform
+    at level 0 next to an underground station is not a ground
+    station)."""
+    objs = []
+    fp = osmium.FileProcessor(path).with_filter(
+        SPATIAL_WAY_FILTER).with_locations()
+    for o in fp:
+        if type(o).__name__ != "Way":
+            continue
+        t = dict(o.tags)
+        if t.get("bus") == "yes" or t.get("amenity") in ("bus_station", "taxi") \
+                or t.get("taxi") == "yes" or t.get("highway") == "bus_stop":
+            continue
+        if t.get("railway") == "platform" \
+                or t.get("public_transport") == "platform":
+            kind, cls = "platform", classify(t, "platform")
+        else:
+            kind, cls = "station", classify_building(t)
+        if cls is None:
+            continue
+        coords = []
+        for n in o.nodes:
+            try:
+                coords.append((n.lat, n.lon))
+            except Exception:
+                coords.append(None)
+        if any(coords):
+            objs.append((("w", o.id), kind, cls, t, coords))
+    fp = osmium.FileProcessor(path).with_filter(SPATIAL_NODE_FILTER)
+    for o in fp:
+        if type(o).__name__ != "Node":
+            continue
+        t = dict(o.tags)
+        if t.get("bus") == "yes" or t.get("highway") == "bus_stop" \
+                or t.get("amenity") == "taxi" or t.get("taxi") == "yes":
+            continue
+        cls = classify(t, "platform")
+        if cls is not None:
+            objs.append((("n", o.id), "platform", cls, t,
+                         [(o.location.lat, o.location.lon)]))
+    return objs
+
+
+def load_classified_track_geoms(path):
+    """[(way id, type, coords)] for classified passenger track
+    ways, for the transition-track spatial match."""
+    out = []
+    fp = osmium.FileProcessor(path).with_filter(
+        TRACK_FILTER).with_locations()
+    for o in fp:
+        if type(o).__name__ != "Way":
+            continue
+        t = dict(o.tags)
+        if t.get("service"):
+            continue
+        cls = classify(t, "track")
+        if cls is None:
+            continue
+        coords = []
+        for n in o.nodes:
+            try:
+                coords.append((n.lat, n.lon))
+            except Exception:
+                coords.append(None)
+        if any(coords):
+            out.append((o.id, cls[0], coords))
+    return out
+
+
 def way_length(way):
     pts = [c for c in way["coords"] if c]
     return sum(hav(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
@@ -468,6 +660,91 @@ def collect(extract_dir, app):
                 add(code, station, None, ("n", oid),
                     classify(tags, "station"), "station")
 
+        # Classified track ways by contained node (relation
+        # member or not), used per matched stop below.
+        track_node_map = load_track_node_map(path)
+
+        # Spatial station-level evidence: classified platform /
+        # station-building objects near a station (2026-12-17,
+        # Beijing Tuqiao: building layer=1, own track segment
+        # untagged across the portal). Line is None — this
+        # evidence only decides a station no line classified,
+        # so a neighbouring line's platform at a transfer
+        # complex cannot override per-line evidence. Radius is
+        # tight (platform 200 m / building 150 m to the object
+        # geometry), wider (300 m) only when the object's name
+        # matches the station.
+        prov_stations = [(code, station, ll)
+                         for (code, station), ll in app.latlng.items()
+                         if CITIES[code][2] == prov
+                         or (code == "hk" and prov == "guangdong")]
+        grid = defaultdict(list)
+        for code, station, ll in prov_stations:
+            grid[(int(ll[0] * 100), int(ll[1] * 100))].append(
+                (code, station, ll))
+        for obj_key, kind, cls, otags, ocoords in \
+                load_spatial_objects(path):
+            pts = [c for c in ocoords if c]
+            clat = sum(c[0] for c in pts) / len(pts)
+            clon = sum(c[1] for c in pts) / len(pts)
+            names = set(name_candidates(otags))
+            base_radius = 200.0 if kind == "platform" else 150.0
+            for gx in range(int(clat * 100) - 1, int(clat * 100) + 2):
+                for gy in range(int(clon * 100) - 1,
+                                int(clon * 100) + 2):
+                    for code, station, ll in grid.get((gx, gy), []):
+                        radius = 300.0 if norm_name(station) in names \
+                            else base_radius
+                        d = dist_to_way_m(ll, ocoords)
+                        if d is not None and d <= radius:
+                            add(code, station, None, obj_key, cls, kind)
+                            stats[f"spatial:{kind}:{cls[0]}"] += 1
+
+        # Transition-track evidence (2026-12-17): classified
+        # track of both kinds near the station, clearly nearer
+        # kind wins. See module docstring (Beijing Tuqiao).
+        track_geoms = load_classified_track_geoms(path)
+        tgrid = defaultdict(set)
+        for ti, (_wid, _typ, tcoords) in enumerate(track_geoms):
+            pts = [c for c in tcoords if c]
+            for i in range(len(pts)):
+                # Index vertices and ~500 m interpolations so a
+                # long straight segment passing a station is
+                # found from the station's grid cell.
+                seg = [pts[i]]
+                if i + 1 < len(pts):
+                    d = hav(pts[i], pts[i + 1])
+                    steps = int(d // 500)
+                    for k in range(1, steps + 1):
+                        f = k / (steps + 1)
+                        seg.append((pts[i][0] + f * (pts[i + 1][0] - pts[i][0]),
+                                    pts[i][1] + f * (pts[i + 1][1] - pts[i][1])))
+                for c in seg:
+                    tgrid[(int(c[0] * 100), int(c[1] * 100))].add(ti)
+        for code, station, ll in prov_stations:
+            cand = set()
+            for gx in range(int(ll[0] * 100) - 1, int(ll[0] * 100) + 2):
+                for gy in range(int(ll[1] * 100) - 1,
+                                int(ll[1] * 100) + 2):
+                    cand |= tgrid.get((gx, gy), set())
+            nearest = {}  # "above"/"underground" -> (dist, type, wid)
+            for ti in cand:
+                wid, typ, tcoords = track_geoms[ti]
+                d = dist_to_way_m(ll, tcoords)
+                if d is None or d > 600:
+                    continue
+                group = "underground" if typ == "underground" else "above"
+                if group not in nearest or d < nearest[group][0]:
+                    nearest[group] = (d, typ, wid)
+            if len(nearest) == 2:
+                (da, ta, wa) = nearest["above"]
+                (du, tu, wu) = nearest["underground"]
+                if min(da, du) <= 350 and max(da, du) >= 1.4 * min(da, du):
+                    typ, wid = (ta, wa) if da < du else (tu, wu)
+                    add(code, station, None, ("w", wid),
+                        (typ, "medium"), "station")
+                    stats[f"transition:{typ}"] += 1
+
         node_to_ways = defaultdict(list)
         for wid, way in ways.items():
             if way["tags"].get("railway") in TRACK_KINDS:
@@ -475,7 +752,7 @@ def collect(extract_dir, app):
                     node_to_ways[ref].append(wid)
 
         for rel, matched_stops in kept:
-            platforms = []   # (obj_key, tags, coord)
+            platforms = []   # (obj_key, tags, coords)
             rel_way_ids = []  # track ways in relation order
             rel_way_set = set()
             for typ, ref, role in rel["members"]:
@@ -483,10 +760,10 @@ def collect(extract_dir, app):
                     if typ == "n" and ref in nodes:
                         nd = nodes[ref]
                         platforms.append((("n", ref), nd["tags"],
-                                          nd["coord"]))
+                                          [nd["coord"]]))
                     elif typ == "w" and ref in ways:
                         platforms.append((("w", ref), ways[ref]["tags"],
-                                          way_centroid(ways[ref])))
+                                          ways[ref]["coords"]))
                 elif typ == "w" and role in ("", "forward", "backward",
                                              "route"):
                     if ref in ways and \
@@ -541,13 +818,23 @@ def collect(extract_dir, app):
                     for wid in own_ways:
                         add(code, station, line, ("w", wid),
                             way_cls.get(wid), "track")
-                    # Nearest platform member of this relation.
+                    # Classified track ways containing this stop
+                    # node but not in the relation (other
+                    # direction / crossover-free second track).
+                    for wid, cls in track_node_map.get(nid, []):
+                        if wid not in rel_way_set:
+                            add(code, station, line, ("w", wid),
+                                cls, "track")
+                    # Nearest platform member of this relation
+                    # (min distance to the platform geometry —
+                    # a long platform's centroid can sit >250 m
+                    # from the stop while its edge is alongside).
                     best_plat, best_d = None, 250.0
-                    for obj_key, ptags, pcoord in platforms:
-                        if not pcoord or not coord:
+                    for obj_key, ptags, pcoords in platforms:
+                        if not pcoords or not coord:
                             continue
-                        d = hav(coord, pcoord)
-                        if d < best_d:
+                        d = dist_to_way_m(coord, pcoords)
+                        if d is not None and d < best_d:
                             best_d, best_plat = d, (obj_key, ptags)
                     if best_plat:
                         add(code, station, line, best_plat[0],
@@ -658,6 +945,58 @@ def main():
     app = AppData()
     evidence, conf, stats = collect(extract_dir, app)
 
+    # First pass: per-(city, station, line) types from direct
+    # evidence only.
+    line_types_all = {}
+    for code in CITIES:
+        for station in app.stations[code]:
+            lt = {}
+            for line in app.station_lines.get((code, station), []):
+                t = resolve(evidence.get((code, station, line),
+                                         Counter()))
+                if t:
+                    lt[line] = t
+            line_types_all[(code, station)] = lt
+
+    # Same-line neighbour inference (2026-12-17): an
+    # unclassified non-terminus station whose immediate
+    # neighbours on the same line are both classified as the
+    # same type takes that type, medium confidence. Iterated
+    # to a fixpoint so an unclassified stretch bounded by the
+    # same type on both ends fills in; a stretch bounded by
+    # different types (a portal somewhere inside it, e.g.
+    # Beijing Tuqiao's elevated/underground neighbours) fills
+    # nothing. Termini are never inferred from a single
+    # neighbour (ground-terminus protection), and a line with
+    # conflicting direct evidence is left alone. Inferred
+    # types are counted in stats as neighbour:<type>.
+    changed = True
+    while changed:
+        changed = False
+        for code in CITIES:
+            for station in app.stations[code]:
+                lt = line_types_all[(code, station)]
+                for line in app.station_lines.get((code, station), []):
+                    if line in lt:
+                        continue
+                    if evidence.get((code, station, line)):
+                        continue  # conflicting/weak direct evidence
+                    seq = app.lines[code][line]
+                    if station not in seq:
+                        continue
+                    i = seq.index(station)
+                    if i == 0 or i == len(seq) - 1:
+                        continue  # terminus: single-side, no infer
+                    a = line_types_all.get(
+                        (code, seq[i - 1]), {}).get(line)
+                    b = line_types_all.get(
+                        (code, seq[i + 1]), {}).get(line)
+                    if a and a == b:
+                        lt[line] = a
+                        conf[(code, station, line)].add("medium")
+                        stats[f"neighbour:{a}"] += 1
+                        changed = True
+
     # Per (city, station): line types + unmapped-relation evidence.
     cities_out = {}
     report = {}
@@ -668,14 +1007,10 @@ def main():
         type_counts = Counter()
         for station in sorted(app.stations[code]):
             total += 1
-            line_types = {}
+            line_types = dict(line_types_all.get((code, station), {}))
             strengths = set()
-            for line in app.station_lines.get((code, station), []):
-                key = (code, station, line)
-                t = resolve(evidence.get(key, Counter()))
-                if t:
-                    line_types[line] = t
-                    strengths |= conf.get(key, set())
+            for line in line_types:
+                strengths |= conf.get((code, station, line), set())
             # Evidence from relations we could not map to a line:
             # only used when no line classified at all, so a stray
             # national-rail platform cannot override metro lines.
@@ -740,9 +1075,12 @@ def main():
             "generator": "web/gen_station_elevation.py",
             "method": "per-line classification from OSM route-relation "
                       "stop_position track ways (tunnel/bridge/location/"
-                      "level/layer), nearest platform member, and stop/"
-                      "station node tags; adjacent-segment inference "
-                      "only when both sides agree; surface only from "
+                      "level/layer), any classified track way containing "
+                      "the stop node, nearest platform member, stop/"
+                      "station node tags, and spatial platform/station-"
+                      "building evidence; adjacent-segment and same-line "
+                      "neighbour inference only when both sides agree "
+                      "(termini never single-side); surface only from "
                       "explicit evidence; conflicts left unclassified",
             "coverage": {"cities": len(CITIES), "stationsTotal": total,
                          "stationsClassified": classified,
@@ -773,6 +1111,17 @@ def main():
              "标签（tunnel/bridge/location/level/layer）+ 关系内最近站台 "
              "member 标签 + stop/车站节点标签，逐（城市，车站，线路）判定；"
              "换乘站各线不同则聚合为 mixed（部分地上/高架）。"
+             "2026-12-17 补三类证据：含 stop 节点的已分类轨道 way（不限关系"
+             "成员，对向轨道常不在关系内）；车站附近已分类站台/站房建筑"
+             "（空间匹配，站台 200m/站房 150m、名称相符 300m，只作站级"
+             "证据、站房只认显式 location/level 不判地面也不认 layer"
+             "（layer 是渲染层序，地面/地下站房常带 layer=1，2026-12-17"
+             "核安河桥北/香港奥运/大学站后剔除）；"
+             "过渡段轨道证据（站旁 600m 内地上与隧道轨道都有、较近一侧"
+             "在 350m 内且距离比 ≥1.4 才判该类，北京土桥高架桥 238m/"
+             "隧道 467m 即靠此补上；只有一类轨道的地面终点站不推断）；"
+             "同线邻站推断（非终点站两侧邻站同线同类型才推断，迭代填充"
+             "两端同类的未分类区段，终点站单侧不推断，有冲突证据不推断）。"
              "站段本身无标签时，仅当两侧最近已分类轨道在 800m 内一致"
              "才推断（终点站单侧不推断，防地面终点站误读高架），置信度 medium；"
              "短站段（<250m）被两侧异类轨道包围时以两侧为准"

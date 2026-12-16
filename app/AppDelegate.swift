@@ -241,8 +241,26 @@ extension UIView {
     // controllers (negative additionalSafeAreaInsets), or
     // SwiftUI would re-apply the oversized inset inside
     // the widened frame and stay squeezed.
+    //
+    // 2026-12-17 re-fix (user: Duo English still truncated):
+    // this used duoContentTrailingInset, which gates on
+    // bounds.width > 520 — but the tab controller narrows
+    // the host frame itself to ~350pt, so the gate failed,
+    // excess came out 0, and SwiftUI re-applied the full
+    // sidebar safe-area inset inside the widened hosting
+    // frame. Compute from the WINDOW, exactly like
+    // duoTrailingConstant: total right reservation
+    // (frame gap + safe area) minus the 88pt capsule strip
+    // is the inset SwiftUI sees inside the widened frame
+    // and must be cancelled. Folded phone / iPad (no
+    // oversized reservation) keep 0.
     var duoExcessRightInset: CGFloat {
-        max(0, safeAreaInsets.right - duoContentTrailingInset)
+        guard let win = window, win.bounds.width > 520 else { return 0 }
+        let frameInWindow = convert(bounds, to: win)
+        let reserved = (win.bounds.width - frameInWindow.maxX)
+            + safeAreaInsets.right
+        guard reserved > 90 else { return 0 }
+        return reserved - 88
     }
 }
 
@@ -1359,6 +1377,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Station elevation tag （地上站/高架站， OSM-derived;
         // values mirror SettingsStrings / template I18N).
         "elev.elevated": ["高架站", "高架站", "Elevated station"],
+        "elev.underground": ["地下站", "地下站", "Underground station"],
         "elev.surface": ["地上站", "地上站", "Surface station"],
         "elev.elevatedPartial": ["部分高架", "部分高架", "Partly elevated"],
         "elev.surfacePartial": ["部分地上", "部分地上", "Partly at surface"],
@@ -5636,6 +5655,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                            fromLabel: dict["fromLabel"] as? String ?? "",
                            toLabel: dict["toLabel"] as? String ?? "",
                            elevationLabel: StationElevationStore.entry(city: currentCity, station: name)?.labelKey.map { L($0) } ?? "",
+                           elevationUnderground: StationElevationStore.entry(city: currentCity, station: name)?.type == "underground",
                            firstLast: dict["firstLast"] as? [String] ?? [],
                            transferLabel: L("map.transfer"),
                            firstLastTitle: L("map.firstLast"),
@@ -5644,10 +5664,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                            noDataText: L("tt.nodata"))
         mapCardView.isHidden = false
         view.bringSubviewToFront(mapCardView)
+        setLineMapCardOpen(true)
     }
 
     func hideMapCard() {
         mapCardView?.isHidden = true
+        setLineMapCardOpen(false)
     }
 
     // MARK: - Creator redemption (26E122)
@@ -6249,6 +6271,25 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func setNotesSubPageOpen(_ open: Bool) {
         if open == notesSubPageOpen { return }
         notesSubPageOpen = open
+        updateSideBarLayout()
+    }
+    // Station card open (user 2026-12-17: 站卡弹出时底栏
+    // 自动隐藏，关卡恢复): either station card — the line-map
+    // card (placeMapCard/hideMapCard) or the real-map sheet
+    // (RealMapStore.selected via the bridge) — hides the tab
+    // bar while it is up on the map tab; closing restores it.
+    // Separate flags so one card closing cannot restore the
+    // bar under the other.
+    var lineMapCardOpen = false
+    var realMapCardOpen = false
+    func setLineMapCardOpen(_ open: Bool) {
+        if open == lineMapCardOpen { return }
+        lineMapCardOpen = open
+        updateSideBarLayout()
+    }
+    func setRealMapCardOpen(_ open: Bool) {
+        if open == realMapCardOpen { return }
+        realMapCardOpen = open
         updateSideBarLayout()
     }
     func setRouteDetailOpenNative(_ open: Bool) {
@@ -8498,8 +8539,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let transferPickerHidesBar = transferCityPickerOpen && currentTab == "transfer"
         let meetingHidesBar = transferMeetingOpen && currentTab == "transfer"
         let notesHidesBar = notesSubPageOpen && currentTab == "notes"
+        // Station card up on the map tab hides the bar (user
+        // 2026-12-17); closing the card restores it.
+        let stationCardHidesBar = (lineMapCardOpen || realMapCardOpen) && currentTab == "map"
         let padChromeHidesBar = UIDevice.current.userInterfaceIdiom == .pad && topChromeHidden
-        tabBar.isHidden = splashShowing || whatsNewShowing || detailHidesBar || settingsHidesBar || searchHidesBar || transferPickerHidesBar || meetingHidesBar || notesHidesBar || padChromeHidesBar
+        tabBar.isHidden = splashShowing || whatsNewShowing || detailHidesBar || settingsHidesBar || searchHidesBar || transferPickerHidesBar || meetingHidesBar || notesHidesBar || stationCardHidesBar || padChromeHidesBar
         reportBarFrame()
     }
 

@@ -958,7 +958,9 @@ struct StationsSearchHomeView: View {
             // this station as 出发/到达 without opening the
             // detail first. Row tap still opens the detail.
             if endpointButtons {
-                VStack(spacing: 6) {
+                // Enlarged 2026-12-17 (user: 车站列表出发/到达
+                // 按钮放大): bigger type + padding + hit area.
+                VStack(spacing: 8) {
                     endpointButton(st: st, which: "from")
                     endpointButton(st: st, which: "to")
                 }
@@ -981,12 +983,13 @@ struct StationsSearchHomeView: View {
             store.setEndpoint(st, which: which)
         } label: {
             Text(store.t(isFrom ? "tr.depart" : "tr.arrive"))
-                .font(.footnote.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundColor(color)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(minWidth: 72, minHeight: 36)
                 .background(color.opacity(0.13), in: Capsule())
                 .contentShape(Capsule())
         }
@@ -1071,10 +1074,7 @@ struct StationsStationDetailView: View {
                     // data (incl. estimated, labelled 预估）
                     // show it — no 暂缓开通 label (user
                     // 2026-12-12 reversal).
-                    ForEach(engine.stationLines(station).filter { ln in
-                        (engine.data.timetable[station]?[ln.key] ?? [])
-                            .contains { $0.first != nil || $0.last != nil }
-                    }, id: \.key) { ln in
+                    ForEach(displayedLines, id: \.key) { ln in
                         stationLineBlock(line: ln, now: context.date)
                     }
                     reservedSection
@@ -1148,6 +1148,27 @@ struct StationsStationDetailView: View {
         .padding(.bottom, 12)
     }
 
+    /// Lines actually shown on this page (first/last data).
+    private var displayedLines: [LineBadgeInfo] {
+        engine.stationLines(station).filter { ln in
+            (engine.data.timetable[station]?[ln.key] ?? [])
+                .contains { $0.first != nil || $0.last != nil }
+        }
+    }
+
+    /// Elevation chip placement (user 2026-12-17 「重复…
+    /// 只留一个」): one aggregate chip at the top when every
+    /// shown line shares a type; per-line chips (and no
+    /// aggregate) only when shown lines differ — e.g. elevated
+    /// on one line, underground on another.
+    private var elevationPerLine: Bool {
+        guard let entry = StationElevationStore.entry(city: store.city,
+                                                      station: station)
+        else { return false }
+        let types = Set(displayedLines.compactMap { entry.lines[$0.key] })
+        return types.count > 1
+    }
+
     private func stationLineBlock(line ln: LineBadgeInfo, now: Date) -> some View {
         let dirs = engine.data.timetable[station]?[ln.key] ?? []
         return VStack(alignment: .leading, spacing: 6) {
@@ -1156,9 +1177,11 @@ struct StationsStationDetailView: View {
                 // This line's own type at the station (a mixed
                 // transfer station is elevated on one line,
                 // underground on another — say which).
-                if let key = StationElevationStore.entry(city: store.city,
+                if elevationPerLine,
+                   let key = StationElevationStore.entry(city: store.city,
                                                          station: station)?.lineLabelKey(ln.key) {
-                    StationElevationChip(text: store.t(key))
+                    StationElevationChip(text: store.t(key),
+                                         isUnderground: key == "elev.underground")
                 }
             }
             if dirs.isEmpty {
@@ -1187,14 +1210,17 @@ struct StationsStationDetailView: View {
 
     // Beijing reserved structures at this station (same as the
     // former timetable detail).
-    /// 地上站/高架站 tag (StationElevationStore, OSM-derived):
-    /// shown only for above-ground / mixed stations; underground
-    /// and unknown stations get no tag — nothing invented.
+    /// 地上/高架/地下 tag (StationElevationStore, OSM-derived):
+    /// the single aggregate chip; suppressed when per-line
+    /// chips carry it instead (mixed-type transfer). Unknown
+    /// stations get no tag — nothing invented.
     @ViewBuilder
     private var elevationSection: some View {
-        if let key = StationElevationStore.entry(city: store.city,
+        if !elevationPerLine,
+           let key = StationElevationStore.entry(city: store.city,
                                                  station: station)?.labelKey {
-            StationElevationChip(text: store.t(key))
+            StationElevationChip(text: store.t(key),
+                                 isUnderground: key == "elev.underground")
                 .padding(.horizontal, 16)
                 .padding(.vertical, 6)
         }
@@ -1318,13 +1344,11 @@ struct StationsStationDetailView: View {
     }
 }
 
-// MARK: Short-route palette （低饱和 30 色， user 2026-12-16)
+// MARK: Short-route palette （高亮强调色 30 色， user 2026-12-17)
 //
-// The user's 低饱和度配色·30 色 card, in card order (row by
-// row). Each swatch centre was sampled from the supplied
-// image and matched the hex printed on the card within
-// 1/255 per channel (JPEG noise), so the printed values
-// are used verbatim. This replaces the poster colours in
+// The user's 高亮强调色·30 色 card, in card order (row by
+// row), using the hex values printed on the card verbatim.
+// This replaces the poster colours in
 // the timetable data at display time only — the data's
 // legend colours are untouched, and 始发空车 keeps its
 // hollow red (it is not a terminus).
@@ -1344,19 +1368,20 @@ struct StationsStationDetailView: View {
 // Legend dots and minute circles read the same assignment
 // dictionary, so they always agree.
 //
-// Dark mode deepens the tint (RGB x 0.75, hue preserved):
-// the pastel card colours would otherwise glow on black.
-// Digit contrast stays >= ~4.9:1 in the worst case
-// (white on the dark glass, black on the solid disc when
-// glass is off, black on the light glass).
+// Dark mode deepens the tint slightly (RGB x 0.85, hue
+// preserved) so the bright card colours do not glow on
+// black; the glass itself is kept quite transparent
+// (see TintedGlassCircle.tintAlpha) and digit colour is
+// picked from the blended glass luminance, so digits stay
+// clear in both schemes.
 enum ShortRoutePalette {
     static let hexes: [String] = [
-        "#A8B5C4", "#9FB6C9", "#8FA8B5", "#B7C4CE", "#93B4B8", // 雾灰蓝 雾霾蓝 灰青蓝 浅岩蓝 灰湖蓝
-        "#A9B8A6", "#9CB59B", "#B4C2A8", "#A7B79A", "#B7B99A", // 豆绿灰 鼠尾草绿 灰豆绿 浅苔绿 灰橄榄
-        "#D8CFC0", "#C9B7A3", "#CDB9A3", "#C6BEA6", "#BCAE9D", // 燕麦米 奶茶棕 浅驼色 灰卡其 暖灰褐
-        "#D6B3B1", "#C9A7A9", "#DCC7C7", "#E2CFC9", "#CBA9A6", // 豆沙粉 灰玫瑰 浅藕粉 裸粉色 灰陶粉
-        "#B4A9BC", "#C2B6C6", "#C9C2D4", "#B7B0C9", "#C7C0CC", // 灰紫 藕荷灰 浅薰衣草 灰丁香 雾紫灰
-        "#B9BCC9", "#B8B8B8", "#D2CEC7", "#CFC9B8", "#D6D0CB", // 浅灰蓝紫 烟灰 米灰 浅卡其灰 暖浅灰
+        "#FF5A4D", "#FF6B5B", "#FF7E67", "#FF4D8D", "#F53D7E", // 橙红 番茄红 珊瑚红 亮玫红 品红
+        "#FFA62B", "#FFC53D", "#F7D154", "#FFB347", "#FF8C42", // 橙黄 明黄 柠檬黄 杏橙 蜜橘
+        "#2ECC71", "#3DDC97", "#7BD33F", "#34C7A4", "#27AE8A", // 翠绿 薄荷绿 青柠绿 湖水绿 碧玺绿
+        "#3DA5FF", "#4AA8E8", "#3B82F6", "#5B7CFA", "#2EC4FF", // 天蓝 湖蓝 钴蓝 靛蓝 电蓝
+        "#9B5DE5", "#C45BE0", "#7C6CF0", "#FF6FA5", "#FF7AB6", // 紫罗兰 洋紫 蓝紫 桃粉 亮粉
+        "#FF9E5E", "#2BC9B4", "#38BDF8", "#E8589C", "#F5B301", // 暖橘 青绿 钴青 紫红 金黄
     ]
 
     static func baseSlot(for terminus: String) -> Int {
@@ -1408,7 +1433,7 @@ enum ShortRoutePalette {
         var v: UInt64 = 0
         Scanner(string: s).scanHexInt64(&v)
         func channel(_ shift: UInt64) -> Int {
-            Int((Double((v >> shift) & 0xFF) * 0.75).rounded())
+            Int((Double((v >> shift) & 0xFF) * 0.85).rounded())
         }
         return String(format: "#%02X%02X%02X",
                       channel(16), channel(8), channel(0))
@@ -1434,7 +1459,10 @@ struct TintedGlassCircle: View {
     var hollow: Bool = false
 
     static func tintAlpha(dark: Bool, hollow: Bool) -> Double {
-        hollow ? (dark ? 0.16 : 0.10) : (dark ? 0.52 : 0.34)
+        // User 2026-12-17 「更通透一点」: lower than the
+        // former 0.52/0.34; the bright palette still reads
+        // at this alpha and digits gain contrast.
+        hollow ? (dark ? 0.12 : 0.07) : (dark ? 0.38 : 0.24)
     }
 
     var body: some View {
@@ -1448,17 +1476,19 @@ struct TintedGlassCircle: View {
             }
         } else {
         ZStack {
-            Circle().fill(.ultraThinMaterial)
+            // Frosted base at reduced opacity so the circle
+            // stays see-through (timetable circles only).
+            Circle().fill(.ultraThinMaterial).opacity(0.55)
             Circle().fill(color.opacity(
                 Self.tintAlpha(dark: dark, hollow: hollow)))
             // Specular sweep: bright at the top, settling
             // into a slight shade at the bottom.
             Circle().fill(LinearGradient(
                 stops: [
-                    .init(color: .white.opacity(dark ? 0.30 : 0.38),
+                    .init(color: .white.opacity(dark ? 0.22 : 0.28),
                           location: 0),
-                    .init(color: .white.opacity(0.04), location: 0.45),
-                    .init(color: .black.opacity(dark ? 0.10 : 0.06),
+                    .init(color: .white.opacity(0.03), location: 0.45),
+                    .init(color: .black.opacity(dark ? 0.07 : 0.04),
                           location: 1),
                 ],
                 startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -1543,7 +1573,7 @@ struct StationsDirRow: View {
     /// translucent over a frosted material, highlight edge,
     /// digits stay clear in both colour schemes; legend dots
     /// use the same glass). Colours come from the user's
-    /// low-saturation 30-colour palette by terminus name
+    /// high-brightness 30-colour palette by terminus name
     /// (ShortRoutePalette), not the poster's legend colours.
     /// Shorts without a known terminus get a grey
     /// tinted-glass circle.
@@ -1639,10 +1669,10 @@ struct StationsDirRow: View {
         let plain = Text(String(format: "%02d", minute))
             .font(.caption2.monospacedDigit())
             .frame(width: 24, height: 20)
-        // Circled minutes get semibold digits so they stay
+        // Circled minutes get bold digits so they stay
         // clear over the tinted glass.
         let circled = Text(String(format: "%02d", minute))
-            .font(.caption2.weight(.semibold).monospacedDigit())
+            .font(.caption2.weight(.bold).monospacedDigit())
             .frame(width: 24, height: 20)
         if let term = table.terminus[key], term == "始发空车",
            let lg = table.legend.first(where: { $0.terminus == term }) {
@@ -1689,7 +1719,7 @@ struct StationsDirRow: View {
     /// light mode, black in dark), not the solid terminus
     /// colour. With glass off the circle is a solid disc,
     /// so judge the solid colour instead (alpha 1) — the
-    /// pastel palette needs black digits there even in
+    /// bright palette may need black digits there even in
     /// dark mode, where the glass blend needs white.
     static func glassTextColor(_ hex: String, dark: Bool,
                                glassEnabled: Bool) -> Color {

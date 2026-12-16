@@ -658,7 +658,7 @@ echo "PrivacyInfo.xcprivacy verified in app, both appex and Watch bundles"
 # Per-app language (iOS Settings > Subway tools > Language): the .lproj
 # folders make iOS offer the language choice; CFBundleLocalizations lists them.
 for _l in en zh-Hans zh-Hant es-MX ja de pt-BR; do cp -r "app/${_l}.lproj" "build/Payload/Subway Tools.app/"; done
-xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26A78.storyboardc" --sdk iphoneos app/LaunchScreen26A78.storyboard
+xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26B08.storyboardc" --sdk iphoneos app/LaunchScreen26B08.storyboard
 cp web/offline/index.html "build/Payload/Subway Tools.app/web/index.html"
 cp web/offline/vue.global.prod.js web/offline/hammer.min.js web/offline/svg-pan-zoom.js "build/Payload/Subway Tools.app/web/"
 # Full MIT/BSD licence texts for the three bundled JS libs
@@ -1191,7 +1191,7 @@ ls -l "$APP_DIR/Assets.car"
 # silently dropped icon appearances before — #225 shipped light-only
 # renditions). assetutil prints one {...} block per rendition; a dark
 # app-icon rendition is a block naming an AppIcon* file with
-# Appearance = UIAppearanceDark. (LaunchSplash26A78 also has a dark
+# Appearance = UIAppearanceDark. (LaunchSplash26B08 also has a dark
 # rendition in the same .car, so a bare UIAppearanceDark grep would
 # pass even with the icon variant missing.) If assetutil itself is
 # unavailable, warn loudly but do not fail the build on the check.

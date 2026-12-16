@@ -76,28 +76,39 @@ for src, filename, appearances in VARIANTS:
 # user-supplied, light edited 城轨通->轻地铁 + nose logo->A) via
 # idiom entries — the launch storyboard's scaleAspectFill covers
 # both orientations (centre crop, no letterbox, no stretch).
-# iPhone keeps the splash-st pair. NOTE (2026-12-16): iPad portrait
-# now shows the iPhone poster in the native + web splash layers,
-# but this system first frame cannot follow: a launch storyboard /
-# imageset has no iPad orientation trait (regular/regular in both
-# orientations), so the ipad idiom entry stays the landscape poster
-# and portrait cold start may flash it briefly before the native
-# splash (iPhone poster) covers it. Landscape is unchanged.
-splashset = OUT / "LaunchSplash26A78.imageset"
+# iPhone keeps the splash-st pair.
+# 2026-12-17 fix (user: iPad竖屏启动图bug, 竖屏iPhone图放大、
+# 横屏不变): the ipad idiom now carries ORIENTATION variants —
+# portrait = the iPhone splash-st pair (enlarged aspect-fill by
+# the storyboard, centre crop), landscape = the iPad poster
+# pair, unchanged. Previously one ipad entry (landscape poster)
+# served both orientations, so portrait cold start flashed the
+# landscape poster cropped until the native splash covered it.
+# Renamed 26A78 -> 26B08 to bust the iOS launch-snapshot cache.
+splashset = OUT / "LaunchSplash26B08.imageset"
 splashset.mkdir(parents=True, exist_ok=True)
 splash_images = []
-for src, filename, idiom, appearances in (
-        ("splash-st.b64", "LaunchSplash26A78.jpg", "iphone", None),
-        ("splash-st-dark.b64", "LaunchSplash26A78-dark.jpg", "iphone",
-         [{"appearance": "luminosity", "value": "dark"}]),
-        ("splash-ipad.b64", "LaunchSplash26A78-ipad.jpg", "ipad", None),
-        ("splash-ipad-dark.b64", "LaunchSplash26A78-ipad-dark.jpg", "ipad",
-         [{"appearance": "luminosity", "value": "dark"}])):
+for src, filename, idiom, orientation, appearances in (
+        ("splash-st.b64", "LaunchSplash26B08.jpg", "iphone", None, None),
+        ("splash-st-dark.b64", "LaunchSplash26B08-dark.jpg", "iphone",
+         None, [{"appearance": "luminosity", "value": "dark"}]),
+        ("splash-st.b64", "LaunchSplash26B08-ipad-portrait.jpg", "ipad",
+         "portrait", None),
+        ("splash-st-dark.b64",
+         "LaunchSplash26B08-ipad-portrait-dark.jpg", "ipad",
+         "portrait", [{"appearance": "luminosity", "value": "dark"}]),
+        ("splash-ipad.b64", "LaunchSplash26B08-ipad-landscape.jpg",
+         "ipad", "landscape", None),
+        ("splash-ipad-dark.b64",
+         "LaunchSplash26B08-ipad-landscape-dark.jpg", "ipad",
+         "landscape", [{"appearance": "luminosity", "value": "dark"}])):
     raw = base64.b64decode((pathlib.Path(__file__).resolve().parent / src).read_text(encoding="utf-8").strip())
     if raw[:2] != b"\xff\xd8":
         sys.exit("ERROR: %s is not a JPEG" % src)
     (splashset / filename).write_bytes(raw)
     entry = {"filename": filename, "idiom": idiom}
+    if orientation:
+        entry["orientation"] = orientation
     if appearances:
         entry["appearances"] = appearances
     splash_images.append(entry)
