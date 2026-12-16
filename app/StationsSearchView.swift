@@ -2053,35 +2053,34 @@ struct StationsFullDayTimetableView: View {
     /// Status from the selected table at `now`, claimed
     /// only when the selected set is today's service-day
     /// type; otherwise the pill just names the set viewed.
-    @ViewBuilder
-    private func statusPill(table: TransferEngine.FullDayTable,
-                            weekend: Bool) -> some View {
+    private func statusInfo(table: TransferEngine.FullDayTable,
+                            weekend: Bool) -> (label: String, running: Bool) {
         let isToday = weekend == engine.fullIsWeekend(now: now)
         let deps = departures(table).map(svc)
-        let label: String
-        let running: Bool
         if !isToday {
-            label = store.t(weekend ? "tt.weekend" : "tt.weekday")
-            running = false
-        } else if let first = deps.first, let last = deps.last {
-            if nowSvc < Double(first) {
-                label = store.t("tr.op.notyet", ["t": fmt(first % 1440)])
-                running = false
-            } else if nowSvc > Double(last) {
-                label = store.t("tr.op.over")
-                running = false
-            } else if Double(last) - nowSvc <= 30 {
-                label = store.t("tr.op.last")
-                running = true
-            } else {
-                label = store.t("tt.normalRunning")
-                running = true
-            }
-        } else {
-            label = store.t("tt.nodata")
-            running = false
+            return (store.t(weekend ? "tt.weekend" : "tt.weekday"), false)
         }
-        HStack(spacing: 6) {
+        guard let first = deps.first, let last = deps.last else {
+            return (store.t("tt.nodata"), false)
+        }
+        if nowSvc < Double(first) {
+            return (store.t("tr.op.notyet", ["t": fmt(first % 1440)]), false)
+        }
+        if nowSvc > Double(last) {
+            return (store.t("tr.op.over"), false)
+        }
+        if Double(last) - nowSvc <= 30 {
+            return (store.t("tr.op.last"), true)
+        }
+        return (store.t("tt.normalRunning"), true)
+    }
+
+    private func statusPill(table: TransferEngine.FullDayTable,
+                            weekend: Bool) -> some View {
+        let info = statusInfo(table: table, weekend: weekend)
+        let label = info.label
+        let running = info.running
+        return HStack(spacing: 6) {
             Circle()
                 .fill(running ? Color.green : Color.secondary)
                 .frame(width: 8, height: 8)
