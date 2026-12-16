@@ -32,6 +32,7 @@ protocol TransferBridge: AnyObject {
     func transferPresentCityMenu()
     func transferSetCityPickerOpen(_ open: Bool)
     func transferSetMeetingOpen(_ open: Bool)
+    func transferSetResultsOpen(_ open: Bool)
     func transferOpenStationDetail(_ name: String)
     func transferPickCity(_ key: String)
     func transferPresentSearchConditions(current: String?)
@@ -165,6 +166,8 @@ extension MapViewController: TransferBridge {
     func transferSetCityPickerOpen(_ open: Bool) { setTransferCityPickerOpen(open) }
 
     func transferSetMeetingOpen(_ open: Bool) { setTransferMeetingOpen(open) }
+
+    func transferSetResultsOpen(_ open: Bool) { setTransferResultsOpen(open) }
 
     /// Meeting-station tap: switch to the Search tab and open
     /// the station's detail page there (the same deep-link
@@ -418,6 +421,7 @@ extension MapViewController: TransferBridge {
         // cleared the shell flag; the page may still be pushed
         // when the user returns to this tab).
         setTransferMeetingOpen(store.meetingOpen)
+        setTransferResultsOpen(store.resultsOpen)
         if webInitiated {
             pullWebEndpointsToTransferStore()
         }
@@ -449,6 +453,7 @@ extension MapViewController: TransferBridge {
         // stays embedded in its tab (26A18).
         setTransferCityPickerOpen(false)
         setTransferMeetingOpen(false)
+        setTransferResultsOpen(false)
         transferActive = false
     }
 

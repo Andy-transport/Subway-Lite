@@ -6424,6 +6424,20 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         updateSideBarLayout()
         transferHosting?.view.setNeedsLayout()
     }
+    // Route-results page open (user 2026-12-17 "点击搜索
+    // 进入新界面"): pushed by a successful transfer search,
+    // hides the bar like the other secondary pages — except
+    // while the route detail is on top of it, which keeps
+    // the bar (2026-12-05 rule; see updateSideBarLayout).
+    // Fed by the TransferStore's resultsOpen didSet through
+    // the bridge.
+    var transferResultsOpen = false
+    func setTransferResultsOpen(_ open: Bool) {
+        if open == transferResultsOpen { return }
+        transferResultsOpen = open
+        updateSideBarLayout()
+        transferHosting?.view.setNeedsLayout()
+    }
     // Notes editor/result page open (user 2026-12-05: 二级页
     // 不要底栏 — the 备忘录 editor and its result page hide
     // the bar; the gallery root keeps it). Fed by
@@ -8815,12 +8829,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let searchHidesBar = searchSubPageOpen && currentTab == "stations"
         let transferPickerHidesBar = transferCityPickerOpen && currentTab == "transfer"
         let meetingHidesBar = transferMeetingOpen && currentTab == "transfer"
+        // Results page hides the bar; the route detail pushed
+        // on top of it keeps it (detail exception above).
+        let resultsHidesBar = transferResultsOpen && currentTab == "transfer" && !routeDetailOpenNative
         let notesHidesBar = notesSubPageOpen && currentTab == "notes"
         // Station card up on the map tab hides the bar (user
         // 2026-12-17); closing the card restores it.
         let stationCardHidesBar = (lineMapCardOpen || realMapCardOpen) && currentTab == "map"
         let padChromeHidesBar = UIDevice.current.userInterfaceIdiom == .pad && topChromeHidden
-        tabBar.isHidden = splashShowing || whatsNewShowing || detailHidesBar || settingsHidesBar || searchHidesBar || transferPickerHidesBar || meetingHidesBar || notesHidesBar || stationCardHidesBar || padChromeHidesBar
+        tabBar.isHidden = splashShowing || whatsNewShowing || detailHidesBar || settingsHidesBar || searchHidesBar || transferPickerHidesBar || meetingHidesBar || resultsHidesBar || notesHidesBar || stationCardHidesBar || padChromeHidesBar
         reportBarFrame()
     }
 

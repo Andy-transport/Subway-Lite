@@ -650,6 +650,14 @@ struct StationsSearchHomeView: View {
                     Text(store.t("tt.stations", ["n": String(stations.count)]))
                         .font(.footnote)
                         .foregroundColor(.secondary)
+                    // Whole-line operating status (user
+                    // 2026-12-17: 在这里加运营状态，如果已经
+                    // 结束运营加已结束运营） — right of the
+                    // station count, where the white box was.
+                    if let info = info {
+                        lineOperatingBadge(engine: e, lineKey: lineKey,
+                                           stations: info.stations)
+                    }
                     Spacer()
                 }
                 .padding(.horizontal, 16)
@@ -752,6 +760,18 @@ struct StationsSearchHomeView: View {
                 "name": lineDiagramStore.terminusLabel(lineDiagramStore.destination(dline))])
         }
         return "\(name) · \(direction)"
+    }
+
+    /// Line-page operating-status pill (see
+    /// LineOperatingBadge below).
+    private func lineOperatingBadge(engine e: TransferEngine,
+                                    lineKey: String,
+                                    stations: [String]) -> some View {
+        LineOperatingBadge(engine: e, lineKey: lineKey,
+                           stations: stations,
+                           normalText: store.t("tt.normalRunning"),
+                           endedText: store.t("tt.serviceEnded"),
+                           statusText: store.t("tt.opStatus"))
     }
 
     /// Banner （开往X / To X, no arrow — user 2026-12-11) at the top of the diagram,
@@ -1729,6 +1749,72 @@ struct StationsDirRow: View {
     }
 }
 
+
+/// Whole-line operating-status pill for line-page headers
+/// (user 2026-12-17: 线路页加运营状态，已结束显示
+/// 已结束运营）: 正常运营 while any known direction on the
+/// line is still running, 已结束运营 once every known
+/// direction has ended. No usable first/last data = no
+/// pill, nothing invented. Re-evaluated every minute so an
+/// open line page flips over at the last train without
+/// leaving and re-entering. Colours match the
+/// station-detail operating badge. Shared by the Search
+/// line page and the legacy timetable line page; labels
+/// are passed in because the two pages have different
+/// stores.
+struct LineOperatingBadge: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let engine: TransferEngine
+    let lineKey: String
+    let stations: [String]
+    let normalText: String
+    let endedText: String
+    let statusText: String
+
+    var body: some View {
+        TimelineView(.periodic(from: Date(), by: 60)) { context in
+            if let running = engine.lineOperatingStatus(
+                lineKey: lineKey, stations: stations, now: context.date) {
+                let dark = colorScheme == .dark
+                let bg: Color = running
+                    ? (dark
+                        ? Color(red: 46.0 / 255.0, green: 160.0 / 255.0,
+                                blue: 67.0 / 255.0).opacity(0.25)
+                        : Color(red: 230.0 / 255.0, green: 244.0 / 255.0,
+                                blue: 234.0 / 255.0))
+                    : (dark
+                        ? Color(red: 220.0 / 255.0, green: 60.0 / 255.0,
+                                blue: 60.0 / 255.0).opacity(0.25)
+                        : Color(red: 253.0 / 255.0, green: 236.0 / 255.0,
+                                blue: 234.0 / 255.0))
+                let fg: Color = running
+                    ? (dark
+                        ? Color(red: 126.0 / 255.0, green: 226.0 / 255.0,
+                                blue: 160.0 / 255.0)
+                        : Color(red: 26.0 / 255.0, green: 127.0 / 255.0,
+                                blue: 55.0 / 255.0))
+                    : (dark
+                        ? Color(red: 1.0, green: 138.0 / 255.0,
+                                blue: 149.0 / 255.0)
+                        : Color(red: 204.0 / 255.0, green: 0.0, blue: 0.0))
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(fg)
+                        .frame(width: 6, height: 6)
+                    Text(running ? normalText : endedText)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                }
+                .foregroundColor(fg)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(bg, in: Capsule())
+                .accessibilityLabel(
+                    "\(statusText) \(running ? normalText : endedText)")
+            }
+        }
+    }
+}
 
 /// Blue-grey (#263B5C, user 2026-12-17) tinted system
 /// Liquid Glass capsule for the 「时刻表」 button:
