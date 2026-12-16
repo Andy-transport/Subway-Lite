@@ -1325,6 +1325,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var mapToolsFallbackTrailing: NSLayoutConstraint?
     var mapCardWebTrailing: NSLayoutConstraint?
     var mapCardFallbackTrailing: NSLayoutConstraint?
+    // 26B13 (user 2026-12-17 「站卡下移底对齐原底栏」):
+    // card bottom aligns with the floating tab bar's bottom
+    // edge (~21pt above the screen bottom) once the bar hides
+    // for the card; fallback keeps the old safe-area -84
+    // where the bar is not a bottom bar (iPad top bar / Duo).
+    var mapCardBottomAligned: NSLayoutConstraint?
+    var mapCardBottomFallback: NSLayoutConstraint?
     // iPad top anchors to the system tab bar's bottom edge
     // (padBarBottomAnchor): UITabBarController puts its tab bar
     // into the view hierarchy only during its first layout, so
@@ -5692,6 +5699,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // instead of covering its lower end (user 2026-12-05:
         // Duo 时间/控制栏不要和按钮打架). Activates lazily via
         // syncWebAnchoredChrome; safe-area fallback until then.
+        mapCardBottomAligned = mapCardView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -21)
+        mapCardBottomFallback = mapCardView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -84)
         mapCardWebTrailing = mapCardView.trailingAnchor.constraint(equalTo: webView.trailingAnchor, constant: -16)
         mapCardFallbackTrailing = mapCardView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16)
         NSLayoutConstraint.activate([
@@ -5701,7 +5710,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             hostVC.view.bottomAnchor.constraint(equalTo: mapCardView.bottomAnchor),
             mapCardView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
             mapCardFallbackTrailing!,
-            mapCardView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -84),
+            mapCardBottomFallback!,
         ])
         // 26A22 (user 2026-12-06 前门截图：服务设施展开后
         // 卡片顶出屏幕、站名挤到状态栏）: hard ceiling so
@@ -8833,6 +8842,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             if f.width > f.height && f.minY > view.bounds.height / 2 {
                 clearance = max(0, view.bounds.height - f.minY)
             }
+        }
+        // 26B13: remember whether the bar is a bottom bar so
+        // the station card's bottom can align with where the
+        // bar sat after it hides for the card.
+        if !tabBar.isHidden {
+            let f = tabBar.convert(tabBar.bounds, to: view)
+            let isBottomBar = f.width > f.height && f.minY > view.bounds.height / 2
+            mapCardBottomAligned?.isActive = isBottomBar
+            mapCardBottomFallback?.isActive = !isBottomBar
         }
         if abs(clearance - lastBarClearance) < 0.5 { return }
         lastBarClearance = clearance
