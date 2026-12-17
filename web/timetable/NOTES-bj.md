@@ -605,3 +605,19 @@ timetable entry presence. Fixes applied locally, not pushed:
 - Marks run origin→end of skip segment and include the
   skipped stations' passing times (as printed); no mark
   after the segment. Zero overlap with 区间车 marks.
+
+## 2026-12-17 all-lines special marks （始发/快车/停靠）
+Official poster legends audited per line (bjsubway 1439 posters,
+MTR 4/14 + newly harvested 16/17 in mtr1617/, bjmoa YF/19/DAX).
+Added to bj-full: ow/oe+ol origin marks （始发空车/列车始发站为…/
+始发站-终点站 pairs; 1/6/7/8/9/12/13/15/FS), CP express xw
+（列车在昌平西山口站、…、沙河高教园站通过不停车， 25),
+6号线 dwell dw （常营/通运门预计停靠虚线框， 404). Legend text
+verbatim official. Confirmed none beyond terminus: 2/3/5/10/11/
+AP/S1/YZ (699-poster legend OCR), 4/14 terminus-only, 16/17 no
+legend at all, YF/19/DAX plain minutes. Residuals: 18号线始发
+legend exists (9 posters) but minutes not extracted; 13西直门→霍营
+米色圈/FS阎村东→国家图书馆紫圈/15望京东绿圈 partial misses;
+15 weekend 马泉营 hollow + 6草房23:21 still blank; DAX Sunday
+23:00+ extension footnote not in weekend table. Fragments/scripts
+in ~/workspace/bj-timetable-harvest/special-marks/. Local only.
