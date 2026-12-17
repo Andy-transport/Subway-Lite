@@ -1304,6 +1304,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // build is only recorded after the last page is confirmed.
     var whatsNewQueue: [[String: Any]] = []
     var whatsNewShowing = false
+    var whatsNewCurrentStyle: String? = nil
     var whatsNewView: UIView? = nil
     // Update-notes page is native SwiftUI (user 2026-12-17);
     // its hosting controller is a child while the page is up
@@ -1726,6 +1727,21 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let buildVersion = Bundle.main.infoDictionary?["MetroTrainBuild"] as? String ?? SettingsData.fallbackBuild
         let buildEscaped = buildVersion.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
         config.userContentController.addUserScript(WKUserScript(source: "window._metroBuildVersion = '\(buildEscaped)';", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // Welcome page only on first install (user 2026-12-17:
+        // 开屏第一个页面仅在初次下载时弹，更新不弹). The flag
+        // lives in UserDefaults (web localStorage does not reliably
+        // survive); existing installs updating to a build that
+        // introduces the flag have no flag yet, so any earlier
+        // first-flow marker (privacy consent / browse choice /
+        // location ask / saved city or theme) also counts as
+        // "not a first install" and suppresses the welcome page.
+        let _welcomeSeen = UserDefaults.standard.bool(forKey: "metro-welcomeSeen")
+            || UserDefaults.standard.object(forKey: "metro-privacyPolicyVersion") != nil
+            || UserDefaults.standard.object(forKey: "metro-privacyBrowseOnlyVersion") != nil
+            || UserDefaults.standard.object(forKey: "metro-locAsked") != nil
+            || UserDefaults.standard.object(forKey: "metro-city") != nil
+            || UserDefaults.standard.object(forKey: "metro-theme") != nil
+        config.userContentController.addUserScript(WKUserScript(source: "window._metroWelcomeSeen = \(_welcomeSeen ? "true" : "false");", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.add(self, name: "tabChanged")
         config.userContentController.add(self, name: "mapJumpMode")
         config.userContentController.add(self, name: "cityMenu")
@@ -7771,6 +7787,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         } else {
             whatsNewQueue = []
         }
+        whatsNewCurrentStyle = payload["style"] as? String
         // Update notes: native SwiftUI Home-style sheet
         // (user 2026-12-17; UpdateNotesView.swift). The
         // welcome page below keeps its diagram hero.
@@ -7948,6 +7965,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // the 26E124 confirm wrote), then reveal the app.
     @objc func dismissWhatsNewPage() {
         guard whatsNewShowing else { return }
+        // Welcome page completed: never show it again on update
+        // (first install only, user 2026-12-17).
+        if whatsNewCurrentStyle == "cardwall" {
+            UserDefaults.standard.set(true, forKey: "metro-welcomeSeen")
+        }
+        whatsNewCurrentStyle = nil
         // Next popup page (introduction -> update notes): swap the
         // card without recording the seen build or revealing the
         // app; only the last page's confirm does that below.
@@ -7966,6 +7989,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // popup after the last version bump.
         let buildVersion = Bundle.main.infoDictionary?["MetroTrainBuild"] as? String ?? SettingsData.fallbackBuild
         let buildEscaped = buildVersion.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+        UserDefaults.standard.set(true, forKey: "metro-welcomeSeen")
         webView.evaluateJavaScript("try{localStorage.setItem('metro-lastSeenVersion','\(buildEscaped)')}catch(e){}", completionHandler: nil)
         removeWhatsNewPageView()
         // 26H08: in the first-launch flow the permission step comes

@@ -491,7 +491,7 @@ enum SettingsStrings {
         "more.upcoming.other": ["其他城市", "其他城市", "Other cities"],
         "more.version": ["版本 {v}", "版本 {v}", "Version {v}"],
         "more.whatsnew": ["功能介绍 · {v}", "功能介紹 · {v}", "Features · {v}"],
-        "more.whatsnew.date": ["2026年12月9日", "2026年12月9日", "9 Dec 2026"],
+        "more.whatsnew.date": ["2026年12月17日", "2026年12月17日", "17 Dec 2026"],
         "more.whatsnew.title": ["功能介绍", "功能介紹", "Features"],
         "more.wifiDl": ["线路图无线局域网下载", "線路圖無線局域網下載", "Line maps over Wi-Fi"],
         "native.cancel": ["取消", "取消", "Cancel"],

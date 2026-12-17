@@ -140,9 +140,10 @@ enum SettingsData {
     /// First release only (user 2026-12-09): the latest build is
     /// version 1.0.0, with no earlier release entries. Two first-
     /// update popups (user 2026-12-12): lines = introduction,
-    /// updateLines = update notes, shown in that order.
+    /// updateLines = update notes, shown in that order. Update
+    /// notes synced to the B18 features (user 2026-12-17).
     static let releaseNotes: [ReleaseNote] = [
-        ReleaseNote(version: "1.0.0", date: "2026-12-09", lines: [
+        ReleaseNote(version: "1.0.0", date: "2026-12-17", lines: [
             ["轻地铁（Subway Lite）——让城市出行更简单。", "輕地鐵（Subway Lite）——讓城市出行更簡單。", "Subway Lite — making city travel simpler."],
             ["轻地铁是一款面向城市轨道交通出行场景的综合查询工具，致力于为用户提供便捷、高效、全面的轨道交通信息服务。", "輕地鐵是一款面向城市軌道交通出行場景的綜合查詢工具，致力於為用戶提供便捷、高效、全面的軌道交通資訊服務。", "Subway Lite is an all-in-one inquiry tool for urban rail transit, dedicated to providing convenient, efficient and comprehensive rail transit information."],
             ["应用覆盖多个城市的轨道交通网络，提供线路图查询、站点信息、换乘规划、票价计算、首末班车查询等实用功能，帮助用户快速了解城市轨道交通网络，合理规划出行路线。", "應用覆蓋多個城市的軌道交通網絡，提供路線圖查詢、站點資訊、換乘規劃、票價計算、首末班車查詢等實用功能，幫助用戶快速了解城市軌道交通網絡，合理規劃出行路線。", "Covering rail transit networks in many cities, the app offers line maps, station information, transfer planning, fare calculation, first and last train times and more, helping you understand the network and plan your journey with ease."],
@@ -150,14 +151,11 @@ enum SettingsData {
             ["从线路查询到行程规划，从站点信息到运营动态，轻地铁希望将分散的城市轨道交通信息整合起来，为每一次出行提供便利。", "從路線查詢到行程規劃，從站點資訊到營運動態，輕地鐵希望將分散的城市軌道交通資訊整合起來，為每一次出行提供便利。", "From line inquiries to trip planning, and from station information to service updates, Subway Lite brings scattered urban rail transit information together to make every journey easier."],
             ["轻地铁，让每一段旅程都有迹可循。", "輕地鐵，讓每一段旅程都有跡可循。", "Subway Lite — every journey, on track."],
         ], updateLines: [
-            ["轻地铁正式上线！", "輕地鐵正式上線！", "Subway Lite is officially live!"],
-            ["欢迎使用轻地铁（Subway Lite）。", "歡迎使用輕地鐵（Subway Lite）。", "Welcome to Subway Lite."],
-            ["这是轻地铁与大家的首次见面。我们致力于打造一款便捷、全面的城市轨道交通查询工具，让城市出行更加简单高效。", "這是輕地鐵與大家的首次見面。我們致力於打造一款便捷、全面的城市軌道交通查詢工具，讓城市出行更加簡單高效。", "This is Subway Lite's first meeting with everyone. We are dedicated to building a convenient, comprehensive urban rail transit inquiry tool that makes city travel simpler and more efficient."],
-            ["本次版本主要功能：", "本次版本主要功能：", "Key features in this release:"],
-            ["• 城市轨道交通线路图查询\n• 站点信息及换乘路线规划\n• 票价计算与首末班车查询\n• 线路及站点相关信息查询\n• Siri 快捷指令与桌面小组件\n• 灵动岛及相关实时信息展示\n• 城市轨道交通资讯", "• 城市軌道交通路線圖查詢\n• 站點資訊及換乘路線規劃\n• 票價計算與首末班車查詢\n• 線路及站點相關資訊查詢\n• Siri 快捷指令與桌面小組件\n• 靈動島及相關即時資訊展示\n• 城市軌道交通資訊", "• Urban rail transit line maps\n• Station information and transfer route planning\n• Fare calculation and first/last train times\n• Line and station information\n• Siri shortcuts and Home Screen widgets\n• Dynamic Island and related live information\n• Urban rail transit news"],
-            ["感谢你的使用与支持。", "感謝你的使用與支持。", "Thank you for using and supporting Subway Lite."],
-            ["未来，我们将持续完善产品功能，优化使用体验，拓展更多城市与线路。", "未來，我們將持續完善產品功能，優化使用體驗，拓展更多城市與線路。", "Going forward, we will continue to improve our features and experience, and expand to more cities and lines."],
-            ["轻地铁，让每一段旅程都有迹可循。", "輕地鐵，讓每一段旅程都有跡可循。", "Subway Lite — every journey, on track."],
+            ["车站档案：设置「通用」新增车站档案，可下载保存为文件；北京 3 号线换乘站图纸云端动态更新，相关车站详情也可查看。", "車站檔案：設定「通用」新增車站檔案，可下載儲存為檔案；北京 3 號線換乘站圖紙雲端動態更新，相關車站詳情也可查看。", "Station archive: Station archive is now in Settings > General and can be saved as a file; the Beijing Line 3 interchange drawings update from the cloud and also appear in the relevant station details."],
+            ["线路图下载存文件：线路图与配线图可生成带水印的图片文件保存，在设置「通用」或线路图右上角下载。", "路線圖下載存檔案：路線圖與配線圖可生成帶浮水印的圖片檔案儲存，在設定「通用」或路線圖右上角下載。", "Save line maps as files: Line maps and track-layout diagrams can be saved as watermarked image files from Settings > General or the top-right button on the line map."],
+            ["火车站「站」标识：带有火车站的车站加上「站」标识，站名已有「站」字时不重复显示。", "火車站「站」標識：帶有火車站的車站加上「站」標識，站名已有「站」字時不重複顯示。", "Railway station mark: Stations with a railway station now carry a 站 mark, without repeating it when the station name already ends with 站."],
+            ["搜索时间修复：修复搜索条件设置日期时间不生效；选择非今天日期时，页眉会显示完整日期与时间。", "搜尋時間修復：修復搜尋條件設定日期時間不生效；選擇非今天日期時，頁首會顯示完整日期與時間。", "Search time fix: Fixed date/time choices in search conditions not taking effect; non-today dates now show in full in the header."],
+            ["权限页补齐：获取权限页补齐相册（仅写入），定位、通知、灵动岛与相册四项一次看清；选中站名玻璃标签也更清晰。", "權限頁補齊：取得權限頁補齊相簿（僅寫入），定位、通知、靈動島與相簿四項一次看清；選中站名玻璃標籤也更清晰。", "Permissions completed: The permissions page now includes Photos (add only) alongside location, notifications and the Dynamic Island; the selected-station glass label is clearer too."],
         ]),
     ]
     /// Fallbacks for the version display (the bundle values win at runtime).
