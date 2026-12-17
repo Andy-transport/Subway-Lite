@@ -9149,6 +9149,7 @@ function titlePy(py) {
 							}
 							var vp = svg.querySelector('.svg-pan-zoom_viewport') || svg;
 							vp.appendChild(g);
+							this.raiseMapMarkers();
 						} catch (e) {}
 					},
 					clearJumpRoute() {
@@ -10081,6 +10082,26 @@ function titlePy(py) {
 					// by station name against the CURRENT map's
 					// station list, so line / track / 建设图 (plan)
 					// coordinate systems each place them correctly.
+					// Marker layering (user 2026-12-17 「这个圈和框要
+					// 在线路图之上」): SVG paints in document order,
+					// and the route trace (drawJumpRoute) appends
+					// AFTER the endpoint/selected markers, so its
+					// black station dots covered the blue circle /
+					// green square. Re-append both marker groups
+					// (endpoint first, selected outermost) whenever
+					// any overlay is (re)drawn so they stay topmost
+					// above lines, station symbols and route dots.
+					raiseMapMarkers() {
+						try {
+							var svg = document.getElementById('svg8');
+							if (!svg) return;
+							var vp = svg.querySelector('.svg-pan-zoom_viewport') || svg;
+							var ep = document.getElementById('metroEndpointMarkers');
+							if (ep) vp.appendChild(ep);
+							var sel = document.getElementById('metroSelectedStation');
+							if (sel) vp.appendChild(sel);
+						} catch (e) {}
+					},
 					drawEndpointMarkers() {
 						try {
 							var old = document.getElementById('metroEndpointMarkers');
@@ -10140,6 +10161,7 @@ function titlePy(py) {
 							}
 							var vp = svg.querySelector('.svg-pan-zoom_viewport') || svg;
 							vp.appendChild(g);
+							this.raiseMapMarkers();
 						} catch (e) {}
 					},
 					drawSelectedStationMarker() {
@@ -10240,6 +10262,7 @@ function titlePy(py) {
 							}
 							var vp = svg.querySelector('.svg-pan-zoom_viewport') || svg;
 							vp.appendChild(g);
+							this.raiseMapMarkers();
 						} catch (e) {}
 					},
 					// Native selected-station glass label reporter:
