@@ -913,7 +913,7 @@ enum SubwayTimetable {
                 parts.append("开往\(d.dir)方向末班车已过（\(last)）")
             } else if let firstDate, now < firstDate, let first = d.first {
                 let mins = max(1, Int(firstDate.timeIntervalSince(now) / 60))
-                parts.append("开往\(d.dir)方向首班车还没发，首班\(first)，还有约\(mins)分钟")
+                parts.append("开往\(d.dir)方向首班车还没到站，首班\(first)，还有约\(mins)分钟")
             } else if city == "bj",
                       let buckets = bjFull[matchedStation]?[lineKey]?[d.dir],
                       let full = fullNextDeparture(buckets: buckets,
