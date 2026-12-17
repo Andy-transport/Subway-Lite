@@ -201,11 +201,31 @@ PY
 # screenshots land on real pages (branch sources untouched).
 sed -i '' 's/reportWhatsNew() {/reportWhatsNew() { return; \/\/ simulator-screenshots/' web/template.html web/offline/index.html
 grep -c "simulator-screenshots" web/template.html web/offline/index.html || true
-# Simulator-only: meeting/city pages open from defaults flags so
-# screenshots can reach them without tap support in simctl.
-sed -i '' 's/@Published var meetingOpen: Bool = false/@Published var meetingOpen: Bool = UserDefaults.standard.bool(forKey: "sim-shot-meeting")/' app/TransferView.swift
-sed -i '' 's/@Published var cityPickerOpen: Bool = false/@Published var cityPickerOpen: Bool = UserDefaults.standard.bool(forKey: "sim-shot-city")/' app/TransferView.swift
-grep -n "sim-shot-" app/TransferView.swift || true
+# Simulator-only: meeting/city/Siri pages open from defaults flags
+# (simctl has no tap). Generic patches + evidence logging: B18
+# declarations may differ from newer source.
+grep -rn "meetingOpen\|cityPickerOpen" app/TransferView.swift | head -5 || true
+grep -n "currentTab =" app/AppDelegate.swift | head -3 || true
+grep -n "initialRoute" app/SettingsHosting.swift | head -5 || true
+python3 - <<'PYEOF'
+import re
+def patch(path, subs):
+    try: src=open(path).read()
+    except Exception as e: print('patch skip',path,e); return
+    for pat,rep in subs:
+        src,n=re.subn(pat,rep,src); print('sim patch',path,pat[:40],'x',n)
+    open(path,'w').write(src)
+patch('app/TransferView.swift',[
+ (r'(meetingOpen\s*:\s*Bool\s*=\s*)false', r'\1UserDefaults.standard.bool(forKey: "sim-shot-meeting")'),
+ (r'(cityPickerOpen\s*:\s*Bool\s*=\s*)false', r'\1UserDefaults.standard.bool(forKey: "sim-shot-city")'),
+])
+patch('app/AppDelegate.swift',[
+ (r'(var currentTab\s*=\s*)"transfer"', r'\1(UserDefaults.standard.string(forKey: "sim-shot-tab") ?? "transfer")'),
+])
+patch('app/SettingsHosting.swift',[
+ (r'(if let r = initialRoute \{ p\.append\(r\) \})', r'\1\n        if UserDefaults.standard.bool(forKey: "sim-shot-siri") { p.append(SettingsRoute.siri) }'),
+])
+PYEOF
 echo "-- remaining iphoneos refs (comments ok) --"
 grep -n "iphoneos" build.sh | head -n 20 || true
 if bash build.sh > "$ART/build.log" 2>&1; then
@@ -396,18 +416,11 @@ xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --
 store_shot land-23-city-switch
 xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-city -bool false || true
-# Siri shortcuts page is a web subpage (Settings -> 通用 -> Siri):
-# patch every bundle file, global replace (template is one line).
-grep -rl "showSiriSub: false" "$APP" 2>/dev/null | while read -r f; do
-  sed -i '' -e 's/showSiriSub: false/showSiriSub: true/g' -e "s/tab: 'transfer'/tab: 'more'/g" "$f"
-  log "siri patch: $f"
-done
-grep -rl "showSiriSub: true" "$APP" 2>/dev/null | while read -r f; do log "siri verify true in: $f"; done
-codesign -f -s - --entitlements "$BUILD_DIR/app/SubwayTools.entitlements" "$APP" || log "WARN siri codesign failed"
-if xcrun simctl install "$UDID" "$APP" >> "$ART/install.log" 2>&1; then log "siri_install=ok"; else log "WARN siri install failed"; fi
-xcrun simctl privacy "$UDID" grant all "$APP_ID" 2>/dev/null || true
+# Siri page: native Settings route via defaults flags.
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-tab "more" || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-siri -bool true || true
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
-sleep 18
+sleep 16
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
 store_shot land-22-siri
 
