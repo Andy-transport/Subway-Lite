@@ -10,6 +10,12 @@
 # SpringBoard never came up in 900s, screenshots failed): build FIRST,
 # then boot the lighter exact-name M5 (12GB), fall back to M4 (8GB),
 # with device-state + screenshot errors logged each poll.
+# Iter3 (GitHub run #1 succeeded but every shot was stuck on the
+# What's New welcome page, and simctl openurl raised the system
+# 'Open in 轻地铁?' dialog): simulator copy patches reportWhatsNew
+# off, deep links go through the app's own metro-pending-deeplink
+# defaults stash + relaunch (no dialog), SpringBoard restarts after
+# setting zh-Hans so the status-bar date localizes.
 # Store shots: portrait, light, zh-Hans, status bar pinned 9:41/100%,
 # expected 2064x2752; each store PNG also exported as JPEG (no alpha,
 # App Store Connect rejects alpha channels).
@@ -180,6 +186,10 @@ for i, line in enumerate(lines):
 print("simulator inline metadata checks downgraded x%d" % patched)
 open('build.sh', 'w').write("\n".join(lines))
 PY
+# Simulator-only: skip first-launch What's New welcome pages so
+# screenshots land on real pages (branch sources untouched).
+sed -i '' 's/reportWhatsNew() {/reportWhatsNew() { return; \/\/ simulator-screenshots/' web/template.html web/offline/index.html
+grep -c "simulator-screenshots" web/template.html web/offline/index.html || true
 echo "-- remaining iphoneos refs (comments ok) --"
 grep -n "iphoneos" build.sh | head -n 20 || true
 if bash build.sh > "$ART/build.log" 2>&1; then
@@ -243,6 +253,8 @@ echo "== Simplified Chinese + pinned status bar =="
 xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array "zh-Hans" || true
 xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale -string "zh_CN" || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" AppleLanguages -array "zh-Hans" || true
+xcrun simctl spawn "$UDID" launchctl kickstart -k system/com.apple.SpringBoard 2>/dev/null || true
+sleep 12
 xcrun simctl ui "$UDID" appearance light || true
 xcrun simctl status_bar "$UDID" override \
   --time "9:41" --batteryState charged --batteryLevel 100 \
@@ -305,15 +317,25 @@ xcrun simctl status_bar "$UDID" override \
 store_shot store-01-home
 
 deeplink() { # deeplink <name> <url> <wait-sec>
+  # Via the app's own pending-deeplink stash (consumed on
+  # didBecomeActive) + relaunch: simctl openurl raises the system
+  # "Open in 轻地铁?" dialog, which ruined iter2's shots.
   log "deeplink $1 $2"
-  xcrun simctl openurl "$UDID" "$2" >> "$ART/openurl.log" 2>&1 || log "WARN openurl $1 failed"
+  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-pending-deeplink "$2" \
+    || log "WARN pending-deeplink write failed for $1"
+  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 \
+    || log "WARN relaunch failed for $1"
   sleep "${3:-8}"
+  xcrun simctl status_bar "$UDID" override \
+    --time "9:41" --batteryState charged --batteryLevel 100 \
+    --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
   store_shot "$1"
 }
 urlenc() { python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))" "$1"; }
 
 echo "== App Store screenshot set (portrait, light, zh-Hans) =="
-deeplink store-02-route-beijing "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 12
+deeplink store-02-route-beijing "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
 deeplink store-03-search-station "subwaymotion://search?station=$(urlenc 西直门)" 12
 deeplink store-04-line-map "subwaymotion://line-map" 14
 deeplink store-05-timetable "subwaymotion://timetable?line=$(urlenc 1号线)" 12
@@ -325,8 +347,10 @@ deeplink store-09-home-beijing "subwaymotion://open?city=bj" 10
 echo "== Dark appearance extras (not primary store set) =="
 xcrun simctl ui "$UDID" appearance dark || true
 sleep 3; shot dark-home
-xcrun simctl openurl "$UDID" "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" >> "$ART/openurl.log" 2>&1 || true
-sleep 10; shot dark-route
+xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-pending-deeplink "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" || true
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+sleep 14; shot dark-route
 xcrun simctl ui "$UDID" appearance light || true
 
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
