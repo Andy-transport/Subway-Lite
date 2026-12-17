@@ -3273,11 +3273,15 @@ struct RouteResultsView: View {
                 if wide {
                     ScrollView {
                         resultsContent(wide: true)
-                            .frame(maxWidth: 1100)
-                            .padding(.leading, 28)
-                            // Floating Duo sidebar sits over the
-                            // right edge; keep cards clear of it.
-                            .padding(.trailing, duo ? 104 : 28)
+                            // Cards a bit longer (user
+                            // 2026-12-17 「路线方案框拉长
+                            // 一点」): wider cap, tighter
+                            // side margins; Duo trailing
+                            // still clears the floating
+                            // sidebar capsule.
+                            .frame(maxWidth: 1240)
+                            .padding(.leading, 20)
+                            .padding(.trailing, duo ? 88 : 20)
                             .frame(maxWidth: .infinity, alignment: .center)
                     }
                 } else {
@@ -3319,7 +3323,7 @@ struct RouteResultsView: View {
                     .foregroundColor(.red)
             }
         }
-        .padding(.horizontal, wide ? 0 : 16)
+        .padding(.horizontal, wide ? 0 : 12)
         .padding(.top, wide ? 14 : 8)
         .padding(.bottom, 24)
     }

@@ -1058,6 +1058,11 @@ struct StationsStationDetailView: View {
     /// (label flips to the done state; the pick itself is
     /// handed to the widget via the App Group suite).
     @State private var widgetStationSet = false
+    /// Station-features paragraph starts collapsed to a
+    /// two-line preview (user 2026-12-17 「站特色默认折叠
+    /// 点开全文」); tapping it expands the full text,
+    /// tapping again collapses. Reset per station below.
+    @State private var featuredExpanded = false
     // Measured page width for the iPad column below,
     // seeded with the screen width so the column is
     // right on the first frame; the background measure
@@ -1073,11 +1078,41 @@ struct StationsStationDetailView: View {
     // iPhone and in narrow iPad windows (< 700pt,
     // split view / slide over).
     private var padColumnWidth: CGFloat {
-        guard (pageWidth >= 700
-                && UIDevice.current.userInterfaceIdiom == .pad)
-                || DuoLayout.isUnfolded(contentWidth: pageWidth)
-        else { return .infinity }
-        return pageWidth * 0.65
+        columnWidth(viewportWidth: pageWidth)
+    }
+    /// Content-column width for a measured viewport.
+    /// B28 fix (user screenshot: 西直门 detail shifted
+    /// left and cropped, blank strip on the right): the
+    /// old code capped the column with maxWidth and
+    /// re-expanded with maxWidth .infinity inside the
+    /// ScrollView, whose content width is not the
+    /// viewport width — on unfolded Duo the column was
+    /// centred on a wider virtual width than the visible
+    /// page and slid off the left edge. The body now
+    /// measures the real viewport with GeometryReader
+    /// and gives the scroll content exactly that width,
+    /// with the column explicitly sized and centred
+    /// inside it, so it can never overflow either edge.
+    /// Duo unfolded is detected from the SCREEN (the
+    /// safe-area viewport is already narrowed by the
+    /// sidebar strip, so it can read < 600pt in
+    /// portrait); its column is 65% of the screen width,
+    /// clamped to the viewport. iPad keeps 65% of the
+    /// viewport at >= 700pt; iPhone / narrow windows
+    /// stay full width.
+    private func columnWidth(viewportWidth: CGFloat) -> CGFloat {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            return viewportWidth >= 700
+                ? viewportWidth * 0.65 : viewportWidth
+        }
+        let screen = UIScreen.main.bounds
+        if min(screen.width, screen.height) >= 600 {
+            return min(viewportWidth, screen.width * 0.65)
+        }
+        return viewportWidth
+    }
+    private var isWideColumn: Bool {
+        columnWidth(viewportWidth: pageWidth) < pageWidth - 1
     }
     // iPad / unfolded Duo only (user 2026-12-17
     // 「按钮不要这么大」, iPad detail screenshot):
@@ -1090,13 +1125,18 @@ struct StationsStationDetailView: View {
     // and narrow iPad windows keep the full-width
     // equal-thirds row at the original height.
     private var detailButtonMaxWidth: CGFloat {
-        padColumnWidth.isFinite ? 170 : .infinity
+        isWideColumn ? 170 : .infinity
     }
     private var detailButtonHeight: CGFloat {
-        padColumnWidth.isFinite ? 34 : 38
+        isWideColumn ? 34 : 38
     }
 
     var body: some View {
+        // Measure the real viewport first (see
+        // columnWidth): the scroll content is given
+        // exactly this width so the centred column
+        // cannot shift or crop on Duo / iPad.
+        GeometryReader { geo in
         // 1-second tick: last-train countdown + next-train minutes.
         TimelineView(.periodic(from: Date(), by: 1)) { context in
             ScrollView {
@@ -1135,23 +1175,19 @@ struct StationsStationDetailView: View {
                     noteText
                 }
                 .padding(.bottom, 24)
-                // iPad centred column (see padColumnWidth):
-                // cap the content column, then re-expand
-                // to the full scroll width and centre it,
-                // so the page background / scroll area
-                // still span the whole page. On iPhone
-                // both widths are .infinity, unchanged.
-                .frame(maxWidth: padColumnWidth)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .duoScreenCentered()
+                // Explicit column + viewport widths
+                // (see columnWidth): centred inside the
+                // measured viewport, never wider than
+                // it, so nothing crops on either edge.
+                .frame(width: columnWidth(viewportWidth: geo.size.width))
+                .frame(width: geo.size.width, alignment: .center)
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(GeometryReader { g in
-            Color.clear
-                .onAppear { pageWidth = g.size.width }
-                .onChange(of: g.size.width) { pageWidth = $0 }
-        })
+        .onAppear { pageWidth = geo.size.width }
+        .onChange(of: geo.size.width) { pageWidth = $0 }
+        .onChange(of: station) { _ in featuredExpanded = false }
+        }
         // System back button + swipe-back (pushed page); the
         // station name moves into the nav bar title — hiding
         // the system back button would kill the pop gesture.
@@ -1421,15 +1457,48 @@ struct StationsStationDetailView: View {
                                     in: Capsule())
                 }
                 if !feature.isEmpty {
-                    Text(store.t("featured.title"))
-                        .font(.headline)
-                    Text(feature)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.leading)
-                        .lineSpacing(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    // Default collapsed (user 2026-12-17):
+                    // two-line preview; tap anywhere on
+                    // the title / text / toggle to expand
+                    // the full paragraph, tap again to
+                    // collapse.
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            featuredExpanded.toggle()
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 6) {
+                                Text(store.t("featured.title"))
+                                    .font(.headline)
+                                    .foregroundColor(.primary)
+                                Spacer(minLength: 8)
+                                Text(store.t(featuredExpanded
+                                             ? "featured.collapse"
+                                             : "featured.expand"))
+                                    .font(.subheadline)
+                                    .foregroundColor(.accentColor)
+                                Image(systemName: featuredExpanded
+                                      ? "chevron.up" : "chevron.down")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundColor(.accentColor)
+                            }
+                            Text(feature)
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.leading)
+                                .lineSpacing(2)
+                                .lineLimit(featuredExpanded ? nil : 2)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(store.t("featured.title"))
+                    .accessibilityValue(store.t(featuredExpanded
+                                                ? "featured.collapse"
+                                                : "featured.expand"))
                 }
             }
             .padding(.horizontal, 16)
@@ -1652,10 +1721,10 @@ struct TintedGlassCircle: View {
     var hollow: Bool = false
 
     static func tintAlpha(dark: Bool, hollow: Bool) -> Double {
-        // User 2026-12-17 「更通透一点」: lower than the
-        // former 0.52/0.34; the bright palette still reads
-        // at this alpha and digits gain contrast.
-        hollow ? (dark ? 0.12 : 0.07) : (dark ? 0.38 : 0.24)
+        // User 2026-12-17: deepen the tinted glass;
+        // light solid 0.45 / hollow 0.18, dark a step
+        // deeper again so it still reads on black.
+        hollow ? (dark ? 0.24 : 0.18) : (dark ? 0.55 : 0.45)
     }
 
     var body: some View {
@@ -1829,7 +1898,11 @@ struct StationsDirRow: View {
     private func nextText(_ nt: TransferEngine.NextTrainsResult) -> String {
         switch nt.kind {
         case .before:
-            return "\(store.t("tt.first")) \(nt.first) · \(store.t("tt.nextInFirst", ["n": String(nt.mins)]))"
+            // Detail rows show times only — no
+            // 「约多少分钟」 (user 2026-12-17).
+            let s = "\(store.t("tt.first")) \(nt.first)"
+            return lineKey == "T1"
+                ? s + " · " + store.t("tt.yizhuangT1Note") : s
         case .over:
             return "\(store.t("tr.op.over")) · \(store.t("tt.last")) \(nt.last)"
         case .run:
@@ -1849,10 +1922,18 @@ struct StationsDirRow: View {
                     }
                 }
                 if it.last { s += "（\(store.t("tr.op.last"))）" }
-                s += " · " + (it.mins == 0 ? store.t("tt.soon") : store.t("tt.nextIn", ["n": String(it.mins)]))
+                // No 「约多少分钟」 in the detail
+                // (user 2026-12-17); the timetable
+                // page's next-train bar keeps it.
                 return s
             }
-            return store.t("tt.next") + " " + parts.joined(separator: "，")
+            var s = store.t("tt.next") + " " + parts.joined(separator: "，")
+            // 亦庄T1 has no full timetable; its next times
+            // are estimates (user 2026-12-17).
+            if lineKey == "T1", nt.items.contains(where: \.est) {
+                s += " · " + store.t("tt.yizhuangT1Note")
+            }
+            return s
         }
     }
 }
@@ -2525,7 +2606,8 @@ struct StationsFullDayTimetableView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                Text(t("tt.nextNote"))
+                Text(t(lineKey == "T1"
+                       ? "tt.yizhuangT1Note" : "tt.nextNote"))
                     .font(.caption2)
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

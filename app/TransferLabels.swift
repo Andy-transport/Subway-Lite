@@ -1745,6 +1745,11 @@ extension TransferEngine {
                 // 以{d}为终点 — mark 区间车 only, no repeat.
                 s += "（\(t("tt.shortRoute"))）"
             }
+            // 亦庄T1 next times are estimates only
+            // (user 2026-12-17).
+            if seg.line == "T1", est.isEstimate {
+                s += "（\(t("tt.yizhuangT1Note"))）"
+            }
             return s
         }
     }
