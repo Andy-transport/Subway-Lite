@@ -16,7 +16,12 @@
 # off, deep links go through the app's own metro-pending-deeplink
 # defaults stash + relaunch (no dialog), SpringBoard restarts after
 # setting zh-Hans so the status-bar date localizes.
-# Store shots: portrait, light, zh-Hans, status bar pinned 9:41/100%,
+# Iter4: app source pinned to 26B18 commit 16acf5f via workflow
+# second checkout (APP_ROOT=b18-src), adds a
+# LANDSCAPE set (2752x2064) after the portrait set: reinstall the
+# same bundle with Info.plist orientations locked to landscape
+# (simulator copy only), consent/defaults survive the reinstall.
+# Store shots: portrait + landscape, light, zh-Hans, status bar 9:41,
 # expected 2064x2752; each store PNG also exported as JPEG (no alpha,
 # App Store Connect rejects alpha channels).
 set -u
@@ -152,10 +157,12 @@ log "runtime=$RUNTIME"
 log "boot deferred until after simulator build (iter2)"
 
 echo "== Build simulator app (patched copy inside clone, branch build.sh untouched) =="
+APP_ROOT="${APP_ROOT:-$ROOT}"
+log "app_root=$APP_ROOT"
 BUILD_DIR="$ROOT/ipad-sim-build-copy"
 rm -rf "$BUILD_DIR"; mkdir -p "$BUILD_DIR"
 rsync -a --exclude .git --exclude build --exclude ipad-artifacts \
-  --exclude ipad-sim-build-copy ./ "$BUILD_DIR/"
+  --exclude ipad-sim-build-copy "$APP_ROOT/" "$BUILD_DIR/"
 cd "$BUILD_DIR"
 sed -i '' \
   -e 's/-sdk iphoneos/-sdk iphonesimulator/g' \
@@ -353,10 +360,47 @@ xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
 sleep 14; shot dark-route
 xcrun simctl ui "$UDID" appearance light || true
 
+echo "== Landscape set: lock orientations in plist, reinstall =="
+xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+python3 - "$APP/Info.plist" <<'PYEOF'
+import plistlib, sys
+path = sys.argv[1]
+d = plistlib.load(open(path, 'rb'))
+land = ['UIInterfaceOrientationLandscapeLeft',
+        'UIInterfaceOrientationLandscapeRight']
+d['UISupportedInterfaceOrientations'] = land
+d['UISupportedInterfaceOrientations~ipad'] = land
+d['UIRequiresFullScreen'] = True
+plistlib.dump(d, open(path, 'wb'))
+print('landscape plist ok')
+PYEOF
+codesign -f -s - --entitlements "$BUILD_DIR/app/SubwayTools.entitlements" "$APP" \
+  || log "WARN landscape codesign failed"
+if xcrun simctl install "$UDID" "$APP" >> "$ART/install.log" 2>&1; then
+  log "landscape_install=ok"
+else
+  log "WARN landscape install failed"
+fi
+xcrun simctl privacy "$UDID" grant all "$APP_ID" 2>/dev/null || true
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+sleep 18
+xcrun simctl status_bar "$UDID" override \
+  --time "9:41" --batteryState charged --batteryLevel 100 \
+  --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
+store_shot land-01-home
+deeplink land-02-route-beijing "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
+deeplink land-03-search-station "subwaymotion://search?station=$(urlenc 西直门)" 12
+deeplink land-04-line-map "subwaymotion://line-map" 14
+deeplink land-05-timetable "subwaymotion://timetable?line=$(urlenc 1号线)" 12
+deeplink land-06-first-train "subwaymotion://first-train?station=$(urlenc 西直门)" 12
+deeplink land-07-route-shanghai "subwaymotion://route?city=sh&from=$(urlenc 人民广场)&to=$(urlenc 陆家嘴)" 12
+deeplink land-08-route-guangzhou "subwaymotion://route?city=gz&from=$(urlenc 广州南站)&to=$(urlenc 珠江新城)" 12
+deeplink land-09-home-beijing "subwaymotion://open?city=bj" 10
+
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found at end (crash?)"
-echo "== Store shot sizes (all must be 2064x2752) =="
-for f in "$ART"/store-*.png; do
+echo "== Store shot sizes (portrait 2064x2752, landscape 2752x2064) =="
+for f in "$ART"/store-*.png "$ART"/land-*.png; do
   [ -f "$f" ] || continue
   w=$(sips -g pixelWidth  "$f" | awk '/pixelWidth/  {print $2}')
   h=$(sips -g pixelHeight "$f" | awk '/pixelHeight/ {print $2}')
