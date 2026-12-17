@@ -1498,12 +1498,12 @@ private struct DetailEndpointGlass: ViewModifier {
 // clear in both schemes.
 enum ShortRoutePalette {
     static let hexes: [String] = [
-        "#FF5A4D", "#FF6B5B", "#FF7E67", "#FF4D8D", "#F53D7E", // 橙红 番茄红 珊瑚红 亮玫红 品红
-        "#FFA62B", "#FFC53D", "#F7D154", "#FFB347", "#FF8C42", // 橙黄 明黄 柠檬黄 杏橙 蜜橘
-        "#2ECC71", "#3DDC97", "#7BD33F", "#34C7A4", "#27AE8A", // 翠绿 薄荷绿 青柠绿 湖水绿 碧玺绿
-        "#3DA5FF", "#4AA8E8", "#3B82F6", "#5B7CFA", "#2EC4FF", // 天蓝 湖蓝 钴蓝 靛蓝 电蓝
-        "#9B5DE5", "#C45BE0", "#7C6CF0", "#FF6FA5", "#FF7AB6", // 紫罗兰 洋紫 蓝紫 桃粉 亮粉
-        "#FF9E5E", "#2BC9B4", "#38BDF8", "#E8589C", "#F5B301", // 暖橘 青绿 钴青 紫红 金黄
+        "#F43F7E", "#E83E8C", "#FF5A5F", "#FF4D6D", "#FF7AA2", // 亮玫红 洋红 珊瑚红 西瓜红 桃粉
+        "#FF8A1E", "#FF6B35", "#FFA31A", "#FFB020", "#F59E0B", // 亮橙 橘红 蜜橙 橙黄 金橙
+        "#FFD21F", "#F5E03D", "#B8E62E", "#8FD93B", "#4CCB5B", // 明黄 柠檬黄 亮柠 黄绿 草绿
+        "#18BE6E", "#2DD4A7", "#22C7D6", "#14B8C4", "#38BDF8", // 翠绿 青翠绿 湖青 孔雀青 天青
+        "#3B82F6", "#2563EB", "#6366F1", "#0EA5E9", "#7C3AED", // 亮蓝 宝蓝 靛蓝 电蓝 深蓝紫
+        "#A855F7", "#C026D3", "#DB2777", "#8B5CF6", "#A3E635", // 紫罗兰 洋紫 紫红 亮紫 青柠荧光
     ]
 
     static func baseSlot(for terminus: String) -> Int {
