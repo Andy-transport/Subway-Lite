@@ -374,13 +374,27 @@ sleep 18
 xcrun simctl status_bar "$UDID" override \
   --time "9:41" --batteryState charged --batteryLevel 100 \
   --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
-store_shot land-10-home
-deeplink land-11-route-result "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 22
-deeplink land-12-line-map "subwaymotion://line-map" 30
-xcrun simctl location "$UDID" set 39.9401,116.3556 2>/dev/null || true
-deeplink land-13-nearby "subwaymotion://nearest-station" 18
-deeplink land-14-route-shanghai "subwaymotion://route?city=sh&from=$(urlenc 人民广场)&to=$(urlenc 陆家嘴)" 22
-deeplink land-15-timetable-line2 "subwaymotion://timetable?line=$(urlenc 2号线)" 14
+store_shot land-20-home
+# Iter6: meeting point page has no deeplink; tap its home button.
+# Landscape points 1376x1032; button centre ~ (962,331) from iter5 shot.
+log "tap meeting attempt"
+xcrun simctl io "$UDID" tap 962 331 >> "$ART/tap.log" 2>&1; log "tap_exit=$? $(tail -c 200 "$ART/tap.log" 2>/dev/null)"
+sleep 6
+store_shot land-21-meeting
+# Siri shortcuts page is a web subpage (Settings -> 通用 -> Siri):
+# patch the installed bundle copy to open on it, re-sign, reinstall.
+xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+grep -rl "showSiriSub: false" "$APP" 2>/dev/null | while read -r f; do
+  sed -i '' -e 's/showSiriSub: false/showSiriSub: true/' -e "s/tab: 'transfer'/tab: 'more'/" "$f"
+  log "siri patch: $f"
+done
+codesign -f -s - --entitlements "$BUILD_DIR/app/SubwayTools.entitlements" "$APP" || log "WARN siri codesign failed"
+if xcrun simctl install "$UDID" "$APP" >> "$ART/install.log" 2>&1; then log "siri_install=ok"; else log "WARN siri install failed"; fi
+xcrun simctl privacy "$UDID" grant all "$APP_ID" 2>/dev/null || true
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+sleep 18
+xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
+store_shot land-22-siri
 
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found at end (crash?)"
