@@ -395,6 +395,19 @@ xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
 sleep 18
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
 store_shot land-22-siri
+# City switch page: same bundle-patch trick, open Settings city subpage.
+xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+grep -rl "showSiriSub: true" "$APP" 2>/dev/null | while read -r f; do
+  sed -i '' -e 's/showSiriSub: true/showSiriSub: false/' -e 's/showCitySub: false/showCitySub: true/' "$f"
+  log "city patch: $f"
+done
+codesign -f -s - --entitlements "$BUILD_DIR/app/SubwayTools.entitlements" "$APP" || log "WARN city codesign failed"
+if xcrun simctl install "$UDID" "$APP" >> "$ART/install.log" 2>&1; then log "city_install=ok"; else log "WARN city install failed"; fi
+xcrun simctl privacy "$UDID" grant all "$APP_ID" 2>/dev/null || true
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+sleep 18
+xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
+store_shot land-23-city-switch
 
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found at end (crash?)"
