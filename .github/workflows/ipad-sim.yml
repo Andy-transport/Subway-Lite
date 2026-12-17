@@ -6,14 +6,23 @@ on:
     branches:
       - ipad-sim-test
 
+concurrency:
+  group: ipad-sim
+  cancel-in-progress: true
+
 jobs:
   ipad-sim:
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout 26B18 app source (pinned)
+        uses: actions/checkout@v4
+        with:
+          ref: 16acf5f40df4a8424f2fdebe54e715df0da9d0a8
+          path: b18-src
       - name: Boot iPad Pro 13, build simulator app, install, screenshot
-        run: bash ipad-sim-app.sh
+        run: APP_ROOT="$PWD/b18-src" bash ipad-sim-app.sh
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
