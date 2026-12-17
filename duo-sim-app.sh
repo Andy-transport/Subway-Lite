@@ -170,9 +170,15 @@ while :; do
     log "home_screen_confirmed_after_sec=$ELAPSED (screenshot not boot image, SpringBoard PID stable)"
     break
   fi
+  # iter4: build #6 boot flaked (SpringBoard never came up, screenshot
+  # failed). Re-issue boot once mid-wait; harmless if already booting.
+  if [ "$ELAPSED" -ge 600 ] && [ -z "$SB_PID" ] && [ -z "${REBOOTED:-}" ]; then
+    REBOOTED=1; log "re-issuing simctl boot at ${ELAPSED}s (SpringBoard still none)"
+    xcrun simctl boot "$UDID" >> "$ART/boot.log" 2>&1 || true
+  fi
   SB_PID_PREV="$SB_PID"
-  if [ "$ELAPSED" -ge 1200 ]; then
-    log "FAIL home screen not reached after 1200s (still boot/black or SpringBoard unstable)"
+  if [ "$ELAPSED" -ge 1800 ]; then
+    log "FAIL home screen not reached after 1800s (still boot/black or SpringBoard unstable)"
     shot boot-timeout
     xcrun simctl list devices booted >> "$SUMMARY" 2>&1 || true
     exit 4
