@@ -10168,8 +10168,34 @@ function titlePy(py) {
 								if (opacity) c.setAttribute('stroke-opacity', opacity);
 								g.appendChild(c);
 							};
-							ring(16 * v, this.darkNow ? '#000000' : '#ffffff', 5 * v, '0.85');
-							ring(16 * v, '#0a84ff', 2.5 * v, null);
+							// Next-end role (user 2026-12-17): with
+							// departure set and destination empty, the
+							// newly selected station is the prospective
+							// destination — green hollow square, not
+							// the blue ring. Destination set / departure
+							// empty (or neither / both) stays blue
+							// circle; selecting departure itself too.
+							var asDestination = !!(this.fromStation && !this.toStation
+							    && st.n !== this.fromStation.n);
+							if (asDestination) {
+								var sq = function(stroke, w, opacity) {
+									var r = document.createElementNS(NS, 'rect');
+									var half = 16 * v;
+									r.setAttribute('x', st.x - half); r.setAttribute('y', st.y - half);
+									r.setAttribute('width', half * 2); r.setAttribute('height', half * 2);
+									r.setAttribute('rx', 4 * v);
+									r.setAttribute('fill', 'none');
+									r.setAttribute('stroke', stroke);
+									r.setAttribute('stroke-width', w);
+									if (opacity) r.setAttribute('stroke-opacity', opacity);
+									g.appendChild(r);
+								};
+								sq(this.darkNow ? '#000000' : '#ffffff', 5 * v, '0.85');
+								sq('#30d158', 2.5 * v, null);
+							} else {
+								ring(16 * v, this.darkNow ? '#000000' : '#ffffff', 5 * v, '0.85');
+								ring(16 * v, '#0a84ff', 2.5 * v, null);
+							}
 							var zh = this.stName(st);
 							var en = String(st.en || '').replace(/\s+/g, ' ').replace(/\(\s*\)/g, '').trim();
 							if (en === zh) en = '';
