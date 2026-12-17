@@ -2799,10 +2799,9 @@ struct StationsFullDayTimetableView: View {
                              next: (clockMin: Int, mins: Int)) -> String {
         let isShort = table.short.contains(next.clockMin)
         let term = table.terminus[next.clockMin]
-        let suffix = isShort
-            ? "（\(t(term == "始发空车" ? "tt.emptyOriginShort"
-                                        : "tt.shortRoute"))）"
-            : ""
+        let suffixKey = term == "始发空车" ? "tt.emptyOriginShort"
+                                           : "tt.shortRoute"
+        let suffix = isShort ? "（\(t(suffixKey))）" : ""
         func wording(_ base: String) -> (key: String, d: String) {
             engine.nextTrainWording(base: base, direction: dir,
                                     lineKey: lineKey, station: station,
