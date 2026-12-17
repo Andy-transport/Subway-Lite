@@ -1,5 +1,5 @@
 #!/bin/bash
-# iPhone Duo simulator full test (26B14 code on duo-sim-test branch).
+# iPhone Duo simulator full test (26B38 code on duo-sim-test branch).
 # Runs on Codemagic mac_mini_m2 / Xcode 27.2 OR GitHub Actions macOS
 # runner with Xcode 27.3 (user 2026-12-17: Codemagic minutes exhausted,
 # try GitHub route). Branch duo-sim-test only.
