@@ -1285,10 +1285,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             return traitCollection.userInterfaceStyle == .dark
         }
     }
-    // Native launch splash view (build 53): shows the current city's
-    // splash image from launch, covering the white gap before the web
-    // page loads and its own splash appears. Hidden in splashFinished().
-    var splashImageView: UIImageView!
+    // Native launch splash view (build 53; natively rendered
+    // 26B30): drawn by NativeSplashView from launch, covering
+    // the white gap before the web page loads. Hidden in
+    // splashFinished().
+    var splashImageView: NativeSplashView!
     // First-launch What's New, native full-screen page (26E125):
     // the 26E124 web overlay's confirm button sat under the native
     // tab bar, so users could not enter the app at all. The page is
@@ -2204,12 +2205,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Native launch splash (build 53, user 2026-11-15 "点进去为什么
         // 第一时刻没有开屏动画是白屏"): the web splash only appears after
         // the 6.7 MB page loads, so the first moment was a white screen
-        // (blank LaunchScreen + blank web view). Show the current city's
-        // splash image natively from launch — same image as the web
-        // per-city splash — and hide it when the web posts splashDone.
-        // currentCity was restored from UserDefaults above, so the image
-        // matches the city the user last used.
-        splashImageView = UIImageView()
+        // (blank LaunchScreen + blank web view). 26B30 (user
+        // 2026-12-17 "你能不能原生渲染"): the poster is now drawn
+        // natively by NativeSplashView at the real screen size —
+        // no splash image is loaded or cropped — and hidden when
+        // the web posts splashDone.
+        splashImageView = NativeSplashView()
         splashImageView.translatesAutoresizingMaskIntoConstraints = false
         splashImageView.clipsToBounds = true
         view.addSubview(splashImageView)
@@ -2221,15 +2222,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             splashImageView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             splashImageView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
-        // refreshSplashImage owns the image, the content mode and the
-        // background colour (26C101): fill on phone widths (poster
-        // aspect ≈ phone aspect, so no letterbox at all), fit on
-        // iPad / Duo widths with the background set to the picked
-        // poster's OWN background colour, so any letterbox area is
-        // invisible. The old code used aspect-fit everywhere and set
-        // the background once from the appearance flag — in dark mode
-        // a light poster then sat on black, which is exactly the
-        // "black bars top and bottom" the user reported.
+        // refreshSplashImage owns the dark/light variant and the
+        // background colour; the drawing itself adapts to the
+        // view size in NativeSplashView.draw (26B30).
         refreshSplashImage()
         webView.addObserver(self, forKeyPath: "canGoBack", options: .new, context: nil)
         // 26H05: App Intents in-process deep links (ported from
@@ -7601,87 +7596,27 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     // Called when the web splash finishes (or the fallback timer fires):
     // reveal the native controls.
-    // (Re)pick the native splash poster for the current city and
-    // appearance (2026-11-20 fix, user: "每个城市都显示北京" — both
-    // splash layers showed Beijing). The launch-time pick reads
-    // UserDefaults, which the web refreshes only when it reports in;
-    // if the two stores ever diverge (web store reset, a switch whose
-    // report never landed), the native poster stays on the default.
-    // The web's launch sequence always reports themeState from
-    // mounted() BEFORE it posts splashDone, so the handlers call
-    // this while the splash is still up and the poster is corrected
-    // in place. Falls back to the original Beijing poster if the
-    // image is ever missing, so the launch screen is never blank.
+    // Pick the native splash variant for the current appearance
+    // (26B30 native rendering): NativeSplashView redraws itself
+    // at the real size, so this only forwards the resolved
+    // dark/light choice. The launch-time pick reads the scene
+    // resolution; the web's launch sequence reports themeState
+    // from mounted() BEFORE it posts splashDone, so the handlers
+    // call this while the splash is still up and the variant is
+    // corrected in place.
     func refreshSplashImage() {
         guard splashShowing, let iv = splashImageView else { return }
-        // Universal splash (26C105): ONE pair for the whole app —
-        // the user-supplied 'Subway Tools' posters, picked by
-        // dark/light only (no per-city selection anymore). The
-        // per-city posters stay in the bundle unreferenced for a
-        // possible later re-enable.
-        // iPad landscape (26A78): user-supplied landscape poster
-        // pair, aspect-fill. iPad PORTRAIT (user 2026-12-16): the
-        // iPhone SplashST pair enlarged aspect-fill (centre crop,
-        // never stretched) instead of the landscape poster cropped
-        // down. iPhone keeps SplashST in both orientations.
-        // viewDidLayoutSubviews re-runs this on every size change,
-        // so rotating while the splash is up swaps the poster.
-        let isPadDevice = UIDevice.current.userInterfaceIdiom == .pad
-        let usePadPoster = isPadDevice && view.bounds.width > view.bounds.height
-        let splashName = usePadPoster ? "SplashIPad" : "SplashST"
         // Dark variant per splashDarkResolved() (26E109): this
         // session's web report once it lands; before that, the
         // scene-connection-time resolution (persisted mode + scene
         // trait) — NOT the raw persisted metro-dark flag, whose
         // staleness across appearance flips caused the one-frame
         // wrong-variant flash on cold start.
-        let splashDark = splashDarkResolved()
-        // The dark variant counts as present if named lookup OR the
-        // explicit .jpg path finds it (26D104 — same miss that hit the
-        // load chain below).
-        let darkExists = UIImage(named: splashName + "Dark") != nil || Bundle.main.path(forResource: splashName + "Dark", ofType: "jpg") != nil
-        let useDark = splashDark && darkExists
-        let splashImageName = useDark ? splashName + "Dark" : splashName
-        // Load chain (26D104): named lookup first, then an
-        // explicit-path load of the .jpg files (the .png-named duplicate
-        // copies were removed in the BUG04 dedup; this explicit .jpg
-        // path is what makes the single .jpg pair sufficient), and only then the
-        // original Beijing 'Splash' poster as the last resort. On
-        // 26D103 the .jpg-named pair was missed by named lookup on
-        // device, so the fallback Beijing poster is what users saw.
-        var splashImg = UIImage(named: splashImageName) ?? UIImage(named: splashName)
-        if splashImg == nil, let path = Bundle.main.path(forResource: splashImageName, ofType: "jpg") {
-            splashImg = UIImage(contentsOfFile: path)
-        }
-        if splashImg == nil, splashImageName != splashName, let path = Bundle.main.path(forResource: splashName, ofType: "jpg") {
-            splashImg = UIImage(contentsOfFile: path)
-        }
-        if splashImg == nil { splashImg = UIImage(named: "Splash") }
-        // Splash.jpg holds JPEG bytes under the matching suffix
-        // (it was Splash.png with JPEG content); named lookup can
-        // miss .jpg files (26D104), so try the explicit path too.
-        if splashImg == nil, let path = Bundle.main.path(forResource: "Splash", ofType: "jpg") {
-            splashImg = UIImage(contentsOfFile: path)
-        }
-        if let img = splashImg {
-            iv.image = img
-        }
-        // Background follows the poster ACTUALLY shown, not the
-        // appearance flag (26C101): the current posters are blue
-        // (light) / deep navy (dark) edge-to-edge, so matching the
-        // background to the picked variant's top-edge colour makes
-        // any area outside the image invisible.
-        // Edge colour follows the poster shown (iPad portrait now
-        // shows the iPhone poster, so it takes the iPhone edges).
-        iv.backgroundColor = useDark
-            ? UIColor(red: 0/255, green: (usePadPoster ? 13 : 15)/255, blue: (usePadPoster ? 39 : 42)/255, alpha: 1)
-            : UIColor(red: (usePadPoster ? 64 : 63)/255, green: (usePadPoster ? 136 : 134)/255, blue: (usePadPoster ? 247 : 248)/255, alpha: 1)
-        // Always fill (user 2026-12-12, 自动适配屏幕大小): the poster
-        // covers the whole screen on every size (iPhone / iPad / Duo,
-        // portrait or landscape), centre-cropping the overflow — no
-        // letterbox bars anywhere.
-        iv.contentMode = .scaleAspectFill
-        iv.clipsToBounds = true
+        iv.dark = splashDarkResolved()
+        iv.backgroundColor = iv.dark
+            ? UIColor(red: 3/255, green: 18/255, blue: 52/255, alpha: 1)
+            : UIColor(red: 43/255, green: 122/255, blue: 246/255, alpha: 1)
+        iv.setNeedsDisplay()
     }
 
     func splashFinished() {
@@ -7689,17 +7624,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         splashShowing = false
         hideNearbySmartSwitch()
         hideCellularSwitch(); hideWifiSwitch()
-        // Remove the native launch splash WITHOUT its own fade (flash
-        // fix, user 2026-11-19): splashDone is posted at the moment the
-        // web overlay — the identical poster, underneath this view —
-        // starts its single 0.4s fade. Fading both at once crossfaded
-        // two slightly different renderings of the same poster, which
-        // read as a flicker. Instant removal is invisible (the web
-        // overlay is still fully opaque at that instant) and leaves
-        // exactly one fade.
+        // Fade the native splash out over 0.4s (26B30): the web
+        // overlay underneath is now plain sky blue in the native
+        // app (no poster image), fading in step, so the drawn
+        // artwork crossfades straight into the main UI with no
+        // second rendering of the poster flashing through.
         if let splash = splashImageView {
-            splash.removeFromSuperview()
             splashImageView = nil
+            UIView.animate(withDuration: 0.4, animations: {
+                splash.alpha = 0
+            }, completion: { _ in
+                splash.removeFromSuperview()
+            })
         }
         // 26H08: first launch (or a policy bump) asks for privacy
         // consent before anything else — splash -> consent -> What's
@@ -9056,15 +8992,20 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // current, so leaving the tab always restores the bar.
     func updateSideBarLayout() {
         guard tabBar != nil else { return }
+        // B30 tiled layout (unfolded Duo / iPad): main and
+        // secondary pages tile side by side, so a secondary
+        // page no longer hides the bar — the main page and
+        // its navigation stay on screen.
+        let tiledLayout = DuoLayout.isTiled(contentWidth: view.bounds.width)
         let detailHidesBar = (routeDetailOpenNative && mapJumpMode) || (stationMapJumpName != nil && currentTab == "map")
-        let settingsHidesBar = settingsSubPageOpen && currentTab == "more"
-        let searchHidesBar = searchSubPageOpen && currentTab == "stations"
-        let transferPickerHidesBar = transferCityPickerOpen && currentTab == "transfer"
-        let meetingHidesBar = transferMeetingOpen && currentTab == "transfer"
+        let settingsHidesBar = !tiledLayout && settingsSubPageOpen && currentTab == "more"
+        let searchHidesBar = !tiledLayout && searchSubPageOpen && currentTab == "stations"
+        let transferPickerHidesBar = !tiledLayout && transferCityPickerOpen && currentTab == "transfer"
+        let meetingHidesBar = !tiledLayout && transferMeetingOpen && currentTab == "transfer"
         // Results page hides the bar; the route detail pushed
         // on top of it keeps it (detail exception above).
-        let resultsHidesBar = transferResultsOpen && currentTab == "transfer" && !routeDetailOpenNative
-        let notesHidesBar = notesSubPageOpen && currentTab == "notes"
+        let resultsHidesBar = !tiledLayout && transferResultsOpen && currentTab == "transfer" && !routeDetailOpenNative
+        let notesHidesBar = !tiledLayout && notesSubPageOpen && currentTab == "notes"
         // Station card up on the map tab hides the bar (user
         // 2026-12-17); closing the card restores it.
         let stationCardHidesBar = (lineMapCardOpen || realMapCardOpen) && currentTab == "map"

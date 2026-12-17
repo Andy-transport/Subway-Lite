@@ -1158,7 +1158,9 @@ struct NotesRootView: View {
                 legacyBody
             }
         }
-        .padContentColumn(background: nil)
+        // B30 tiled layout: notes already tile main +
+        // secondary (split view), so they span the full
+        // Duo / iPad width instead of the 65% column.
         .background(pageBackground)
         .sheet(item: $sharePayload) { payload in
             NotesActivityView(items: payload.items, subject: payload.subject)

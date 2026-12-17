@@ -109,83 +109,150 @@ enum SettingsRoute: Hashable {
 
 struct SettingsRootView: View {
     var onSubPageChanged: (Bool) -> Void
-    @State private var path: NavigationPath
+    @EnvironmentObject var store: SettingsStore
+    @State private var path: [SettingsRoute]
+    @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
 
     init(onSubPageChanged: @escaping (Bool) -> Void, initialRoute: SettingsRoute? = nil) {
         self.onSubPageChanged = onSubPageChanged
-        var p = NavigationPath()
-        if let r = initialRoute { p.append(r) }
-        _path = State(initialValue: p)
+        _path = State(initialValue: initialRoute.map { [$0] } ?? [])
     }
 
-    private var pathBinding: Binding<NavigationPath> {
+    // B30 tiled layout (user 2026-12-17 「主页面和次页面
+    // 平铺」, iPad included): unfolded Duo / iPad use a
+    // system NavigationSplitView — settings home in the
+    // sidebar, the secondary page in the detail column
+    // beside it, tab bar stays up. iPhone / narrow iPad
+    // windows keep the NavigationStack push layout and
+    // its sub-page bar hiding.
+    private var tiledLayout: Bool {
+        DuoLayout.isTiled(contentWidth: pageWidth)
+    }
+
+    private var pathBinding: Binding<[SettingsRoute]> {
         Binding(
             get: { path },
             set: { newPath in
                 path = newPath
-                onSubPageChanged(newPath.count > 0)
+                if !tiledLayout {
+                    onSubPageChanged(newPath.count > 0)
+                }
             }
         )
     }
 
     var body: some View {
-        NavigationStack(path: pathBinding) {
-            SettingsHomeView()
-                .navigationDestination(for: SettingsRoute.self) { route in
-                    switch route {
-                    case .city: CityView()
-                    case .general: GeneralView()
-                    case .appearance: AppearancePageView()
-                    case .location: LocView()
-                    case .privacy: LegalDocView(bodyKey: "privacy.body", titleKey: "more.privacy")
-                    case .agreement: LegalDocView(bodyKey: "agreement.body", titleKey: "more.agreement")
-                    case .sdkList: LegalDocView(bodyKey: "sdk.body", titleKey: "more.sdkList")
-                    case .dataSources: LegalDocView(bodyKey: "datasources.body", titleKey: "more.dataSources")
-                    case .copyright: LegalDocView(bodyKey: "copyright.body", titleKey: "more.copyright")
-                    case .whatsNew: WhatsNewView()
-                    case .whatsNewDetail(let version):
-                        WhatsNewDetailView(release: SettingsData.releaseNotes.first(where: { $0.version == version }) ?? SettingsData.releaseNotes[0])
-                    case .upcoming: UpcomingView()
-                    case .ranking: RankingView()
-                    case .flow: FlowView()
-                    case .briefing: BriefingView()
-                    case .trains: TrainsView()
-                    case .contact: ContactView()
-                    case .team: TeamView()
-                    case .about: AboutView()
-                    case .language: LanguagePickerView()
-                    case .siri: SiriView()
-                    case .siriHelp: SiriHelpView()
-                    case .toolbox: ToolboxView()
-                    case .tool(let tool): ToolPageView(tool: tool)
-                    case .speedometer: SpeedometerView()
-                    case .cgoStudio: CGoStudioHomeView()
-                    case .cgoDesigner(let kind): CGoDesignerView(kind: kind)
-                    case .cgoDesignerDoc(let id):
-                        if let doc = CGoDesignStore.shared.document(id: id), let kind = doc.kind {
-                            CGoDesignerView(kind: kind, documentID: id)
-                        } else {
-                            CGoStudioHomeView()
+        Group {
+            if tiledLayout {
+                NavigationSplitView(
+                    columnVisibility: .constant(.doubleColumn)
+                ) {
+                    SettingsHomeView()
+                        .navigationDestination(for: SettingsRoute.self) { route in
+                            routeView(route)
                         }
-                    case .reserved: ReservedView()
-                    case .notice: NoticeView()
-                    case .fareTip: FareTipView()
-                    case .componentLibrary:
-                        ComponentLibraryView()
-                    case .lastTrainAlert: LastTrainAlertPickerView(engine: nil)
-                    case .cardFace: CardFaceView()
-                    case .mapDownload: MapDownloadView()
-                    case .stationArchive: StationArchiveListView()
+                        .navigationSplitViewColumnWidth(
+                            min: 320, ideal: 380, max: 460)
+                } detail: {
+                    // A route seeded before unfolding (or
+                    // the initial route) shows as the
+                    // detail root; sidebar taps replace it
+                    // through the destination above.
+                    if let route = path.last {
+                        routeView(route)
+                    } else {
+                        VStack(spacing: 12) {
+                            Image(systemName: "gearshape")
+                                .font(.system(size: 44))
+                                .foregroundColor(.secondary)
+                            Text(store.t("app.name"))
+                                .font(.headline)
+                                .foregroundColor(.secondary)
+                        }
+                        .frame(maxWidth: .infinity,
+                               maxHeight: .infinity)
+                        .background(Color(uiColor: .systemGroupedBackground))
                     }
                 }
+                .navigationSplitViewStyle(.balanced)
+                .environment(\.tiledPane, true)
+            } else {
+                NavigationStack(path: pathBinding) {
+                    SettingsHomeView()
+                        .navigationDestination(for: SettingsRoute.self) { route in
+                            routeView(route)
+                        }
+                }
+            }
         }
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { pageWidth = g.size.width }
+                .onChange(of: g.size.width) { pageWidth = $0 }
+        })
         .onChange(of: path.count) { count in
-            onSubPageChanged(count > 0)
+            if !tiledLayout {
+                onSubPageChanged(count > 0)
+            }
+        }
+        .onChange(of: pageWidth) { _ in
+            onSubPageChanged(!tiledLayout && path.count > 0)
         }
         // A seeded initial route never passes through the binding
         // setter / onChange — report the starting depth once so
-        // the floating bar starts hidden on a seeded sub-page.
-        .onAppear { onSubPageChanged(path.count > 0) }
+        // the floating bar starts hidden on a seeded sub-page
+        // (push layout only; tiled keeps the bar).
+        .onAppear { onSubPageChanged(!tiledLayout && path.count > 0) }
+    }
+
+    @ViewBuilder
+    private func routeView(_ route: SettingsRoute) -> some View {
+            switch route {
+            case .city: CityView()
+            case .general: GeneralView()
+            case .appearance: AppearancePageView()
+            case .location: LocView()
+            case .privacy: LegalDocView(bodyKey: "privacy.body", titleKey: "more.privacy")
+            case .agreement: LegalDocView(bodyKey: "agreement.body", titleKey: "more.agreement")
+            case .sdkList: LegalDocView(bodyKey: "sdk.body", titleKey: "more.sdkList")
+            case .dataSources: LegalDocView(bodyKey: "datasources.body", titleKey: "more.dataSources")
+            case .copyright: LegalDocView(bodyKey: "copyright.body", titleKey: "more.copyright")
+            case .whatsNew: WhatsNewView()
+            case .whatsNewDetail(let version):
+                WhatsNewDetailView(release: SettingsData.releaseNotes.first(where: { $0.version == version }) ?? SettingsData.releaseNotes[0])
+            case .upcoming: UpcomingView()
+            case .ranking: RankingView()
+            case .flow: FlowView()
+            case .briefing: BriefingView()
+            case .trains: TrainsView()
+            case .contact: ContactView()
+            case .team: TeamView()
+            case .about: AboutView()
+            case .language: LanguagePickerView()
+            case .siri: SiriView()
+            case .siriHelp: SiriHelpView()
+            case .toolbox: ToolboxView()
+            case .tool(let tool): ToolPageView(tool: tool)
+            case .speedometer: SpeedometerView()
+            case .cgoStudio: CGoStudioHomeView()
+            case .cgoDesigner(let kind): CGoDesignerView(kind: kind)
+            case .cgoDesignerDoc(let id):
+                if let doc = CGoDesignStore.shared.document(id: id), let kind = doc.kind {
+                    CGoDesignerView(kind: kind, documentID: id)
+                } else {
+                    CGoStudioHomeView()
+                }
+            case .reserved: ReservedView()
+            case .notice: NoticeView()
+            case .fareTip: FareTipView()
+            case .componentLibrary:
+                ComponentLibraryView()
+            case .lastTrainAlert: LastTrainAlertPickerView(engine: nil)
+            case .cardFace: CardFaceView()
+            case .mapDownload: MapDownloadView()
+            case .stationArchive: StationArchiveListView()
+
+            }
     }
 }
 

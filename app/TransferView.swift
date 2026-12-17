@@ -2295,7 +2295,154 @@ struct TransferHomeView: View {
         false
     }
 
+    // B30 tiled layout (user 2026-12-17 「主页面和次页面
+    // 平铺」, iPad included): on unfolded Duo / iPad the
+    // secondary page (route results / route detail /
+    // meeting point / city picker) tiles beside the home
+    // page instead of pushing over it. The home page
+    // keeps its layout in the left column; the secondary
+    // page gets its own NavigationStack in the right
+    // pane, so tertiary pushes (results -> detail,
+    // meeting -> result/history) stay inside the pane.
+    // iPhone / narrow iPad windows keep the push layout.
+    private var tiledLayout: Bool {
+        DuoLayout.isTiled(contentWidth: pageWidth)
+    }
+    private var secondaryOpen: Bool {
+        store.resultsOpen || store.detailOpen
+            || store.cityPickerOpen || store.meetingOpen
+    }
+    /// Push destination gate: in tiled layout the flag
+    /// drives the right pane instead of a stack push.
+    private func gated(
+        _ keyPath: ReferenceWritableKeyPath<TransferStore, Bool>
+    ) -> Binding<Bool> {
+        Binding(
+            get: { self.store[keyPath: keyPath] && !self.tiledLayout },
+            // Layout flip to tiled also drives this false;
+            // only a real back-pop in push layout clears.
+            set: { if !$0 && !self.tiledLayout {
+                self.store[keyPath: keyPath] = false
+            } })
+    }
+    private func closeSecondary() {
+        if store.detailOpen && !store.resultsOpen {
+            store.detailOpen = false
+        } else if store.resultsOpen {
+            store.resultsOpen = false
+        } else if store.meetingOpen {
+            store.meetingOpen = false
+        } else if store.cityPickerOpen {
+            store.cityPickerOpen = false
+        }
+    }
+    private var secondaryPane: some View {
+        NavigationStack {
+            Group {
+                if store.resultsOpen {
+                    RouteResultsView(tiled: true)
+                } else if store.detailOpen {
+                    RouteDetailView()
+                } else if store.meetingOpen {
+                    MeetingPointView()
+                } else {
+                    TransferCityPickerView()
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button {
+                        closeSecondary()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.body.weight(.semibold))
+                    }
+                    .accessibilityLabel(store.t("search.cancel"))
+                }
+            }
+        }
+    }
+
     var body: some View {
+        Group {
+            if tiledLayout && secondaryOpen {
+                HStack(spacing: 0) {
+                    homeColumn
+                        .frame(width: max(340, min(460, pageWidth * 0.40)))
+                    Divider()
+                    secondaryPane
+                        .frame(maxWidth: .infinity)
+                }
+                .environment(\.tiledPane, true)
+            } else {
+                homeColumn
+                    .frame(maxWidth: padColumnWidth)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: secondaryOpen)
+        .duoScreenCentered()
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { pageHeight = g.size.height; pageWidth = g.size.width }
+                .onChange(of: g.size.height) { pageHeight = $0 }
+                .onChange(of: g.size.width) { pageWidth = $0 }
+        })
+        .background(transferPageBackground)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
+        // Detail pushes from whichever page is on top:
+        // home when results are closed, the results page
+        // when they are open (see RouteResultsView).
+        // Pushing from the covered home root while the
+        // results page is up is a SwiftUI navigation
+        // instability (pop/blank/crash on route search,
+        // user 2026-12-17 金台路->通州北关). In tiled
+        // layout the detail shows in the right pane
+        // instead (gated off here).
+        .navigationDestination(isPresented: Binding(
+            get: { store.detailOpen && !store.resultsOpen && !tiledLayout },
+            set: { if !$0 && !tiledLayout { store.detailOpen = false } })) {
+            RouteDetailView()
+        }
+        .alert(item: Binding(get: { store.fastNote },
+                             set: { if $0 == nil { store.fastNoteDismissed() } })) { item in
+            Alert(
+                title: Text("\(item.station) · \(store.t("tr.fastTag"))"),
+                message: Text(store.engine?.fastNoteText(item.entry) ?? ""),
+                dismissButton: .default(Text(store.t("tr.fastOk")))
+            )
+        }
+        .onChange(of: store.invalidToken) { _ in
+            // B11: put the cursor back in the failing field
+            // (the search button resigns focus first).
+            if let bad = store.invalidField {
+                focused = bad
+                store.suggestFor = bad
+            }
+        }
+        .onChange(of: focused) { f in
+            if let f = f {
+                hideSuggestToken += 1
+                store.suggestFor = f
+            } else {
+                // Web hideSuggest: 200 ms grace for suggestion taps.
+                hideSuggestToken += 1
+                let token = hideSuggestToken
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                    if hideSuggestToken == token {
+                        // No-animation: this delayed hide escapes
+                        // the buttons' own transactions and must
+                        // not inherit the keyboard-dismissal
+                        // animation (user 2026-12-05 "取消跳").
+                        withTransaction(Transaction(animation: nil)) { store.suggestFor = nil }
+                    }
+                }
+            }
+        }
+    }
+
+    private var homeColumn: some View {
         // Fixed top block + scrolling results (user 2026-12-06
         // "点取消按钮还是跳一下", after two earlier attempts):
         // the header, fields card, search/cancel row and the
@@ -2317,7 +2464,7 @@ struct TransferHomeView: View {
                     // view (see the note at detailOpen below:
                     // one isPresented destination per source
                     // view, or only the first one pushes).
-                    .navigationDestination(isPresented: $store.cityPickerOpen) {
+                    .navigationDestination(isPresented: gated(\.cityPickerOpen)) {
                         TransferCityPickerView()
                     }
                 }
@@ -2350,7 +2497,7 @@ struct TransferHomeView: View {
                     // Results destination on the search row's
                     // own view (one isPresented destination per
                     // source view — see detailOpen below).
-                    .navigationDestination(isPresented: $store.resultsOpen) {
+                    .navigationDestination(isPresented: gated(\.resultsOpen)) {
                         RouteResultsView()
                     }
                 if !foldChrome || store.meetingOpen {
@@ -2376,83 +2523,6 @@ struct TransferHomeView: View {
                     // the detail closes.
                     if !open {
                         withAnimation { proxy.scrollTo("transferTop", anchor: .top) }
-                    }
-                }
-            }
-        }
-        // iPad centred column (see padColumnWidth): the
-        // column frame caps the content, the outer frame
-        // re-expands to the full page width and centres
-        // it, so the measure / background below still span
-        // the whole page (grouped background edge to edge,
-        // pageWidth = full width, no feedback loop). On
-        // iPhone / Duo both widths are .infinity and the
-        // layout is unchanged.
-        .frame(maxWidth: padColumnWidth)
-        .frame(maxWidth: .infinity, alignment: .center)
-        .duoScreenCentered()
-        .background(GeometryReader { g in
-            Color.clear
-                .onAppear { pageHeight = g.size.height; pageWidth = g.size.width }
-                .onChange(of: g.size.height) { pageHeight = $0 }
-                .onChange(of: g.size.width) { pageWidth = $0 }
-        })
-        .background(transferPageBackground)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .navigationBar)
-        // Detail pushes from whichever page is on top:
-        // home when results are closed, the results page
-        // when they are open (see RouteResultsView).
-        // Pushing from the covered home root while the
-        // results page is up is a SwiftUI navigation
-        // instability (pop/blank/crash on route search,
-        // user 2026-12-17 金台路->通州北关).
-        .navigationDestination(isPresented: Binding(
-            get: { store.detailOpen && !store.resultsOpen },
-            set: { if !$0 { store.detailOpen = false } })) {
-            RouteDetailView()
-        }
-        // The city-picker and meeting destinations live on
-        // their own entry views (header / actions-row button),
-        // NOT stacked here: SwiftUI honours only one
-        // isPresented destination per source view, so with
-        // all three on this root VStack only detailOpen (the
-        // first) pushed and the meeting button looked dead
-        // (user 2026-12-06 "集结点点击没反应").
-        // Custom binding: dismissal advances the auto-pop
-        // queue (several fast-transfer stations on one
-        // route show their cards one after another).
-        .alert(item: Binding(get: { store.fastNote },
-                             set: { if $0 == nil { store.fastNoteDismissed() } })) { item in
-            Alert(
-                title: Text("\(item.station) · \(store.t("tr.fastTag"))"),
-                message: Text(store.engine?.fastNoteText(item.entry) ?? ""),
-                dismissButton: .default(Text(store.t("tr.fastOk")))
-            )
-        }
-        .onChange(of: store.invalidToken) { _ in
-            // B11: put the cursor back in the failing field
-            // (the search button resigns focus first).
-            if let bad = store.invalidField {
-                focused = bad
-                store.suggestFor = bad
-            }
-        }
-        .onChange(of: focused) { f in
-            if let f = f {
-                hideSuggestToken += 1
-                store.suggestFor = f
-            } else {
-                // Web hideSuggest: 200 ms grace for suggestion taps.
-                hideSuggestToken += 1
-                let token = hideSuggestToken
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                    if hideSuggestToken == token {
-                        // No-animation: this delayed hide escapes
-                        // the buttons' own transactions and must
-                        // not inherit the keyboard-dismissal
-                        // animation (user 2026-12-05 "取消跳").
-                        withTransaction(Transaction(animation: nil)) { store.suggestFor = nil }
                     }
                 }
             }
@@ -3021,7 +3091,7 @@ struct TransferHomeView: View {
             }
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84)
-            .navigationDestination(isPresented: $store.meetingOpen) {
+            .navigationDestination(isPresented: gated(\.meetingOpen)) {
                 MeetingPointView()
             }
         }
@@ -3257,6 +3327,10 @@ struct TransferHomeView: View {
 
 struct RouteResultsView: View {
     @EnvironmentObject var store: TransferStore
+    /// B30: shown in the tiled right pane beside the
+    /// home page — wide cards follow the pane width and
+    /// no Duo sidebar clearance is reserved inside it.
+    var tiled: Bool = false
 
     var body: some View {
         GeometryReader { geo in
@@ -3267,7 +3341,8 @@ struct RouteResultsView: View {
             // iPhone and narrow iPad windows keep the
             // existing layout untouched. System grouped
             // colours throughout, original line badges.
-            let wide = duo || (UIDevice.current.userInterfaceIdiom == .pad
+            let wide = tiled ? geo.size.width >= 540
+                : duo || (UIDevice.current.userInterfaceIdiom == .pad
                                && geo.size.width >= 700)
             Group {
                 if wide {
@@ -3281,7 +3356,7 @@ struct RouteResultsView: View {
                             // sidebar capsule.
                             .frame(maxWidth: 1240)
                             .padding(.leading, 20)
-                            .padding(.trailing, duo ? 88 : 20)
+                            .padding(.trailing, tiled ? 20 : (duo ? 88 : 20))
                             .frame(maxWidth: .infinity, alignment: .center)
                     }
                 } else {

@@ -315,19 +315,49 @@ enum SearchRoute: Hashable {
 struct StationsSearchRootView: View {
     @EnvironmentObject var store: StationsSearchStore
     var onSubPageChanged: (Bool) -> Void = { _ in }
+    @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
+
+    // B30 tiled layout (user 2026-12-17 「主页面和次页面
+    // 平铺」, iPad included): unfolded Duo / iPad tile
+    // the line-stations / station-detail page beside
+    // the search home instead of pushing over it, so
+    // the outer stack carries no path in that layout
+    // (the home view renders the right pane itself)
+    // and the tab bar stays up — the main page is
+    // still on screen.
+    private var tiledLayout: Bool {
+        DuoLayout.isTiled(contentWidth: pageWidth)
+    }
 
     var body: some View {
-        NavigationStack(path: pathBinding) { StationsSearchHomeView() }
-            // Re-presenting the page can land straight on a
-            // sub-page the store still holds (dismiss resets
-            // the shell flag) — report the depth on appear too.
-            .onAppear { reportDepth() }
-            .onChange(of: store.lineKey) { _ in reportDepth() }
-            .onChange(of: store.station) { _ in reportDepth() }
+        Group {
+            if tiledLayout {
+                NavigationStack {
+                    StationsSearchHomeView(tiled: true)
+                }
+            } else {
+                NavigationStack(path: pathBinding) {
+                    StationsSearchHomeView()
+                }
+            }
+        }
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { pageWidth = g.size.width }
+                .onChange(of: g.size.width) { pageWidth = $0 }
+        })
+        // Re-presenting the page can land straight on a
+        // sub-page the store still holds (dismiss resets
+        // the shell flag) — report the depth on appear too.
+        .onAppear { reportDepth() }
+        .onChange(of: store.lineKey) { _ in reportDepth() }
+        .onChange(of: store.station) { _ in reportDepth() }
+        .onChange(of: pageWidth) { _ in reportDepth() }
     }
 
     private func reportDepth() {
-        onSubPageChanged(store.lineKey != nil || store.station != nil)
+        onSubPageChanged(!tiledLayout
+            && (store.lineKey != nil || store.station != nil))
     }
 
     private var pathBinding: Binding<[SearchRoute]> {
@@ -357,6 +387,9 @@ struct StationsSearchRootView: View {
 }
 
 struct StationsSearchHomeView: View {
+    /// B30: tile the secondary page beside this home
+    /// page (unfolded Duo / iPad, decided by the root).
+    var tiled: Bool = false
     @EnvironmentObject var store: StationsSearchStore
     @EnvironmentObject var lineDiagramStore: LineDiagramStore
     @Environment(\.colorScheme) private var colorScheme
@@ -386,6 +419,8 @@ struct StationsSearchHomeView: View {
     // detail carries the same column itself (user
     // 2026-12-17); other pushed pages keep full width.
     private var padColumnWidth: CGFloat {
+        // Tiled secondary pane fills its pane (B30).
+        if tiled { return .infinity }
         // Duo unfolded follows the iPad layout (user
         // 2026-12-17): same 65% capped centred column.
         guard (pageWidth >= 700
@@ -398,32 +433,59 @@ struct StationsSearchHomeView: View {
         colorScheme == .dark ? .black : .white
     }
 
-    var body: some View {
-        // Search bar in flow (user 2026-12-12: 不要悬浮了):
-        // fixed header above the list, content no longer
-        // scrolls beneath the pill.
-        VStack(spacing: 0) {
-            header
-            if store.dataReady, let e = store.engine {
-                content(engine: e)
-            } else {
-                VStack {
-                    Spacer()
+    private var secondaryOpen: Bool {
+        store.lineKey != nil || store.station != nil
+    }
+
+    private var secondaryPane: some View {
+        NavigationStack {
+            Group {
+                if let e = store.engine {
+                    if let name = store.station {
+                        StationsStationDetailView(engine: e, station: name)
+                    } else if let key = store.lineKey {
+                        lineStations(engine: e, lineKey: key)
+                    }
+                } else {
                     ProgressView()
-                    Spacer()
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button {
+                        if store.station != nil {
+                            store.station = nil
+                        } else {
+                            store.lineKey = nil
+                        }
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.body.weight(.semibold))
+                    }
+                    .accessibilityLabel(store.t("search.cancel"))
                 }
             }
         }
-        // iPad centred column (see padColumnWidth): the
-        // column frame caps the content, the outer frame
-        // re-expands to the full page width and centres
-        // it, so the measure / background below still span
-        // the whole page (page background edge to edge,
-        // pageWidth = full width, no feedback loop). On
-        // iPhone / Duo both widths are .infinity and the
-        // layout is unchanged.
-        .frame(maxWidth: padColumnWidth)
-        .frame(maxWidth: .infinity, alignment: .center)
+    }
+
+    var body: some View {
+        Group {
+            if tiled && secondaryOpen {
+                HStack(spacing: 0) {
+                    homeColumn
+                        .frame(width: max(340, min(460, pageWidth * 0.40)))
+                    Divider()
+                    secondaryPane
+                        .frame(maxWidth: .infinity)
+                }
+                .environment(\.tiledPane, true)
+            } else {
+                homeColumn
+                    .frame(maxWidth: padColumnWidth)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: secondaryOpen)
         .duoScreenCentered()
         .background(GeometryReader { g in
             Color.clear
@@ -433,15 +495,9 @@ struct StationsSearchHomeView: View {
         .background(pageBackground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
-        // A different line (or back to the line list) starts
-        // with a clean line-page search; pushing a station
-        // detail keeps the query for the return.
         .onChange(of: store.lineKey) { _ in
             lineQuery = ""
         }
-        // City switch: the line-page query belongs to the old
-        // city — never filter the new city's stations with it
-        // (user 2026-12-17 搜索只搜当前城市）.
         .onChange(of: store.city) { _ in
             lineQuery = ""
         }
@@ -455,6 +511,24 @@ struct StationsSearchHomeView: View {
                 }
             } else {
                 ProgressView()
+            }
+        }
+    }
+
+    private var homeColumn: some View {
+        // Search bar in flow (user 2026-12-12: 不要悬浮了):
+        // fixed header above the list, content no longer
+        // scrolls beneath the pill.
+        VStack(spacing: 0) {
+            header
+            if store.dataReady, let e = store.engine {
+                content(engine: e)
+            } else {
+                VStack {
+                    Spacer()
+                    ProgressView()
+                    Spacer()
+                }
             }
         }
     }
@@ -748,8 +822,8 @@ struct StationsSearchHomeView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(GeometryReader { g in
             Color.clear
-                .onAppear { pageWidth = g.size.width }
-                .onChange(of: g.size.width) { pageWidth = $0 }
+                .onAppear { if !tiled { pageWidth = g.size.width } }
+                .onChange(of: g.size.width) { if !tiled { pageWidth = $0 } }
         })
         .background(pageBackground)
         .ignoresSafeArea(.container, edges: .bottom)
@@ -1052,6 +1126,7 @@ struct StationsSearchHomeView: View {
 struct StationsStationDetailView: View {
     @EnvironmentObject var store: StationsSearchStore
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.tiledPane) private var tiledPane
     let engine: TransferEngine
     let station: String
     /// Set once the user taps 「设为小组件车站」 on this page
@@ -1101,6 +1176,8 @@ struct StationsStationDetailView: View {
     /// viewport at >= 700pt; iPhone / narrow windows
     /// stay full width.
     private func columnWidth(viewportWidth: CGFloat) -> CGFloat {
+        // B30 tiled right pane: fill the pane.
+        if tiledPane { return viewportWidth }
         if UIDevice.current.userInterfaceIdiom == .pad {
             return viewportWidth >= 700
                 ? viewportWidth * 0.65 : viewportWidth
@@ -1112,7 +1189,8 @@ struct StationsStationDetailView: View {
         return viewportWidth
     }
     private var isWideColumn: Bool {
-        columnWidth(viewportWidth: pageWidth) < pageWidth - 1
+        tiledPane
+            || columnWidth(viewportWidth: pageWidth) < pageWidth - 1
     }
     // Detail 出发 / 到达 / 时刻表 pills made smaller
     // (user 2026-12-17 「按钮变小」, following the

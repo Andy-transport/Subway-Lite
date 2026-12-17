@@ -120,6 +120,19 @@ enum DuoLayout {
         return min(screen.width, screen.height) >= 600
     }
 
+    /// B30 (user 2026-12-17 「主页面和次页面平铺」 +
+    /// 「iPad改这种新版UI」): main and secondary pages
+    /// tile side by side instead of the secondary page
+    /// covering the main one — unfolded Duo (either
+    /// orientation) and iPad at regular width (>= 700pt).
+    /// iPhone and narrow iPad windows (split view /
+    /// slide over) keep the push layout.
+    static func isTiled(contentWidth: CGFloat) -> Bool {
+        isUnfolded(contentWidth: contentWidth)
+            || (UIDevice.current.userInterfaceIdiom == .pad
+                && contentWidth >= 700)
+    }
+
     static func centerLeadingPadding(contentWidth: CGFloat) -> CGFloat {
         isUnfolded(contentWidth: contentWidth) ? stripWidth : 0
     }
@@ -146,10 +159,26 @@ private struct DuoScreenCentered: ViewModifier {
 /// slide over) stay full width. The outer frame
 /// re-expands to the full page so backgrounds applied
 /// after this modifier still span edge to edge.
+/// Set on a tiled secondary pane (B30): pages shown in
+/// the right-hand pane fill the pane instead of
+/// re-centring into a 65% column inside it.
+private struct TiledPaneKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var tiledPane: Bool {
+        get { self[TiledPaneKey.self] }
+        set { self[TiledPaneKey.self] = newValue }
+    }
+}
+
 private struct PadContentColumn: ViewModifier {
     let background: Color?
+    @Environment(\.tiledPane) private var tiledPane
     @State private var width: CGFloat = UIScreen.main.bounds.width
     private var columnWidth: CGFloat {
+        if tiledPane { return .infinity }
         guard (width >= 700
                 && UIDevice.current.userInterfaceIdiom == .pad)
                 || DuoLayout.isUnfolded(contentWidth: width)
