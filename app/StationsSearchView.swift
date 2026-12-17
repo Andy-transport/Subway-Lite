@@ -2752,30 +2752,37 @@ struct StationsFullDayTimetableView: View {
     private func nextBar(table: TransferEngine.FullDayTable,
                          weekend: Bool) -> some View {
         let isToday = weekend == engine.fullIsWeekend(now: now)
-        HStack(spacing: 8) {
-            Circle().fill(Color.blue).frame(width: 10, height: 10)
+        HStack(alignment: .center, spacing: 10) {
+            Circle().fill(Color.blue).frame(width: 14, height: 14)
             if let next = nextDeparture(table: table, weekend: weekend) {
                 Text(next.mins == 0
                      ? t("trip.nextTrainSoonReal",
                          ["d": engine.stNameStr(dir)])
                      : nextBarText(next))
-                    .font(.subheadline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .font(.title3.weight(.semibold))
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else if isToday {
                 Text(t("tr.op.over"))
-                    .font(.subheadline)
+                    .font(.title3.weight(.semibold))
                     .foregroundColor(.secondary)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text(t(weekend ? "tt.weekend" : "tt.weekday"))
-                    .font(.subheadline)
+                    .font(.title3.weight(.semibold))
                     .foregroundColor(.secondary)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 14)
-        .frame(height: 46)
-        .adjustableGlass(in: RoundedRectangle(cornerRadius: 14))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
+        .frame(minHeight: 68)
+        .adjustableGlass(in: RoundedRectangle(cornerRadius: 16))
     }
 
     /// Next-train bar wording: with the train's current
