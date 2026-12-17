@@ -1,0 +1,40 @@
+name: Duo simulator app test (duo-sim-test)
+
+on:
+  push:
+    branches:
+      - duo-sim-test
+  workflow_dispatch:
+
+concurrency:
+  group: duo-sim-test
+  cancel-in-progress: false
+
+jobs:
+  duo-sim-test:
+    name: Boot Duo, build simulator app, install, screenshot
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - name: Checkout duo-sim-test
+        uses: actions/checkout@v4
+        with:
+          ref: duo-sim-test
+
+      - name: Show Xcode versions available
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          xcodebuild -version || true
+          df -h / | tail -1
+
+      - name: Run Duo simulator full test
+        run: bash duo-sim-app.sh
+
+      - name: Upload Duo artifacts (screenshots + logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: duo-artifacts
+          path: duo-artifacts/
+          if-no-files-found: warn
+          retention-days: 7
