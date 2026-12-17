@@ -577,11 +577,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var locateButton: UIButton!
     var resetZoomButton: UIButton!
     var searchPill: UIButton!
-    // B17 (user 2026-12-17): top-right download button in
-    // the map tools capsule — downloads the current city's
-    // line map (same web downloadCityMap path as Switch
-    // City / 线路图下载）. Top-left stays the city + logo
-    // Liquid Glass capsule (cityPill / updateCityPill).
+    // B17/B18 (user 2026-12-17): top-right download button
+    // in the map tools capsule — saves the current map
+    // （线路图 / 配线图 / 建设图远期规划2050+) as a
+    // watermarked PNG file via the system share sheet
+    // （存储到文件）, not Photos and not the offline pack.
+    // Top-left stays the city + logo Liquid Glass capsule
+    // (cityPill / updateCityPill).
     var downloadMapButton: UIButton!
     // Native Liquid Glass route-sort tabs (build 33): a UISegmentedControl
     // (Liquid Glass on iOS 26+) overlaid on the web panel's tab row.
@@ -690,9 +692,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var mapCardHost: MapStationCardHost!
     // Selected-station name label on the line/track map
     // (user 2026-12-17 「选中站名标签改原生液态玻璃」):
-    // a native UIGlassEffect chip (metroGlassEffect) whose
-    // frame/text the web reports via mapLabelFrame as the
-    // map pans/zooms; zh over en, no hand backing/tint.
+    // a native UIGlassEffect chip (mapLabelGlassEffect,
+    // tinted more solid 2026-12-17) whose frame/text the
+    // web reports via mapLabelFrame as the map pans/zooms;
+    // zh over en, no hand backing plate.
     var mapLabelGlass: UIVisualEffectView?
     var mapLabelZh: UILabel?
     var mapLabelEn: UILabel?
@@ -1396,6 +1399,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "map.type.plan": ["建设图", "建設圖", "Construction Map"],
         "map.type.planmap": ["建设地图", "建設地圖", "Construction Map (Geo)"],
         "map.type.geo": ["地图", "地圖", "Map"],
+        "map.planLongTerm": ["远期规划2050+", "遠期規劃2050+", "Long-term plan 2050+"],
+        "map.downloadFailed": ["线路图下载失败，请检查网络后重试", "線路圖下載失敗，請檢查網絡後重試", "Line map download failed — check the network and retry"],
         "tab.timetable": ["时刻表", "時刻表", "Timetable"],
         "tab.more": ["设置", "設定", "Settings"],
         "city.bj": ["北京", "北京", "Beijing"],
@@ -1507,6 +1512,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "map.downloaded": ["已下载 {n}/35 张线路图", "已下載 {n}/35 張線路圖", "Downloaded {n}/35 line maps"],
         "map.downloadingCount": ["正在下载 {done}/{total}", "正在下載 {done}/{total}", "Downloading {done}/{total}"],
         "map.download": ["下载", "下載", "Download"],
+        "map.downloadTitle": ["线路图下载", "線路圖下載", "Line maps"],
         "map.delete": ["删除", "刪除", "Delete"],
         "map.deleteAll": ["删除所有线路图", "刪除所有線路圖", "Delete all line maps"],
         "map.retry": ["重试", "重試", "Retry"],
@@ -1767,6 +1773,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         config.userContentController.add(self, name: "cityAppBtnFrame") // 26H06: city transit-app button
         config.userContentController.add(self, name: "addShortcut") // 26H06: Siri shortcut rows
         config.userContentController.add(self, name: "saveCardFace") // card-face download to Photos
+        config.userContentController.add(self, name: "mapFileExport") // B18: map PNG file -> system share / Save to Files
         config.userContentController.add(self, name: "notifAuth") // 26H06: last-train notification permission
         config.userContentController.add(self, name: "searchFieldFrame") // 26F130 fold-in 8
         config.userContentController.add(self, name: "mapProgress")
@@ -4083,10 +4090,92 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         webView.evaluateJavaScript("window.metroApp && window.metroApp.downloadCityMap('\(city)')", completionHandler: nil)
     }
 
-    // B17: top-right download button on the line-map page —
-    // downloads the current city's line map.
+    // B18: top-right download button — export the map
+    // currently showing as a watermarked PNG file and
+    // present the system share sheet (Save to Files).
+    // Geo modes export their schematic counterpart
+    // （地图 -> 线路图， 建设地图 -> 建设图）.
     @objc func downloadCurrentCityMap() {
-        downloadCityMap(currentCity)
+        let type: String
+        switch currentMapType() {
+        case "track": type = "track"
+        case "plan", "planmap": type = "plan"
+        default: type = "line"
+        }
+        exportMapFile(city: currentCity, type: type,
+                      filename: mapExportFilename(city: currentCity, type: type))
+    }
+
+    /// "北京线路图.png" / "北京配线图.png" /
+    /// "北京建设图-远期规划2050+.png" in the UI language.
+    func mapExportFilename(city: String, type: String) -> String {
+        let lang: SettingsLanguage
+        switch currentLang {
+        case "zh-Hant": lang = .zhHant
+        case "en": lang = .english
+        default: lang = .zhHans
+        }
+        let name = SettingsData.cityName(city, lang: lang)
+        let kind = L(type == "track" ? "map.type.track"
+                     : type == "plan" ? "map.type.plan" : "map.type.line")
+        let suffix = type == "plan" ? "-" + L("map.planLongTerm") : ""
+        return name + kind + suffix + ".png"
+    }
+
+    /// Ask the web to render the watermarked map to PNG;
+    /// the result returns on the mapFileExport message.
+    func exportMapFile(city: String, type: String, filename: String) {
+        let js = "window.metroApp && window.metroApp.exportMapFile && window.metroApp.exportMapFile('\(city)', '\(type)', \(jsStringLiteral(filename)))"
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    private func jsStringLiteral(_ value: String) -> String {
+        let data = (try? JSONSerialization.data(withJSONObject: [value])) ?? Data()
+        let json = String(data: data, encoding: .utf8) ?? "[\"\"]"
+        return String(json.dropFirst().dropLast())
+    }
+
+    /// mapFileExport result: write the PNG to a temp file
+    /// and present the system share sheet with the FILE
+    /// URL (so 存储到文件 appears and the filename is
+    /// kept; sharing a UIImage would offer Save Image to
+    /// Photos instead, which the user ruled out).
+    func handleMapFileExport(_ dict: [String: Any]) {
+        if dict["error"] as? Bool == true {
+            settingsStore?.mapFileExportFinished(failed: settingsActive)
+            if !settingsActive { showToast(L("map.downloadFailed")) }
+            return
+        }
+        guard let b64 = dict["pngBase64"] as? String,
+              let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters),
+              !data.isEmpty else {
+            settingsStore?.mapFileExportFinished(failed: settingsActive)
+            if !settingsActive { showToast(L("map.downloadFailed")) }
+            return
+        }
+        let rawName = (dict["filename"] as? String) ?? "map.png"
+        let safe = rawName.components(separatedBy: CharacterSet(charactersIn: "/\\:"))
+            .joined(separator: "-")
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(safe.isEmpty ? "map.png" : safe)
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            settingsStore?.mapFileExportFinished(failed: settingsActive)
+            if !settingsActive { showToast(L("map.downloadFailed")) }
+            return
+        }
+        settingsStore?.mapFileExportFinished(failed: false)
+        var top: UIViewController = self
+        while let presented = top.presentedViewController { top = presented }
+        let avc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        avc.setValue(url.lastPathComponent, forKey: "subject")
+        if let pop = avc.popoverPresentationController {
+            pop.sourceView = top.view
+            pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+            pop.permittedArrowDirections = []
+        }
+        top.present(avc, animated: true)
     }
 
     // Native "download all line maps" control, positioned over the
@@ -5814,14 +5903,34 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         setLineMapCardOpen(false)
     }
 
+    // Selected-station label glass (user 2026-12-17
+    // 「削弱一下鼓楼大街的玻璃透明度」): still ONE native
+    // glass surface, no backing plate — the glass itself is
+    // tinted toward the page colour (white in light, black
+    // in dark) so it reads more solid over dense line maps
+    // and the station name stays clear. Glass off / below
+    // iOS 26 falls back to the thicker system material.
+    func mapLabelGlassEffect() -> UIVisualEffect {
+        if #available(iOS 26.0, *), GlassSettings.enabled {
+            let glass = UIGlassEffect(style: .regular)
+            glass.tintColor = UIColor {
+                $0.userInterfaceStyle == .dark
+                    ? UIColor(white: 0, alpha: 0.55)
+                    : UIColor(white: 1, alpha: 0.62)
+            }
+            return glass
+        }
+        return UIBlurEffect(style: .systemThickMaterial)
+    }
+
     // Selected-station label chip (user 2026-12-17): the
     // web reports the label rect in screen coords on every
     // pan/zoom frame; native draws ONE system glass surface
-    // (metroGlassEffect — UIGlassEffect .regular on iOS 26+,
-    // ordinary material when glass is off / below 26) with
-    // the zh/en names on it. No backing plate, tint, stroke
-    // or shadow. Registered in generalGlassViews so the
-    // one-key glass switch refreshes it with the rest.
+    // (mapLabelGlassEffect above) with the zh/en names on
+    // it. No backing plate, stroke or shadow. Registered
+    // in generalGlassViews so the one-key glass switch
+    // refreshes it with the rest (applyGlassSettings keeps
+    // its tinted effect instead of the plain one).
     func placeMapLabel(_ dict: [String: Any]) {
         guard (dict["show"] as? Bool) == true,
               currentTab == "map", !splashShowing,
@@ -5840,7 +5949,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if let g = mapLabelGlass, let z = mapLabelZh, let e = mapLabelEn {
             glass = g; zhLabel = z; enLabel = e
         } else {
-            glass = UIVisualEffectView(effect: metroGlassEffect())
+            glass = UIVisualEffectView(effect: mapLabelGlassEffect())
             glass.isUserInteractionEnabled = false
             glass.clipsToBounds = true
             zhLabel = UILabel()
@@ -5850,7 +5959,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             zhLabel.minimumScaleFactor = 0.5
             enLabel = UILabel()
             enLabel.textAlignment = .center
-            enLabel.textColor = .secondaryLabel
+            enLabel.textColor = UIColor.label.withAlphaComponent(0.78)
             enLabel.adjustsFontSizeToFitWidth = true
             enLabel.minimumScaleFactor = 0.5
             glass.contentView.addSubview(zhLabel)
@@ -6150,7 +6259,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             tabBar.standardAppearance = ap
             tabBar.scrollEdgeAppearance = ap
         }
-        for v in generalGlassViews { v.effect = tintedGlassEffect(clear: false, opacity: glassGeneral) }
+        for v in generalGlassViews {
+            // Selected-station label keeps its more-solid
+            // tinted glass (mapLabelGlassEffect), not plain.
+            v.effect = v === mapLabelGlass
+                ? mapLabelGlassEffect()
+                : tintedGlassEffect(clear: false, opacity: glassGeneral)
+        }
         for v in queryGlassViews { v.effect = tintedGlassEffect(clear: true, opacity: glassQuery) }
         if let g = subHeaderGlass { subHeaderEffect = g.effect }
         applySubScrollState(animated: false)
@@ -9714,6 +9829,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                     }
                 }
             }
+        } else if message.name == "mapFileExport",
+                  let dict = message.body as? [String: Any] {
+            handleMapFileExport(dict)
         } else if message.name == "notifAuth" {
             // 26H06: Siri settings page asks for notification
             // permission (last-train alerts). Reuses the trip

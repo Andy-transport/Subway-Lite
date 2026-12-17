@@ -363,6 +363,10 @@ extension MapViewController: SettingsBridge {
 
     func settingsClearCache() { clearWebCache() }
 
+    func settingsExportMapFile(city: String, type: String, filename: String) {
+        exportMapFile(city: city, type: type, filename: filename)
+    }
+
     func settingsOpenExternal(_ url: URL, fallback: URL?) {
         if UIApplication.shared.canOpenURL(url) {
             UIApplication.shared.open(url, options: [:], completionHandler: nil)

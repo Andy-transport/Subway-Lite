@@ -121,6 +121,10 @@ protocol SettingsBridge: AnyObject {
     /// 建设图检索 toggled: shell drops 建设地图 overlay at once.
     func settingsPlanSearchChanged(_ on: Bool)
     func settingsOpenExternal(_ url: URL, fallback: URL?)
+    /// B18: export a map as a watermarked PNG file via the
+    /// system share sheet (Save to Files), not Photos and
+    /// not the offline pack.
+    func settingsExportMapFile(city: String, type: String, filename: String)
 }
 
 /// Byte progress for one download (user 2026-12-08: every
@@ -473,6 +477,10 @@ final class SettingsStore: ObservableObject {
     // (the Beijing row itself only shows a button once its LINE
     // map is ready). Shown only while planSearch is on.
     @Published var planMapState: String = ""
+    /// B18: "city:type" currently being exported as a file
+    /// from the 线路图下载 page (button reads 生成中…).
+    @Published var exportingMapFile: String? = nil
+    @Published var mapExportFailed = false
     @Published var mapDownloadingAll: Bool = false
     /// Per-city line-map byte progress mirrored from the web
     /// (mapBytesProgress), plus 下载全部 count progress.
@@ -775,6 +783,30 @@ final class SettingsStore: ObservableObject {
     func remainingMapSizeText() -> String {
         let total = mapSizes.reduce(0) { $0 + (mapState[$1.key] == "ready" ? 0 : $1.value) }
         return Self.fmtMapSize(total)
+    }
+
+    /// B18 （线路图下载 = save as file): ask the shell to
+    /// render the watermarked map to a PNG file and present
+    /// the system share sheet (存储到文件）. type is
+    /// "line" / "track" （配线图） / "plan" （建设图
+    /// 远期规划2050+). Completion comes back through
+    /// mapFileExportFinished from the mapFileExport message.
+    func exportMapFile(city: String, type: String, filename: String) {
+        guard exportingMapFile == nil else { return }
+        exportingMapFile = city + ":" + type
+        bridge?.settingsExportMapFile(city: city, type: type, filename: filename)
+        // Backstop: never leave the button stuck on 生成中…
+        // if the web post is lost.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [weak self] in
+            if self?.exportingMapFile == city + ":" + type {
+                self?.exportingMapFile = nil
+            }
+        }
+    }
+
+    func mapFileExportFinished(failed: Bool) {
+        exportingMapFile = nil
+        if failed { mapExportFailed = true }
     }
 
     func downloadCityMap(_ key: String) {
