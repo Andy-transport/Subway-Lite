@@ -421,3 +421,5 @@ cat "$SUMMARY"
 log "RESULT done home_after_sec=${HOME_AT:-unknown}"
 
 # rerun 2026-12-17 07:19 CST: previous Codemagic Duo build #3 (2c5f9f5) was canceled mid-step; user asked to run now.
+
+# retrigger 2026-12-17 09:06 CST: c8b6fde webhook did not create a Codemagic build (checked 08:36-09:05).
