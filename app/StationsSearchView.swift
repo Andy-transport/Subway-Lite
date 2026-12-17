@@ -1114,21 +1114,20 @@ struct StationsStationDetailView: View {
     private var isWideColumn: Bool {
         columnWidth(viewportWidth: pageWidth) < pageWidth - 1
     }
-    // iPad / unfolded Duo only (user 2026-12-17
-    // 「按钮不要这么大」, iPad detail screenshot):
-    // even inside the 65% column each 出发 / 到达 /
-    // 时刻表 pill stretched to a third of the column
-    // (~285pt wide). Cap each pill at an iPhone-like
-    // width and trim the height a little; the row
-    // stays left-aligned under the line badge and
-    // the rest of the layout is unchanged. iPhone
-    // and narrow iPad windows keep the full-width
-    // equal-thirds row at the original height.
+    // Detail 出发 / 到达 / 时刻表 pills made smaller
+    // (user 2026-12-17 「按钮变小」, following the
+    // earlier iPad 「按钮不要这么大」 cap): wide
+    // columns (iPad / unfolded Duo) cap each pill
+    // at 140pt wide / 30pt tall, left-aligned under
+    // the line badge; iPhone and narrow iPad
+    // windows keep the equal-width row but at a
+    // slimmer 32pt height. Label font drops to
+    // footnote in both button builders below.
     private var detailButtonMaxWidth: CGFloat {
-        isWideColumn ? 170 : .infinity
+        isWideColumn ? 140 : .infinity
     }
     private var detailButtonHeight: CGFloat {
-        isWideColumn ? 34 : 38
+        isWideColumn ? 30 : 32
     }
 
     var body: some View {
@@ -1367,11 +1366,11 @@ struct StationsStationDetailView: View {
                     Image(systemName: "chevron.right")
                         .font(.caption2.weight(.semibold))
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: detailButtonHeight)
                 .contentShape(Capsule())
             }
@@ -1396,11 +1395,11 @@ struct StationsStationDetailView: View {
             store.setEndpoint(name: station, which: which)
         } label: {
             Text(store.t(isFrom ? "tr.depart" : "tr.arrive"))
-                .font(.subheadline.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: detailButtonHeight)
                 .contentShape(Capsule())
         }
@@ -2967,7 +2966,7 @@ struct StationsFullDayTimetableView: View {
             return t(x.key,
                      ["n": String(next.mins),
                       "d": x.d,
-                      "y": engine.stNameStr(cur)]) + suffix
+                      "y": engine.arrivedStationStr(cur)]) + suffix
         }
         let x = wording("tt.nextTrainBar")
         return t(x.key,

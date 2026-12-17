@@ -1729,7 +1729,7 @@ extension TransferEngine {
                 let x = w("trip.nextTrainAt")
                 s = t(x.key,
                       ["d": x.d,
-                       "n": String(est.mins), "y": stNameStr(cur)])
+                       "n": String(est.mins), "y": arrivedStationStr(cur)])
                 if est.isLast { s += "（\(t("tr.op.last"))）" }
                 if est.isFirst { s += "（\(t("tt.firstTrain"))）" }
             } else if est.isLast {

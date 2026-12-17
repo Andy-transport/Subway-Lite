@@ -549,6 +549,16 @@ final class TransferEngine {
         return s + "站"
     }
 
+    /// 「目前约已到达{y}」 station name: exactly one trailing
+    /// 站 in Chinese — 北京西站 stays 北京西站 (never 北京西站站,
+    /// user 2026-12-17), 通州北关 gains one （通州北关站）.
+    /// Latin-name languages take the plain name, no suffix.
+    func arrivedStationStr(_ name: String) -> String {
+        let s = stNameStr(name)
+        if lang.usesLatinNames || s.hasSuffix("站") { return s }
+        return s + "站"
+    }
+
     /// Next-train sentence wording (user 2026-12-17
     /// 「以XX为终点的列车即将进站」): the base key's
     /// template names {d} as the train's terminus, so {d}
