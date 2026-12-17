@@ -6975,8 +6975,9 @@ function titlePy(py) {
 							return cached;
 						});
 					},
-					// Beijing planning map (2026-12-06, user): the
-					// 2026-end RMP export (beijing/map-plan.svg),
+					// Beijing planning map: user PPT (2026-12-17)
+					// rendered slide 1 as image (beijing/map-plan-2050.b64,
+					// JPEG 4001x2250 incl. title+legend), wrapped in SVG,
 					// downloaded on first preview and cached like
 					// the line maps. View-only — no station layer
 					// is ever built for it, so unopened stations
@@ -7033,26 +7034,27 @@ function titlePy(py) {
 							return svg.slice(0, close) + parts.join('') + svg.slice(close);
 						}
 						self.mapPlanState = 'loading';
-						var p = mapIdbGet('map:bjplan').then(function(cached) {
+						var p = mapIdbGet('map:bjplan2050').then(function(cached) {
 							if (cached) { var fixed = planSvgWatermark(planSvgFixId(metroFixDeferredParen(cached))); self.bjPlanMap = fixed; self.mapPlanState = 'ready'; return fixed; }
 							return self.cellularGate().then(function(ok) {
 								if (!ok) { if (window._metroIsCellular) self.cellularBlocked = true; else self.wifiBlocked = true; throw new Error('download off'); }
 								self.setMapBytesProgress('bjplan', { loaded: 0, total: 0 });
-						var planChain = METRO_REMOTE.urls('web/beijing/map-plan.svg', METRO_REMOTE.dataRef);
+						var planChain = METRO_REMOTE.urls('web/beijing/map-plan-2050.b64', METRO_REMOTE.dataRef);
 						var tryPlan = function(i) {
 							if (i >= planChain.length) throw new Error('plan map download failed');
 							return self.fetchTextWithProgress(planChain[i], 60000, function(prog) {
 								self.setMapBytesProgress('bjplan', prog);
 							}).catch(function() { return tryPlan(i + 1); });
 						};
-						return tryPlan(0).then(function(svg) {
-									var dom = svg.slice(svg.indexOf('<svg'));
-									if (dom.indexOf('<svg') !== 0) throw new Error('no svg');
+						return tryPlan(0).then(function(b64) {
+									var clean = String(b64 || '').replace(/\s+/g, '');
+									if (clean.indexOf('/9j/') !== 0) throw new Error('no image');
+									var dom = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="svg8" viewBox="0 0 4001 2250" width="4001" height="2250"><rect x="0" y="0" width="4001" height="2250" fill="#ffffff"/><image x="0" y="0" width="4001" height="2250" href="data:image/jpeg;base64,' + clean + '" xlink:href="data:image/jpeg;base64,' + clean + '"/></svg>';
 									dom = planSvgWatermark(planSvgFixId(metroFixDeferredParen(dom)));
 									self.bjPlanMap = dom;
 									self.setMapBytesProgress('bjplan', null);
 									self.mapPlanState = 'ready';
-									mapIdbPut('map:bjplan', dom);
+									mapIdbPut('map:bjplan2050', dom); mapIdbDelete('map:bjplan');
 									return dom;
 								});
 							});
@@ -7182,7 +7184,7 @@ function titlePy(py) {
 						}).catch(function() { fail(); return false; });
 					},
 					deletePlanMap() {
-						mapIdbDelete('map:bjplan');
+						mapIdbDelete('map:bjplan2050'); mapIdbDelete('map:bjplan');
 						this.bjPlanMap = '';
 						this.mapPlanState = '';
 						this.setMapBytesProgress('bjplan', null);
@@ -7196,7 +7198,7 @@ function titlePy(py) {
 						if (this.bjPlanMap) { this.mapPlanState = 'ready'; return; }
 						if (this.mapPlanState || this._planProbe) return;
 						var self = this;
-						this._planProbe = mapIdbGet('map:bjplan').then(function(cached) {
+						this._planProbe = mapIdbGet('map:bjplan2050').then(function(cached) {
 							self._planProbe = null;
 							if (cached && !self.mapPlanState) self.mapPlanState = 'ready';
 						}).catch(function() { self._planProbe = null; });
