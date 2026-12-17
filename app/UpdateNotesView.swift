@@ -69,7 +69,7 @@ struct UpdateNotesView: View {
                 && (UIDevice.current.userInterfaceIdiom == .pad
                     || DuoLayout.isUnfolded(contentWidth: pageWidth))
             ? pageWidth * 0.65 - 72 : .infinity
-        VStack(alignment: .leading, spacing: 0) {
+        return VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 .font(.system(size: 28, weight: .bold))
                 .foregroundColor(foreground)
