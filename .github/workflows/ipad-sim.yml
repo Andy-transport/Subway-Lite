@@ -1,0 +1,23 @@
+name: iPad Pro 13 Simulator Screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ipad-sim-test
+
+jobs:
+  ipad-sim:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot iPad Pro 13, build simulator app, install, screenshot
+        run: bash ipad-sim-app.sh
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipad-artifacts
+          path: ipad-artifacts/*
+          if-no-files-found: warn
