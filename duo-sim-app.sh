@@ -13,7 +13,10 @@
 #     the simulator build runs while it boots (>=3 min before any
 #     judgement), then we poll screenshots and only proceed when the
 #     outer screen is no longer the (near-black) boot image AND
-#     SpringBoard PID is stable across two checks 30s apart.
+#     SpringBoard PID is present. (GitHub run #3: build took >1800s,
+#     first poll was already home screen but past the cap; requiring
+#     two stable polls let the timeout false-FAIL. Single bright poll
+#     + PID now confirms, judged before the timeout check.)
 #  2. App Intents metadata: processor failed with
 #     'Unable to find matching source file for path "app/AppIntents.swift"'
 #     when the build copy lived under /tmp (symlink to /private/tmp,
@@ -201,9 +204,17 @@ while :; do
   IS_BOOT=$?
   SB_PID=$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i springboard | awk '{print $1}' | head -1)
   log "boot_poll elapsed=${ELAPSED}s $STATS springboard_pid=${SB_PID:-none}"
-  if [ "$IS_BOOT" -ne 0 ] && [ -n "$SB_PID" ] && [ "$SB_PID" = "$SB_PID_PREV" ]; then
+  # GitHub run #3 fix: the build runs while booting and can take
+  # >1800s on the slow runner, so the FIRST poll may already be past
+  # the 1800s cap with the home screen up (darkfrac=0.009 mean=131.6,
+  # SpringBoard PID present). Requiring a second poll 30s later let
+  # the timeout fire in the same iteration -> false FAIL. Judge the
+  # screenshot FIRST: bright (not boot/black) + SpringBoard PID
+  # present = home screen, single poll is enough. The 180s minimum
+  # above still guards against boot-image false positives.
+  if [ "$IS_BOOT" -ne 0 ] && [ -n "$SB_PID" ]; then
     HOME_AT=$ELAPSED
-    log "home_screen_confirmed_after_sec=$ELAPSED (screenshot not boot image, SpringBoard PID stable)"
+    log "home_screen_confirmed_after_sec=$ELAPSED (screenshot bright/not boot image, SpringBoard PID present)"
     break
   fi
   # iter4: build #6 boot flaked (SpringBoard never came up, screenshot
