@@ -1956,6 +1956,11 @@ struct StationsFullDayTimetableView: View {
     /// current day-type segment.
     @State private var switchFlash = false
     @State private var switchFlashToken = 0
+    /// One direction switch per slide across the top
+    /// segments (user 2026-12-17): sliding the thumb
+    /// onto 切换方向 switches direction immediately,
+    /// not only tapping it.
+    @State private var dragSwitchFired = false
 
     private var dir: String { pickedDir ?? dirName }
 
@@ -2024,6 +2029,20 @@ struct StationsFullDayTimetableView: View {
                     topControls(table: table, weekend: weekend, dayType: dayType)
                     gridCard(table: table, weekend: weekend)
                     legend(table: table)
+                } else if dir == station {
+                    // Terminus direction, no departures
+                    // (user 2026-12-17): no empty
+                    // first/last summary, no 暂无全天表
+                    // note — just the terminus notice.
+                    // Direction switch (segments + card)
+                    // stays.
+                    topControls(table: nil, weekend: weekend, dayType: dayType)
+                    Text(t("tt.atTerminus"))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .adjustableGlass(in: RoundedRectangle(cornerRadius: 18))
                 } else if !dirHasFullTable {
                     // No full-day table for this direction
                     // at all (19号线 / 大兴机场线 / 西郊线 /
