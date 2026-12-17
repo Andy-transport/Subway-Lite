@@ -201,6 +201,11 @@ PY
 # screenshots land on real pages (branch sources untouched).
 sed -i '' 's/reportWhatsNew() {/reportWhatsNew() { return; \/\/ simulator-screenshots/' web/template.html web/offline/index.html
 grep -c "simulator-screenshots" web/template.html web/offline/index.html || true
+# Simulator-only: meeting/city pages open from defaults flags so
+# screenshots can reach them without tap support in simctl.
+sed -i '' 's/@Published var meetingOpen: Bool = false/@Published var meetingOpen: Bool = UserDefaults.standard.bool(forKey: "sim-shot-meeting")/' app/TransferView.swift
+sed -i '' 's/@Published var cityPickerOpen: Bool = false/@Published var cityPickerOpen: Bool = UserDefaults.standard.bool(forKey: "sim-shot-city")/' app/TransferView.swift
+grep -n "sim-shot-" app/TransferView.swift || true
 echo "-- remaining iphoneos refs (comments ok) --"
 grep -n "iphoneos" build.sh | head -n 20 || true
 if bash build.sh > "$ART/build.log" 2>&1; then
@@ -375,19 +380,29 @@ xcrun simctl status_bar "$UDID" override \
   --time "9:41" --batteryState charged --batteryLevel 100 \
   --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
 store_shot land-20-home
-# Iter6: meeting point page has no deeplink; tap its home button.
-# Landscape points 1376x1032; button centre ~ (962,331) from iter5 shot.
-log "tap meeting attempt"
-xcrun simctl io "$UDID" tap 962 331 >> "$ART/tap.log" 2>&1; log "tap_exit=$? $(tail -c 200 "$ART/tap.log" 2>/dev/null)"
-sleep 6
-store_shot land-21-meeting
-# Siri shortcuts page is a web subpage (Settings -> 通用 -> Siri):
-# patch the installed bundle copy to open on it, re-sign, reinstall.
+# Iter8: meeting + city pages via defaults flags (simctl has no tap).
 xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-meeting -bool true || true
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+sleep 14
+xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
+store_shot land-21-meeting
+xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-meeting -bool false || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-city -bool true || true
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+sleep 14
+xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
+store_shot land-23-city-switch
+xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-city -bool false || true
+# Siri shortcuts page is a web subpage (Settings -> 通用 -> Siri):
+# patch every bundle file, global replace (template is one line).
 grep -rl "showSiriSub: false" "$APP" 2>/dev/null | while read -r f; do
-  sed -i '' -e 's/showSiriSub: false/showSiriSub: true/' -e "s/tab: 'transfer'/tab: 'more'/" "$f"
+  sed -i '' -e 's/showSiriSub: false/showSiriSub: true/g' -e "s/tab: 'transfer'/tab: 'more'/g" "$f"
   log "siri patch: $f"
 done
+grep -rl "showSiriSub: true" "$APP" 2>/dev/null | while read -r f; do log "siri verify true in: $f"; done
 codesign -f -s - --entitlements "$BUILD_DIR/app/SubwayTools.entitlements" "$APP" || log "WARN siri codesign failed"
 if xcrun simctl install "$UDID" "$APP" >> "$ART/install.log" 2>&1; then log "siri_install=ok"; else log "WARN siri install failed"; fi
 xcrun simctl privacy "$UDID" grant all "$APP_ID" 2>/dev/null || true
@@ -395,19 +410,6 @@ xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
 sleep 18
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
 store_shot land-22-siri
-# City switch page: same bundle-patch trick, open Settings city subpage.
-xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
-grep -rl "showSiriSub: true" "$APP" 2>/dev/null | while read -r f; do
-  sed -i '' -e 's/showSiriSub: true/showSiriSub: false/' -e 's/showCitySub: false/showCitySub: true/' "$f"
-  log "city patch: $f"
-done
-codesign -f -s - --entitlements "$BUILD_DIR/app/SubwayTools.entitlements" "$APP" || log "WARN city codesign failed"
-if xcrun simctl install "$UDID" "$APP" >> "$ART/install.log" 2>&1; then log "city_install=ok"; else log "WARN city install failed"; fi
-xcrun simctl privacy "$UDID" grant all "$APP_ID" 2>/dev/null || true
-xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
-sleep 18
-xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
-store_shot land-23-city-switch
 
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found at end (crash?)"
