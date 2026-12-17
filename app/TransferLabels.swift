@@ -1706,6 +1706,21 @@ extension TransferEngine {
                       ? "trip.nextTrainSoon" : "trip.nextTrainSoonReal",
                       ["d": stNameStr(est.direction)])
                 if est.isLast { s += "（\(t("tr.op.last"))）" }
+            } else if !est.isEstimate,
+                      let dep0 = toMin(est.time),
+                      let cur = fullTrainCurrentStation(
+                          station: station, line: timetableLineKey(seg.line),
+                          dir: est.direction,
+                          depSvcMin: dep0 < 240 ? dep0 + 1440 : dep0,
+                          now: now) {
+                // Current station inferred from the full
+                // timetable chain (user 2026-12-17); wording
+                // keeps 约 on both the minutes and the station.
+                s = t("trip.nextTrainAt",
+                      ["d": stNameStr(est.direction),
+                       "n": String(est.mins), "y": stNameStr(cur)])
+                if est.isLast { s += "（\(t("tr.op.last"))）" }
+                if est.isFirst { s += "（\(t("tt.firstTrain"))）" }
             } else if est.isLast {
                 s = t("trip.nextTrainLast", ["d": stNameStr(est.direction), "n": String(est.mins)])
             } else {

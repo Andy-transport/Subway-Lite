@@ -453,6 +453,88 @@ extension TransferEngine {
         return FullNext(kind: .run, deps: Array(upcoming), lastSvcMin: last)
     }
 
+    /// Estimated current station of the train that next
+    /// departs `station` at `depSvcMin` (service-day minute)
+    /// towards `dir`, inferred by chaining the same train's
+    /// departures backwards through upstream stations' full
+    /// tables (user 2026-12-17 「目前已到达YY站」). Nil when
+    /// it cannot be inferred — no full table, unknown travel
+    /// direction, branch/interval origin not yet departed,
+    /// or the chain breaks — callers then keep the
+    /// 即将进站 wording. The result is an estimate from the
+    /// timetable, never a live position.
+    func fullTrainCurrentStation(station: String, line: String,
+                                 dir: String, depSvcMin: Int,
+                                 now: Date = Date()) -> String? {
+        guard let ln = data.lines[line],
+              let idx = ln.stations.firstIndex(of: station) else { return nil }
+        // Travel sign along the station list. Loop directions
+        // are named 内环/外环, not a terminus: Beijing station
+        // order runs 外环 on 2号线 and 内环 on 10号线
+        // (convert_bj_full ring rule); other loops have no
+        // full table, so they stay uninferred.
+        let step: Int
+        if dir == "内环" || dir == "外环" {
+            guard line == "2" || line == "10" else { return nil }
+            let plusIsInner = line == "10"
+            step = (dir == "内环") == plusIsInner ? 1 : -1
+        } else if let termIdx = ln.stations.firstIndex(of: dir) {
+            guard termIdx != idx else { return nil }
+            step = termIdx > idx ? 1 : -1
+        } else {
+            return nil
+        }
+        let (weekend, nowSvc) = fullServiceContext(now: now)
+        var curIdx = idx
+        var curTime = depSvcMin
+        // Walk upstream matching the same train: at each
+        // previous station its departure is the latest one
+        // before the time at the next station, within a
+        // plausible inter-station gap. The first upstream
+        // station whose matched departure is already past
+        // is where the train roughly is now.
+        for _ in 0..<ln.stations.count {
+            var prevIdx = curIdx - step
+            if ln.loop {
+                prevIdx = (prevIdx + ln.stations.count) % ln.stations.count
+            } else if prevIdx < 0 || prevIdx >= ln.stations.count {
+                return nil   // origin not reached yet / terminus
+            }
+            let prev = ln.stations[prevIdx]
+            guard let ft = fullTimes(station: prev, line: line, dir: dir),
+                  let curFt = fullTimes(station: ln.stations[curIdx],
+                                        line: line, dir: dir)
+            else { return nil }
+            let deps = fullDepartures(ft, weekend: weekend).deps
+            let curDeps = fullDepartures(curFt, weekend: weekend).deps
+            // Typical inter-station gap from the two tables
+            // (median first-departure-after gap). Matching by
+            // latest departure before curTime alone would pick
+            // the FOLLOWING train at peak headways shorter
+            // than the inter-station run, so match nearest to
+            // curTime minus the typical gap instead.
+            var gaps: [Int] = []
+            var j = 0
+            for d in deps {
+                while j < curDeps.count && curDeps[j] <= d { j += 1 }
+                if j < curDeps.count && curDeps[j] - d <= 15 {
+                    gaps.append(curDeps[j] - d)
+                }
+            }
+            guard !gaps.isEmpty else { return nil }
+            let typical = gaps.sorted()[gaps.count / 2]
+            let target = curTime - typical
+            guard let t = deps.min(by: { abs($0 - target) < abs($1 - target) }),
+                  abs(t - target) <= 2, t < curTime else { return nil }
+            if Double(t) <= nowSvc {
+                return prev == station ? nil : prev
+            }
+            curIdx = prevIdx
+            curTime = t
+        }
+        return nil
+    }
+
     /// Shanghai Fri/Sat extended last train for one direction
     /// (sh-headway.json lastExt), when the service day of
     /// `now` (04:00 rule) is Friday or Saturday. Nil otherwise

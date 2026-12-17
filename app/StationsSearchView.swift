@@ -2716,9 +2716,7 @@ struct StationsFullDayTimetableView: View {
                 Text(next.mins == 0
                      ? t("trip.nextTrainSoonReal",
                          ["d": engine.stNameStr(dir)])
-                     : t("tt.nextTrainBar",
-                         ["n": String(next.mins),
-                          "d": engine.stNameStr(dir)]))
+                     : nextBarText(next))
                     .font(.subheadline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -2736,6 +2734,24 @@ struct StationsFullDayTimetableView: View {
         .padding(.horizontal, 14)
         .frame(height: 46)
         .adjustableGlass(in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    /// Next-train bar wording: with the train's current
+    /// station inferred from the full-timetable chain when
+    /// possible (user 2026-12-17 「目前已到达YY站」, 约
+    /// kept), otherwise the 即将进站 sentence.
+    private func nextBarText(_ next: (clockMin: Int, mins: Int)) -> String {
+        if let cur = engine.fullTrainCurrentStation(
+            station: station, line: lineKey, dir: dir,
+            depSvcMin: svc(next.clockMin), now: now) {
+            return t("tt.nextTrainBarAt",
+                     ["n": String(next.mins),
+                      "d": engine.stNameStr(dir),
+                      "y": engine.stNameStr(cur)])
+        }
+        return t("tt.nextTrainBar",
+                 ["n": String(next.mins),
+                  "d": engine.stNameStr(dir)])
     }
 
     private func controlCard(icon: String, title: String,
