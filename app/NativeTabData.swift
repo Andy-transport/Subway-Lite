@@ -865,6 +865,7 @@ extension TransferEngine {
 
     struct NextLastInfo {
         var dir: String
+        var lineKey: String = ""
         var text: String   // "H:MM:SS" or "MM:SS"
         var seconds: Int   // seconds until that last train
     }
@@ -873,7 +874,7 @@ extension TransferEngine {
     /// (times before 04:00 belong to tomorrow, web rule).
     func nextLast(station: String, now: Date = Date()) -> NextLastInfo? {
         let cal = Calendar.current
-        var best: (dir: String, diff: Int)?
+        var best: (dir: String, lineKey: String, diff: Int)?
         for ln in stationLines(station) {
             for d0 in data.timetable[station]?[ln.key] ?? [] {
                 // Fri/Sat extended last where one applies
@@ -896,14 +897,14 @@ extension TransferEngine {
                 }
                 let diff = Int(date.timeIntervalSince(now))
                 if diff <= 0 { continue }
-                if best == nil || diff < best!.diff { best = (d.dir, diff) }
+                if best == nil || diff < best!.diff { best = (d.dir, ln.key, diff) }
             }
         }
         guard let b = best else { return nil }
         let hh = b.diff / 3600, mm = (b.diff % 3600) / 60, ss = b.diff % 60
         func pad(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
         let text = (hh > 0 ? "\(hh):\(pad(mm))" : "\(mm)") + ":" + pad(ss)
-        return NextLastInfo(dir: b.dir, text: text, seconds: b.diff)
+        return NextLastInfo(dir: b.dir, lineKey: b.lineKey, text: text, seconds: b.diff)
     }
 
     // MARK: Reserved-structure chips (web reservedOpenedChips)

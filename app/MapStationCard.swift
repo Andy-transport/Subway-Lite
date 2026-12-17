@@ -88,10 +88,6 @@ final class MapStationCardModel: ObservableObject {
     /// (underground or unknown — never invented).
     @Published var elevationLabel: String = ""
     @Published var elevationUnderground: Bool = false
-    /// Station also serves a national-railway station
-    /// (user 2026-12-17 「带有火车站的直接就写一个站」):
-    /// the title shows a plain 「站」 mark.
-    @Published var isRailway: Bool = false
     @Published var firstLast: [String] = []
     @Published var transferLabel: String = ""
     @Published var firstLastTitle: String = ""
@@ -143,7 +139,6 @@ final class MapStationCardModel: ObservableObject {
         self.transferLabel = transferLabel
         self.firstLastTitle = firstLastTitle
         self.name = name
-        self.isRailway = RailwayStationMark.isRailway(city: city, station: name)
         self.englishName = englishName
         self.elevationLabel = elevationLabel
         self.fromLabel = fromLabel
@@ -335,44 +330,6 @@ struct MapBadgeFlowLayout: Layout {
 // from the existing data only; no data = 暂无数据.
 
 
-/// 「站」 mark for stations that also serve a national-
-/// railway station (user 2026-12-17 「带有火车站的直接就
-/// 写一个站」, e.g. 北京站 / 北京西站): one plain character,
-/// no icon artwork. Membership is the existing railway
-/// table (TransferTables.railwayStations, same set that
-/// drives the 中国铁路 route button, air-rail stations
-/// included); the card name may arrive in traditional
-/// characters, so the hant form matches too. Only one
-/// 「站」 ever shows (user 2026-12-17 「只保留一个站不写
-/// 站站」): a name already ending in 站 (北京西站) gets
-/// no chip; the chip is for names without it (西直门).
-enum RailwayStationMark {
-    static func isRailway(city: String, station: String) -> Bool {
-        if station.hasSuffix("站") { return false }
-        let list = TransferTables.railwayStations[city] ?? []
-        return list.contains(station)
-            || list.contains { transferToHant($0) == station }
-    }
-}
-
-struct RailwayStationChip: View {
-    @Environment(\.colorScheme) private var colorScheme
-    var body: some View {
-        Text("站")
-            .font(.caption.weight(.bold))
-            .foregroundColor(colorScheme == .dark
-                ? Color(red: 0.65, green: 0.82, blue: 1.0)
-                : Color(red: 0.08, green: 0.32, blue: 0.62))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(Color(red: 0.15, green: 0.45, blue: 0.85)
-                            .opacity(colorScheme == .dark ? 0.34 : 0.16),
-                        in: Capsule())
-            .fixedSize()
-            .accessibilityLabel("火车站")
-    }
-}
-
 struct StationCardTitle: View {
     let name: String
     let englishName: String
@@ -380,7 +337,6 @@ struct StationCardTitle: View {
     let transferLabel: String
     var elevationLabel: String = ""
     var elevationUnderground: Bool = false
-    var isRailway: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -391,9 +347,6 @@ struct StationCardTitle: View {
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                if isRailway {
-                    RailwayStationChip()
-                }
                 if isTransfer && !transferLabel.isEmpty {
                     Text(transferLabel)
                         .font(.caption.weight(.semibold))
@@ -668,8 +621,7 @@ struct MapStationCardView: View {
                                  isTransfer: model.lines.count > 1,
                                  transferLabel: model.transferLabel,
                                  elevationLabel: model.elevationLabel,
-                                 elevationUnderground: model.elevationUnderground,
-                                 isRailway: model.isRailway)
+                                 elevationUnderground: model.elevationUnderground)
                 Spacer(minLength: 8)
                 Button { model.onClose?() } label: {
                     Image(systemName: "xmark")

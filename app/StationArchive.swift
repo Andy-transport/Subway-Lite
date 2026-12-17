@@ -192,68 +192,6 @@ enum StationArchiveStore {
     }
 }
 
-// MARK: - Entry row (station detail)
-
-/// 「车站档案」 row on the station detail page; renders only
-/// when a doc covers this station. Icon is the user's
-/// folder+gear tile (SetIconArchive, cut out from their
-/// image, same tile style as the settings icons).
-struct StationArchiveSection: View {
-    let city: String
-    let station: String
-    let translate: (String, [String: String]) -> String
-    @State private var manifestTick = 0
-
-    var body: some View {
-        let entries = StationArchiveStore.docs(city: city, station: station)
-        if !entries.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    if let img = UIImage(named: "SetIconArchive") {
-                        Image(uiImage: img).resizable().scaledToFit()
-                            .frame(width: 28, height: 28)
-                            .clipShape(RoundedRectangle(cornerRadius: 7))
-                    }
-                    Text(translate("archive.title", [:]))
-                        .font(.headline)
-                }
-                ForEach(entries, id: \.doc.id) { entry in
-                    NavigationLink {
-                        StationArchiveViewer(doc: entry.doc,
-                                             page: entry.page,
-                                             translate: translate)
-                    } label: {
-                        HStack(spacing: 8) {
-                            Text(entry.doc.title)
-                                .font(.subheadline)
-                                .foregroundColor(.primary)
-                                .multilineTextAlignment(.leading)
-                            Spacer(minLength: 8)
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .background(Color.secondary.opacity(0.12),
-                                    in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .task {
-                // 动态调整: re-read the cloud manifest so doc
-                // updates/removals land without an app update.
-                await StationArchiveStore.refreshManifest()
-                manifestTick += 1
-            }
-            .id(manifestTick)
-        }
-    }
-}
-
 // MARK: - Archive file list (Settings -> General)
 
 /// 「车站档案」 in 通用 (user 2026-12-17: 不应该在通用吗；

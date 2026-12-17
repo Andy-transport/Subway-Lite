@@ -1690,7 +1690,7 @@ extension TransferEngine {
                                           nextStation: nextStation, now: now) else { return "" }
         switch est.kind {
         case .beforeFirst:
-            return t("trip.nextTrainFirst", ["d": stNameStr(est.direction), "n": String(est.mins)])
+            return t("trip.nextTrainFirst", ["d": dirStationStr(est.direction, lineKey: seg.line, station: station), "n": String(est.mins)])
         case .afterLast:
             return "\(t("tr.op.over")) · \(t("tt.last")) \(est.time)"
         case .running:
@@ -1704,7 +1704,7 @@ extension TransferEngine {
                 // wording like trip.nextTrainLast did.
                 s = t(est.isEstimate && !est.isLast
                       ? "trip.nextTrainSoon" : "trip.nextTrainSoonReal",
-                      ["d": stNameStr(est.direction)])
+                      ["d": dirStationStr(est.direction, lineKey: seg.line, station: station)])
                 if est.isLast { s += "（\(t("tr.op.last"))）" }
             } else if !est.isEstimate,
                       let dep0 = toMin(est.time),
@@ -1717,19 +1717,19 @@ extension TransferEngine {
                 // timetable chain (user 2026-12-17); wording
                 // keeps 约 on both the minutes and the station.
                 s = t("trip.nextTrainAt",
-                      ["d": stNameStr(est.direction),
+                      ["d": dirStationStr(est.direction, lineKey: seg.line, station: station),
                        "n": String(est.mins), "y": stNameStr(cur)])
                 if est.isLast { s += "（\(t("tr.op.last"))）" }
                 if est.isFirst { s += "（\(t("tt.firstTrain"))）" }
             } else if est.isLast {
-                s = t("trip.nextTrainLast", ["d": stNameStr(est.direction), "n": String(est.mins)])
+                s = t("trip.nextTrainLast", ["d": dirStationStr(est.direction, lineKey: seg.line, station: station), "n": String(est.mins)])
             } else {
                 s = t(est.isEstimate ? "trip.nextTrain" : "trip.nextTrainReal",
-                      ["d": stNameStr(est.direction), "n": String(est.mins)])
+                      ["d": dirStationStr(est.direction, lineKey: seg.line, station: station), "n": String(est.mins)])
             }
             if est.isShort {
                 if let term = est.terminus, term != "始发空车" {
-                    s += "（\(t("tt.shortRouteTerminus", ["s": stNameStr(term)]))）"
+                    s += "（\(t("tt.shortRouteTerminus", ["s": dirStationStr(term)]))）"
                 } else {
                     s += "（\(t("tt.shortRoute"))）"
                 }

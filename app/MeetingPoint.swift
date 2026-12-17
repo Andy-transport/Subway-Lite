@@ -942,9 +942,6 @@ struct MeetingPointView: View {
                                 .foregroundColor(.primary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
-                            if RailwayStationMark.isRailway(city: store.city, station: sug.st.n) {
-                                RailwayStationChip()
-                            }
                             MapBadgeFlowLayout(spacing: 5) {
                                 ForEach(sug.lines, id: \.key) { ln in
                                     LineBadgeView(parts: e.badgeParts(ln),

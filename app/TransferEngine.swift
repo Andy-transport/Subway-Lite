@@ -513,6 +513,42 @@ final class TransferEngine {
         return name
     }
 
+    /// Direction-copy station name （开往X方向 / X方向）,
+    /// user 2026-12-17: only a railway station's name takes
+    /// a trailing 站 （西直门 -> 西直门站； 朝阳站 stays one
+    /// 站， never 站站）; ordinary termini take none
+    /// （东坝北方向， not 东坝北站方向）. Loop directions
+    /// （内环/外环） are written as the NEXT station from
+    /// `station` on `lineKey`, same railway rule; without
+    /// that context the ring name stands as-is. Airport
+    /// entries in the railway table （大兴机场/航站楼） are
+    /// not railway stations and never take the suffix.
+    func dirStationStr(_ direction: String,
+                       lineKey: String? = nil,
+                       station: String? = nil) -> String {
+        var raw = direction
+        if raw == "内环" || raw == "外环" {
+            guard let lineKey, let station,
+                  let line = data.lines[lineKey],
+                  let forwardInner = Self.ringForwardIsInner[city]?[lineKey],
+                  let idx = line.stations.firstIndex(of: station),
+                  line.stations.count > 1
+            else { return stNameStr(raw) }
+            let forward = (raw == "内环") == forwardInner
+            let n = line.stations.count
+            raw = forward ? line.stations[(idx + 1) % n]
+                          : line.stations[(idx - 1 + n) % n]
+        }
+        let s = stNameStr(raw)
+        guard !lang.usesLatinNames,
+              !raw.hasSuffix("站"),
+              !raw.hasSuffix("）"), !raw.hasSuffix(")"),
+              !raw.contains("机场"), !raw.contains("航站楼"),
+              (TransferTables.railwayStations[city] ?? []).contains(raw)
+        else { return s }
+        return s + "站"
+    }
+
     func pyFor(_ name: String) -> String {
         data.stationByName[name]?.py ?? ""
     }

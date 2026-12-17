@@ -2690,9 +2690,6 @@ struct TransferHomeView: View {
                 .foregroundColor(.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            if RailwayStationMark.isRailway(city: store.city, station: sug.st.n) {
-                RailwayStationChip()
-            }
         }
         .frame(width: width, alignment: .leading)
     }
@@ -2796,7 +2793,6 @@ struct TransferHomeView: View {
             ((store.engine?.stName($0.st) ?? $0.st.n) as NSString)
                 .size(withAttributes: [.font: nameFont]).width
         }.max() ?? 0) + 2
-            + (list.contains { RailwayStationMark.isRailway(city: store.city, station: $0.st.n) } ? 28 : 0)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
             ForEach(list, id: \.st.n) { sug in
@@ -3156,9 +3152,6 @@ struct TransferHomeView: View {
             HStack {
                 Text(store.engine?.stNameStr(item.st.n) ?? item.st.n)
                     .foregroundColor(.primary)
-                if RailwayStationMark.isRailway(city: store.city, station: item.st.n) {
-                    RailwayStationChip()
-                }
                 Spacer()
                 Text(item.distText)
                     .font(.subheadline)
@@ -4521,7 +4514,7 @@ struct RouteDetailView: View {
                 }
                 if !wideBadge {
                     if !dir.isEmpty {
-                        Text(store.t("trd.toward", ["st": e.stNameStr(dir)]))
+                        Text(store.t("trd.toward", ["st": e.dirStationStr(dir, lineKey: seg.line, station: seg.from)]))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.leading)
@@ -4538,7 +4531,7 @@ struct RouteDetailView: View {
             if wideBadge {
                 HStack(spacing: 8) {
                     if !dir.isEmpty {
-                        Text(store.t("trd.toward", ["st": e.stNameStr(dir)]))
+                        Text(store.t("trd.toward", ["st": e.dirStationStr(dir, lineKey: seg.line, station: seg.from)]))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
@@ -4663,13 +4656,13 @@ struct RouteDetailView: View {
     private func trainLineText(_ tr: AnchoredTrain, seg: RouteSegment,
                                e: TransferEngine, current: Bool) -> String {
         var s = "\(e.fmtSvcMin(tr.departMin)) → \(e.fmtSvcMin(tr.arriveMin))"
-        s += " · " + store.t("trd.toward", ["st": e.stNameStr(tr.direction)])
+        s += " · " + store.t("trd.toward", ["st": e.dirStationStr(tr.direction, lineKey: seg.line, station: seg.from)])
         if current { s += store.t("trd.currentTrain") }
         if let term = tr.terminus, term != tr.direction, term != "始发空车" {
             // 区间车标明区间终点：区间车·终点X (not just 区间车).
             s += " · " + (tr.isShort
-                ? store.t("tt.shortRouteTerminus", ["s": e.stNameStr(term)])
-                : store.t("trd.trainTerminus", ["st": e.stNameStr(term)]))
+                ? store.t("tt.shortRouteTerminus", ["s": e.dirStationStr(term)])
+                : store.t("trd.trainTerminus", ["st": e.dirStationStr(term)]))
         } else if tr.isShort {
             s += " · " + store.t("trd.shortTrain")
         }

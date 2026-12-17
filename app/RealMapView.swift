@@ -2855,11 +2855,11 @@ struct RealMapStationCard: View {
                                               station: name, now: Date())
                 if dir.first == nil && dir.last == nil { continue }
                 var s = engine.lineName(line.name, line.key) + " "
-                    + store.t("tt.to", ["d": engine.stNameStr(dir.dir)])
+                    + store.t("tt.to", ["d": engine.dirStationStr(dir.dir, lineKey: line.key, station: name)])
                     + " \(store.t("tt.first")) \(dir.first ?? "—")"
                     + " \(store.t("tt.last")) \(dir.last ?? "—")"
                 if let short = dir.shortLast {
-                    s += "（\(store.t("tt.shortRouteTerminus", ["s": engine.stNameStr(dir.shortDir ?? "")])) \(short)）"
+                    s += "（\(store.t("tt.shortRouteTerminus", ["s": engine.dirStationStr(dir.shortDir ?? "")])) \(short)）"
                 }
                 if dir.estimated { s += "（\(store.t("tt.est"))）" }
                 out.append(s)
@@ -2887,8 +2887,7 @@ struct RealMapStationCard: View {
                         city: store.city, station: name)?.labelKey
                         .map { store.t($0) } ?? "",
                     elevationUnderground: StationElevationStore.entry(
-                        city: store.city, station: name)?.type == "underground",
-                    isRailway: RailwayStationMark.isRailway(city: store.city, station: name))
+                        city: store.city, station: name)?.type == "underground")
                 Spacer(minLength: 8)
                 Button(action: onClose) {
                     Image(systemName: "xmark")

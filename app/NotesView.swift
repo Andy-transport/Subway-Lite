@@ -2019,9 +2019,6 @@ struct NotesRootView: View {
                             Text(e.stName(sug.st))
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
-                            if RailwayStationMark.isRailway(city: store.city, station: sug.st.n) {
-                                RailwayStationChip()
-                            }
                         }
                     }
                     .buttonStyle(.plain)

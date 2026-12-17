@@ -607,7 +607,7 @@ struct DirRow: View {
                                             station: station, dir: dir.dir,
                                             standard: dir.last, at: now)
         VStack(alignment: .leading, spacing: 2) {
-            Text("开往\(dir.dir)").font(.headline)
+            Text("开往\(WidgetData.directionLabel(city: city, dir: dir.dir, lineKey: line.key, station: station))").font(.headline)
             Text("首 \(dir.first ?? "—") · 末 \(last ?? "—")")
                 .font(.caption).foregroundStyle(.secondary)
             if let estimate {

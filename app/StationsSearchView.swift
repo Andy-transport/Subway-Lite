@@ -817,7 +817,7 @@ struct StationsSearchHomeView: View {
                         .minimumScaleFactor(0.7)
                 } else {
                     HStack(spacing: 8) {
-                        DiagramText(lineDiagramStore.t("ld.to", ["name": destLabels.primary]),
+                        DiagramText(lineDiagramStore.t("ld.to", ["name": lineDiagramStore.terminusLabel(dest)]),
                                     size: 22, bold: true, relativeTo: .title2)
                             .foregroundColor(fg)
                             .lineLimit(1)
@@ -954,9 +954,6 @@ struct StationsSearchHomeView: View {
                             .font(.body)
                             .foregroundColor(.primary)
                             .lineLimit(1)
-                        if RailwayStationMark.isRailway(city: store.city, station: st.n) {
-                            RailwayStationChip()
-                        }
                         if e.isConstructionClosed(station: st.n, lineKey: lineKey) {
                             Text(store.t("tt.constructionClosed"))
                                 .font(.footnote)
@@ -1024,7 +1021,7 @@ struct StationsSearchHomeView: View {
             // (Shanghai lastExt), same as the detail page.
             let d = e.effectiveDir(d0, line: lineKey, station: station, now: Date())
             guard d.first != nil || d.last != nil else { return nil }
-            return "\(store.t("tt.to", ["d": e.stNameStr(d.dir)])) \(store.t("tt.first")) \(d.first ?? "—") \(store.t("tt.last")) \(d.last ?? "—")\(d.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": e.stNameStr(d.shortDir ?? "")])) \($0)）" } ?? "")\(d.estimated ? "（\(store.t("tt.est"))）" : "")"
+            return "\(store.t("tt.to", ["d": e.dirStationStr(d.dir, lineKey: lineKey, station: station)])) \(store.t("tt.first")) \(d.first ?? "—") \(store.t("tt.last")) \(d.last ?? "—")\(d.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": e.dirStationStr(d.shortDir ?? "")])) \($0)）" } ?? "")\(d.estimated ? "（\(store.t("tt.est"))）" : "")"
         }
         return parts.joined(separator: " · ")
     }
@@ -1070,7 +1067,7 @@ struct StationsStationDetailView: View {
                     // Countdown only in the last 20 minutes before
                     // the soonest last train (user 2026-12-01).
                     if let cd = engine.nextLast(station: station, now: context.date), cd.seconds <= 1200 {
-                        Text("\(store.t("tt.countdown")) · \(store.t("tt.countdownTo", ["d": engine.stNameStr(cd.dir), "t": cd.text]))")
+                        Text("\(store.t("tt.countdown")) · \(store.t("tt.countdownTo", ["d": engine.dirStationStr(cd.dir, lineKey: cd.lineKey, station: station), "t": cd.text]))")
                             .font(.subheadline.weight(.semibold))
                             .foregroundColor(.orange)
                             .padding(.horizontal, 16)
@@ -1085,9 +1082,6 @@ struct StationsStationDetailView: View {
                         stationLineBlock(line: ln, now: context.date)
                     }
                     reservedSection
-                    StationArchiveSection(city: store.city,
-                                          station: station,
-                                          translate: { store.t($0, $1) })
                     noteText
                 }
                 .padding(.bottom, 24)
@@ -1327,17 +1321,10 @@ struct StationsStationDetailView: View {
         let elevKey = elevationPerLine ? nil
             : StationElevationStore.entry(city: store.city,
                                           station: station)?.labelKey
-        let railway = RailwayStationMark.isRailway(city: store.city,
-                                                   station: station)
-        if elevKey != nil || railway {
+        if let key = elevKey {
             HStack(spacing: 6) {
-                if railway {
-                    RailwayStationChip()
-                }
-                if let key = elevKey {
-                    StationElevationChip(text: store.t(key),
-                                         isUnderground: key == "elev.underground")
-                }
+                StationElevationChip(text: store.t(key),
+                                     isUnderground: key == "elev.underground")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
@@ -1659,7 +1646,7 @@ struct StationsDirRow: View {
         // (user 2026-12-17).
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Text(store.t("tt.to", ["d": engine.stNameStr(dir.dir)]))
+                Text(store.t("tt.to", ["d": engine.dirStationStr(dir.dir, lineKey: lineKey, station: station)]))
                     .font(.subheadline.weight(.semibold))
                 if engine.isDeferred(station: station, lineKey: lineKey) {
                     Circle()
@@ -1672,7 +1659,7 @@ struct StationsDirRow: View {
                         .foregroundColor(.red)
                 }
                 if effDir.first != nil || effDir.last != nil {
-                    Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.stNameStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
+                    Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.dirStationStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                     opBadge
@@ -1787,7 +1774,7 @@ struct StationsDirRow: View {
                         if term == "始发空车" {
                             s += "（\(store.t("tt.emptyOriginShort"))）"
                         } else {
-                            s += "（\(store.t("tt.shortRouteTerminus", ["s": engine.stNameStr(term)]))）"
+                            s += "（\(store.t("tt.shortRouteTerminus", ["s": engine.dirStationStr(term)]))）"
                         }
                     } else {
                         s += "（\(store.t("tt.shortRoute"))）"
@@ -2111,11 +2098,8 @@ struct StationsFullDayTimetableView: View {
                 Text(engine.stNameStr(station))
                     .font(.system(size: 34, weight: .bold))
                     .lineLimit(2)
-                if RailwayStationMark.isRailway(city: engine.city, station: station) {
-                    RailwayStationChip()
-                }
             }
-            Text("\(engine.lineName(engine.lineNameByKey(lineKey), lineKey)) · \(t("tt.toDirection", ["d": engine.stNameStr(dir)]))")
+            Text("\(engine.lineName(engine.lineNameByKey(lineKey), lineKey)) · \(t("tt.toDirection", ["d": engine.dirStationStr(dir, lineKey: lineKey, station: station)]))")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
         }
@@ -2440,7 +2424,7 @@ struct StationsFullDayTimetableView: View {
             .padding(.horizontal, 4)
             .adjustableGlass(in: RoundedRectangle(cornerRadius: 18))
             if let shortLast = d.shortLast, let shortDir = d.shortDir {
-                Text("\(t("tt.shortRouteTerminus", ["s": engine.stNameStr(shortDir)])) \(shortLast)")
+                Text("\(t("tt.shortRouteTerminus", ["s": engine.dirStationStr(shortDir)])) \(shortLast)")
                     .font(.footnote)
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -2508,7 +2492,7 @@ struct StationsFullDayTimetableView: View {
                         if term == "始发空车" {
                             s += "（\(t("tt.emptyOriginShort"))）"
                         } else {
-                            s += "（\(t("tt.shortRouteTerminus", ["s": engine.stNameStr(term)]))）"
+                            s += "（\(t("tt.shortRouteTerminus", ["s": engine.dirStationStr(term)]))）"
                         }
                     } else {
                         s += "（\(t("tt.shortRoute"))）"
@@ -2778,7 +2762,7 @@ struct StationsFullDayTimetableView: View {
             if let next = nextDeparture(table: table, weekend: weekend) {
                 Text(next.mins == 0
                      ? t("trip.nextTrainSoonReal",
-                         ["d": engine.stNameStr(dir)])
+                         ["d": engine.dirStationStr(dir, lineKey: lineKey, station: station)])
                      : nextBarText(next))
                     .font(.title3.weight(.semibold))
                     .lineLimit(nil)
@@ -2816,12 +2800,12 @@ struct StationsFullDayTimetableView: View {
             depSvcMin: svc(next.clockMin), now: now) {
             return t("tt.nextTrainBarAt",
                      ["n": String(next.mins),
-                      "d": engine.stNameStr(dir),
+                      "d": engine.dirStationStr(dir, lineKey: lineKey, station: station),
                       "y": engine.stNameStr(cur)])
         }
         return t("tt.nextTrainBar",
                  ["n": String(next.mins),
-                  "d": engine.stNameStr(dir)])
+                  "d": engine.dirStationStr(dir, lineKey: lineKey, station: station)])
     }
 
 }
@@ -2839,7 +2823,7 @@ struct StationsShortDirRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(engine.t("tt.to", ["d": engine.stNameStr(row.displayTerminus)]))
+            Text(engine.t("tt.to", ["d": engine.dirStationStr(row.displayTerminus)]))
                 .font(.subheadline.weight(.semibold))
             Text("（\(engine.t(row.isFixed ? "tt.extraTrains" : "tt.shortRoute"))）")
                 .font(.subheadline)
@@ -2945,7 +2929,7 @@ struct ShHeadwaySection: View {
             return "\(range) · \(engine.t("tt.headwayEvery", ["n": TransferEngine.jsNum(hw)]))"
         }
         let parts = zip(dirs, perDir).map { dir, hw in
-            "\(engine.t("tt.to", ["d": engine.stNameStr(dir)])) \(engine.t("tt.headwayEvery", ["n": TransferEngine.jsNum(hw)]))"
+            "\(engine.t("tt.to", ["d": engine.dirStationStr(dir, lineKey: lineKey, station: station)])) \(engine.t("tt.headwayEvery", ["n": TransferEngine.jsNum(hw)]))"
         }
         return "\(range) · " + parts.joined(separator: " · ")
     }

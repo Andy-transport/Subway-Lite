@@ -609,7 +609,7 @@ struct CityView: View {
 // MARK: - 线路图下载 (save map as file)
 
 /// B18 (user 2026-12-17, correcting B17): 线路图下载 is
-/// saving the map as a FILE — tap 下载 and the watermarked
+/// saving the map as a FILE — tap 下载 and the
 /// PNG is offered through the system share sheet
 /// （存储到文件）, not Photos and not offline-pack
 /// management. Every city exports its 线路图； Beijing also
@@ -970,7 +970,7 @@ struct GeneralView: View {
                 // user's brown download tile, cut out by the
                 // assistant (web/seticon-mapdownload.b64).
                 // Beijing also lists 配线图 and 建设图 ·
-                // 远期规划2050+ there, all watermarked.
+                // 远期规划2050+ there.
                 NavigationLink(value: SettingsRoute.mapDownload) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconMapDownload")
@@ -1472,7 +1472,7 @@ struct LastTrainAlertPickerView: View {
                                       textHex: e.flowLineChip(alert.line).text)
                         Text(alert.station).foregroundColor(.primary)
                         Text(store.t("siri.notif.current",
-                                     vars: ["dir": alert.dir, "time": alert.time]))
+                                     vars: ["dir": e.dirStationStr(alert.dir, station: alert.station), "time": alert.time]))
                             .font(.subheadline).foregroundColor(.secondary)
                         Spacer()
                         Button(store.t("siri.notif.off")) {
@@ -1577,7 +1577,7 @@ struct LastTrainAlertPickerView: View {
                             LineBadgeView(parts: e.badgeParts(lineKey: lineKey, lineName: nil),
                                           colorHex: line.color,
                                           textHex: e.lineTextColor(line.color, lineKey))
-                            Text(store.t("siri.notif.current", vars: ["dir": d.dir, "time": d.time]))
+                            Text(store.t("siri.notif.current", vars: ["dir": e.dirStationStr(d.dir, lineKey: lineKey, station: station), "time": d.time]))
                                 .foregroundColor(passed ? .secondary : .primary)
                             Spacer()
                             if armed {
@@ -3208,7 +3208,7 @@ struct SiriView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(alert.station).font(.subheadline).foregroundColor(.primary)
                             Text(store.t("siri.notif.current",
-                                         vars: ["dir": alert.dir, "time": alert.time]))
+                                         vars: ["dir": engine?.dirStationStr(alert.dir, station: alert.station) ?? alert.dir, "time": alert.time]))
                                 .font(.caption).foregroundColor(.secondary)
                         }
                         Spacer()
