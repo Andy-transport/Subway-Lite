@@ -1708,7 +1708,10 @@ struct RealMapHomeView: View {
                 }
                 .environmentObject(store)
                 .frame(maxWidth: 680)
-                .padding(.horizontal, 16)
+                // 12pt sides, aligned with the top chrome
+                // capsules and the line-map card (user
+                // 2026-12-17 「没对齐」).
+                .padding(.horizontal, 12)
                 .duoScreenCentered()
                 .padding(.bottom, 21)
                 .ignoresSafeArea(.container, edges: .bottom)

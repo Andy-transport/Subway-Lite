@@ -5852,14 +5852,19 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // syncWebAnchoredChrome; safe-area fallback until then.
         mapCardBottomAligned = mapCardView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -21)
         mapCardBottomFallback = mapCardView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -84)
-        mapCardWebTrailing = mapCardView.trailingAnchor.constraint(equalTo: webView.trailingAnchor, constant: -16)
-        mapCardFallbackTrailing = mapCardView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16)
+        // Side insets match the top chrome capsules (city pill /
+        // map tools, 12pt — user 2026-12-17 时光街截图「没对齐」:
+        // the card sat 16pt in, 4pt inside the capsules' edges,
+        // and its leading anchor ignored the safe area while the
+        // trailing one followed it, so landscape/Duo shifted it).
+        mapCardWebTrailing = mapCardView.trailingAnchor.constraint(equalTo: webView.trailingAnchor, constant: -12)
+        mapCardFallbackTrailing = mapCardView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12)
         NSLayoutConstraint.activate([
             hostVC.view.leadingAnchor.constraint(equalTo: mapCardView.leadingAnchor),
             hostVC.view.trailingAnchor.constraint(equalTo: mapCardView.trailingAnchor),
             hostVC.view.topAnchor.constraint(equalTo: mapCardView.topAnchor),
             hostVC.view.bottomAnchor.constraint(equalTo: mapCardView.bottomAnchor),
-            mapCardView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            mapCardView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
             mapCardFallbackTrailing!,
             mapCardBottomFallback!,
         ])

@@ -595,10 +595,16 @@ struct StationEndpointButtons: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .center)
                 .frame(height: 48)
                 .contentShape(Rectangle())
             }
+            // Frame the Button itself, not just its label: with
+            // only the label framed, each button sized to its
+            // content and the two icon+label groups bunched
+            // toward the divider instead of centring in their
+            // halves (user 2026-12-17 时光街截图「没对齐」).
+            .frame(maxWidth: .infinity)
             .buttonStyle(EndpointHalfButtonStyle())
             // Middle divider.
             Rectangle()
@@ -620,10 +626,16 @@ struct StationEndpointButtons: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .center)
                 .frame(height: 48)
                 .contentShape(Rectangle())
             }
+            // Frame the Button itself, not just its label: with
+            // only the label framed, each button sized to its
+            // content and the two icon+label groups bunched
+            // toward the divider instead of centring in their
+            // halves (user 2026-12-17 时光街截图「没对齐」).
+            .frame(maxWidth: .infinity)
             .buttonStyle(EndpointHalfButtonStyle())
         }
         // No plate modifier: fused into the card glass.
