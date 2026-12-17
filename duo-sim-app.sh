@@ -1,6 +1,12 @@
 #!/bin/bash
 # iPhone Duo simulator full test (26B14 code on duo-sim-test branch).
-# Runs on Codemagic mac_mini_m2 / Xcode 27.2, branch duo-sim-test only.
+# Runs on Codemagic mac_mini_m2 / Xcode 27.2 OR GitHub Actions macOS
+# runner with Xcode 27.3 (user 2026-12-17: Codemagic minutes exhausted,
+# try GitHub route). Branch duo-sim-test only.
+# GitHub adaptations: pick newest Xcode >= 27.1 (prefer 27.3), download
+# iOS simulator runtime if no Duo-capable runtime is preinstalled,
+# system language zh-Hans, ALL extensions kept (PlugIns + Watch,
+# user 2026-12-17), Live Activity / Dynamic Island outer screenshots.
 # Fixes vs B10 run (Codemagic Duo build #2, c1e058a):
 #  1. Boot false-positive: launchctl grep springboard hit at t=0 while
 #     the screen was still the Apple-logo boot image. Now: boot starts,
@@ -72,13 +78,27 @@ PY
 
 echo "== Xcode =="
 ls -d /Applications/Xcode*.app 2>/dev/null
+# GitHub xcode-27 image: prefer Xcode 27.3, else newest 27.x >= 27.1
+# (Duo device type exists from Xcode 27.1). Codemagic: 27.2 default.
+for CAND in /Applications/Xcode_27.3.app /Applications/Xcode-27.3.app \
+            /Applications/Xcode_27.2.app /Applications/Xcode-27.2.app \
+            /Applications/Xcode_27.1.app /Applications/Xcode-27.1.app; do
+  if [ -d "$CAND" ]; then
+    export DEVELOPER_DIR="$CAND/Contents/Developer"
+    log "xcode_selected=$CAND"
+    break
+  fi
+done
 xcodebuild -version
+xcodebuild -version >> "$SUMMARY" 2>&1 || true
+df -h / | tail -1 >> "$SUMMARY" || true
 git log -1 --oneline >> "$SUMMARY" 2>/dev/null || true
 log "branch_head=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
 echo "== Pick Duo runtime =="
-xcrun simctl list runtimes -j > "$ART/runtimes.json"
-RUNTIME=$(python3 - "$ART/runtimes.json" <<'PY'
+pick_runtime() {
+  xcrun simctl list runtimes -j > "$ART/runtimes.json"
+  python3 - "$ART/runtimes.json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 for r in d.get("runtimes", []):
@@ -86,8 +106,24 @@ for r in d.get("runtimes", []):
     if any("iPhone-Duo" in t for t in types) and r.get("isAvailable", True):
         print(r["identifier"]); break
 PY
-)
-if [ -z "$RUNTIME" ]; then log "FAIL no Duo-capable runtime"; exit 2; fi
+}
+RUNTIME=$(pick_runtime)
+if [ -z "$RUNTIME" ]; then
+  # GitHub runner may not preinstall the Duo runtime. Download the iOS
+  # simulator runtime matching this Xcode (large, ~8 GB; job timeout
+  # must cover it), then re-check. This is the GitHub route's biggest
+  # unknown: the stock iOS runtime may still lack Duo support.
+  log "no Duo-capable runtime preinstalled; trying xcodebuild -downloadPlatform iOS"
+  xcodebuild -downloadPlatform iOS > "$ART/runtime-download.log" 2>&1 \
+    && log "runtime_download=ok" || log "WARN runtime download failed (see runtime-download.log)"
+  tail -n 20 "$ART/runtime-download.log" || true
+  RUNTIME=$(pick_runtime)
+fi
+if [ -z "$RUNTIME" ]; then
+  log "FAIL no Duo-capable runtime even after download attempt"
+  xcrun simctl list runtimes >> "$SUMMARY" 2>&1 || true
+  exit 2
+fi
 log "runtime=$RUNTIME"
 
 UDID=$(xcrun simctl create "Duo-QA" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo "$RUNTIME") || {
@@ -188,12 +224,20 @@ done
 xcrun simctl io "$UDID" enumerate > "$ART/displays.txt" 2>&1 || true
 shot duo-home
 
+echo "== System language: Simplified Chinese (user 2026-12-17) =="
+xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array "zh-Hans" || true
+xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale -string "zh_CN" || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" AppleLanguages -array "zh-Hans" || true
+log "system_language=zh-Hans/zh_CN (set before first app launch)"
+sleep 5; shot duo-home-zh
+
 APP="$BUILD_DIR/build/Payload/Subway Tools.app"
 if [ ! -d "$APP" ]; then log "FAIL app bundle missing: $APP"; exit 6; fi
-# Extensions/Watch are device-oriented and Duo runtime limits extensions;
-# main app is the test target. Remove them before signing/install.
-rm -rf "$APP/PlugIns" "$APP/Watch"
-log "skipped_extensions=PlugIns,Watch (main app only)"
+# ALL extensions kept (user 2026-12-17: PlugIns + Watch, delete none).
+# Inventory them so the report states exactly what shipped.
+find "$APP/PlugIns" "$APP/Watch" -maxdepth 2 \( -name "*.appex" -o -name "*.app" \) \
+  -print >> "$SUMMARY" 2>/dev/null || log "WARN no PlugIns/Watch found in bundle"
+log "extensions_kept=all (PlugIns + Watch)"
 # Iteration 2 fix: build #4 install failed "Missing bundle ID" while
 # CFBundleIdentifier was present; CFBundleSupportedPlatforms likely
 # still ['iPhoneOS'] (sed pattern did not match the generated plist),
@@ -218,15 +262,51 @@ plutil -extract CFBundleIdentifier raw "$APP/Info.plist" | tee -a "$SUMMARY"
 plutil -extract CFBundleExecutable raw "$APP/Info.plist" | tee -a "$SUMMARY"
 plutil -extract CFBundleSupportedPlatforms json "$APP/Info.plist" | tee -a "$SUMMARY" || true
 ls -la "$APP" >> "$SUMMARY"
-codesign -f -s - --entitlements "$BUILD_DIR/app/SubwayTools.entitlements" "$APP" || {
+# Patch simulator platform keys in every nested bundle too, then sign
+# inside-out: Watch app, appexes (with App Group entitlements so the
+# Live Activity widget can read shared data), finally the main app.
+python3 - "$APP" <<'PYEOF'
+import glob, os, plistlib, sys
+app = sys.argv[1]
+for path in glob.glob(os.path.join(app, "PlugIns", "*.appex", "Info.plist")):
+    d = plistlib.load(open(path, 'rb'))
+    d['CFBundleSupportedPlatforms'] = ['iPhoneSimulator']
+    d['DTPlatformName'] = 'iphonesimulator'
+    plistlib.dump(d, open(path, 'wb'))
+    print('appex plist patched:', path, d.get('CFBundleIdentifier'))
+PYEOF
+ENT="$BUILD_DIR/app/SubwayTools.entitlements"
+for WATCHAPP in "$APP"/Watch/*.app; do
+  [ -d "$WATCHAPP" ] || continue
+  codesign -f -s - --entitlements "$ENT" "$WATCHAPP" \
+    && log "signed watch: $WATCHAPP" || log "WARN codesign watch failed: $WATCHAPP"
+done
+for APPEX in "$APP"/PlugIns/*.appex; do
+  [ -d "$APPEX" ] || continue
+  codesign -f -s - --entitlements "$ENT" "$APPEX" \
+    && log "signed appex: $APPEX" || log "WARN codesign appex failed: $APPEX"
+done
+codesign -f -s - --entitlements "$ENT" "$APP" || {
   log "FAIL codesign app bundle"; exit 7; }
+codesign --verify --deep "$APP" >> "$SUMMARY" 2>&1 \
+  && log "codesign_verify_deep=ok" || log "WARN codesign verify --deep failed (see summary)"
 
 echo "== Install + first launch (welcome / privacy) =="
 xcrun simctl privacy "$UDID" grant all "$APP_ID" 2>/dev/null || true
 if xcrun simctl install "$UDID" "$APP" 2>&1 | tee "$ART/install.log"; then
-  log "install=ok"
+  log "install=ok (all extensions incl. Watch)"
 else
-  log "FAIL install"; exit 8
+  # Explicit, never silent: the embedded Watch app is a watchOS binary
+  # and iOS simulator installd may reject the whole bundle for it.
+  # Record that, drop ONLY Watch, keep every PlugIns appex, retry.
+  log "WARN install with Watch failed (see install.log); retrying without Watch, PlugIns kept"
+  rm -rf "$APP/Watch"
+  codesign -f -s - --entitlements "$ENT" "$APP" || true
+  if xcrun simctl install "$UDID" "$APP" 2>&1 | tee -a "$ART/install.log"; then
+    log "install=ok_without_watch (Watch rejected by simulator installd; appexes kept)"
+  else
+    log "FAIL install"; exit 8
+  fi
 fi
 xcrun simctl privacy "$UDID" grant all "$APP_ID" || true
 if ! xcrun simctl launch "$UDID" "$APP_ID" 2>&1 | tee "$ART/launch.log"; then
@@ -267,6 +347,24 @@ deeplink page-first-train "subwaymotion://first-train?station=$(urlenc 西直门
 deeplink page-route-shanghai "subwaymotion://route?city=sh&from=$(urlenc 人民广场)&to=$(urlenc 陆家嘴)" 8
 deeplink page-route-guangzhou "subwaymotion://route?city=gz&from=$(urlenc 广州南站)&to=$(urlenc 珠江新城)" 8
 deeplink page-open-home "subwaymotion://open?city=bj" 8
+
+echo "== Live Activity / Dynamic Island (must-deliver, user 2026-12-17) =="
+# Plan 西直门->国贸 again and give the app time to start the trip /
+# Live Activity, then background it (launch Settings) so any island /
+# sidebar / lock-screen presentation is visible on the outer display.
+deeplink island-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 12
+shot island-route-foreground
+xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
+sleep 8; shot island-backgrounded
+# Top-region crop of the outer shot for the island close-up.
+if [ -f "$ART/island-backgrounded-outer.png" ]; then
+  sips -c 460 1398 --cropOffset 0 0 "$ART/island-backgrounded-outer.png" \
+    --out "$ART/island-top-outer.png" >/dev/null 2>&1 \
+    && log "shot island-top-outer ok (top 460px crop)" \
+    || log "WARN island top crop failed"
+fi
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+sleep 6; shot island-back-to-app
 
 echo "== Dark appearance =="
 xcrun simctl ui "$UDID" appearance dark || true
