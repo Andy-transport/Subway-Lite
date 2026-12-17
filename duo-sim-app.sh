@@ -193,8 +193,21 @@ log "skipped_extensions=PlugIns,Watch (main app only)"
 # still ['iPhoneOS'] (sed pattern did not match the generated plist),
 # which simulator installd rejects. Force simulator platform keys
 # on the built bundle and log them before install.
-plutil -replace CFBundleSupportedPlatforms -json '["iPhoneSimulator"]' "$APP/Info.plist"
-plutil -replace DTPlatformName -string iphonesimulator "$APP/Info.plist" || true
+# NOTE iter2 bug: 'plutil -replace ... -json' truncated Info.plist to
+# 19 bytes. Use python plistlib instead and verify afterwards.
+python3 - "$APP/Info.plist" <<'PYEOF'
+import plistlib, sys
+path = sys.argv[1]
+d = plistlib.load(open(path, 'rb'))
+d['CFBundleSupportedPlatforms'] = ['iPhoneSimulator']
+d['DTPlatformName'] = 'iphonesimulator'
+plistlib.dump(d, open(path, 'wb'))
+d2 = plistlib.load(open(path, 'rb'))
+assert d2['CFBundleIdentifier'] == 'com.SubwayLite.Au', d2.get('CFBundleIdentifier')
+assert d2['CFBundleSupportedPlatforms'] == ['iPhoneSimulator']
+print('plist patched ok:', d2['CFBundleIdentifier'], d2['CFBundleSupportedPlatforms'])
+PYEOF
+ls -l "$APP/Info.plist" | tee -a "$SUMMARY"
 plutil -extract CFBundleIdentifier raw "$APP/Info.plist" | tee -a "$SUMMARY"
 plutil -extract CFBundleExecutable raw "$APP/Info.plist" | tee -a "$SUMMARY"
 plutil -extract CFBundleSupportedPlatforms json "$APP/Info.plist" | tee -a "$SUMMARY" || true
