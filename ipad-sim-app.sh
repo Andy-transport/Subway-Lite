@@ -6,6 +6,10 @@
 #  - App Intents metadata strict checks downgraded in simulator copy only
 #  - Info.plist platform keys patched with python plistlib (NOT plutil -json,
 #    which truncated the plist in Duo iter2) and verified afterwards
+# Iter2 (build #1 failed: M5-16GB booted during the heavy compile,
+# SpringBoard never came up in 900s, screenshots failed): build FIRST,
+# then boot the lighter exact-name M5 (12GB), fall back to M4 (8GB),
+# with device-state + screenshot errors logged each poll.
 # Store shots: portrait, light, zh-Hans, status bar pinned 9:41/100%,
 # expected 2064x2752; each store PNG also exported as JPEG (no alpha,
 # App Store Connect rejects alpha channels).
@@ -89,8 +93,8 @@ def pick(pred):
             return t["identifier"]
     return ""
 for pred in (
-    lambda n, i: "iPad Pro 13-inch (M5)" in n,
-    lambda n, i: "iPad Pro 13-inch (M4)" in n,
+    lambda n, i: n == "iPad Pro 13-inch (M5)",
+    lambda n, i: n == "iPad Pro 13-inch (M4)",
     lambda n, i: "iPad-Pro-13-inch" in i,
     lambda n, i: "iPad Pro 13" in n,
 ):
@@ -106,6 +110,16 @@ if [ -z "$DEVICE_TYPE" ]; then
   exit 2
 fi
 log "device_type=$DEVICE_TYPE"
+
+FALLBACK_TYPE=$(python3 - "$ART/devicetypes.json" <<'PYEOF'
+import json, sys
+d = json.load(open(sys.argv[1]))
+for t in d.get("devicetypes", []):
+    if t.get("name") == "iPad Pro 13-inch (M4)":
+        print(t["identifier"]); break
+PYEOF
+)
+log "fallback_device_type=${FALLBACK_TYPE:-none}"
 
 echo "== Pick newest available iOS runtime supporting it =="
 xcrun simctl list runtimes -j > "$ART/runtimes.json"
@@ -129,12 +143,7 @@ PY
 if [ -z "$RUNTIME" ]; then log "FAIL no iOS runtime supports $DEVICE_TYPE"; exit 3; fi
 log "runtime=$RUNTIME"
 
-UDID=$(xcrun simctl create "iPad-Pro-13-QA" "$DEVICE_TYPE" "$RUNTIME") || {
-  log "FAIL simctl create"; exit 4; }
-log "udid=$UDID"
-BOOT_START=$(date +%s)
-xcrun simctl boot "$UDID" 2>&1 | tee "$ART/boot.log" || true
-log "boot_started (build runs while booting)"
+log "boot deferred until after simulator build (iter2)"
 
 echo "== Build simulator app (patched copy inside clone, branch build.sh untouched) =="
 BUILD_DIR="$ROOT/ipad-sim-build-copy"
@@ -178,36 +187,57 @@ if bash build.sh > "$ART/build.log" 2>&1; then
 else
   log "FAIL simulator_build (see build.log tail)"
   tail -n 80 "$ART/build.log"
-  shot boot-on-build-fail
+  log "no simulator yet (boot is after build)"
   exit 5
 fi
 tail -n 20 "$ART/build.log"
 cd "$ROOT"
 
-echo "== Wait for home screen (screenshot-judged) =="
+echo "== Boot iPad simulator (after build; M5 first, M4 fallback) =="
 HOME_AT=""
-SB_PID_PREV=""
-while :; do
-  NOW=$(date +%s); ELAPSED=$((NOW - BOOT_START))
-  if [ "$ELAPSED" -lt 60 ]; then sleep 10; continue; fi
-  xcrun simctl io "$UDID" screenshot --mask=black "$ART/boot-poll.png" 2>/dev/null || true
-  STATS=$(is_boot_or_black "$ART/boot-poll.png" 2>/dev/null)
-  IS_BOOT=$?
-  SB_PID=$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i springboard | awk '{print $1}' | head -1)
-  log "boot_poll elapsed=${ELAPSED}s $STATS springboard_pid=${SB_PID:-none}"
-  if [ "$IS_BOOT" -ne 0 ] && [ -n "$SB_PID" ] && [ "$SB_PID" = "$SB_PID_PREV" ]; then
-    HOME_AT=$ELAPSED
-    log "home_screen_confirmed_after_sec=$ELAPSED"
-    break
+UDID=""
+boot_attempt() { # boot_attempt <device-type> <label> ; sets UDID on success
+  local dtype="$1" label="$2"
+  local uid start elapsed sb_pid sb_prev="" stats is_boot state
+  uid=$(xcrun simctl create "iPad-Pro-13-QA-$label" "$dtype" "$RUNTIME") || {
+    log "boot_attempt $label create failed"; return 1; }
+  log "boot_attempt $label type=$dtype udid=$uid"
+  xcrun simctl boot "$uid" > "$ART/boot-$label.log" 2>&1
+  log "boot_attempt $label boot_exit=$? $(cat "$ART/boot-$label.log")"
+  start=$(date +%s)
+  while :; do
+    elapsed=$(( $(date +%s) - start ))
+    state=$(xcrun simctl list devices | grep "$uid" | head -1)
+    if xcrun simctl io "$uid" screenshot --mask=black "$ART/boot-poll-$label.png" 2>"$ART/shot-$label.err"; then
+      stats=$(is_boot_or_black "$ART/boot-poll-$label.png" 2>/dev/null); is_boot=$?
+    else
+      stats="screenshot_failed: $(head -c 200 "$ART/shot-$label.err")"; is_boot=0
+    fi
+    sb_pid=$(xcrun simctl spawn "$uid" launchctl list 2>/dev/null | grep -i springboard | awk '{print $1}' | head -1)
+    log "boot_poll $label elapsed=${elapsed}s $stats springboard_pid=${sb_pid:-none} state=$state"
+    if [ "$is_boot" -ne 0 ] && [ -n "$sb_pid" ] && [ "$sb_pid" = "$sb_prev" ]; then
+      UDID="$uid"; HOME_AT=$elapsed
+      log "home_screen_confirmed label=$label after_sec=$elapsed udid=$UDID"
+      return 0
+    fi
+    sb_prev="$sb_pid"
+    if [ "$elapsed" -ge 300 ]; then
+      log "boot_attempt $label gave up after ${elapsed}s; shutting down"
+      xcrun simctl shutdown "$uid" 2>/dev/null || true
+      xcrun simctl delete "$uid" 2>/dev/null || true
+      return 1
+    fi
+    sleep 20
+  done
+}
+if ! boot_attempt "$DEVICE_TYPE" m5; then
+  if [ -n "$FALLBACK_TYPE" ] && [ "$FALLBACK_TYPE" != "$DEVICE_TYPE" ]; then
+    boot_attempt "$FALLBACK_TYPE" m4 || { log "FAIL both iPad boot attempts"; exit 6; }
+  else
+    log "FAIL iPad boot attempt and no fallback"; exit 6
   fi
-  SB_PID_PREV="$SB_PID"
-  if [ "$ELAPSED" -ge 900 ]; then
-    log "FAIL home screen not reached after 900s"
-    shot boot-timeout
-    exit 6
-  fi
-  sleep 20
-done
+fi
+log "udid=$UDID"
 
 echo "== Simplified Chinese + pinned status bar =="
 xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array "zh-Hans" || true
