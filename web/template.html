@@ -5125,7 +5125,7 @@ function titlePy(py) {
 				}
 			};
 			/* MAP_SIZES_START */
-			var MAP_SIZES = {"bj": 1473377, "cc": 431588, "cd": 459390, "chuzhou": 2141, "cq": 406102, "cs": 216753, "cz": 39642, "dg": 7795, "dl": 170384, "fs": 14495, "fz": 496755, "gy": 18037, "gz": 1022410, "hb": 67131, "hf": 409803, "hhht": 8574, "hk": 20746, "hz": 387596, "jh": 37580, "jn": 643244, "km": 105499, "ly": 40515, "lz": 5583, "mo": 3449, "nb": 36767, "nc": 144466, "nj": 407584, "nn": 18996, "nt": 8497, "qd": 200930, "sh": 518199, "sjz": 42920, "su": 290258, "sx": 8754, "sy": 295404, "sz": 516503, "tj": 249548, "ty": 10890, "tz": 3087, "wh": 982294, "wlmq": 6292, "wuhu": 6910, "wx": 100020, "wz": 7032, "xa": 290990, "xm": 17922, "xz": 13735, "zz": 711351};
+			var MAP_SIZES = {"bj": 1473435, "cc": 431588, "cd": 459390, "chuzhou": 2141, "cq": 406102, "cs": 216753, "cz": 39642, "dg": 7795, "dl": 170384, "fs": 14495, "fz": 496755, "gy": 18037, "gz": 1022410, "hb": 67131, "hf": 409803, "hhht": 8574, "hk": 20746, "hz": 387596, "jh": 37580, "jn": 643244, "km": 105499, "ly": 40515, "lz": 5583, "mo": 3449, "nb": 36767, "nc": 144466, "nj": 407584, "nn": 18996, "nt": 8497, "qd": 200930, "sh": 518199, "sjz": 42920, "su": 290258, "sx": 8754, "sy": 295404, "sz": 516503, "tj": 249548, "ty": 10890, "tz": 3087, "wh": 982294, "wlmq": 6292, "wuhu": 6910, "wx": 100020, "wz": 7032, "xa": 290990, "xm": 17922, "xz": 13735, "zz": 711351};
 			/* MAP_SIZES_END */
 			function mapIdbGet(key) {
 				return mapDb().then(function(db) {
@@ -5210,6 +5210,22 @@ function titlePy(py) {
 				return typeof svg === 'string' && svg.length > 1000 &&
 					svg.indexOf('<svg') !== -1 &&
 					(svg.indexOf('<path') !== -1 || svg.indexOf('<text') !== -1 || svg.indexOf('<circle') !== -1);
+			}
+			// B19 (user 2026-12-17 括号跑偏): Beijing 大钟寺's
+			// two-line （站内换乘/暂缓开通） annotation drew its
+			// tall parentheses as one letter-spacing=25 text
+			// under text-anchor=end. WebKit does not count the
+			// trailing letter-spacing in the anchored width, so
+			// '(' landed over 乘/通 and ')' ~24 units right, on
+			// the Line 2 badge. The repo SVGs (map-line/map-plan)
+			// now use two single-char texts; repair already-
+			// cached / CDN copies on load the same way (the
+			// start-anchor twins — 木樨地/济南/郑州 — render
+			// correctly and are untouched). Idempotent.
+			function metroFixDeferredParen(svg) {
+				if (typeof svg !== 'string' || svg.indexOf('dx="26.11111111111111"') === -1) return svg;
+				return svg.replace('<text font-size="12" dx="26.11111111111111" dy="15.2" letter-spacing="25" font-weight="200" transform="scale(0.8 1)">()</text>',
+					'<text font-size="12" dx="-27.9" dy="15.2" font-weight="200" transform="scale(0.8 1)">(</text><text font-size="12" dx="1.1" dy="15.2" font-weight="200" transform="scale(0.8 1)">)</text>');
 			}
 			// Creator redemption tables (26E122, user-supplied verbatim,
 			// 2026-11-23): CREATOR_REDEEM_CODES[i] redeems
@@ -6870,6 +6886,7 @@ function titlePy(py) {
 						this.mapState[c] = 'loading';
 						var p = mapIdbGet('map:' + c).then(function(cached) {
 							if (cached && !metroSvgValid(cached)) { mapIdbDelete('map:' + c); cached = null; }
+							if (cached) cached = metroFixDeferredParen(cached);
 							if (cached) {
 								if (!self._mapMem) self._mapMem = {};
 								self._mapMem[c] = cached;
@@ -6910,6 +6927,7 @@ function titlePy(py) {
 						return tryChain(0).then(function(svg) {
 									var dom = svg.slice(svg.indexOf('<svg'));
 									if (dom.indexOf('<svg') !== 0 || !metroSvgValid(dom)) throw new Error('no svg');
+									dom = metroFixDeferredParen(dom);
 									if (!self._mapMem) self._mapMem = {};
 									self._mapMem[c] = dom;
 									if (field) self[field] = dom;
@@ -6948,6 +6966,7 @@ function titlePy(py) {
 						return mapIdbGet('map:' + c).then(function(cached) {
 							if (cached && !metroSvgValid(cached)) { mapIdbDelete('map:' + c); return null; }
 							if (!cached) return null;
+							cached = metroFixDeferredParen(cached);
 							if (!self._mapMem) self._mapMem = {};
 							self._mapMem[c] = cached;
 							if (field) self[field] = cached;
@@ -7015,7 +7034,7 @@ function titlePy(py) {
 						}
 						self.mapPlanState = 'loading';
 						var p = mapIdbGet('map:bjplan').then(function(cached) {
-							if (cached) { var fixed = planSvgWatermark(planSvgFixId(cached)); self.bjPlanMap = fixed; self.mapPlanState = 'ready'; return fixed; }
+							if (cached) { var fixed = planSvgWatermark(planSvgFixId(metroFixDeferredParen(cached))); self.bjPlanMap = fixed; self.mapPlanState = 'ready'; return fixed; }
 							return self.cellularGate().then(function(ok) {
 								if (!ok) { if (window._metroIsCellular) self.cellularBlocked = true; else self.wifiBlocked = true; throw new Error('download off'); }
 								self.setMapBytesProgress('bjplan', { loaded: 0, total: 0 });
@@ -7029,7 +7048,7 @@ function titlePy(py) {
 						return tryPlan(0).then(function(svg) {
 									var dom = svg.slice(svg.indexOf('<svg'));
 									if (dom.indexOf('<svg') !== 0) throw new Error('no svg');
-									dom = planSvgWatermark(planSvgFixId(dom));
+									dom = planSvgWatermark(planSvgFixId(metroFixDeferredParen(dom)));
 									self.bjPlanMap = dom;
 									self.setMapBytesProgress('bjplan', null);
 									self.mapPlanState = 'ready';
