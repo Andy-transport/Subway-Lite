@@ -220,7 +220,21 @@ extension MapViewController: RealMapBridge {
             + "a.\(which)Query=a.\(which)Station?a.stName(a.\(which)Station):'';"
             + "a.\(which)Line=null;})()"
         webView.evaluateJavaScript(js, completionHandler: nil)
-        if let idx = tabKeys.firstIndex(of: "transfer") {
+        // Stay on the map after setting one end (user
+        // 2026-12-17: 设为出发站不立即跳转，留在地图
+        // 继续选到达站）; jump to the transfer tab only
+        // once BOTH ends are set. Effective ends count
+        // the native transfer store too, in case it holds
+        // an end the map store has not mirrored yet.
+        let fromName = isFrom ? stationName
+            : (realMapStore?.fromStationName
+               ?? transferStore?.fromStation?.n)
+        let toName = isFrom
+            ? (realMapStore?.toStationName
+               ?? transferStore?.toStation?.n)
+            : stationName
+        if fromName != nil, toName != nil,
+           let idx = tabKeys.firstIndex(of: "transfer") {
             syncTabSelection(idx)
             setWebTab(index: idx)
         }

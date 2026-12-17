@@ -218,6 +218,18 @@ final class RealMapStore: ObservableObject {
     /// station's larger blue ring, and both can coexist.
     @Published var fromStationName: String?
     @Published var toStationName: String?
+    /// Next-end role for the selected station's marker
+    /// (user 2026-12-17): with departure set and
+    /// destination still empty, a newly selected station
+    /// is the prospective destination, so its selected
+    /// marker is the green hollow square, not the blue
+    /// ring. With destination set / departure empty (or
+    /// neither / both set) it stays the blue circle.
+    /// Selecting the departure station itself keeps blue.
+    func selectedAsDestination(_ name: String) -> Bool {
+        fromStationName != nil && toStationName == nil
+            && fromStationName != name
+    }
     /// 快速定位 (user 2026-12-13: 切换为地图模式时快速定位
     /// 失效): shell locate button centres the real map here.
     @Published var centerVersion = 0
@@ -1857,7 +1869,9 @@ struct RealMap17View: View {
                     RealMapPinView(pin: pin, selected: store.selected == pin.name,
                                    showLabel: labelShown,
                                    isFrom: store.fromStationName == pin.name,
-                                   isTo: store.toStationName == pin.name)
+                                   isTo: store.toStationName == pin.name,
+                                   selectedAsDestination: store.selected == pin.name
+                                       && store.selectedAsDestination(pin.name))
                         .onTapGesture { store.selected = pin.name }
                 }
             }
@@ -2238,7 +2252,15 @@ struct RealMap16View: UIViewRepresentable {
             let rd = d + 14
             ring.frame = CGRect(x: (tap - rd) / 2, y: (tap - rd) / 2,
                                 width: rd, height: rd)
-            ring.layer.cornerRadius = rd / 2
+            // Next-end role (user 2026-12-17): green
+            // square when this selection will set the
+            // destination, blue circle otherwise.
+            let asDestination = selected
+                && store.selectedAsDestination(pin.name)
+            ring.layer.cornerRadius = asDestination ? 4 : rd / 2
+            ring.layer.borderColor = (asDestination
+                ? UIColor(red: 0.19, green: 0.82, blue: 0.35, alpha: 1)
+                : UIColor(red: 0.04, green: 0.52, blue: 1.0, alpha: 1)).cgColor
             ring.isHidden = !selected
             // Endpoint markers (user 2026-12-17), iOS 16
             // mirror of RealMapPinView: departure blue
@@ -2611,6 +2633,10 @@ struct RealMapPinView: View {
     var showLabel: Bool = false
     var isFrom: Bool = false
     var isTo: Bool = false
+    /// Selected marker takes the next end's shape/colour:
+    /// green square when this selection will set the
+    /// destination, blue circle otherwise.
+    var selectedAsDestination: Bool = false
 
     /// The dot's ring, split into one arc per serving line at
     /// interchanges (two lines = two half rings, three = three
@@ -2682,12 +2708,21 @@ struct RealMapPinView: View {
                 // dot, over a white halo so it reads on any
                 // basemap / line colour.
                 .overlay(Circle().stroke(
-                    Color.white.opacity(selected ? 0.9 : 0),
+                    Color.white.opacity(selected && !selectedAsDestination ? 0.9 : 0),
                     lineWidth: 5)
                     .frame(width: d + 14, height: d + 14))
                 .overlay(Circle().stroke(
                     Color(red: 0.04, green: 0.52, blue: 1.0)
-                        .opacity(selected ? 1 : 0),
+                        .opacity(selected && !selectedAsDestination ? 1 : 0),
+                    lineWidth: 2.5)
+                    .frame(width: d + 14, height: d + 14))
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(
+                    Color.white.opacity(selected && selectedAsDestination ? 0.9 : 0),
+                    lineWidth: 5)
+                    .frame(width: d + 14, height: d + 14))
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(
+                    Color(red: 0.19, green: 0.82, blue: 0.35)
+                        .opacity(selected && selectedAsDestination ? 1 : 0),
                     lineWidth: 2.5)
                     .frame(width: d + 14, height: d + 14))
             if showLabel {

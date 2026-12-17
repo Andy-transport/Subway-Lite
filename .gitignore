@@ -1,3 +1,6 @@
 web/vendor/
 web/offline/
 build/
+xcuserdata/
+*.xcuserstate
+DerivedData/

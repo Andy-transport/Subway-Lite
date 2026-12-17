@@ -1905,10 +1905,9 @@ private struct DayTypeThumbGlass: ViewModifier {
 // scroll flow. Every card/control is system native
 // single-layer Liquid Glass (adjustableGlass, no backing
 // plate); short-route tinted-glass circles are unchanged.
-// Data is real only: the table has weekday/weekend sets
-// only, so the 节假日 segment (user 2026-12-17, three-way
-// sliding glass) shows 暂无数据 — the weekend table is
-// never passed off as a holiday table. First/last are the selected
+// Data is real only: weekday/weekend sets; top segments
+// 工作日 / 双休日 / 切换方向 (user 2026-12-17), tapping
+// 双休日 directly shows the weekend table. First/last are the selected
 // table's actual first/last departures, status/next train
 // are derived from the selected direction's table at `now`
 // and only claimed for today's service-day type.
@@ -1930,26 +1929,22 @@ struct StationsFullDayTimetableView: View {
                    _ vars: [String: String] = [:]) -> String {
         translate(key, vars)
     }
-    /// Day-type state: 工作日 / 双休日 / 节假日. Top
-    /// segments show only 工作日 / 节假日 (+ 切换方向
-    /// action, user 2026-12-17); 双休日 is picked from
-    /// the 日期类型 card menu. The data layer only has
-    /// weekday and weekend sets, so 节假日 has no table
-    /// and shows 暂无数据 until a real holiday set exists.
+    /// Day-type state: 工作日 / 双休日 (user 2026-12-17
+    /// replaced 节假日 with 双休日). Top segments show
+    /// 工作日 / 双休日 (+ 切换方向 action); tapping
+    /// 双休日 directly shows the weekend table. The
+    /// 日期类型 card menu shares the same state.
     enum DayType: CaseIterable {
-        case weekday, weekend, holiday
+        case weekday, weekend
         var titleKey: String {
             switch self {
             case .weekday: return "tt.weekday"
             case .weekend: return "tt.weekend"
-            case .holiday: return "tt.holiday"
             }
         }
     }
 
-    /// Day-type picker; nil = follow today's service day
-    /// (weekday/weekend only — today is never auto-holiday
-    /// without a real holiday calendar/table).
+    /// Day-type picker; nil = follow today's service day.
     @State private var pickedDayType: DayType?
     /// Sliding-thumb namespace for the day-type control.
     @Namespace private var dayTypeThumb
@@ -1958,9 +1953,7 @@ struct StationsFullDayTimetableView: View {
     /// Transient thumb flash on the 切换方向 segment
     /// (user 2026-12-17): it is an action, not a state —
     /// the thumb slides over on tap, then back to the
-    /// current day-type segment (or nowhere when 双休日
-    /// is picked from the 日期类型 card, which has no
-    /// top segment).
+    /// current day-type segment.
     @State private var switchFlash = false
     @State private var switchFlashToken = 0
 
@@ -2014,13 +2007,10 @@ struct StationsFullDayTimetableView: View {
         let dayType = pickedDayType
             ?? (engine.fullIsWeekend(now: now) ? .weekend : .weekday)
         let weekend = dayType == .weekend
-        // 节假日: no real holiday set in the data layer, so
-        // no table — 暂无数据 below, never the weekend set.
-        let table = dayType == .holiday ? nil
-            : engine.fullDayTable(station: station,
-                                  line: lineKey,
-                                  dir: dir,
-                                  weekend: weekend)
+        let table = engine.fullDayTable(station: station,
+                                        line: lineKey,
+                                        dir: dir,
+                                        weekend: weekend)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
@@ -2051,9 +2041,8 @@ struct StationsFullDayTimetableView: View {
                         .foregroundColor(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    // 节假日 selected but only weekday/
-                    // weekend sets exist: 暂无数据, never
-                    // the weekend set passed off as holiday.
+                    // Selected day set has no table for
+                    // this direction: 暂无数据.
                     topControls(table: nil, weekend: weekend, dayType: dayType)
                     Text(t("tt.nodata"))
                         .font(.subheadline)
@@ -2074,11 +2063,10 @@ struct StationsFullDayTimetableView: View {
         .navigationTitle(t("tt.timetable"))
         .navigationBarTitleDisplayMode(.inline)
         // No top-right calendar button (user 2026-12-17).
-        // Top segments: 工作日 / 节假日 (day-type state)
-        // + 切换方向 (action, user 2026-12-17 — 双休日
-        // left the top control and is picked from the
-        // 日期类型 card menu below; both share the same
-        // pickedDayType state).
+        // Top segments: 工作日 / 双休日 (day-type state)
+        // + 切换方向 (action, user 2026-12-17); the
+        // 日期类型 card menu below shares the same
+        // pickedDayType state.
     }
 
     // MARK: Header
@@ -2095,17 +2083,13 @@ struct StationsFullDayTimetableView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: Top segments (工作日 / 节假日 / 切换方向
-    // sliding glass, user 2026-12-17; 双休日 has no top
-    // segment — it is picked from the 日期类型 card menu,
-    // and then no top segment is selected, so the thumb
-    // never mislabels the weekend table. The data only
-    // has weekday / weekend sets, so 节假日 shows 暂无数据,
-    // never an invented or borrowed table. 切换方向 is an
-    // action: tap cycles to the next actual direction
-    // with a full-day table, the thumb flashes over and
-    // slides back to the current day-type segment; with
-    // a single direction it is disabled/greyed.)
+    // MARK: Top segments (工作日 / 双休日 / 切换方向
+    // sliding glass, user 2026-12-17). Tapping 双休日
+    // directly shows the weekend table. 切换方向 is an
+    // action: tap cycles to the next actual direction,
+    // the thumb flashes over and slides back to the
+    // current day-type segment; with a single direction
+    // it is disabled/greyed.)
 
     /// Three segments on one single-layer native-glass
     /// track; the selected thumb is blue-tinted system
@@ -2118,9 +2102,9 @@ struct StationsFullDayTimetableView: View {
             dayTypeSegment(type: .weekday,
                            selected: !switchFlash
                                && dayType == .weekday)
-            dayTypeSegment(type: .holiday,
+            dayTypeSegment(type: .weekend,
                            selected: !switchFlash
-                               && dayType == .holiday)
+                               && dayType == .weekend)
             switchDirectionSegment()
         }
         .padding(4)

@@ -26,7 +26,27 @@ for v in $XCODE_WANT; do
   CAND=$(ls -d /Applications/Xcode_${v}*.app /Applications/Xcode-${v}*.app 2>/dev/null | head -n 1)
   if [ -n "$CAND" ]; then XCODE_SEL="$CAND"; break; fi
 done
-if [ -n "$XCODE_SEL" ]; then
+if [ "$CI_XCODE_CLOUD" = "TRUE" ]; then
+  # Xcode Cloud chooses the toolchain in the workflow environment and
+  # custom/build scripts cannot use sudo. Respect that selection via
+  # DEVELOPER_DIR (xcrun/xcodebuild honour it), but still refuse an
+  # unexpected Xcode version. The workflow must select a release
+  # Xcode 27.2 or 27.3; METRO_XCODE_VERSION can pin one exact version.
+  if [ -z "$DEVELOPER_DIR" ] && [ -n "$XCODE_SEL" ]; then
+    DEVELOPER_DIR="$XCODE_SEL/Contents/Developer"
+    export DEVELOPER_DIR
+  fi
+  echo "Xcode Cloud toolchain (DEVELOPER_DIR=${DEVELOPER_DIR:-<workflow default>})"
+  XCODE_ACTUAL=$(xcodebuild -version | head -n 1 | awk '{print $2}')
+  case " $XCODE_WANT " in
+    *" $XCODE_ACTUAL "*) echo "Xcode Cloud Xcode $XCODE_ACTUAL accepted" ;;
+    *)
+      echo "ERROR: Xcode Cloud selected Xcode $XCODE_ACTUAL, expected one of [$XCODE_WANT]."
+      echo "Set the workflow Environment Xcode version to a release 27.2/27.3 build."
+      exit 1
+      ;;
+  esac
+elif [ -n "$XCODE_SEL" ]; then
   echo "Selecting Xcode: $XCODE_SEL"
   sudo xcode-select -s "$XCODE_SEL" || { echo "ERROR: xcode-select failed for $XCODE_SEL"; exit 1; }
 else
