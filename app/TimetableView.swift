@@ -299,6 +299,7 @@ struct TimetableHomeView: View {
                 Spacer()
             }
         }
+        .padContentColumn(background: nil)
         .background(pageBackground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
@@ -525,6 +526,7 @@ struct TimetableStationView: View {
                 .padding(.bottom, 24)
             }
         }
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 
     private var titleRow: some View {
@@ -723,6 +725,7 @@ struct TimetableLineView: View {
                 }
             }
         }
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 
     // Web ttLineStationFiltered: display name / raw name / Hant.

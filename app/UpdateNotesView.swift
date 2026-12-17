@@ -49,7 +49,8 @@ struct UpdateNotesView: View {
         GeometryReader { proxy in
             ZStack(alignment: .bottom) {
                 pageBackground
-                sheet(bottomInset: proxy.safeAreaInsets.bottom)
+                sheet(bottomInset: proxy.safeAreaInsets.bottom,
+                          pageWidth: proxy.size.width)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.top, proxy.safeAreaInsets.top + 24)
             }
@@ -58,7 +59,16 @@ struct UpdateNotesView: View {
         .environment(\.colorScheme, dark ? .dark : .light)
     }
 
-    private func sheet(bottomInset: CGFloat) -> some View {
+    private func sheet(bottomInset: CGFloat,
+                       pageWidth: CGFloat) -> some View {
+        // ~65% centred column on iPad/Duo (user
+        // 2026-12-17), full width on iPhone / narrow
+        // windows; 36pt padding sits inside the column.
+        let columnWidth: CGFloat =
+            pageWidth >= 700
+                && (UIDevice.current.userInterfaceIdiom == .pad
+                    || DuoLayout.isUnfolded(contentWidth: pageWidth))
+            ? pageWidth * 0.65 - 72 : .infinity
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 .font(.system(size: 28, weight: .bold))
@@ -101,7 +111,7 @@ struct UpdateNotesView: View {
             .buttonStyle(.plain)
             .padding(.bottom, 20 + bottomInset)
         }
-        .frame(maxWidth: 680, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: columnWidth, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, 36)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .duoScreenCentered()

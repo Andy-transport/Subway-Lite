@@ -1707,12 +1707,11 @@ struct RealMapHomeView: View {
                     store.selected = nil
                 }
                 .environmentObject(store)
-                .frame(maxWidth: 680)
-                // 12pt sides, aligned with the top chrome
-                // capsules and the line-map card (user
-                // 2026-12-17 「没对齐」).
+                // ~65% centred column on iPad/Duo (user
+                // 2026-12-17), 12pt sides inside it aligned
+                // with the top chrome capsules.
                 .padding(.horizontal, 12)
-                .duoScreenCentered()
+                .padContentColumn(background: nil)
                 .padding(.bottom, 21)
                 .ignoresSafeArea(.container, edges: .bottom)
                 .transition(.move(edge: .bottom).combined(with: .opacity))

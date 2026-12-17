@@ -140,11 +140,56 @@ private struct DuoScreenCentered: ViewModifier {
     }
 }
 
+/// iPad content column (user 2026-12-17 screenshot:
+/// 总体按这个宽度优化，页面布局不变): page content sits
+/// in a centred column about 65% of the page width on
+/// iPad and unfolded Duo, layout inside unchanged.
+/// iPhone and narrow iPad windows (< 700pt, split view /
+/// slide over) stay full width. The outer frame
+/// re-expands to the full page so backgrounds applied
+/// after this modifier still span edge to edge.
+private struct PadContentColumn: ViewModifier {
+    let background: Color?
+    @State private var width: CGFloat = UIScreen.main.bounds.width
+    private var columnWidth: CGFloat {
+        guard width >= 700,
+              UIDevice.current.userInterfaceIdiom == .pad
+                || DuoLayout.isUnfolded(contentWidth: width)
+        else { return .infinity }
+        return width * 0.65
+    }
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: columnWidth)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .duoScreenCentered()
+            .background {
+                if let background { background }
+            }
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { width = g.size.width }
+                    .onChange(of: g.size.width) { width = $0 }
+            })
+    }
+}
+
 extension View {
     /// Centre this (already width-capped, centre-aligned)
     /// column on the SCREEN axis on an unfolded Duo instead
     /// of the narrowed page axis. No-op elsewhere.
     func duoScreenCentered() -> some View {
         modifier(DuoScreenCentered())
+    }
+
+    /// Centred ~65% content column on iPad / unfolded
+    /// Duo (see PadContentColumn). Default background
+    /// matches grouped List pages; pass nil where the
+    /// page paints its own background after this, or a
+    /// colour where it does not.
+    func padContentColumn(
+        background: Color? = Color(uiColor: .systemGroupedBackground)
+    ) -> some View {
+        modifier(PadContentColumn(background: background))
     }
 }

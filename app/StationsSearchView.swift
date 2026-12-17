@@ -373,26 +373,26 @@ struct StationsSearchHomeView: View {
     // (split view / rotation). Mirrors TransferHomeView.
     @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
     // iPad content column (user 2026-12-16: 搜索页内容
-    // 居中限宽约55%，不贴左，横竖屏都居中): on iPad the
+    // 居中限宽约65%，不贴左，横竖屏都居中): on iPad the
     // home content (search field / pick banner / line
     // list / results, unchanged) sits in a centred
-    // column 55% of the page width instead of stretching
+    // column 65% of the page width instead of stretching
     // edge to edge. iPhone keeps .infinity (full width); Duo unfolded
     // follows the iPad column (user 2026-12-17);
     // a narrow iPad window (split view / slide over,
     // < 700pt) also stays full width rather than
-    // squeezing into 55% of an already narrow window.
-    // Only this home root is framed — pushed pages
-    // (line stations / 车站通长 / station detail) keep
-    // their full width.
+    // squeezing into 65% of an already narrow window.
+    // Only this home root is framed here — station
+    // detail carries the same column itself (user
+    // 2026-12-17); other pushed pages keep full width.
     private var padColumnWidth: CGFloat {
         // Duo unfolded follows the iPad layout (user
-        // 2026-12-17): same 55% capped centred column.
+        // 2026-12-17): same 65% capped centred column.
         guard pageWidth >= 700,
               UIDevice.current.userInterfaceIdiom == .pad
                 || DuoLayout.isUnfolded(contentWidth: pageWidth)
         else { return .infinity }
-        return pageWidth * 0.55
+        return pageWidth * 0.65
     }
     private var pageBackground: Color {
         colorScheme == .dark ? .black : .white
@@ -736,8 +736,21 @@ struct StationsSearchHomeView: View {
                     .padding(.bottom, 24)
             }
         }
+        // iPad centred column (user 2026-12-17 线路车站
+        // 列表页也居中): same 65% column as the search
+        // home / station detail, header and list (and
+        // the embedded diagram) together; full width on
+        // iPhone / narrow iPad windows.
+        .frame(maxWidth: padColumnWidth)
+        .frame(maxWidth: .infinity, alignment: .center)
+        .duoScreenCentered()
         }
         .scrollDismissesKeyboard(.interactively)
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { pageWidth = g.size.width }
+                .onChange(of: g.size.width) { pageWidth = $0 }
+        })
         .background(pageBackground)
         .ignoresSafeArea(.container, edges: .bottom)
         // System nav bar, same as Settings sub-pages: back
@@ -1045,6 +1058,43 @@ struct StationsStationDetailView: View {
     /// (label flips to the done state; the pick itself is
     /// handed to the widget via the App Group suite).
     @State private var widgetStationSet = false
+    // Measured page width for the iPad column below,
+    // seeded with the screen width so the column is
+    // right on the first frame; the background measure
+    // in body then keeps it at the real page width
+    // (split view / rotation). Mirrors
+    // StationsSearchHomeView.
+    @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
+    // iPad content column (user 2026-12-17 「优化到
+    // 中间」, iPad landscape screenshot: detail content
+    // stretched edge to edge): same centred column as
+    // the search / transfer homes — 65% of the page
+    // width on iPad and unfolded Duo, full width on
+    // iPhone and in narrow iPad windows (< 700pt,
+    // split view / slide over).
+    private var padColumnWidth: CGFloat {
+        guard pageWidth >= 700,
+              UIDevice.current.userInterfaceIdiom == .pad
+                || DuoLayout.isUnfolded(contentWidth: pageWidth)
+        else { return .infinity }
+        return pageWidth * 0.65
+    }
+    // iPad / unfolded Duo only (user 2026-12-17
+    // 「按钮不要这么大」, iPad detail screenshot):
+    // even inside the 65% column each 出发 / 到达 /
+    // 时刻表 pill stretched to a third of the column
+    // (~285pt wide). Cap each pill at an iPhone-like
+    // width and trim the height a little; the row
+    // stays left-aligned under the line badge and
+    // the rest of the layout is unchanged. iPhone
+    // and narrow iPad windows keep the full-width
+    // equal-thirds row at the original height.
+    private var detailButtonMaxWidth: CGFloat {
+        padColumnWidth.isFinite ? 170 : .infinity
+    }
+    private var detailButtonHeight: CGFloat {
+        padColumnWidth.isFinite ? 34 : 38
+    }
 
     var body: some View {
         // 1-second tick: last-train countdown + next-train minutes.
@@ -1085,9 +1135,23 @@ struct StationsStationDetailView: View {
                     noteText
                 }
                 .padding(.bottom, 24)
+                // iPad centred column (see padColumnWidth):
+                // cap the content column, then re-expand
+                // to the full scroll width and centre it,
+                // so the page background / scroll area
+                // still span the whole page. On iPhone
+                // both widths are .infinity, unchanged.
+                .frame(maxWidth: padColumnWidth)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .duoScreenCentered()
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { pageWidth = g.size.width }
+                .onChange(of: g.size.width) { pageWidth = $0 }
+        })
         // System back button + swipe-back (pushed page); the
         // station name moves into the nav bar title — hiding
         // the system back button would kill the pop gesture.
@@ -1272,12 +1336,12 @@ struct StationsStationDetailView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: 38)
+                .frame(maxWidth: .infinity, minHeight: detailButtonHeight)
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .modifier(BlueGreyGlassCapsule())
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: detailButtonMaxWidth)
         }
     }
 
@@ -1301,12 +1365,12 @@ struct StationsStationDetailView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: 38)
+                .frame(maxWidth: .infinity, minHeight: detailButtonHeight)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .modifier(DetailEndpointGlass(tint: tint))
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: detailButtonMaxWidth)
         .accessibilityLabel(store.t(isFrom ? "map.setFrom" : "map.setTo"))
     }
 
@@ -2076,10 +2140,8 @@ struct StationsFullDayTimetableView: View {
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 16)
-            .frame(maxWidth: 680)
-            .frame(maxWidth: .infinity)
-            .duoScreenCentered()
         }
+        .padContentColumn(background: nil)
         .background(Color(uiColor: .systemBackground))
         .navigationTitle(t("tt.timetable"))
         .navigationBarTitleDisplayMode(.inline)

@@ -268,6 +268,7 @@ struct StationArchiveListView: View {
         .alert(store.t("archive.failed"), isPresented: $failed) {
             Button(store.t("map.confirm"), role: .cancel) {}
         }
+        .padContentColumn()
     }
 
     @ViewBuilder

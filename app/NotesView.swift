@@ -1158,6 +1158,7 @@ struct NotesRootView: View {
                 legacyBody
             }
         }
+        .padContentColumn(background: nil)
         .background(pageBackground)
         .sheet(item: $sharePayload) { payload in
             NotesActivityView(items: payload.items, subject: payload.subject)

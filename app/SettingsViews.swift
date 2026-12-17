@@ -290,6 +290,7 @@ struct SettingsHomeView: View {
         .onAppear {
             store.refreshFromWeb()
         }
+        .padContentColumn()
     }
 }
 
@@ -322,6 +323,7 @@ struct LanguagePickerView: View {
             }
         }
         .navigationTitle(store.t("more.lang"))
+        .padContentColumn()
     }
 
     private func langRow(key: String, title: String, detail: String?) -> some View {
@@ -558,6 +560,7 @@ struct CityView: View {
             pollTimer?.invalidate(); pollTimer = nil
             bjPlanExpanded = false
         }
+        .padContentColumn()
     }
 
     /// Per-city map button (web .more-city-dl states): ready -> 删除,
@@ -871,6 +874,7 @@ struct MapDownloadView: View {
                     .padding(16)
             }
         }
+        .padContentColumn(background: nil)
         .background(Color(uiColor: .systemBackground))
         .navigationTitle(store.t("map.planTitle"))
         .navigationBarTitleDisplayMode(.inline)
@@ -1019,6 +1023,7 @@ struct PlanMapCityView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 16)
         }
+        .padContentColumn(background: nil)
         .background(Color(uiColor: .systemBackground))
         .navigationTitle(cityName)
         .navigationBarTitleDisplayMode(.inline)
@@ -1257,6 +1262,7 @@ struct AppearancePageView: View {
         .navigationDestination(isPresented: $showGlass) {
             LiquidGlassToggleView()
         }
+        .padContentColumn(background: nil)
         .background(Color(uiColor: .systemBackground))
     }
 }
@@ -1283,6 +1289,7 @@ struct LiquidGlassToggleView: View {
         }
         .navigationTitle(store.t("more.glass"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -1567,6 +1574,7 @@ struct GeneralView: View {
                 }
             }
         }
+        .padContentColumn()
     }
 
     /// Official-colour line badge for the armed alert's line
@@ -1733,6 +1741,7 @@ struct CardFaceView: View {
             .padding(.top, 12)
             .padding(.bottom, 14)
         }
+        .padContentColumn(background: nil)
         .background(Color(.systemGroupedBackground))
         .navigationTitle(store.t("more.cardface"))
         .navigationBarTitleDisplayMode(.inline)
@@ -1951,6 +1960,7 @@ struct LastTrainAlertPickerView: View {
                 }
             }
         }
+        .padContentColumn()
     }
 
     /// Lines of the current city that actually have last-train
@@ -2020,6 +2030,7 @@ struct LastTrainAlertPickerView: View {
             }
         }
         .searchable(text: $query, prompt: store.t("search.ph"))
+        .padContentColumn()
     }
 
     private struct StationResult: Identifiable {
@@ -2057,6 +2068,7 @@ struct LastTrainAlertPickerView: View {
             }
         }
         .searchable(text: $stationQuery, prompt: store.t("search.ph"))
+        .padContentColumn()
         .navigationTitle(line.name.isEmpty ? lineKey : line.name)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { stationQuery = "" }
@@ -2099,6 +2111,7 @@ struct LastTrainAlertPickerView: View {
                 }
             }
         }
+        .padContentColumn()
         .navigationTitle(store.t("siri.notif.pickDir"))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -2184,6 +2197,7 @@ struct LocView: View {
         .navigationTitle(store.t("more.loc"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { store.refreshFromWeb() }
+        .padContentColumn()
     }
 }
 
@@ -2306,6 +2320,7 @@ struct LegalDocView: View {
         }
         .navigationTitle(store.t(titleKey))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 }
 
@@ -2431,6 +2446,7 @@ struct WhatsNewView: View {
         }
         .navigationTitle(store.t("more.whatsnew.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 }
 
@@ -2477,6 +2493,7 @@ struct UpcomingView: View {
         }
         .navigationTitle(store.t("more.upcoming"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 
     /// Official badge parts for an upcoming line (user 2026-12-02:
@@ -2573,6 +2590,7 @@ struct RankingView: View {
         }
         .navigationTitle(store.t("more.ranking"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -2657,6 +2675,7 @@ struct FlowView: View {
                 }
             }
         }
+        .padContentColumn()
     }
 
     /// All flow sections for one city — shared verbatim between
@@ -3170,6 +3189,7 @@ struct BriefingView: View {
             }
         }
         .onAppear { if store.infoRefresh { briefing.refresh() } }
+        .padContentColumn()
     }
 }
 
@@ -3325,6 +3345,7 @@ struct TrainsView: View {
         // 搜索只搜当前城市）: results already filter to the
         // current city; the typed text must not carry over.
         .onChange(of: store.city) { _ in query = "" }
+        .padContentColumn()
     }
 
     private func trainRow(_ tr: TrainEntry, cityName: String?, cityKey: String) -> some View {
@@ -3498,6 +3519,7 @@ struct TrainDetailView: View {
         }
         .navigationTitle(train.model)
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -3526,6 +3548,7 @@ struct ToolboxView: View {
         }
         .navigationTitle(store.t("more.moreTools"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -3618,6 +3641,7 @@ struct ReservedView: View {
         // City switch clears the query (user 2026-12-17
         // 搜索只搜当前城市）.
         .onChange(of: store.city) { _ in query = "" }
+        .padContentColumn()
     }
 }
 
@@ -3738,6 +3762,7 @@ struct SiriView: View {
                 }
             }
         }
+        .padContentColumn()
     }
 
     /// Official-colour line badge for the armed alert's line
@@ -3781,6 +3806,7 @@ struct SiriHelpView: View {
         }
         .navigationTitle(store.t("siri.help.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -3865,6 +3891,7 @@ struct AboutView: View {
         } message: {
             Text(updateResultMessage)
         }
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 
     private var header: some View {
@@ -4032,6 +4059,7 @@ struct TeamView: View {
         }
         .navigationTitle(store.t("more.team"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -4061,6 +4089,7 @@ struct TeamGroupView: View {
         }
         .navigationTitle(store.t(titleKey))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -4140,6 +4169,7 @@ struct ContactView: View {
         } message: {
             Text(store.t("more.about.email.copied"))
         }
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 
     // MARK: Row pieces (same style as AboutView)
@@ -4350,6 +4380,7 @@ struct NoticeView: View {
                 }
             }
         }
+        .padContentColumn()
     }
 }
 
@@ -4403,5 +4434,6 @@ struct FareTipView: View {
                 }
             }
         }
+        .padContentColumn()
     }
 }

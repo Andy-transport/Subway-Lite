@@ -398,6 +398,7 @@ struct MeetingPointView: View {
             .padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.interactively)
+        .padContentColumn(background: nil)
         .background(pageBackground)
         .navigationDestination(isPresented: $showResult) {
             resultPage
@@ -474,6 +475,7 @@ struct MeetingPointView: View {
             .padding(.top, 10)
             .padding(.bottom, 20)
         }
+        .padContentColumn(background: nil)
         .background(pageBackground)
         .navigationTitle(store.t("meet.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -538,6 +540,7 @@ struct MeetingPointView: View {
                 .padding(16)
             }
         }
+        .padContentColumn(background: nil)
         .background(pageBackground)
         .navigationTitle(store.t("tr.history"))
         .navigationBarTitleDisplayMode(.inline)

@@ -112,6 +112,7 @@ struct CGoStudioHomeView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
         }
+        .padContentColumn(background: nil)
         .background(pageBG)
         .navigationTitle("Central Go 设计工作室")
         .navigationBarTitleDisplayMode(.inline)

@@ -2265,25 +2265,25 @@ struct TransferHomeView: View {
     @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
     private var compactHeight: Bool { pageHeight > 0 && pageHeight < 500 }
     // iPad content column (user 2026-12-16: 乘车页内容居中
-    // 限宽约55%，不贴左，横竖屏都居中): on iPad the home
+    // 限宽约65%，不贴左，横竖屏都居中): on iPad the home
     // content (city / fields / search-cancel / four action
     // buttons / results, unchanged) sits in a centred
-    // column 55% of the page width instead of stretching
+    // column 65% of the page width instead of stretching
     // edge to edge. iPhone keeps .infinity (full width); Duo unfolded
     // follows the iPad column (user 2026-12-17);
     // a narrow iPad window (split view / slide over,
     // < 700pt) also stays full width rather than squeezing
-    // into 55% of an already narrow window. Only this
+    // into 65% of an already narrow window. Only this
     // home root is framed — pushed pages (route detail /
     // city picker / meeting point) keep their full width.
     private var padColumnWidth: CGFloat {
         // Duo unfolded follows the iPad layout (user
-        // 2026-12-17): same 55% capped centred column.
+        // 2026-12-17): same 65% capped centred column.
         guard pageWidth >= 700,
               UIDevice.current.userInterfaceIdiom == .pad
                 || DuoLayout.isUnfolded(contentWidth: pageWidth)
         else { return .infinity }
-        return pageWidth * 0.55
+        return pageWidth * 0.65
     }
     private var tightHeight: Bool { pageHeight > 0 && pageHeight < 650 }
     private var foldChrome: Bool {
@@ -3268,12 +3268,8 @@ struct RouteResultsView: View {
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
-            // iPad/Duo: centred readable column, same cap as
-            // the other pushed pages; iPhone full width.
-            .frame(maxWidth: 680)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .duoScreenCentered()
         }
+        .padContentColumn(background: nil)
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationDestination(isPresented: Binding(
             get: { store.detailOpen && store.resultsOpen },
@@ -3461,6 +3457,7 @@ struct TransferCityPickerView: View {
             pollTimer?.invalidate(); pollTimer = nil
             bjPlanExpanded = false
         }
+        .padContentColumn()
     }
 
     /// Per-city map button, identical to Settings → Switch City
@@ -3862,6 +3859,7 @@ struct RouteDetailView: View {
                 .padding(.bottom, 28)
             }
         }
+        .padContentColumn(background: nil)
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(store.t("trd.title"))
         .navigationBarTitleDisplayMode(.inline)

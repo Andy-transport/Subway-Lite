@@ -38,6 +38,7 @@ final class SearchConditionsViewController: UIViewController {
     private var avoidOutSwitch: UISwitch!
     private var modeCards: [String: CardButton] = [:]
     private var duoCenterConstraints: [NSLayoutConstraint] = []
+    private var padColumnCapConstraints: [NSLayoutConstraint] = []
     private var payButtons: [String: UIButton] = [:]
     private var nowButton: UIButton!
     private var doneButton: UIButton!
@@ -264,6 +265,17 @@ final class SearchConditionsViewController: UIViewController {
         for c in duoCenterConstraints where c.constant != offset {
             c.constant = offset
         }
+        // ~65% centred column on iPad / unfolded Duo
+        // (user 2026-12-17), layout unchanged; iPhone and
+        // narrow windows keep the full-width column (the
+        // 680pt cap never binds there).
+        let wide = view.bounds.width >= 700
+            && (UIDevice.current.userInterfaceIdiom == .pad
+                || view.duoScreenCenterOffset != 0)
+        let cap = wide ? view.bounds.width * 0.65 : 680
+        for c in padColumnCapConstraints where c.constant != cap {
+            c.constant = cap
+        }
     }
 
     override func viewDidLoad() {
@@ -450,9 +462,7 @@ final class SearchConditionsViewController: UIViewController {
             column.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 16),
             column.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -16),
             column.widthAnchor.constraint(lessThanOrEqualTo: scroll.frameLayoutGuide.widthAnchor, constant: -32),
-            column.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
             bottomStack.widthAnchor.constraint(lessThanOrEqualTo: g.widthAnchor, constant: -32),
-            bottomStack.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
             bottomStack.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -12),
         ])
 
@@ -463,6 +473,11 @@ final class SearchConditionsViewController: UIViewController {
             bottomStack.centerXAnchor.constraint(equalTo: g.centerXAnchor),
         ]
         NSLayoutConstraint.activate(duoCenterConstraints)
+        padColumnCapConstraints = [
+            column.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
+            bottomStack.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
+        ]
+        NSLayoutConstraint.activate(padColumnCapConstraints)
         let colW = column.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -32)
         colW.priority = UILayoutPriority(999)
         colW.isActive = true
