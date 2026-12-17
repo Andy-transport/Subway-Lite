@@ -702,8 +702,10 @@ test -f "build/Payload/Subway Tools.app/web/mainsign/cgoui/cgo_element.css" || {
 # are third-party artwork and must not enter the bundle, so decode
 # icons.json here with those entries filtered out.
 python3 -c "import base64,json,pathlib; app=pathlib.Path('build/Payload/Subway Tools.app'); [ (app/name).write_bytes(base64.b64decode(b64)) for name,b64 in json.loads(pathlib.Path('app/icons.json').read_text()).items() if not name.startswith('air-') ]"
-# Hard guard: no 12306 / airline artwork may enter the bundle.
-python3 -c "import pathlib,sys; app=pathlib.Path('build/Payload/Subway Tools.app'); bad=[p.name for p in app.glob('air-*.png')]+(['Rail12306Icon.png'] if (app/'Rail12306Icon.png').exists() else []); print('ERROR: third-party 12306/airline icons in bundle: '+', '.join(bad), file=sys.stderr) or sys.exit(1) if bad else None"
+# Hard guard: no airline artwork may enter the bundle. (The
+# 中国铁路 button icon is user-supplied artwork, 2026-12-17,
+# decoded below as ChinaRailIcon.png — allowed by user request.)
+python3 -c "import pathlib,sys; app=pathlib.Path('build/Payload/Subway Tools.app'); bad=[p.name for p in app.glob('air-*.png')]; print('ERROR: third-party airline icons in bundle: '+', '.join(bad), file=sys.stderr) or sys.exit(1) if bad else None"
 # app/splash.b64 is JPEG data — ship it as Splash.jpg so the suffix
 # matches the format (was Splash.png holding JPEG bytes).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/Splash.jpg','wb').write(base64.b64decode(open('app/splash.b64').read()))"
@@ -1021,6 +1023,10 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/FareIcon.png','w
 # (user-supplied grey tile artwork, cut out locally; same 18pt
 # slot as the 一卡通 transit icon).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/ViewRouteIcon.png','wb').write(base64.b64decode(open('web/viewroute-icon.b64').read()))"
+# 中国铁路 button icon (user-supplied 2026-12-17, cut out locally
+# with transparent corners, 192x192; 18pt slot in both the native
+# route-detail button and the web-overlay rail button).
+python3 -c "import base64; open('build/Payload/Subway Tools.app/ChinaRailIcon.png','wb').write(base64.b64decode(open('web/chinarail-icon.b64').read()))"
 # 26A18: Notes transfer-marker tile icon (user-supplied grey tile
 # with white circular arrows, cut out locally; master
 # ~/workspace/settings-icons/transfer.png).

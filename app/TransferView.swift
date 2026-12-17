@@ -4050,11 +4050,20 @@ struct RouteDetailView: View {
                                                                     fallback: "https://apps.apple.com/cn/app/id564818797")
                             } label: {
                                 detailActionLabel(store.t("tr.railway")) {
-                                    // Code-drawn train icon
-                                    // (TrainIcon.swift), no
-                                    // third-party 中国铁路12306 artwork.
-                                    TrainIcon(color: .primary)
-                                        .frame(width: 18, height: 18)
+                                    // User-supplied 中国铁路 icon
+                                    // (2026-12-17, cut out locally,
+                                    // web/chinarail-icon.b64 decoded
+                                    // by build.sh to ChinaRailIcon.png);
+                                    // 18pt slot like 一卡通 neighbours.
+                                    if let img = UIImage(named: "ChinaRailIcon") {
+                                        Image(uiImage: img)
+                                            .resizable().scaledToFit()
+                                            .frame(width: 18, height: 18)
+                                            .clipShape(RoundedRectangle(cornerRadius: 18 * 0.23))
+                                    } else {
+                                        TrainIcon(color: .primary)
+                                            .frame(width: 18, height: 18)
+                                    }
                                 }
                             }
                             .modifier(TransferActionButtonStyle(nativeGlass: true))

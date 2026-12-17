@@ -580,7 +580,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // B17/B18 (user 2026-12-17): top-right download button
     // in the map tools capsule — saves the current map
     // （线路图 / 配线图 / 建设图远期规划2050+) as a
-    // watermarked PNG file via the system share sheet
+    // PNG file via the system share sheet
     // （存储到文件）, not Photos and not the offline pack.
     // Top-left stays the city + logo Liquid Glass capsule
     // (cityPill / updateCityPill).
@@ -4107,7 +4107,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     // B18: top-right download button — export the map
-    // currently showing as a watermarked PNG file and
+    // currently showing as a PNG file and
     // present the system share sheet (Save to Files).
     // Geo modes export their schematic counterpart
     // （地图 -> 线路图， 建设地图 -> 建设图）.
@@ -4138,7 +4138,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         return name + kind + suffix + ".png"
     }
 
-    /// Ask the web to render the watermarked map to PNG;
+    /// Ask the web to render the map to PNG;
     /// the result returns on the mapFileExport message.
     func exportMapFile(city: String, type: String, filename: String) {
         let js = "window.metroApp && window.metroApp.exportMapFile && window.metroApp.exportMapFile('\(city)', '\(type)', \(jsStringLiteral(filename)))"
@@ -4580,7 +4580,17 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // the web's openRailApp (scheme-first 12306 jump).
     func makeRailButton() -> UIButton {
         var cfg = extButtonConfig()
-        cfg.image = TrainIconView.templateImage(size: 22) // code-drawn, no third-party 中国铁路12306 artwork
+        // User-supplied 中国铁路 icon (2026-12-17, cut out
+        // locally, web/chinarail-icon.b64 decoded by build.sh
+        // to ChinaRailIcon.png), 18pt like the city-app icon;
+        // code-drawn train as fallback.
+        if let raw = UIImage(named: "ChinaRailIcon") {
+            let sz = CGSize(width: 18, height: 18)
+            let r = UIGraphicsImageRenderer(size: sz)
+            cfg.image = r.image { _ in raw.draw(in: CGRect(origin: .zero, size: sz)) }.withRenderingMode(.alwaysOriginal)
+        } else {
+            cfg.image = TrainIconView.templateImage(size: 22)
+        }
         let btn = UIButton(configuration: cfg)
         btn.translatesAutoresizingMaskIntoConstraints = true
         btn.accessibilityIdentifier = "railButton"
