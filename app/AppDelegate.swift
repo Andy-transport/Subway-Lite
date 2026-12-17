@@ -4129,12 +4129,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         webView.evaluateJavaScript(js, completionHandler: nil)
     }
 
-    private func jsStringLiteral(_ value: String) -> String {
-        let data = (try? JSONSerialization.data(withJSONObject: [value])) ?? Data()
-        let json = String(data: data, encoding: .utf8) ?? "[\"\"]"
-        return String(json.dropFirst().dropLast())
-    }
-
     /// mapFileExport result: write the PNG to a temp file
     /// and present the system share sheet with the FILE
     /// URL (so 存储到文件 appears and the filename is
