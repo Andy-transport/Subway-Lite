@@ -501,37 +501,30 @@ struct StationSummarySection: View {
     }
 }
 
-/// Bottom endpoint buttons, scheme B (user 2026-12-17):
-/// one plate, blue-ring 出发 on the left, green-square
-/// 到达 on the right, hairline divider between. The icons
-/// are redrawn here with SwiftUI shapes — hollow blue
-/// circle ring / hollow green square ring only, no centre
-/// marks (user 2026-12-17 「去掉中间实心点，只留空心
-/// 圈框」) — not the supplied image, no image asset.
-/// Shared by the line-map card and the real-map sheet.
+/// Bottom endpoint buttons (user 2026-12-17): two
+/// separate tinted Liquid Glass capsules — departure blue
+/// (#2D84B2), destination orange (#E88A4A), matching the
+/// station-detail endpoint buttons. The earlier top
+/// hairline and middle divider are removed (user
+/// 2026-12-17 「不要这个细线了，把这个细线换成不同
+/// 颜色的染色玻璃」「所有」); this shared component is
+/// used by every station card: line-map / 配线图 and the
+/// real-map normal / construction cards.
 ///
-/// Plate (user 2026-12-17 「出发到达条与站卡玻璃融为
-/// 一体」): NO plate of its own — no glass, no material,
-/// no backing, no border. The two halves sit directly on
-/// the station card's own glass surface, so the bar and
-/// the card read as one piece of glass; only the middle
-/// hairline divider separates 出发 from 到达. (Earlier
-/// same-day steps — white plate, then its own static
-/// glass plate — are superseded.) Pressed state (user
-/// 2026-12-17 correction 「按第一图改，点击有阴影」,
-/// superseding the earlier same-day 「不要按钮按压效果」):
-/// the tapped half shows a soft grey rounded plate with a
-/// drop shadow while pressed; at rest it stays plateless,
-/// fused into the card glass as in the first screenshot.
+/// Each button is one system glass layer only: iOS 26+
+/// `.regular.tint(...).interactive()`, no hand-built
+/// backing, border or extra plate under it. With the
+/// one-tap glass switch off, or below iOS 26, the capsule
+/// falls back to the solid tint colour. The hollow
+/// circle / square endpoint marks stay, in white so they
+/// read on the tinted glass; no centre marks.
 ///
-/// A hairline runs across the top of the bar (user
-/// 2026-12-17 「上面画细线」), same colour/weight as the
-/// middle divider, separating the buttons from the
-/// summary rows above; it adds no plate of its own.
+/// Pressed state (user 2026-12-17 「点击有阴影」): the
+/// tapped capsule casts a soft shadow and scales down a
+/// touch while pressed, then returns to rest.
 ///
-/// Hit-testing (user 2026-12-17 「点不了」 on an earlier
-/// version): plain Buttons whose labels carry
-/// .contentShape(Rectangle()) over the full half-bar, so
+/// Hit-testing: plain Buttons whose labels carry
+/// .contentShape(Capsule()) over the full capsule, so
 /// nothing intercepts the tap.
 struct StationEndpointButtons: View {
     let fromTitle: String
@@ -539,105 +532,87 @@ struct StationEndpointButtons: View {
     let onFrom: () -> Void
     let onTo: () -> Void
 
+    private static let fromTint = Color(
+        red: 0x2D / 255, green: 0x84 / 255, blue: 0xB2 / 255)
+    private static let toTint = Color(
+        red: 0xE8 / 255, green: 0x8A / 255, blue: 0x4A / 255)
+
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 8) {
             Button(action: onFrom) {
                 HStack(spacing: 8) {
-                    // Departure: hollow blue ring only.
+                    // Departure: hollow ring only.
                     Circle()
-                        .stroke(Color(red: 0.10, green: 0.45,
-                                      blue: 0.95),
-                                lineWidth: 3)
+                        .stroke(Color.white, lineWidth: 3)
                         .frame(width: 18, height: 18)
                         .allowsHitTesting(false)
                     Text(fromTitle)
                         .font(.body.weight(.semibold))
-                        .foregroundColor(.primary)
+                        .foregroundColor(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity, alignment: .center)
                 .frame(height: 48)
-                .contentShape(Rectangle())
+                .contentShape(Capsule())
+                .modifier(EndpointTintedGlass(tint: Self.fromTint))
             }
-            // Frame the Button itself, not just its label: with
-            // only the label framed, each button sized to its
-            // content and the two icon+label groups bunched
-            // toward the divider instead of centring in their
-            // halves (user 2026-12-17 时光街截图「没对齐」).
+            // Frame the Button itself, not just its label, so
+            // the two capsules stay equal-width halves.
             .frame(maxWidth: .infinity)
-            .buttonStyle(EndpointHalfButtonStyle())
-            // Middle divider.
-            Rectangle()
-                .fill(Color.primary.opacity(0.14))
-                .frame(width: 1, height: 28)
-                .allowsHitTesting(false)
+            .buttonStyle(EndpointPressShadowStyle())
             Button(action: onTo) {
                 HStack(spacing: 8) {
-                    // Destination: hollow green square ring only.
+                    // Destination: hollow square ring only.
                     RoundedRectangle(cornerRadius: 3)
-                        .stroke(Color(red: 0.08, green: 0.65,
-                                      blue: 0.35),
-                                lineWidth: 3)
+                        .stroke(Color.white, lineWidth: 3)
                         .frame(width: 17, height: 17)
                         .allowsHitTesting(false)
                     Text(toTitle)
                         .font(.body.weight(.semibold))
-                        .foregroundColor(.primary)
+                        .foregroundColor(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity, alignment: .center)
                 .frame(height: 48)
-                .contentShape(Rectangle())
+                .contentShape(Capsule())
+                .modifier(EndpointTintedGlass(tint: Self.toTint))
             }
-            // Frame the Button itself, not just its label: with
-            // only the label framed, each button sized to its
-            // content and the two icon+label groups bunched
-            // toward the divider instead of centring in their
-            // halves (user 2026-12-17 时光街截图「没对齐」).
             .frame(maxWidth: .infinity)
-            .buttonStyle(EndpointHalfButtonStyle())
+            .buttonStyle(EndpointPressShadowStyle())
         }
-        // Hairline above the buttons (user 2026-12-17
-        // 「上面画细线」): full-width, same primary-0.14
-        // as the middle divider, drawn as a top overlay so
-        // the bar's height and the fused-glass look are
-        // unchanged. Shared component, so the line-map
-        // card and the real-map (normal/construction)
-        // card both get it.
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(Color.primary.opacity(0.14))
-                .frame(height: 1)
-                .allowsHitTesting(false)
-        }
-        // No plate modifier: fused into the card glass.
     }
 }
 
-/// Pressed shadow for one half of the endpoint bar (user
-/// 2026-12-17 correction 「按第一图改，点击有阴影」):
-/// while pressed, a soft grey rounded plate with a drop
-/// shadow appears behind the icon + label and the half
-/// scales down a touch; released, it returns to the
-/// plateless first-screenshot look. The plate is inset
-/// 4pt horizontally / 2pt vertically so the shadow stays
-/// inside the card glass instead of clipping at its edge.
-private struct EndpointHalfButtonStyle: ButtonStyle {
+/// One layer of system tinted Liquid Glass for an endpoint
+/// capsule; follows the App's one-tap glass switch — off,
+/// or below iOS 26, the capsule is the solid tint colour.
+private struct EndpointTintedGlass: ViewModifier {
+    var tint: Color
+    @ObservedObject private var glass = GlassTintModel.shared
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), glass.enabled {
+            content.glassEffect(.regular.tint(tint).interactive(),
+                                in: Capsule())
+        } else {
+            content.background(tint, in: Capsule())
+        }
+    }
+}
+
+/// Pressed shadow for an endpoint capsule (user
+/// 2026-12-17 「点击有阴影」): while pressed the capsule
+/// casts a soft shadow and scales down a touch; released,
+/// it returns to rest. No plate is drawn behind it — the
+/// shadow falls from the tinted glass capsule itself.
+private struct EndpointPressShadowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background {
-                RoundedRectangle(cornerRadius: 12,
-                                 style: .continuous)
-                    .fill(Color.primary.opacity(
-                        configuration.isPressed ? 0.08 : 0))
-                    .shadow(color: .black.opacity(
-                                configuration.isPressed ? 0.28 : 0),
-                            radius: 8, x: 0, y: 3)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
-            }
+            .shadow(color: .black.opacity(
+                        configuration.isPressed ? 0.28 : 0),
+                    radius: 8, x: 0, y: 3)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12),
                        value: configuration.isPressed)
