@@ -1310,6 +1310,11 @@
 		   12+20+2+16+12+1). Ignored gracefully pre-Safari-18. */
 		.sp-row { padding: 12px 8px; border-bottom: 1px solid rgba(0, 0, 0, 0.06); content-visibility: auto; contain-intrinsic-size: auto 63px; }
 		.sp-name { font-size: 17px; color: #111; }
+		/* 「站」 mark: station also serves a national-railway
+		   station (user 2026-12-17), plain character chip. */
+		.rail-mark { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(38,115,217,.16); color: #15508f; font-size: 12px; font-weight: 700; line-height: 1.5; vertical-align: 2px; }
+		.tr-sug-name .rail-mark { vertical-align: 1px; }
+		html.dark .rail-mark { background: rgba(90,160,255,.30); color: #a9ccff; }
 		.sp-py { font-size: 13px; color: #888; text-transform: capitalize; margin-top: 2px; }
 		.tt-list-wrap .sp-row { display: flex; align-items: center; gap: 12px; }
 		.tt-list-wrap .sp-name { flex: none; }
@@ -2768,7 +2773,7 @@
 					<template v-if="filteredStations.length">
 						<div class="sp-count" v-if="searchLineFiltered.length">{{ t('tt.stationSection') }}</div>
 						<div class="sp-row" v-for="st in filteredStations" :key="st.n" @click="goStation(st)">
-							<div class="sp-name">{{ stName(st) }}</div>
+							<div class="sp-name">{{ stName(st) }}<span class="rail-mark" v-if="isRailwayStation(st.n)">站</span></div>
 							<div class="sp-py">{{ stSub(st) }}</div>
 						</div>
 					</template>
@@ -2924,7 +2929,7 @@
 					<!-- 26H03: slot for the native UISearchTextField (SDK 27.2 system appearance, no glass) at the top of the suggestion panel — user 2026-11-28 circled the hint box below the card ("改成Apple UI SDK27.2"): the box that only LOOKED like a search field becomes a real one. Native mode only: the web keeps the layout box and reports its frame (searchFieldFrame bridge, id 'transferSuggest'); typing there drives the same setNativeQuery path as the card fields. Browser mode renders no slot — typing stays in the card inputs, exactly as before. -->
 					<div class="tr-sug-search" v-if="nativeApp"></div>
 					<div class="tr-sug-row" v-for="opt in suggestList" :key="opt.st.n" :class="{ many: opt.lines.length >= 3, long: opt.lines.some(function(ln) { var bp = badgeParts(ln); return bp.left.length >= 8 || bp.bottom.length >= 28; }) }" @click="pickSuggest(opt)">
-						<span class="tr-sug-name">{{ stName(opt.st) }}</span>
+						<span class="tr-sug-name">{{ stName(opt.st) }}<span class="rail-mark" v-if="isRailwayStation(opt.st.n)">站</span></span>
 						<span class="tr-sug-lines"><span class="ln-badge" v-for="ln in opt.lines" :key="ln.key" :class="{ named: badgeParts(ln).named, locked: sugLineLocked(opt, ln) }" :style="{ background: '#' + ln.color, color: ln.text }" @click.stop="pickSuggestLine(opt, ln)"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></span>
 						<span class="tr-sug-py">{{ stSub(opt.st) }}</span>
 					</div>
@@ -6223,6 +6228,14 @@ function titlePy(py) {
 						// Alias English rides along; st.n never changes.
 						if (!st) return '';
 						return st.en || st.py || '';
+					},
+					// 「站」 mark (user 2026-12-17): station also serves a
+					// national-railway station (RAILWAY_STATIONS table).
+					// Only one 「站」 ever shows: a name already ending
+					// in 站 gets no chip (不写站站).
+					isRailwayStation(name) {
+						if (!name || name.slice(-1) === '站') return false;
+						return (RAILWAY_STATIONS[this.city] || []).indexOf(name) >= 0;
 					},
 					stNameStr(name) {
 						if (this.lang === 'zh-Hant') return toHant(name);
