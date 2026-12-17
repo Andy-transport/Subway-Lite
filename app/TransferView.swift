@@ -3414,7 +3414,7 @@ struct TransferCityPickerView: View {
                     HStack(spacing: 12) {
                         Text((settings.effectiveLanguage.usesLatinNames ? city.nameEn :
                               (settings.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
-                             + " · " + settings.t("more.planmap"))
+                             + " · " + settings.t("more.planmap") + " · " + settings.t("map.planLongTerm"))
                             .foregroundColor(.primary)
                         Spacer()
                         planDownloadButton()

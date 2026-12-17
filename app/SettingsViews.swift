@@ -506,7 +506,7 @@ struct CityView: View {
                         HStack(spacing: 12) {
                             Text((store.effectiveLanguage.usesLatinNames ? city.nameEn :
                                   (store.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
-                                 + " · " + store.t("more.planmap"))
+                                 + " · " + store.t("more.planmap") + " · " + store.t("map.planLongTerm"))
                                 .foregroundColor(.primary)
                             Spacer()
                             planDownloadButton()
@@ -587,6 +587,158 @@ struct CityView: View {
     /// button but keyed on planMapState / the 'bjplan' byte
     /// progress. Only rendered while planSearch is on (the
     /// row above is gated); tapping downloads/deletes only.
+    @ViewBuilder
+    private func planDownloadButton() -> some View {
+        let state = store.planMapState
+        if state == "ready" {
+            Button(store.t("map.delete")) { store.deletePlanMap() }
+                .font(.subheadline).foregroundColor(.red)
+                .buttonStyle(.borderless)
+        } else if state == "loading" {
+            Text(store.t("map.downloadingShort") + ((store.mapBytesProgress["bjplan"]?.text.isEmpty == false) ? " " + (store.mapBytesProgress["bjplan"]?.text ?? "") : "")).font(.subheadline).foregroundColor(.secondary)
+        } else {
+            Button(state == "error" ? store.t("map.retry") : store.t("map.download")) {
+                store.downloadPlanMap()
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+        }
+    }
+}
+
+// MARK: - 线路图下载 (line-map download management)
+
+/// Download management for the existing per-city line-map
+/// packs (user 2026-12-17: 通用加一个线路图下载，点进下载管理
+/// 现有地图包）. Same store calls as the Switch City section
+/// （下载全部 / 删除所有 / per-city 下载·删除）, without city
+/// switching. Cities with a 配线图 (Beijing) list it too —
+/// it ships inside the app, so its row reads 已内置 with no
+/// download/delete. Beijing's 建设图 is open for download
+/// here too (user 2026-12-17, reversing the earlier
+/// not-open call), labelled 远期规划2050+; the downloaded
+/// SVG carries a 轻地铁/Subway Lite watermark (injected in
+/// the web layer at download time).
+struct MapDownloadView: View {
+    @EnvironmentObject var store: SettingsStore
+    @State private var confirmDeleteAllMaps = false
+    @State private var pollTimer: Timer? = nil
+
+    var body: some View {
+        List {
+            Section {
+                Button(action: { store.downloadAllMaps() }) {
+                    HStack {
+                        Text(store.mapDownloadingAll ? store.t("map.downloadingShort") + (store.mapDownloadAllPercentText.isEmpty ? "" : " " + store.mapDownloadAllPercentText) : store.t("map.downloadAll"))
+                        Spacer()
+                        let remaining = store.remainingMapSizeText()
+                        if !remaining.isEmpty {
+                            Text(remaining).font(.footnote).foregroundColor(.secondary)
+                        }
+                    }
+                }
+                .disabled(store.mapDownloadingAll)
+                if store.downloadedMapCount() > 0 {
+                    Button(role: .destructive) { confirmDeleteAllMaps = true } label: {
+                        Text(store.t("map.deleteAll")).foregroundColor(.red)
+                    }
+                    .disabled(store.mapDownloadingAll)
+                }
+                Text(store.t("map.downloadedCount", vars: ["n": "\(store.downloadedMapCount())"]))
+                    .font(.footnote).foregroundColor(.secondary)
+            }
+            Section {
+                ForEach(SettingsData.cities, id: \.key) { city in
+                    HStack(spacing: 12) {
+                        CityLogoImage(imageName: city.logoImageName, size: 26, label: cityName(city), adaptiveCutout: true)
+                        Text(cityName(city)).foregroundColor(.primary)
+                        Spacer()
+                        let size = store.mapSizeText(for: city.key)
+                        if !size.isEmpty {
+                            Text(size).font(.footnote).foregroundColor(.secondary)
+                        }
+                        downloadButton(for: city.key)
+                    }
+                    // 配线图 row for cities that have one
+                    // (Beijing): bundled with the app, so no
+                    // download/delete — just 已内置.
+                    if city.key == "bj" {
+                        HStack(spacing: 12) {
+                            Text(cityName(city) + " · " + store.t("map.type.track"))
+                                .foregroundColor(.primary)
+                            Spacer()
+                            Text(store.t("map.builtin"))
+                                .font(.subheadline).foregroundColor(.secondary)
+                        }
+                        .padding(.leading, 38)
+                        // 建设图 row (Beijing): open for download
+                        // (user 2026-12-17), labelled
+                        // 远期规划2050+. Shown regardless of the
+                        // 建设图检索 switch — downloading only
+                        // caches the watermarked map; viewing /
+                        // search gating is unchanged.
+                        HStack(spacing: 12) {
+                            Text(cityName(city) + " · " + store.t("map.type.plan")
+                                 + " · " + store.t("map.planLongTerm"))
+                                .foregroundColor(.primary)
+                            Spacer()
+                            planDownloadButton()
+                        }
+                        .padding(.leading, 38)
+                    }
+                }
+            }
+        }
+        .navigationTitle(store.t("map.downloadTitle"))
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(store.t("map.deleteAllConfirm"), isPresented: $confirmDeleteAllMaps, titleVisibility: .visible) {
+            Button(store.t("map.deleteAll"), role: .destructive) { store.deleteAllMaps() }
+            Button(store.t("native.cancel"), role: .cancel) {}
+        }
+        .onAppear {
+            store.fetchMapState()
+            pollTimer?.invalidate()
+            pollTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+                store.fetchMapState()
+            }
+        }
+        .onDisappear {
+            pollTimer?.invalidate(); pollTimer = nil
+        }
+    }
+
+    private func cityName(_ city: SettingsData.City) -> String {
+        store.effectiveLanguage.usesLatinNames ? city.nameEn
+            : (store.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans)
+    }
+
+    /// Per-city map button, same states as Switch City:
+    /// ready -> 删除， loading -> 下载中， error -> 重试， else
+    /// 下载. Unlike Switch City, Beijing's 线路图 button shows
+    /// in every state here (this page is download management,
+    /// not city switching).
+    @ViewBuilder
+    private func downloadButton(for key: String) -> some View {
+        let state = store.mapState[key] ?? ""
+        if state == "ready" {
+            Button(store.t("map.delete")) { store.deleteCityMap(key) }
+                .font(.subheadline).foregroundColor(.red)
+                .buttonStyle(.borderless)
+        } else if state == "loading" {
+            Text(store.t("map.downloadingShort") + ((store.mapBytesProgress[key]?.text.isEmpty == false) ? " " + (store.mapBytesProgress[key]?.text ?? "") : "")).font(.subheadline).foregroundColor(.secondary)
+        } else {
+            Button(state == "error" ? store.t("map.retry") : store.t("map.download")) {
+                store.downloadCityMap(key)
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+        }
+    }
+
+    /// Beijing 建设图 button, same states as the per-city
+    /// button but keyed on planMapState / the 'bjplan' byte
+    /// progress. Open for download on this page regardless
+    /// of the 建设图检索 switch (user 2026-12-17).
     @ViewBuilder
     private func planDownloadButton() -> some View {
         let state = store.planMapState
@@ -881,6 +1033,23 @@ struct GeneralView: View {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconCardFace")
                         Text(store.t("more.cardface")).foregroundColor(.primary)
+                    }
+                }
+                // 线路图下载 (2026-12-17, user: 通用加一个线路图
+                // 下载): download management for the existing
+                // per-city line-map packs; icon is the user's
+                // brown download tile, cut out by the assistant
+                // (web/seticon-mapdownload.b64). Beijing's 配线图
+                // is bundled, shown as 已内置 on that page; the
+                // 建设图 is open for download there, labelled
+                // 远期规划2050+ (user 2026-12-17).
+                NavigationLink(value: SettingsRoute.mapDownload) {
+                    HStack(spacing: 12) {
+                        SetIcon(name: "SetIconMapDownload")
+                        Text(store.t("map.downloadTitle")).foregroundColor(.primary)
+                        Spacer()
+                        Text(store.t("map.downloadedCount", vars: ["n": "\(store.downloadedMapCount())"]))
+                            .font(.subheadline).foregroundColor(.secondary)
                     }
                 }
                 // 预留检索 (2026-12-13, user: 把预留检索放到
