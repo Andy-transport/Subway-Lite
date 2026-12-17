@@ -225,6 +225,17 @@ b2 = a2 + """
         }"""
 print("sim patch autostart-trip x%d" % src.count(a2)); src = src.replace(a2, b2)
 open('app/TransferView.swift', 'w').write(src)
+# run7: trip start raised notification prompt blocking all later shots.
+# simctl privacy has NO notifications service, so in simulator copy
+# only, suppress requestAuthorization prompts (granted callback).
+import glob
+for fn in glob.glob('app/*.swift'):
+    t=open(fn).read(); o=t
+    t=t.replace('center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }',
+                '/* simulator: notif prompt suppressed */')
+    t=t.replace('center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, _ in',
+                'DispatchQueue.main.async { [weak self] in let granted = true; _ = granted;')
+    if t!=o: print('sim patch notif-prompt', fn); open(fn,'w').write(t)
 PYEOF
 echo "-- remaining iphoneos refs (comments ok) --"
 grep -n "iphoneos" build.sh | head -n 20 || true
@@ -417,6 +428,8 @@ else
   fi
 fi
 xcrun simctl privacy "$UDID" grant all "$APP_ID" || true
+xcrun simctl privacy "$UDID" grant notifications "$APP_ID" >> "$ART/privacy.log" 2>&1 \
+  && log "notif_privacy_grant=ok" || log "notif_privacy_grant=unsupported (no notifications service; prompt suppressed in sim copy)"
 # Pre-seed privacy consent BEFORE first launch so welcome/privacy
 # pages never block screenshots (test setup only).
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-privacyPolicyVersion "2026-12-08" \
@@ -454,6 +467,14 @@ deeplink() { # deeplink <name> <url> <wait-sec>
   shot "$1"
 }
 urlenc() { python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))" "$1"; }
+orient() { # orient portrait|landscape : best-effort, verify by dims
+  log "orient_try=$1"
+  hinge -d "$UDID" rotate "$1" >> "$ART/hinge.log" 2>&1 && log "orient_hinge_rotate=ok" || true
+  hinge -d "$UDID" orientation "$1" >> "$ART/hinge.log" 2>&1 && log "orient_hinge_orientation=ok" || true
+  run_to 30 "devicectl orient" xcrun devicectl device orientation set --device "$UDID" --orientation "$1" >> "$ART/hinge.log" 2>&1 && log "orient_devicectl=ok" || true
+  sleep 5
+}
+dims() { sips -g pixelWidth -g pixelHeight "$1" 2>/dev/null | awk '/pixel/{printf "%s ", $2}'; }
 
 echo "== Live Activity / Dynamic Island (must-deliver, user 2026-12-17) =="
 # Plan 西直门->国贸 again and give the app time to start the trip /
@@ -513,6 +534,24 @@ xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || log "WARN city-picker relaunch failed"
 sleep 10; shot folded-city-picker
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool NO || true
+echo "== Portrait folded set (user 2026-12-17) =="
+orient portrait
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+sleep 6; shot portrait-folded-home
+log "portrait_folded_outer_dims=$(dims "$ART/portrait-folded-home-outer.png") inner_dims=$(dims "$ART/portrait-folded-home-inner.png")"
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
+deeplink portrait-folded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
+log "portrait_folded_trip_started=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-trip-started 2>/dev/null || echo unread) la=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" laLastResult 2>/dev/null || echo unread)"
+xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
+sleep 8; shot portrait-folded-island-backgrounded
+sips -c 460 1398 --cropOffset 0 0 "$ART/portrait-folded-island-backgrounded-outer.png" --out "$ART/portrait-folded-island-top-outer.png" >/dev/null 2>&1 || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool NO || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool YES || true
+xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+sleep 10; shot portrait-folded-city-picker
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool NO || true
+orient landscape
 if command -v hinge >/dev/null 2>&1 && run_to 60 "hinge open" hinge -d "$UDID" open >> "$ART/hinge.log" 2>&1; then
   sleep 6; shot unfolded-home
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
@@ -533,6 +572,24 @@ if command -v hinge >/dev/null 2>&1 && run_to 60 "hinge open" hinge -d "$UDID" o
     sips -c 460 1398 --cropOffset 0 0 "$ART/unfolded-island-backgrounded-outer.png" \
       --out "$ART/unfolded-island-top-outer.png" >/dev/null 2>&1 || true
   fi
+  echo "== Portrait unfolded set (user 2026-12-17) =="
+  orient portrait
+  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+  sleep 6; shot portrait-unfolded-home
+  log "portrait_unfolded_outer_dims=$(dims "$ART/portrait-unfolded-home-outer.png") inner_dims=$(dims "$ART/portrait-unfolded-home-inner.png") (inner portrait iff height>width)"
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
+  deeplink portrait-unfolded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
+  log "portrait_unfolded_trip_started=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-trip-started 2>/dev/null || echo unread) la=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" laLastResult 2>/dev/null || echo unread)"
+  xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
+  sleep 8; shot portrait-unfolded-island-backgrounded
+  sips -c 460 1398 --cropOffset 0 0 "$ART/portrait-unfolded-island-backgrounded-outer.png" --out "$ART/portrait-unfolded-island-top-outer.png" >/dev/null 2>&1 || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool NO || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool YES || true
+  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+  sleep 10; shot portrait-unfolded-city-picker
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool NO || true
+  orient landscape
   run_to 60 "hinge close" hinge -d "$UDID" close >> "$ART/hinge.log" 2>&1 || log "WARN hinge close after unfolded set failed"
   sleep 6; shot folded-again-home
 else
@@ -552,3 +609,4 @@ log "RESULT done home_after_sec=${HOME_AT:-unknown}"
 # iter6 2026-12-17: pending-deeplink bypass + reportWhatsNew off (run5 dialog/welcome fix)
 
 # iter7 2026-12-17: autostart-trip + city-picker sim defaults (island/city shots)
+# iter8 2026-12-17: notif prompt suppressed + portrait folded/unfolded sets
