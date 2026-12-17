@@ -1582,6 +1582,7 @@ extension TransferEngine {
         var isEstimate: Bool = true   // false = real full-table time (Beijing)
         var isShort: Bool = false     // 区间车 (full-table data only)
         var terminus: String? = nil   // 区间车终点站 (when known)
+        var direction: String = ""     // 方向终点站 (开往XX)
     }
 
     /// Pick the timetable direction entry for riding `seg` from
@@ -1610,18 +1611,19 @@ extension TransferEngine {
             case .before:
                 return NextTrainEstimate(kind: .beforeFirst, time: fn.first,
                                          mins: fn.mins, isLast: false,
-                                         isFirst: true, isEstimate: false)
+                                         isFirst: true, isEstimate: false,
+                                         direction: d.dir)
             case .over:
                 return NextTrainEstimate(kind: .afterLast, time: fn.last,
                                          mins: 0, isLast: true,
-                                         isEstimate: false)
+                                         isEstimate: false, direction: d.dir)
             case .run:
                 guard let dep = fn.deps.first else { return nil }
                 return NextTrainEstimate(kind: .running, time: dep.time,
                                          mins: dep.mins, isLast: dep.isLast,
                                          isFirst: dep.isFirst,
                                          isEstimate: false, isShort: dep.isShort,
-                                         terminus: dep.terminus)
+                                         terminus: dep.terminus, direction: d.dir)
             }
         }
         guard let f = toMin(d.first), let l = toMin(d.last) else { return nil }
@@ -1644,11 +1646,11 @@ extension TransferEngine {
         if svc < Double(f) {
             return NextTrainEstimate(kind: .beforeFirst, time: fmt(Double(f)),
                                      mins: Int((Double(f) - svc).rounded(.up)),
-                                     isLast: false, isFirst: true)
+                                     isLast: false, isFirst: true, direction: d.dir)
         }
         if svc > Double(last) {
             return NextTrainEstimate(kind: .afterLast, time: fmt(Double(last)),
-                                     mins: 0, isLast: true)
+                                     mins: 0, isLast: true, direction: d.dir)
         }
         // Walk from the first train by the headway in force at
         // each departure (constant 6 without headway data --
@@ -1662,7 +1664,8 @@ extension TransferEngine {
         if t >= Double(last) { t = Double(last); isLast = true }
         return NextTrainEstimate(kind: .running, time: fmt(t),
                                  mins: max(0, Int((t - svc).rounded(.up))),
-                                 isLast: isLast, isFirst: t == Double(f))
+                                 isLast: isLast, isFirst: t == Double(f),
+                                       direction: d.dir)
     }
 
     /// Absolute estimated arrival of the next train at `station`
@@ -1687,7 +1690,7 @@ extension TransferEngine {
                                           nextStation: nextStation, now: now) else { return "" }
         switch est.kind {
         case .beforeFirst:
-            return t("trip.nextTrainFirst", ["t": est.time, "n": String(est.mins)])
+            return t("trip.nextTrainFirst", ["d": stNameStr(est.direction), "n": String(est.mins)])
         case .afterLast:
             return "\(t("tr.op.over")) · \(t("tt.last")) \(est.time)"
         case .running:
@@ -1701,13 +1704,13 @@ extension TransferEngine {
                 // wording like trip.nextTrainLast did.
                 s = t(est.isEstimate && !est.isLast
                       ? "trip.nextTrainSoon" : "trip.nextTrainSoonReal",
-                      ["t": est.time])
+                      ["d": stNameStr(est.direction)])
                 if est.isLast { s += "（\(t("tr.op.last"))）" }
             } else if est.isLast {
-                s = t("trip.nextTrainLast", ["t": est.time, "n": String(est.mins)])
+                s = t("trip.nextTrainLast", ["d": stNameStr(est.direction), "n": String(est.mins)])
             } else {
                 s = t(est.isEstimate ? "trip.nextTrain" : "trip.nextTrainReal",
-                      ["t": est.time, "n": String(est.mins)])
+                      ["d": stNameStr(est.direction), "n": String(est.mins)])
             }
             if est.isShort {
                 if let term = est.terminus, term != "始发空车" {

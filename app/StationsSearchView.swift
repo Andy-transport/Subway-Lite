@@ -2713,8 +2713,12 @@ struct StationsFullDayTimetableView: View {
         HStack(spacing: 8) {
             Circle().fill(Color.blue).frame(width: 10, height: 10)
             if let next = nextDeparture(table: table, weekend: weekend) {
-                Text(t("tt.nextTrainBar",
-                             ["n": String(next.mins), "t": fmt(next.clockMin)]))
+                Text(next.mins == 0
+                     ? t("trip.nextTrainSoonReal",
+                         ["d": engine.stNameStr(dir)])
+                     : t("tt.nextTrainBar",
+                         ["n": String(next.mins),
+                          "d": engine.stNameStr(dir)]))
                     .font(.subheadline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
