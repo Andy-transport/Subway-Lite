@@ -1136,6 +1136,7 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconPlanMap.p
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconNotice.png','wb').write(base64.b64decode(open('web/seticon-notice.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconFareTip.png','wb').write(base64.b64decode(open('web/seticon-faretip.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconCardFace.png','wb').write(base64.b64decode(open('web/seticon-cardface.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconMapDownload.png','wb').write(base64.b64decode(open('web/seticon-mapdownload.b64').read()))"
 # Commemorative card designs are NOT bundled (37 JPEGs,
 # ~11.9 MiB): CardFaceRemote / template download
 # web/cardface-*.b64 on demand from native-26h

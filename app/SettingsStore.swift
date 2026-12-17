@@ -788,11 +788,12 @@ final class SettingsStore: ObservableObject {
     }
 
     /// Beijing 建设图 manual download (Switch City row under
-    /// Beijing, planSearch on only — the web method re-checks
-    /// the switch, so a stale tap with it off downloads
-    /// nothing). Downloads only; never switches map type.
+    /// Beijing, and the 线路图下载 page where it is open for
+    /// download labelled 远期规划2050+, user 2026-12-17).
+    /// Downloads only (watermarked in the web layer); never
+    /// switches map type. Viewing/search stay gated by
+    /// planSearch elsewhere.
     func downloadPlanMap() {
-        guard planSearch else { return }
         planMapState = "loading"
         bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.downloadPlanMap && window.metroApp.downloadPlanMap()", completion: nil)
     }
