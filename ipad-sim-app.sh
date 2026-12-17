@@ -408,14 +408,14 @@ store_shot land-20-home
 xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-meeting -bool true || true
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
-sleep 14
+sleep 40
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
 store_shot land-21-meeting
 xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-meeting -bool false || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-city -bool true || true
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
-sleep 14
+sleep 40
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
 store_shot land-23-city-switch
 xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
@@ -424,7 +424,7 @@ xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-city -bool false ||
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-tab "more" || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-siri -bool true || true
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
-sleep 16
+sleep 40
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
 store_shot land-22-siri
 
