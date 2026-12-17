@@ -204,23 +204,27 @@ grep -c "simulator-screenshots" web/template.html web/offline/index.html || true
 # Simulator-only: meeting/city/Siri pages open from defaults flags
 # (simctl has no tap). Generic patches + evidence logging: B18
 # declarations may differ from newer source.
-grep -rn "meetingOpen\|cityPickerOpen" app/TransferView.swift | head -5 || true
-grep -n "currentTab =" app/AppDelegate.swift | head -3 || true
-grep -n "initialRoute" app/SettingsHosting.swift | head -5 || true
-python3 - <<'PYEOF'
+grep -rn "meetingOpen\|cityPickerOpen" app/TransferView.swift 2>&1 | head -8 >> "$SUMMARY" || true
+ls app/TransferView.swift app/AppDelegate.swift app/SettingsHosting.swift >> "$SUMMARY" 2>&1 || true
+grep -n "currentTab" app/AppDelegate.swift 2>&1 | head -8 >> "$SUMMARY" || true
+grep -n "initialRoute" app/SettingsHosting.swift 2>&1 | head -8 >> "$SUMMARY" || true
+python3 - <<'PYEOF' >> "$SUMMARY" 2>&1
 import re
 def patch(path, subs):
     try: src=open(path).read()
     except Exception as e: print('patch skip',path,e); return
     for pat,rep in subs:
-        src,n=re.subn(pat,rep,src); print('sim patch',path,pat[:40],'x',n)
+        src,n=re.subn(pat,rep,src,count=1 if 'onAppear' in pat else 0); print('sim patch',path,pat[:40],'x',n)
     open(path,'w').write(src)
 patch('app/TransferView.swift',[
  (r'(meetingOpen\s*:\s*Bool\s*=\s*)false', r'\1UserDefaults.standard.bool(forKey: "sim-shot-meeting")'),
  (r'(cityPickerOpen\s*:\s*Bool\s*=\s*)false', r'\1UserDefaults.standard.bool(forKey: "sim-shot-city")'),
 ])
+patch('app/TransferView.swift',[
+ (r'\.onAppear \{', '.onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { if UserDefaults.standard.bool(forKey: "sim-shot-meeting") { store.meetingOpen = true }; if UserDefaults.standard.bool(forKey: "sim-shot-city") { store.cityPickerOpen = true } }'),
+])
 patch('app/AppDelegate.swift',[
- (r'(var currentTab\s*=\s*)"transfer"', r'\1(UserDefaults.standard.string(forKey: "sim-shot-tab") ?? "transfer")'),
+ (r'(currentTab\s*=\s*)"transfer"', r'\1(UserDefaults.standard.string(forKey: "sim-shot-tab") ?? "transfer")'),
 ])
 patch('app/SettingsHosting.swift',[
  (r'(if let r = initialRoute \{ p\.append\(r\) \})', r'\1\n        if UserDefaults.standard.bool(forKey: "sim-shot-siri") { p.append(SettingsRoute.siri) }'),
