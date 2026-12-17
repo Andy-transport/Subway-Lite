@@ -330,8 +330,12 @@ final class SearchConditionsViewController: UIViewController {
         picker.datePickerMode = (mode == "first" || mode == "last") ? .date : .dateAndTime
         if #available(iOS 13.4, *) { picker.preferredDatePickerStyle = .wheels }
         picker.locale = Locale(identifier: localeIdentifier)
-        picker.date = initialDate
+        // Minimum first, then clamp: setting a past initialDate
+        // before minimumDate left the wheels showing a date the
+        // picker would silently snap back on Done (2026-12-17
+        // 设置时间失败：选 12月19日 13:34 不生效）.
         picker.minimumDate = Calendar.current.startOfDay(for: Date())
+        picker.date = max(initialDate, picker.minimumDate ?? initialDate)
         picker.addTarget(self, action: #selector(pickerChanged), for: .valueChanged)
         pickerWrap = UIView()
         picker.translatesAutoresizingMaskIntoConstraints = false

@@ -8242,7 +8242,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // removed — it would have treated an arrive-by time as a
     // departure time. The payment choice never changes fares (no
     // verified card-vs-cash discount rule) and is remembered locally.
-    func presentSearchConditions(current: String?) {
+    func presentSearchConditions(current: String?, date: String? = nil) {
         let vc = SearchConditionsViewController()
         vc.labels = [
             "search.title": L("search.title"),
@@ -8276,7 +8276,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
            ["depart", "arrive", "first", "last"].contains(savedMode) {
             vc.initialMode = savedMode
         }
-        vc.initialDate = dateFromDepartTime(current) ?? Date()
+        vc.initialDate = dateFromDepartTime(current, date: date) ?? Date()
         if let savedPay = UserDefaults.standard.string(forKey: "metro-payment"),
            ["card", "cash", "applepay"].contains(savedPay) {
             vc.initialPayment = savedPay
@@ -8304,14 +8304,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                let time = dict["time"] as? String,
                let payment = dict["payment"] as? String {
                 let now = dict["now"] as? Bool == true
-                let js = "if(window.metroApp && window.metroApp.applySearchConditions){window.metroApp.applySearchConditions({mode:\(self.jsString(mode)),date:\(self.jsString(date)),time:\(self.jsString(time)),payment:\(self.jsString(payment)),now:\(now)})}"
+                let avoid = dict["avoidOut"] as? Bool == true
+                let js = "if(window.metroApp && window.metroApp.applySearchConditions){window.metroApp.applySearchConditions({mode:\(self.jsString(mode)),date:\(self.jsString(date)),time:\(self.jsString(time)),payment:\(self.jsString(payment)),now:\(now),avoidOut:\(avoid)})}"
                 self.webView.evaluateJavaScript(js, completionHandler: nil)
             }
             // Native Transfer page applies the same conditions
             // natively (depart/arrive/first/last + re-search).
-            if self.transferActive {
-                self.transferStore?.applySearchConditions(dict)
-            }
+            // Always apply natively, even when the conditions
+            // were opened from the web entry while the native
+            // transfer page was not active — gating on
+            // transferActive silently dropped the chosen time
+            // (2026-12-17 设置时间失败）.
+            self.transferStore?.applySearchConditions(dict)
         }
         // Presented inside a UINavigationController so the screen
         // gets a proper navigation bar with the standard back chevron
@@ -8325,7 +8329,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     // Parse the web's departTime ("HH:mm") into today's date at that
     // time, for the Search Conditions picker's initial date.
-    private func dateFromDepartTime(_ t: String?) -> Date? {
+    private func dateFromDepartTime(_ t: String?, date: String? = nil) -> Date? {
         guard let t = t, !t.isEmpty else { return nil }
         let fmt = DateFormatter()
         fmt.locale = Locale(identifier: "en_US_POSIX")
@@ -8333,7 +8337,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         guard let time = fmt.date(from: t) else { return nil }
         let cal = Calendar.current
         let parts = cal.dateComponents([.hour, .minute], from: time)
-        return cal.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: 0, of: Date())
+        // Honour the chosen searchDate: reopening the picker
+        // used to snap back to today because only HH:mm was
+        // passed in, so a future date looked unapplied.
+        var base = Date()
+        if let date = date, !date.isEmpty {
+            fmt.dateFormat = "yyyy-MM-dd"
+            if let parsed = fmt.date(from: date) { base = parsed }
+        }
+        return cal.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: 0, of: base)
     }
 
     // MARK: - Transit app link
@@ -9620,7 +9632,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         } else if message.name == "timePicker",
                   let dict = message.body as? [String: Any] {
             let current = dict["departTime"] as? String
-            presentSearchConditions(current: current)
+            presentSearchConditions(current: current, date: dict["searchDate"] as? String)
         } else if message.name == "openTransitApp" {
             openTransitApp()
         } else if message.name == "openRideCode",

@@ -66,7 +66,7 @@ final class TransferStore: ObservableObject {
 
     // Search conditions (web departTime/searchDate/arriveTarget/pendingCond/payMethod)
     @Published var departTime: String? { didSet { engine?.departTime = departTime; refreshServiceGate() } }
-    @Published var searchDate: String? { didSet { engine?.searchDate = searchDate } }
+    @Published var searchDate: String? { didSet { engine?.searchDate = searchDate; refreshServiceGate() } }
     var arriveTarget: (date: String?, time: String)?
     var pendingCond: (mode: String, date: String?)?
     var payMethod: String = "cash"
@@ -274,7 +274,7 @@ final class TransferStore: ObservableObject {
         detailOpen = false
         cityPickerOpen = false
         meetingOpen = false
-        departTime = nil; routeTab = "rec"
+        departTime = nil; searchDate = nil; arriveTarget = nil; pendingCond = nil; routeTab = "rec"
         nearbyList = []; smartList = []; nearbyMsg = ""; nearbyLoading = false; nearbyNote = ""
         userLat = nil; userLng = nil
         suggestFor = nil
@@ -678,7 +678,7 @@ final class TransferStore: ObservableObject {
             return
         }
         let when = departTime ?? e.fmtTime(Date())
-        let key = [city, fs.n, ts.n, when, fromLineKey ?? "", toLineKey ?? "", String(dataVersion)]
+        let key = [city, fs.n, ts.n, searchDate ?? "", when, fromLineKey ?? "", toLineKey ?? "", String(dataVersion)]
             .joined(separator: "|")
         if key == serviceGateKey { return }
         serviceGateKey = key
@@ -945,6 +945,21 @@ final class TransferStore: ObservableObject {
             arriveTarget = nil
             if fromStation != nil, toStation != nil { doSearch() }
         }
+    }
+
+    /// Departure label incl. the date when it is not today, so
+    /// a future-date condition is visibly applied (2026-12-17
+    /// 设置时间失败：只显示 13:34 看不出 12月19日已生效）.
+    var departLabel: String? {
+        guard let dt = departTime else { return nil }
+        if let sd = searchDate, !sd.isEmpty,
+           sd != engine?.fmtDate(Date()) {
+            let p = sd.split(separator: "-")
+            if p.count == 3, let mo = Int(p[1]), let d = Int(p[2]) {
+                return t("tr.departAt", ["t": "\(mo)月\(d)日 \(dt)"])
+            }
+        }
+        return t("tr.departAt", ["t": dt])
     }
 
     /// 到达倒推 (2026-12-06): anchor backwards from the
@@ -2473,8 +2488,8 @@ struct TransferHomeView: View {
             }
             .modifier(TransferHeaderGlassCapsule())
             Spacer()
-            if let dt = store.departTime {
-                Text(store.t("tr.departAt", ["t": dt]))
+            if let dt = store.departLabel {
+                Text(dt)
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }
@@ -2486,7 +2501,7 @@ struct TransferHomeView: View {
             // yields a 40pt disc; the outer 44pt frame keeps
             // the tap target at the 44pt minimum.
             Button {
-                store.bridge?.transferPresentSearchConditions(current: store.departTime)
+                store.bridge?.transferPresentSearchConditions(current: store.departTime, date: store.searchDate)
             } label: {
                 Image(systemName: "figure.walk")
                     .font(.body.weight(.semibold))
@@ -3076,7 +3091,7 @@ struct TransferHomeView: View {
             }
             .buttonStyle(.bordered)
             Button(store.t("tr.op.changeTime")) {
-                store.bridge?.transferPresentSearchConditions(current: store.departTime)
+                store.bridge?.transferPresentSearchConditions(current: store.departTime, date: store.searchDate)
             }
             .buttonStyle(.bordered)
         }
@@ -3282,8 +3297,8 @@ struct RouteResultsView: View {
                 .font(.title3.weight(.semibold))
                 .foregroundColor(.primary)
                 .fixedSize(horizontal: false, vertical: true)
-            if let dt = store.departTime {
-                Text(store.t("tr.departAt", ["t": dt]))
+            if let dt = store.departLabel {
+                Text(dt)
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }
@@ -3866,7 +3881,7 @@ struct RouteDetailView: View {
             // native detail at the web slot rect.
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
-                    store.bridge?.transferPresentSearchConditions(current: store.departTime)
+                    store.bridge?.transferPresentSearchConditions(current: store.departTime, date: store.searchDate)
                 } label: {
                     Image(systemName: "figure.walk")
                         .font(.body.weight(.semibold))
