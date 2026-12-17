@@ -2015,9 +2015,14 @@ struct NotesRootView: View {
                     Button {
                         store.completeCurrentToken(with: sug.st.n, lineKey: nil)
                     } label: {
-                        Text(e.stName(sug.st))
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(e.stName(sug.st))
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            if RailwayStationMark.isRailway(city: store.city, station: sug.st.n) {
+                                RailwayStationChip()
+                            }
+                        }
                     }
                     .buttonStyle(.plain)
                     ForEach(sug.lines, id: \.key) { ln in

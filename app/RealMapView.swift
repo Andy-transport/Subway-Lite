@@ -2884,7 +2884,8 @@ struct RealMapStationCard: View {
                         city: store.city, station: name)?.labelKey
                         .map { store.t($0) } ?? "",
                     elevationUnderground: StationElevationStore.entry(
-                        city: store.city, station: name)?.type == "underground")
+                        city: store.city, station: name)?.type == "underground",
+                    isRailway: RailwayStationMark.isRailway(city: store.city, station: name))
                 Spacer(minLength: 8)
                 Button(action: onClose) {
                     Image(systemName: "xmark")

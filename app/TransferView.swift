@@ -2669,12 +2669,17 @@ struct TransferHomeView: View {
 
     private func suggestionName(_ sug: TransferEngine.Suggestion,
                                 width: CGFloat) -> some View {
-        Text(store.engine?.stName(sug.st) ?? sug.st.n)
-            .font(.body)
-            .foregroundColor(.primary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .frame(width: width, alignment: .leading)
+        HStack(spacing: 5) {
+            Text(store.engine?.stName(sug.st) ?? sug.st.n)
+                .font(.body)
+                .foregroundColor(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            if RailwayStationMark.isRailway(city: store.city, station: sug.st.n) {
+                RailwayStationChip()
+            }
+        }
+        .frame(width: width, alignment: .leading)
     }
 
     private func suggestionSubtitle(_ sug: TransferEngine.Suggestion) -> some View {
@@ -2772,10 +2777,11 @@ struct TransferHomeView: View {
         // names shrink via minimumScaleFactor instead of
         // truncating; the English subtitle stays right-aligned.
         let nameFont = UIFont.preferredFont(forTextStyle: .body)
-        let nameColWidth = min(120, list.map {
+        let nameColWidth = min(148, list.map {
             ((store.engine?.stName($0.st) ?? $0.st.n) as NSString)
                 .size(withAttributes: [.font: nameFont]).width
         }.max() ?? 0) + 2
+            + (list.contains { RailwayStationMark.isRailway(city: store.city, station: $0.st.n) } ? 28 : 0)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
             ForEach(list, id: \.st.n) { sug in
@@ -3135,6 +3141,9 @@ struct TransferHomeView: View {
             HStack {
                 Text(store.engine?.stNameStr(item.st.n) ?? item.st.n)
                     .foregroundColor(.primary)
+                if RailwayStationMark.isRailway(city: store.city, station: item.st.n) {
+                    RailwayStationChip()
+                }
                 Spacer()
                 Text(item.distText)
                     .font(.subheadline)

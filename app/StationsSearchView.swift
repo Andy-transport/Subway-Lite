@@ -954,6 +954,9 @@ struct StationsSearchHomeView: View {
                             .font(.body)
                             .foregroundColor(.primary)
                             .lineLimit(1)
+                        if RailwayStationMark.isRailway(city: store.city, station: st.n) {
+                            RailwayStationChip()
+                        }
                         if e.isConstructionClosed(station: st.n, lineKey: lineKey) {
                             Text(store.t("tt.constructionClosed"))
                                 .font(.footnote)
@@ -1321,13 +1324,23 @@ struct StationsStationDetailView: View {
     /// stations get no tag — nothing invented.
     @ViewBuilder
     private var elevationSection: some View {
-        if !elevationPerLine,
-           let key = StationElevationStore.entry(city: store.city,
-                                                 station: station)?.labelKey {
-            StationElevationChip(text: store.t(key),
-                                 isUnderground: key == "elev.underground")
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
+        let elevKey = elevationPerLine ? nil
+            : StationElevationStore.entry(city: store.city,
+                                          station: station)?.labelKey
+        let railway = RailwayStationMark.isRailway(city: store.city,
+                                                   station: station)
+        if elevKey != nil || railway {
+            HStack(spacing: 6) {
+                if railway {
+                    RailwayStationChip()
+                }
+                if let key = elevKey {
+                    StationElevationChip(text: store.t(key),
+                                         isUnderground: key == "elev.underground")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
         }
     }
 
@@ -2094,9 +2107,14 @@ struct StationsFullDayTimetableView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(engine.stNameStr(station))
-                .font(.system(size: 34, weight: .bold))
-                .lineLimit(2)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(engine.stNameStr(station))
+                    .font(.system(size: 34, weight: .bold))
+                    .lineLimit(2)
+                if RailwayStationMark.isRailway(city: engine.city, station: station) {
+                    RailwayStationChip()
+                }
+            }
             Text("\(engine.lineName(engine.lineNameByKey(lineKey), lineKey)) · \(t("tt.toDirection", ["d": engine.stNameStr(dir)]))")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
