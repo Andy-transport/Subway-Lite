@@ -255,6 +255,22 @@ enum SubwayTimetable {
             ?? Array(railwaySuffixStations.values)
         return lists.contains(where: { $0.contains(raw) }) ? raw + "站" : raw
     }
+
+    /// Next-train subject (user 2026-12-17 「以XX为终点的
+    /// 列车」): terminus directions name the terminus;
+    /// loop directions name the next station and a
+    /// short-route train whose own terminus is not parsed
+    /// here keep 开往X方向 — neither may claim a terminus.
+    static func nextTrainSubject(city: String, dir: String,
+                                 lineKey: String, station: String,
+                                 forceDirection: Bool = false) -> String {
+        let name = dirStationName(city: city, dir: dir,
+                                  lineKey: lineKey, station: station)
+        if forceDirection || dir == "内环" || dir == "外环" {
+            return "开往\(name)方向的下一班列车"
+        }
+        return "以\(name)为终点的下一班列车"
+    }
     // AppIntents entry points (entities(for:) / entities(matching:) /
     // suggestedEntities() / perform()) can be invoked concurrently
     // by the system — e.g. tapping a Shortcuts tile resolves the
@@ -970,7 +986,7 @@ enum SubwayTimetable {
                                                    officialLast: effLast) {
                 // Beijing full-day table (bj-full.json): real
                 // departure, no 预估 label; 区间车 flagged.
-                var seg = "开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向下一班还有约\(full.mins)分钟（\(full.timeText)"
+                var seg = "\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation, forceDirection: full.isShort))还有约\(full.mins)分钟（\(full.timeText)"
                 if full.isLast { seg += "，末班车" }
                 if full.isShort { seg += "，区间车" }
                 seg += "）"
@@ -1022,7 +1038,7 @@ enum SubwayTimetable {
                     let hh = cal.component(.hour, from: expressNext)
                     let mm = cal.component(.minute, from: expressNext)
                     let timeText = String(format: "%02d:%02d", hh, mm)
-                    parts.append("开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向下一班还有约\(mins)分钟（\(timeText)，直达车）")
+                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation, forceDirection: true))还有约\(mins)分钟（\(timeText)，直达车）")
                     continue
                 }
                 let mins = max(1, Int((next.timeIntervalSince(now) / 60).rounded(.up)))
@@ -1030,9 +1046,9 @@ enum SubwayTimetable {
                 let mm = cal.component(.minute, from: next)
                 let timeText = String(format: "%02d:%02d", hh, mm)
                 if isRealLast {
-                    parts.append("开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向下一班还有约\(mins)分钟（\(timeText)，末班车）")
+                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))还有约\(mins)分钟（\(timeText)，末班车）")
                 } else {
-                    parts.append("开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向下一班还有约\(mins)分钟（\(timeText)，预估）")
+                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))还有约\(mins)分钟（\(timeText)，预估）")
                 }
             } else if d.first != nil || effLast != nil {
                 var seg = "开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向正在运营"

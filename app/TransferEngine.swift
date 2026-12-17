@@ -549,6 +549,35 @@ final class TransferEngine {
         return s + "站"
     }
 
+    /// Next-train sentence wording (user 2026-12-17
+    /// 「以XX为终点的列车即将进站」): the base key's
+    /// template names {d} as the train's terminus, so {d}
+    /// is the actual terminus — a short-route train's own
+    /// terminus when known. Loop directions name the NEXT
+    /// station (see dirStationStr), which is not a
+    /// terminus, and a short-route train with no known
+    /// terminus must not claim the full-route terminus:
+    /// both take the base key's ".loop" variant
+    /// （开往{d}方向的列车） instead.
+    func nextTrainWording(base: String, direction: String,
+                          lineKey: String? = nil,
+                          station: String? = nil,
+                          shortTerminus: String? = nil,
+                          isShort: Bool = false)
+        -> (key: String, d: String) {
+        if let term = shortTerminus, !term.isEmpty,
+           term != "始发空车" {
+            return (base, dirStationStr(term))
+        }
+        if direction == "内环" || direction == "外环" || isShort {
+            return (base + ".loop",
+                    dirStationStr(direction, lineKey: lineKey,
+                                  station: station))
+        }
+        return (base, dirStationStr(direction, lineKey: lineKey,
+                                    station: station))
+    }
+
     func pyFor(_ name: String) -> String {
         data.stationByName[name]?.py ?? ""
     }

@@ -1688,9 +1688,19 @@ extension TransferEngine {
                        nextStation: String?, now: Date = Date()) -> String {
         guard let est = nextTrainEstimate(station: station, seg: seg,
                                           nextStation: nextStation, now: now) else { return "" }
+        // 以{d}为终点 wording; loop next-station / unknown
+        // short-route terminus take the .loop direction
+        // variant (nextTrainWording).
+        let w = { (base: String) -> (key: String, d: String) in
+            self.nextTrainWording(base: base, direction: est.direction,
+                                  lineKey: seg.line, station: station,
+                                  shortTerminus: est.isShort ? est.terminus : nil,
+                                  isShort: est.isShort)
+        }
         switch est.kind {
         case .beforeFirst:
-            return t("trip.nextTrainFirst", ["d": dirStationStr(est.direction, lineKey: seg.line, station: station), "n": String(est.mins)])
+            let x = w("trip.nextTrainFirst")
+            return t(x.key, ["d": x.d, "n": String(est.mins)])
         case .afterLast:
             return "\(t("tr.op.over")) · \(t("tt.last")) \(est.time)"
         case .running:
@@ -1702,9 +1712,9 @@ extension TransferEngine {
                 // A last train's time is the real last time even
                 // on the grid fallback, so it takes the non-预估
                 // wording like trip.nextTrainLast did.
-                s = t(est.isEstimate && !est.isLast
-                      ? "trip.nextTrainSoon" : "trip.nextTrainSoonReal",
-                      ["d": dirStationStr(est.direction, lineKey: seg.line, station: station)])
+                let x = w(est.isEstimate && !est.isLast
+                          ? "trip.nextTrainSoon" : "trip.nextTrainSoonReal")
+                s = t(x.key, ["d": x.d])
                 if est.isLast { s += "（\(t("tr.op.last"))）" }
             } else if !est.isEstimate,
                       let dep0 = toMin(est.time),
@@ -1716,23 +1726,24 @@ extension TransferEngine {
                 // Current station inferred from the full
                 // timetable chain (user 2026-12-17); wording
                 // keeps 约 on both the minutes and the station.
-                s = t("trip.nextTrainAt",
-                      ["d": dirStationStr(est.direction, lineKey: seg.line, station: station),
+                let x = w("trip.nextTrainAt")
+                s = t(x.key,
+                      ["d": x.d,
                        "n": String(est.mins), "y": stNameStr(cur)])
                 if est.isLast { s += "（\(t("tr.op.last"))）" }
                 if est.isFirst { s += "（\(t("tt.firstTrain"))）" }
             } else if est.isLast {
-                s = t("trip.nextTrainLast", ["d": dirStationStr(est.direction, lineKey: seg.line, station: station), "n": String(est.mins)])
+                let x = w("trip.nextTrainLast")
+                s = t(x.key, ["d": x.d, "n": String(est.mins)])
             } else {
-                s = t(est.isEstimate ? "trip.nextTrain" : "trip.nextTrainReal",
-                      ["d": dirStationStr(est.direction, lineKey: seg.line, station: station), "n": String(est.mins)])
+                let x = w(est.isEstimate ? "trip.nextTrain" : "trip.nextTrainReal")
+                s = t(x.key,
+                      ["d": x.d, "n": String(est.mins)])
             }
             if est.isShort {
-                if let term = est.terminus, term != "始发空车" {
-                    s += "（\(t("tt.shortRouteTerminus", ["s": dirStationStr(term)]))）"
-                } else {
-                    s += "（\(t("tt.shortRoute"))）"
-                }
+                // Known terminus is already the sentence's
+                // 以{d}为终点 — mark 区间车 only, no repeat.
+                s += "（\(t("tt.shortRoute"))）"
             }
             return s
         }

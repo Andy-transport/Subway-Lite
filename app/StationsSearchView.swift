@@ -2760,10 +2760,7 @@ struct StationsFullDayTimetableView: View {
         HStack(alignment: .center, spacing: 10) {
             Circle().fill(Color.blue).frame(width: 14, height: 14)
             if let next = nextDeparture(table: table, weekend: weekend) {
-                Text(next.mins == 0
-                     ? t("trip.nextTrainSoonReal",
-                         ["d": engine.dirStationStr(dir, lineKey: lineKey, station: station)])
-                     : nextBarText(next))
+                Text(nextBarText(table: table, next: next))
                     .font(.title3.weight(.semibold))
                     .lineLimit(nil)
                     .fixedSize(horizontal: false, vertical: true)
@@ -2793,19 +2790,42 @@ struct StationsFullDayTimetableView: View {
     /// Next-train bar wording: with the train's current
     /// station inferred from the full-timetable chain when
     /// possible (user 2026-12-17 「目前已到达YY站」, 约
-    /// kept), otherwise the 即将进站 sentence.
-    private func nextBarText(_ next: (clockMin: Int, mins: Int)) -> String {
+    /// kept), otherwise the 即将进站 sentence. 以{d}为终点
+    /// names the train's actual terminus (short-route
+    /// terminus when this departure is one); loop
+    /// next-station naming takes the .loop direction
+    /// variant (nextTrainWording).
+    private func nextBarText(table: TransferEngine.FullDayTable,
+                             next: (clockMin: Int, mins: Int)) -> String {
+        let isShort = table.short.contains(next.clockMin)
+        let term = table.terminus[next.clockMin]
+        let suffix = isShort
+            ? "（\(t(term == "始发空车" ? "tt.emptyOriginShort"
+                                        : "tt.shortRoute"))）"
+            : ""
+        func wording(_ base: String) -> (key: String, d: String) {
+            engine.nextTrainWording(base: base, direction: dir,
+                                    lineKey: lineKey, station: station,
+                                    shortTerminus: isShort ? term : nil,
+                                    isShort: isShort)
+        }
+        if next.mins == 0 {
+            let x = wording("trip.nextTrainSoonReal")
+            return t(x.key, ["d": x.d]) + suffix
+        }
         if let cur = engine.fullTrainCurrentStation(
             station: station, line: lineKey, dir: dir,
             depSvcMin: svc(next.clockMin), now: now) {
-            return t("tt.nextTrainBarAt",
+            let x = wording("tt.nextTrainBarAt")
+            return t(x.key,
                      ["n": String(next.mins),
-                      "d": engine.dirStationStr(dir, lineKey: lineKey, station: station),
-                      "y": engine.stNameStr(cur)])
+                      "d": x.d,
+                      "y": engine.stNameStr(cur)]) + suffix
         }
-        return t("tt.nextTrainBar",
+        let x = wording("tt.nextTrainBar")
+        return t(x.key,
                  ["n": String(next.mins),
-                  "d": engine.dirStationStr(dir, lineKey: lineKey, station: station)])
+                  "d": x.d]) + suffix
     }
 
 }
