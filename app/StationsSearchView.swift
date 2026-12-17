@@ -315,7 +315,7 @@ enum SearchRoute: Hashable {
 struct StationsSearchRootView: View {
     @EnvironmentObject var store: StationsSearchStore
     var onSubPageChanged: (Bool) -> Void = { _ in }
-    @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
+    @State private var pageWidth: CGFloat = DuoLayout.windowWidth
 
     // B30 tiled layout (user 2026-12-17 「主页面和次页面
     // 平铺」, iPad included): unfolded Duo / iPad tile
@@ -404,7 +404,7 @@ struct StationsSearchHomeView: View {
     // right on the first frame; the background measure
     // in body then keeps it at the real page width
     // (split view / rotation). Mirrors TransferHomeView.
-    @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
+    @State private var pageWidth: CGFloat = DuoLayout.windowWidth
     // iPad content column (user 2026-12-16: 搜索页内容
     // 居中限宽约65%，不贴左，横竖屏都居中): on iPad the
     // home content (search field / pick banner / line
@@ -451,18 +451,19 @@ struct StationsSearchHomeView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .cancel) {
                         if store.station != nil {
                             store.station = nil
                         } else {
                             store.lineKey = nil
                         }
                     } label: {
-                        Image(systemName: "chevron.left")
+                        Label(store.t("search.cancel"),
+                              systemImage: "chevron.left")
+                            .labelStyle(.iconOnly)
                             .font(.body.weight(.semibold))
                     }
-                    .accessibilityLabel(store.t("search.cancel"))
                 }
             }
         }
@@ -1144,7 +1145,7 @@ struct StationsStationDetailView: View {
     // in body then keeps it at the real page width
     // (split view / rotation). Mirrors
     // StationsSearchHomeView.
-    @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
+    @State private var pageWidth: CGFloat = DuoLayout.windowWidth
     // iPad content column (user 2026-12-17 「优化到
     // 中间」, iPad landscape screenshot: detail content
     // stretched edge to edge): same centred column as
@@ -1182,9 +1183,9 @@ struct StationsStationDetailView: View {
             return viewportWidth >= 700
                 ? viewportWidth * 0.65 : viewportWidth
         }
-        let screen = UIScreen.main.bounds
-        if min(screen.width, screen.height) >= 600 {
-            return min(viewportWidth, screen.width * 0.65)
+        let win = DuoLayout.windowSize
+        if min(win.width, win.height) >= 600 {
+            return min(viewportWidth, win.width * 0.65)
         }
         return viewportWidth
     }

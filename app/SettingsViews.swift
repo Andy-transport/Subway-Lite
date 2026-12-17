@@ -1244,11 +1244,13 @@ struct AppearancePageView: View {
             .navigationBarBackButtonHidden(page != "main")
             .toolbar {
                 if page != "main" {
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        Button {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .cancel) {
                             _ = box.picker?.handleBack()
                         } label: {
-                            Image(systemName: "chevron.left")
+                            Label(store.t("search.cancel"),
+                                  systemImage: "chevron.left")
+                                .labelStyle(.iconOnly)
                                 .font(.body.weight(.semibold))
                         }
                     }
@@ -4363,7 +4365,9 @@ struct NoticeView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button(action: { Task { await load(forceRefresh: true) } }) {
-                    Image(systemName: "arrow.clockwise")
+                    Label(store.t("flow.refresh"),
+                          systemImage: "arrow.clockwise")
+                        .labelStyle(.iconOnly)
                 }
             }
         }

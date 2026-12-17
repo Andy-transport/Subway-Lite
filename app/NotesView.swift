@@ -1777,7 +1777,11 @@ struct NotesRootView: View {
     /// Target column ≈180pt: the sidebar / portrait stays
     /// at 2 columns, iPhone landscape full width gets 3–4.
     private func updateGalleryColumnWidth(_ totalWidth: CGFloat) {
-        let count = min(6, max(2, Int((totalWidth - 32 + 14) / 194)))
+        // Duo rule 05: grids default to an even column
+        // count so a half-open hinge splits between
+        // columns instead of through one (2 / 4 / 6).
+        let raw = min(6, max(2, Int((totalWidth - 32 + 14) / 194)))
+        let count = raw % 2 == 0 ? raw : raw - 1
         let w = (totalWidth - 32 - 14 * CGFloat(count - 1)) / CGFloat(count)
         if w > 80 {
             if count != galleryColumnCount {

@@ -106,6 +106,24 @@ enum DuoLayout {
     /// No strip reserved: the sidebar floats over content.
     static let stripWidth: CGFloat = 0
 
+    /// Current key-window size (26B31, Duo rule 01: never
+    /// screen bounds — the window is the container
+    /// the layout actually lives in, split view included).
+    /// Used only to seed measured widths and to tell an
+    /// unfolded Duo (both window dimensions wide) from a
+    /// landscape iPhone; layout itself keys off measured
+    /// container widths, size class and safe area.
+    static var windowSize: CGSize {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap { $0.windows }
+            .first { $0.isKeyWindow }
+            ?? scenes.first?.windows.first
+        return window?.bounds.size ?? .zero
+    }
+
+    static var windowWidth: CGFloat { windowSize.width }
+
     /// True when a page of this content width is running on
     /// an unfolded Duo (either orientation): phone idiom and
     /// BOTH screen dimensions wide — an iPhone's short side
@@ -116,8 +134,8 @@ enum DuoLayout {
     static func isUnfolded(contentWidth: CGFloat) -> Bool {
         guard UIDevice.current.userInterfaceIdiom == .phone,
               contentWidth >= 600 else { return false }
-        let screen = UIScreen.main.bounds
-        return min(screen.width, screen.height) >= 600
+        let win = windowSize
+        return min(win.width, win.height) >= 600
     }
 
     /// B30 (user 2026-12-17 「主页面和次页面平铺」 +
@@ -176,7 +194,7 @@ extension EnvironmentValues {
 private struct PadContentColumn: ViewModifier {
     let background: Color?
     @Environment(\.tiledPane) private var tiledPane
-    @State private var width: CGFloat = UIScreen.main.bounds.width
+    @State private var width: CGFloat = DuoLayout.windowWidth
     private var columnWidth: CGFloat {
         if tiledPane { return .infinity }
         guard (width >= 700

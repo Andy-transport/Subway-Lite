@@ -507,7 +507,7 @@ struct CGoMainSignDesignerView: View {
             ("police", "警务室", "Police"),
             ("storage", "寄存", "Storage"),
         ]
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
             ForEach(items, id: \.1) { it in
                 Button {
                     var el = CGoElement(kind: "icon", text: it.1, subText: it.2, fontSize: 56, glyph: it.0)

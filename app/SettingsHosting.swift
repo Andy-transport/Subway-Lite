@@ -111,7 +111,7 @@ struct SettingsRootView: View {
     var onSubPageChanged: (Bool) -> Void
     @EnvironmentObject var store: SettingsStore
     @State private var path: [SettingsRoute]
-    @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
+    @State private var pageWidth: CGFloat = DuoLayout.windowWidth
 
     init(onSubPageChanged: @escaping (Bool) -> Void, initialRoute: SettingsRoute? = nil) {
         self.onSubPageChanged = onSubPageChanged

@@ -414,11 +414,12 @@ struct MeetingPointView: View {
                     history = MeetingSearchHistory.load()
                     showHistory = true
                 } label: {
-                    Image(systemName: "clock.arrow.circlepath")
+                    Label(store.t("tr.history"),
+                          systemImage: "clock.arrow.circlepath")
+                        .labelStyle(.iconOnly)
                         .frame(width: 36, height: 36)
                 }
                 .disabled(computing)
-                .accessibilityLabel(store.t("tr.history"))
             }
         }
         .onAppear {
@@ -550,10 +551,11 @@ struct MeetingPointView: View {
                     Button {
                         clearHistory()
                     } label: {
-                        Image(systemName: "trash")
+                        Label(store.t("tr.history.clear"),
+                              systemImage: "trash")
+                            .labelStyle(.iconOnly)
                             .frame(width: 36, height: 36)
                     }
-                    .accessibilityLabel(store.t("tr.history.clear"))
                 }
             }
         }

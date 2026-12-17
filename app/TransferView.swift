@@ -1840,7 +1840,7 @@ struct TransferBadgeRows: View {
     var minRows: Int = 1
     let onTap: (String) -> Void
     @State private var columnWidth: CGFloat =
-        max(160, UIScreen.main.bounds.width - 150)
+        max(160, DuoLayout.windowWidth - 150)
 
     private static func textWidth(_ s: String, size: CGFloat,
                                   weight: UIFont.Weight) -> CGFloat {
@@ -2263,7 +2263,7 @@ struct TransferHomeView: View {
     // is right on the first frame; the background measure
     // in body then keeps it at the real page width (split
     // view / rotation).
-    @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
+    @State private var pageWidth: CGFloat = DuoLayout.windowWidth
     private var compactHeight: Bool { pageHeight > 0 && pageHeight < 500 }
     // iPad content column (user 2026-12-16: 乘车页内容居中
     // 限宽约65%，不贴左，横竖屏都居中): on iPad the home
@@ -2350,14 +2350,15 @@ struct TransferHomeView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .cancel) {
                         closeSecondary()
                     } label: {
-                        Image(systemName: "chevron.left")
+                        Label(store.t("search.cancel"),
+                              systemImage: "chevron.left")
+                            .labelStyle(.iconOnly)
                             .font(.body.weight(.semibold))
                     }
-                    .accessibilityLabel(store.t("search.cancel"))
                 }
             }
         }
@@ -2996,8 +2997,10 @@ struct TransferHomeView: View {
         // in ONE rounded glass card, icon above label, thin
         // vertical dividers between columns. Icon artwork /
         // symbols unchanged (transit-app icon, mappin,
-        // person.2); Apple Pay gains the apple.logo glyph
-        // shown in the reference. Same actions as before.
+        // person.2). B32 (user 2026-12-17): Apple Pay drops
+        // the apple.logo glyph for the card icon the user
+        // supplied (creditcard.fill), sized to match the
+        // other entry icons. Same actions as before.
         HStack(spacing: 0) {
             Button {
                 store.bridge?.transferOpenTransitApp()
@@ -3050,9 +3053,14 @@ struct TransferHomeView: View {
                 store.bridge?.transferOpenExternal(url: "wallet://", fallback: nil)
             } label: {
                 VStack(spacing: 6) {
-                    Image(systemName: "apple.logo")
-                        .font(.system(size: 24))
-                        .frame(height: 28)
+                    // Card icon (user-supplied glyph), fitted
+                    // into the same 28pt icon slot as the
+                    // other three entries so all four icons
+                    // read at one size.
+                    Image(systemName: "creditcard.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 28, height: 28)
                     Text(store.t("tr.applepay"))
                         .font(.subheadline)
                         .lineLimit(1)
@@ -4282,10 +4290,11 @@ struct RouteDetailView: View {
                 Button {
                     store.bridge?.transferPresentSearchConditions(current: store.departTime, date: store.searchDate)
                 } label: {
-                    Image(systemName: "figure.walk")
+                    Label(store.t("tr.departNow"),
+                          systemImage: "figure.walk")
+                        .labelStyle(.iconOnly)
                         .font(.body.weight(.semibold))
                 }
-                .accessibilityLabel(store.t("tr.departNow"))
             }
         }
         .onDisappear {

@@ -3052,7 +3052,7 @@ struct CardScrollArea<Content: View>: View {
         // Shorter card (user 2026-12-17 站卡高度下调）: the
         // scrollable middle caps at 30% of screen height
         // (was 45%) before scrolling.
-        UIScreen.main.bounds.height * 0.30
+        DuoLayout.windowSize.height * 0.30
     }
 
     var body: some View {
