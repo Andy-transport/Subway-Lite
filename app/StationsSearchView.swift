@@ -1533,9 +1533,9 @@ private struct DetailEndpointGlass: ViewModifier {
     }
 }
 
-// MARK: Short-route palette （高亮强调色 30 色， user 2026-12-17)
+// MARK: Short-route palette （高饱和度配色 100 色， user 2026-12-17)
 //
-// The user's 高亮强调色·30 色 card, in card order (row by
+// The user's latest 高饱和度配色·100 色 card, in card order (row by
 // row), using the hex values printed on the card verbatim.
 // This replaces the poster colours in
 // the timetable data at display time only — the data's
@@ -1545,10 +1545,10 @@ private struct DetailEndpointGlass: ViewModifier {
 // Mapping is by terminus name, stable across launches and
 // devices (no Swift Hasher — it is per-process seeded):
 // FNV-1a 64 over the name's UTF-8, a splitmix64 finalizer
-// for spread, mod 30 gives the base slot. The card groups
-// colours by family, so slot -> card index steps by 11
-// (coprime with 30): neighbouring slots land in different
-// families instead of near-identical neighbours. Within
+// for spread, mod 100 gives the base slot. The card runs
+// in hue order, so slot -> card index steps by 11
+// (coprime with 100): neighbouring slots land well apart
+// in hue instead of near-identical neighbours. Within
 // one table, termini are assigned in name order and a
 // slot already taken by another terminus probes forward
 // (+1 slot = +11 on the card) so one legend never shows
@@ -1565,12 +1565,16 @@ private struct DetailEndpointGlass: ViewModifier {
 // clear in both schemes.
 enum ShortRoutePalette {
     static let hexes: [String] = [
-        "#F43F7E", "#E83E8C", "#FF5A5F", "#FF4D6D", "#FF7AA2", // 亮玫红 洋红 珊瑚红 西瓜红 桃粉
-        "#FF8A1E", "#FF6B35", "#FFA31A", "#FFB020", "#F59E0B", // 亮橙 橘红 蜜橙 橙黄 金橙
-        "#FFD21F", "#F5E03D", "#B8E62E", "#8FD93B", "#4CCB5B", // 明黄 柠檬黄 亮柠 黄绿 草绿
-        "#18BE6E", "#2DD4A7", "#22C7D6", "#14B8C4", "#38BDF8", // 翠绿 青翠绿 湖青 孔雀青 天青
-        "#3B82F6", "#2563EB", "#6366F1", "#0EA5E9", "#7C3AED", // 亮蓝 宝蓝 靛蓝 电蓝 深蓝紫
-        "#A855F7", "#C026D3", "#DB2777", "#8B5CF6", "#A3E635", // 紫罗兰 洋紫 紫红 亮紫 青柠荧光
+        "#F43F7E", "#E83E8C", "#FF5A5F", "#FF4D6D", "#FF7AA2", "#FF8A1E", "#FF6B35", "#FFA31A", "#FFB020", "#F59E0B", // 亮玫红 洋红 珊瑚红 西瓜红 桃粉 亮橙 橘红 蜜橙 橙黄 金橙
+        "#FFD21F", "#F5E03D", "#B8E62E", "#8FD93B", "#4CCB5B", "#18BE6E", "#2DD4A7", "#22C7D6", "#14B8C4", "#38BDF8", // 明黄 柠檬黄 亮柠 黄绿 草绿 翠绿 青翠绿 湖青 孔雀青 天青
+        "#F21313", "#F22413", "#F23513", "#F24613", "#F25613", "#F26713", "#F27813", "#F28813", "#F29913", "#F2AA13", // 色001–色010
+        "#F2BB13", "#F2CB13", "#F2DC13", "#F2ED13", "#E7F213", "#D6F213", "#C6F213", "#B5F213", "#A4F213", "#94F213", // 色011–色020
+        "#83F213", "#72F213", "#61F213", "#51F213", "#40F213", "#2FF213", "#1FF213", "#13F219", "#13F22A", "#13F23A", // 色021–色030
+        "#13F24B", "#13F25C", "#13F26D", "#13F27D", "#13F28E", "#13F29F", "#13F2AF", "#13F2C0", "#13F2D1", "#13F2E2", // 色031–色040
+        "#13F2F2", "#13E2F2", "#13D1F2", "#13C0F2", "#13AFF2", "#139FF2", "#138EF2", "#137DF2", "#136DF2", "#135CF2", // 色041–色050
+        "#134BF2", "#133AF2", "#132AF2", "#1319F2", "#1F13F2", "#2F13F2", "#4013F2", "#5113F2", "#6113F2", "#7213F2", // 色051–色060
+        "#8313F2", "#9413F2", "#A413F2", "#B513F2", "#C613F2", "#D613F2", "#E713F2", "#F213ED", "#F213DC", "#F213CB", // 色061–色070
+        "#F213BB", "#F213AA", "#F21399", "#F21388", "#F21378", "#F21367", "#F21356", "#F21346", "#F21335", "#F21324", // 色071–色080
     ]
 
     static func baseSlot(for terminus: String) -> Int {
