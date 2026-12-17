@@ -65,9 +65,9 @@ struct UpdateNotesView: View {
         // 2026-12-17), full width on iPhone / narrow
         // windows; 36pt padding sits inside the column.
         let columnWidth: CGFloat =
-            pageWidth >= 700
-                && (UIDevice.current.userInterfaceIdiom == .pad
-                    || DuoLayout.isUnfolded(contentWidth: pageWidth))
+            (pageWidth >= 700
+                && UIDevice.current.userInterfaceIdiom == .pad)
+                || DuoLayout.isUnfolded(contentWidth: pageWidth)
             ? pageWidth * 0.65 - 72 : .infinity
         return VStack(alignment: .leading, spacing: 0) {
             Text(title)

@@ -151,6 +151,7 @@ enum SettingsData {
             ["从线路查询到行程规划，从站点信息到运营动态，轻地铁希望将分散的城市轨道交通信息整合起来，为每一次出行提供便利。", "從路線查詢到行程規劃，從站點資訊到營運動態，輕地鐵希望將分散的城市軌道交通資訊整合起來，為每一次出行提供便利。", "From line inquiries to trip planning, and from station information to service updates, Subway Lite brings scattered urban rail transit information together to make every journey easier."],
             ["轻地铁，让每一段旅程都有迹可循。", "輕地鐵，讓每一段旅程都有跡可循。", "Subway Lite — every journey, on track."],
         ], updateLines: [
+            ["乘车页新排版：出发/到达卡、搜索/取消与四入口按新版式排布（图标不变）；Duo 展开侧栏改为悬浮，长按侧栏显示名称；路线方案在 Duo 展开与 iPad 上换新版大卡片（线路标志与系统底色不变）。", "乘車頁新排版：出發/到達卡、搜尋/取消與四入口按新版式排布（圖標不變）；Duo 展開側欄改為懸浮，長按側欄顯示名稱；路線方案在 Duo 展開與 iPad 上換新版大卡片（線路標誌與系統底色不變）。", "New Ride layout: origin/destination card, Search/Cancel and the four entries follow the new layout (icons unchanged); the unfolded Duo sidebar now floats, and long-pressing it shows the tab names; route results use the new large cards on unfolded Duo and iPad (line badges and system colours unchanged)."],
             ["取消行程关岛：取消/退出行程时立即关闭灵动岛与实时活动，并取消到站提醒。", "取消行程關島：取消/退出行程時立即關閉靈動島與即時活動，並取消到站提醒。", "Cancel closes the island: Cancelling or ending a trip now immediately closes the Dynamic Island and Live Activity and cancels the arrival reminder."],
             ["规划图：设置「通用」线路图下载改为规划图，城市列表可按城市名、拼音、首字母搜索，有更新的城市带绿色标记；点进城市看规划图卡片（更新日期与作者），点下载仍存为图片文件。", "規劃圖：設定「通用」路線圖下載改為規劃圖，城市列表可按城市名、拼音、首字母搜尋，有更新的城市帶綠色標記；點進城市看規劃圖卡片（更新日期與作者），點下載仍存為圖片檔案。", "Planning maps: Line-map download in Settings > General is now Planning maps — search cities by name, pinyin or initials, updated cities carry a green label, and each city opens planning-map cards with update date and author; Download still saves an image file."],
             ["车站档案：设置「通用」新增车站档案，可下载保存为文件；北京 3 号线换乘站图纸云端动态更新，", "車站檔案：設定「通用」新增車站檔案，可下載儲存為檔案；北京 3 號線換乘站圖紙雲端動態更新，", "Station archive: Station archive is now in Settings > General and can be saved as a file; the Beijing Line 3 interchange drawings update from the cloud."],
@@ -164,5 +165,5 @@ enum SettingsData {
     /// Train string matching MetroTrainBuild in Info.plist
     /// (CFBundleVersion is its numeric form: 26A57 -> 26.1.57,
     /// A=1, future B=2, ...). Keep in step at each bump.
-    static let fallbackBuild = "26B26"
+    static let fallbackBuild = "26B27"
 }

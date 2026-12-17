@@ -262,8 +262,9 @@ extension UIView {
     // strip so content fills the width; otherwise follow
     // the safe area exactly (iPhone/iPad unchanged).
     var duoContentTrailingInset: CGFloat {
+        // B27 floating sidebar: no strip reserved.
         (bounds.width > 520 && safeAreaInsets.right > 90)
-            ? 88 : safeAreaInsets.right
+            ? 0 : safeAreaInsets.right
     }
     // 2026-12-16 (user Duo English screenshot: content still
     // ~60% wide, placeholders/buttons truncated — B04 inset
@@ -288,7 +289,9 @@ extension UIView {
         let gapRight = win.bounds.width - frameInWindow.maxX
         let reserved = gapRight + safeAreaInsets.right
         guard reserved > 90 else { return -safeAreaInsets.right }
-        return gapRight - 88
+        // B27 floating sidebar: extend to the window edge,
+        // the capsule floats over the page background.
+        return gapRight
     }
     // Excess right safe area to cancel on child hosting
     // controllers (negative additionalSafeAreaInsets), or
@@ -313,7 +316,8 @@ extension UIView {
         let reserved = (win.bounds.width - frameInWindow.maxX)
             + safeAreaInsets.right
         guard reserved > 90 else { return 0 }
-        return reserved - 88
+        // B27 floating sidebar: cancel the whole inset.
+        return reserved
     }
     // 2026-12-17 (user Duo centering note): on an unfolded
     // Duo the right strip (sidebar / time / status) narrows
@@ -325,14 +329,10 @@ extension UIView {
     // Full-window overlays already centre on the screen
     // (offset ~0); folded phone / iPad return 0.
     var duoScreenCenterOffset: CGFloat {
-        guard let win = window, win.bounds.width > 520,
-              UIDevice.current.userInterfaceIdiom == .phone
-        else { return 0 }
-        let frameInWindow = convert(bounds, to: win)
-        let reserved = (win.bounds.width - frameInWindow.maxX)
-            + safeAreaInsets.right
-        guard reserved > 90 else { return 0 }
-        return win.bounds.width / 2 - frameInWindow.midX
+        // B27 floating sidebar: pages run full width under
+        // the capsule, so the page centre IS the screen
+        // centre — no offset on any device.
+        0
     }
 }
 
@@ -516,6 +516,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // hidden while the 建设图检索 switch is off.
     var mapPlanGeoMode = UserDefaults.standard.bool(forKey: "metro-map-plangeo")
     var tabBar: UITabBar!
+    // B27: long-press tab-name labels beside the floating
+    // Duo sidebar (icons only at rest); nil while hidden.
+    var tabNameLabelsView: UIVisualEffectView?
     // System containers (26A18): the embedded UITabBarController
     // and the map tab's container (holds the WKWebView + the
     // real-map overlay). `tabBar` above points at the SYSTEM bar
@@ -1868,6 +1871,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let swipeRight = UISwipeGestureRecognizer(target: self, action: #selector(handleTabSwipe(_:)))
         swipeRight.direction = .right
         tabBar.addGestureRecognizer(swipeRight)
+        // B27 (user 2026-12-17 「长按显示名称」, expanded Duo
+        // included): the floating sidebar shows icons only;
+        // long-pressing it reveals the tab names in a glass
+        // panel beside the capsule until the finger lifts.
+        // cancelsTouchesInView (default) keeps the release
+        // from also switching tabs.
+        let tabLongPress = UILongPressGestureRecognizer(
+            target: self, action: #selector(handleTabLongPress(_:)))
+        tabLongPress.minimumPressDuration = 0.35
+        tabBar.addGestureRecognizer(tabLongPress)
 
         // Left-edge swipe-back (26D104, restored): a screen-edge pan on
         // the root view. It is DISABLED by default and enabled only
@@ -8791,6 +8804,65 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
     }
 
+    // B27: long-press on the (vertical, floating) Duo
+    // sidebar shows the five tab names beside the capsule,
+    // one row aligned with each icon; lifting the finger
+    // hides them. Horizontal bars (iPhone bottom / iPad top)
+    // already show names, so they ignore the gesture.
+    @objc func handleTabLongPress(_ gesture: UILongPressGestureRecognizer) {
+        switch gesture.state {
+        case .began, .changed:
+            showTabNameLabels()
+        default:
+            hideTabNameLabels()
+        }
+    }
+
+    func showTabNameLabels() {
+        guard tabBar != nil, !tabBar.isHidden,
+              tabBar.bounds.height > tabBar.bounds.width
+        else { return }
+        let titles = tabTitles()
+        let barFrame = tabBar.convert(tabBar.bounds, to: view)
+        let rowH = barFrame.height / CGFloat(max(titles.count, 1))
+        let font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        let textW = titles.map {
+            ($0 as NSString).size(withAttributes: [.font: font]).width
+        }.max() ?? 60
+        let panelW = max(76, textW + 28)
+        hideTabNameLabels()
+        let panel = makeGlassEffectView()
+        panel.isUserInteractionEnabled = false
+        panel.overrideUserInterfaceStyle = tabBar.overrideUserInterfaceStyle
+        panel.layer.cornerRadius = 20
+        panel.layer.cornerCurve = .continuous
+        panel.clipsToBounds = true
+        panel.frame = CGRect(x: barFrame.minX - panelW - 10,
+                             y: barFrame.minY,
+                             width: panelW,
+                             height: barFrame.height)
+        let selected = tabBar.selectedItem?.tag
+            ?? tabKeys.firstIndex(of: currentTab) ?? 0
+        for (i, title) in titles.enumerated() {
+            let label = UILabel(frame: CGRect(
+                x: 0, y: CGFloat(i) * rowH,
+                width: panelW, height: rowH))
+            label.text = title
+            label.font = font
+            label.textAlignment = .center
+            label.textColor = i == selected ? .systemBlue : .label
+            panel.contentView.addSubview(label)
+        }
+        view.addSubview(panel)
+        view.bringSubviewToFront(panel)
+        tabNameLabelsView = panel
+    }
+
+    func hideTabNameLabels() {
+        tabNameLabelsView?.removeFromSuperview()
+        tabNameLabelsView = nil
+    }
+
     @objc func handleTabSwipe(_ gesture: UISwipeGestureRecognizer) {
         let current = tabKeys.firstIndex(of: currentTab) ?? tabBar.selectedItem?.tag ?? 1
         var next = current
@@ -8998,6 +9070,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let stationCardHidesBar = (lineMapCardOpen || realMapCardOpen) && currentTab == "map"
         let padChromeHidesBar = UIDevice.current.userInterfaceIdiom == .pad && topChromeHidden
         tabBar.isHidden = splashShowing || whatsNewShowing || detailHidesBar || settingsHidesBar || searchHidesBar || transferPickerHidesBar || meetingHidesBar || resultsHidesBar || notesHidesBar || stationCardHidesBar || padChromeHidesBar
+        if tabBar.isHidden { hideTabNameLabels() }
         reportBarFrame()
     }
 

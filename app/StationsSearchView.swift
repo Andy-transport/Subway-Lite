@@ -388,8 +388,8 @@ struct StationsSearchHomeView: View {
     private var padColumnWidth: CGFloat {
         // Duo unfolded follows the iPad layout (user
         // 2026-12-17): same 65% capped centred column.
-        guard pageWidth >= 700,
-              UIDevice.current.userInterfaceIdiom == .pad
+        guard (pageWidth >= 700
+                && UIDevice.current.userInterfaceIdiom == .pad)
                 || DuoLayout.isUnfolded(contentWidth: pageWidth)
         else { return .infinity }
         return pageWidth * 0.65
@@ -1073,8 +1073,8 @@ struct StationsStationDetailView: View {
     // iPhone and in narrow iPad windows (< 700pt,
     // split view / slide over).
     private var padColumnWidth: CGFloat {
-        guard pageWidth >= 700,
-              UIDevice.current.userInterfaceIdiom == .pad
+        guard (pageWidth >= 700
+                && UIDevice.current.userInterfaceIdiom == .pad)
                 || DuoLayout.isUnfolded(contentWidth: pageWidth)
         else { return .infinity }
         return pageWidth * 0.65

@@ -269,9 +269,9 @@ final class SearchConditionsViewController: UIViewController {
         // (user 2026-12-17), layout unchanged; iPhone and
         // narrow windows keep the full-width column (the
         // 680pt cap never binds there).
-        let wide = view.bounds.width >= 700
-            && (UIDevice.current.userInterfaceIdiom == .pad
-                || view.duoScreenCenterOffset != 0)
+        let wide = (view.bounds.width >= 700
+                && UIDevice.current.userInterfaceIdiom == .pad)
+            || DuoLayout.isUnfolded(contentWidth: view.bounds.width)
         let cap = wide ? view.bounds.width * 0.65 : 680
         for c in padColumnCapConstraints where c.constant != cap {
             c.constant = cap

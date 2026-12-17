@@ -94,32 +94,30 @@ struct GlassTintSlider: View {
 
 // MARK: - iPhone Duo unfolded centering (user 2026-12-17)
 //
-// Unfolded Duo reserves a right-hand strip for the system
-// sidebar / time / status column. Hosted pages already stop
-// 88pt short of the window's right edge (duoTrailingConstant),
-// so a column centred in the page sits 44pt left of the
-// screen's true centre axis. Duo unfolded follows the iPad
-// layout (sidebar + capped centred column); on top of that,
-// centred columns get a leading pad equal to the reserved
-// strip, which moves their centre onto the screen axis while
-// the trailing edge still stops clear of the time/status
-// strip (the pad shrinks the available width, never pushes
-// content into the strip).
+// B27 (user 2026-12-17 「侧栏做成悬浮」, expanded Duo
+// included): the sidebar floats OVER the page — no
+// right-hand strip is reserved any more (duoTrailingConstant
+// extends hosted pages to the window edge), so page
+// backgrounds run full-bleed under the floating capsule and
+// a centred column already sits on the screen axis. Duo
+// unfolded still follows the iPad capped centred column,
+// which keeps tappable content clear of the capsule.
 enum DuoLayout {
-    /// Right strip reserved for the Duo sidebar/status column;
-    /// matches duoTrailingConstant's 88pt reservation.
-    static let stripWidth: CGFloat = 88
+    /// No strip reserved: the sidebar floats over content.
+    static let stripWidth: CGFloat = 0
 
-    /// True when a page of this content width is running on an
-    /// unfolded Duo: phone idiom, wide page, and the screen is
-    /// wider than the page by roughly the reserved strip.
-    /// iPhone landscape (page == screen) and iPad (pad idiom,
-    /// page == screen) both return false.
+    /// True when a page of this content width is running on
+    /// an unfolded Duo (either orientation): phone idiom and
+    /// BOTH screen dimensions wide — an iPhone's short side
+    /// stays <= ~430pt in landscape, a Duo's short side is
+    /// ~600pt+. iPad (pad idiom) returns false. With the
+    /// floating sidebar the page is full width, so the old
+    /// screen-vs-page width difference no longer applies.
     static func isUnfolded(contentWidth: CGFloat) -> Bool {
         guard UIDevice.current.userInterfaceIdiom == .phone,
-              contentWidth >= 700 else { return false }
-        let diff = UIScreen.main.bounds.width - contentWidth
-        return diff > 40 && diff < 160
+              contentWidth >= 600 else { return false }
+        let screen = UIScreen.main.bounds
+        return min(screen.width, screen.height) >= 600
     }
 
     static func centerLeadingPadding(contentWidth: CGFloat) -> CGFloat {
@@ -152,8 +150,8 @@ private struct PadContentColumn: ViewModifier {
     let background: Color?
     @State private var width: CGFloat = UIScreen.main.bounds.width
     private var columnWidth: CGFloat {
-        guard width >= 700,
-              UIDevice.current.userInterfaceIdiom == .pad
+        guard (width >= 700
+                && UIDevice.current.userInterfaceIdiom == .pad)
                 || DuoLayout.isUnfolded(contentWidth: width)
         else { return .infinity }
         return width * 0.65
