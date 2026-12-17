@@ -577,14 +577,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var locateButton: UIButton!
     var resetZoomButton: UIButton!
     var searchPill: UIButton!
-    // B17/B18 (user 2026-12-17): top-right download button
-    // in the map tools capsule — saves the current map
-    // （线路图 / 配线图 / 建设图远期规划2050+) as a
-    // PNG file via the system share sheet
-    // （存储到文件）, not Photos and not the offline pack.
-    // Top-left stays the city + logo Liquid Glass capsule
-    // (cityPill / updateCityPill).
-    var downloadMapButton: UIButton!
+    // B23 (user 2026-12-17 「去掉」): no download button in
+    // the map tools capsule; saving a map as a PNG file
+    // stays in Settings → 通用 → 规划图.
     // Native Liquid Glass route-sort tabs (build 33): a UISegmentedControl
     // (Liquid Glass on iOS 26+) overlaid on the web panel's tab row.
     var sortTabs: UISegmentedControl!
@@ -3402,21 +3397,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         resetZoomButton.translatesAutoresizingMaskIntoConstraints = false
         resetZoomButton.setImage(UIImage(systemName: "arrow.counterclockwise"), for: .normal)
         resetZoomButton.addTarget(self, action: #selector(resetMapZoom), for: .touchUpInside)
-        downloadMapButton = UIButton(type: .system)
-        downloadMapButton.translatesAutoresizingMaskIntoConstraints = false
-        downloadMapButton.setImage(UIImage(systemName: "arrow.down.circle"), for: .normal)
-        downloadMapButton.accessibilityLabel = L("map.downloadTitle")
-        downloadMapButton.addTarget(self, action: #selector(downloadCurrentCityMap), for: .touchUpInside)
-        let divider3 = UIView()
-        divider3.translatesAutoresizingMaskIntoConstraints = false
-        divider3.backgroundColor = .separator
         let divider2 = UIView()
         divider2.translatesAutoresizingMaskIntoConstraints = false
         divider2.backgroundColor = .separator // 26F130 (fold-in 3): visible on the solid pill in both modes
         let divider = UIView()
         divider.translatesAutoresizingMaskIntoConstraints = false
         divider.backgroundColor = .separator // 26F130 (fold-in 3): visible on the solid pill in both modes
-        mapToolsDividers = [divider, divider2, divider3]
+        mapToolsDividers = [divider, divider2]
         // Native toolbar glass (user 2026-12-13 「改原生」):
         // ONE capsule of system UIGlassEffect holding the
         // three plain icon buttons + dividers. The earlier
@@ -3448,8 +3435,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         toolsHost.addSubview(resetZoomButton)
         toolsHost.addSubview(divider2)
         toolsHost.addSubview(searchPill)
-        toolsHost.addSubview(divider3)
-        toolsHost.addSubview(downloadMapButton)
         cityPill.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(cityPill)
         view.addSubview(mapToolsPill)
@@ -3529,18 +3514,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             divider2.widthAnchor.constraint(equalToConstant: 1),
             divider2.heightAnchor.constraint(equalToConstant: 20),
             searchPill.leadingAnchor.constraint(equalTo: divider2.trailingAnchor),
+            searchPill.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor, constant: -4),
             searchPill.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
             searchPill.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
             searchPill.widthAnchor.constraint(equalToConstant: 44),
-            divider3.leadingAnchor.constraint(equalTo: searchPill.trailingAnchor),
-            divider3.centerYAnchor.constraint(equalTo: mapToolsPill.centerYAnchor),
-            divider3.widthAnchor.constraint(equalToConstant: 1),
-            divider3.heightAnchor.constraint(equalToConstant: 20),
-            downloadMapButton.leadingAnchor.constraint(equalTo: divider3.trailingAnchor),
-            downloadMapButton.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor, constant: -4),
-            downloadMapButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
-            downloadMapButton.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
-            downloadMapButton.widthAnchor.constraint(equalToConstant: 44),
         ])
         updateCityPill()
         updateSearchPill()
@@ -3894,7 +3871,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             ?? UIImage(systemName: "location.fill")
         let resetImg = UIImage(systemName: "arrow.counterclockwise")
         let searchImg = UIImage(systemName: "magnifyingglass")
-        downloadMapButton?.accessibilityLabel = L("map.downloadTitle")
         // Pin to the app theme like the city pill / exit X,
         // so the glass variant matches the page when app and
         // system appearances differ.
@@ -3906,8 +3882,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             for d in mapToolsDividers { d.isHidden = false }
             for (btn, img) in [(locateButton, locateImg),
                                (resetZoomButton, resetImg),
-                               (searchPill, searchImg),
-                               (downloadMapButton, UIImage(systemName: "arrow.down.circle"))] {
+                               (searchPill, searchImg)] {
                 guard let btn = btn else { continue }
                 btn.configuration = nil
                 btn.setImage(img, for: .normal)
@@ -3920,8 +3895,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             for d in mapToolsDividers { d.isHidden = false }
             for (btn, img) in [(locateButton, locateImg),
                                (resetZoomButton, resetImg),
-                               (searchPill, searchImg),
-                               (downloadMapButton, UIImage(systemName: "arrow.down.circle"))] {
+                               (searchPill, searchImg)] {
                 guard let btn = btn else { continue }
                 btn.configuration = nil
                 btn.setImage(img, for: .normal)
@@ -4104,38 +4078,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // mirrors the switch natively, so no local sync is needed here.
     func downloadCityMap(_ city: String) {
         webView.evaluateJavaScript("window.metroApp && window.metroApp.downloadCityMap('\(city)')", completionHandler: nil)
-    }
-
-    // B18: top-right download button — export the map
-    // currently showing as a PNG file and
-    // present the system share sheet (Save to Files).
-    // Geo modes export their schematic counterpart
-    // （地图 -> 线路图， 建设地图 -> 建设图）.
-    @objc func downloadCurrentCityMap() {
-        let type: String
-        switch currentMapType() {
-        case "track": type = "track"
-        case "plan", "planmap": type = "plan"
-        default: type = "line"
-        }
-        exportMapFile(city: currentCity, type: type,
-                      filename: mapExportFilename(city: currentCity, type: type))
-    }
-
-    /// "北京线路图.png" / "北京配线图.png" /
-    /// "北京建设图-远期规划2050+.png" in the UI language.
-    func mapExportFilename(city: String, type: String) -> String {
-        let lang: SettingsLanguage
-        switch currentLang {
-        case "zh-Hant": lang = .zhHant
-        case "en": lang = .english
-        default: lang = .zhHans
-        }
-        let name = SettingsData.cityName(city, lang: lang)
-        let kind = L(type == "track" ? "map.type.track"
-                     : type == "plan" ? "map.type.plan" : "map.type.line")
-        let suffix = type == "plan" ? "-" + L("map.planLongTerm") : ""
-        return name + kind + suffix + ".png"
     }
 
     /// Ask the web to render the map to PNG;
