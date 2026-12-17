@@ -214,14 +214,14 @@ def patch(path, subs):
     try: src=open(path).read()
     except Exception as e: print('patch skip',path,e); return
     for pat,rep in subs:
-        src,n=re.subn(pat,rep,src,count=1 if 'onAppear' in pat else 0); print('sim patch',path,pat[:40],'x',n)
+        src,n=re.subn(pat,rep,src,count=1 if ('onAppear' in pat or 'seedHistory' in pat) else 0); print('sim patch',path,pat[:40],'x',n)
     open(path,'w').write(src)
 patch('app/TransferView.swift',[
  (r'(meetingOpen\s*:\s*Bool\s*=\s*)false', r'\1UserDefaults.standard.bool(forKey: "sim-shot-meeting")'),
  (r'(cityPickerOpen\s*:\s*Bool\s*=\s*)false', r'\1UserDefaults.standard.bool(forKey: "sim-shot-city")'),
 ])
 patch('app/TransferView.swift',[
- (r'\.onAppear \{', '.onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { if UserDefaults.standard.bool(forKey: "sim-shot-meeting") { store.meetingOpen = true }; if UserDefaults.standard.bool(forKey: "sim-shot-city") { store.cityPickerOpen = true } }'),
+ (r'(seedHistoryFromWebIfNeeded\(\))', r'\1; DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in if UserDefaults.standard.bool(forKey: "sim-shot-meeting") { self?.meetingOpen = true }; if UserDefaults.standard.bool(forKey: "sim-shot-city") { self?.cityPickerOpen = true } }'),
 ])
 patch('app/AppDelegate.swift',[
  (r'(currentTab\s*=\s*)"transfer"', r'\1(UserDefaults.standard.string(forKey: "sim-shot-tab") ?? "transfer")'),
