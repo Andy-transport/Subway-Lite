@@ -1285,11 +1285,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             return traitCollection.userInterfaceStyle == .dark
         }
     }
-    // Native launch splash view (build 53; natively rendered
-    // 26B30): drawn by NativeSplashView from launch, covering
-    // the white gap before the web page loads. Hidden in
-    // splashFinished().
-    var splashImageView: NativeSplashView!
+    // Native launch splash view (build 53): the bundled poster
+    // image, shown from launch covering the white gap before
+    // the web page loads. Hidden in splashFinished(). (The
+    // 26B30 self-drawn NativeSplashView was removed in 26B36
+    // at the user's request — back to the poster.)
+    var splashImageView: UIImageView!
     // First-launch What's New, native full-screen page (26E125):
     // the 26E124 web overlay's confirm button sat under the native
     // tab bar, so users could not enter the app at all. The page is
@@ -2205,12 +2206,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Native launch splash (build 53, user 2026-11-15 "点进去为什么
         // 第一时刻没有开屏动画是白屏"): the web splash only appears after
         // the 6.7 MB page loads, so the first moment was a white screen
-        // (blank LaunchScreen + blank web view). 26B30 (user
-        // 2026-12-17 "你能不能原生渲染"): the poster is now drawn
-        // natively by NativeSplashView at the real screen size —
-        // no splash image is loaded or cropped — and hidden when
-        // the web posts splashDone.
-        splashImageView = NativeSplashView()
+        // (blank LaunchScreen + blank web view). The bundled poster
+        // image covers that gap and is hidden when the web posts
+        // splashDone. (26B36: the 26B30 self-drawn splash was
+        // removed at the user's request — poster image again.)
+        splashImageView = UIImageView()
+        splashImageView.contentMode = .scaleAspectFill
         splashImageView.translatesAutoresizingMaskIntoConstraints = false
         splashImageView.clipsToBounds = true
         view.addSubview(splashImageView)
@@ -2222,9 +2223,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             splashImageView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             splashImageView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
-        // refreshSplashImage owns the dark/light variant and the
-        // background colour; the drawing itself adapts to the
-        // view size in NativeSplashView.draw (26B30).
+        // refreshSplashImage owns the poster pick (dark/light,
+        // iPad landscape) and the background colour.
         refreshSplashImage()
         webView.addObserver(self, forKeyPath: "canGoBack", options: .new, context: nil)
         // 26H05: App Intents in-process deep links (ported from
@@ -7637,10 +7637,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     // Called when the web splash finishes (or the fallback timer fires):
     // reveal the native controls.
-    // Pick the native splash variant for the current appearance
-    // (26B30 native rendering): NativeSplashView redraws itself
-    // at the real size, so this only forwards the resolved
-    // dark/light choice. The launch-time pick reads the scene
+    // Pick the native splash poster for the current appearance:
+    // the universal SplashST pair, or the SplashIPad pair on
+    // iPad landscape (iPad portrait uses the iPhone poster
+    // enlarged, aspect-fill). The launch-time pick reads the scene
     // resolution; the web's launch sequence reports themeState
     // from mounted() BEFORE it posts splashDone, so the handlers
     // call this while the splash is still up and the variant is
@@ -7653,11 +7653,23 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // trait) — NOT the raw persisted metro-dark flag, whose
         // staleness across appearance flips caused the one-frame
         // wrong-variant flash on cold start.
-        iv.dark = splashDarkResolved()
-        iv.backgroundColor = iv.dark
+        let dark = splashDarkResolved()
+        let padLandscape = traitCollection.userInterfaceIdiom == .pad
+            && view.bounds.width > view.bounds.height
+        let name = padLandscape
+            ? (dark ? "SplashIPadDark" : "SplashIPad")
+            : (dark ? "SplashSTDark" : "SplashST")
+        // Loose .jpg in the bundle: UIImage(named:) can miss a
+        // bare .jpg, so load by explicit path first.
+        var image: UIImage?
+        if let path = Bundle.main.path(forResource: name, ofType: "jpg") {
+            image = UIImage(contentsOfFile: path)
+        }
+        if image == nil { image = UIImage(named: name) }
+        iv.image = image
+        iv.backgroundColor = dark
             ? UIColor(red: 3/255, green: 18/255, blue: 52/255, alpha: 1)
             : UIColor(red: 43/255, green: 122/255, blue: 246/255, alpha: 1)
-        iv.setNeedsDisplay()
     }
 
     func splashFinished() {
@@ -7665,11 +7677,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         splashShowing = false
         hideNearbySmartSwitch()
         hideCellularSwitch(); hideWifiSwitch()
-        // Fade the native splash out over 0.4s (26B30): the web
-        // overlay underneath is now plain sky blue in the native
-        // app (no poster image), fading in step, so the drawn
-        // artwork crossfades straight into the main UI with no
-        // second rendering of the poster flashing through.
+        // Fade the native splash out over 0.4s: the web overlay
+        // underneath shows the same poster and fades in step,
+        // so the poster crossfades straight into the main UI.
         if let splash = splashImageView {
             splashImageView = nil
             UIView.animate(withDuration: 0.4, animations: {
