@@ -1082,6 +1082,9 @@ struct StationsStationDetailView: View {
                         stationLineBlock(line: ln, now: context.date)
                     }
                     reservedSection
+                    StationArchiveSection(city: store.city,
+                                          station: station,
+                                          translate: { store.t($0, $1) })
                     noteText
                 }
                 .padding(.bottom, 24)
