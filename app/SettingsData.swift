@@ -151,6 +151,7 @@ enum SettingsData {
             ["从线路查询到行程规划，从站点信息到运营动态，轻地铁希望将分散的城市轨道交通信息整合起来，为每一次出行提供便利。", "從路線查詢到行程規劃，從站點資訊到營運動態，輕地鐵希望將分散的城市軌道交通資訊整合起來，為每一次出行提供便利。", "From line inquiries to trip planning, and from station information to service updates, Subway Lite brings scattered urban rail transit information together to make every journey easier."],
             ["轻地铁，让每一段旅程都有迹可循。", "輕地鐵，讓每一段旅程都有跡可循。", "Subway Lite — every journey, on track."],
         ], updateLines: [
+            ["规划图：设置「通用」线路图下载改为规划图，城市列表可按城市名、拼音、首字母搜索，有更新的城市带绿色标记；点进城市看规划图卡片（更新日期与作者），点下载仍存为图片文件。", "規劃圖：設定「通用」路線圖下載改為規劃圖，城市列表可按城市名、拼音、首字母搜尋，有更新的城市帶綠色標記；點進城市看規劃圖卡片（更新日期與作者），點下載仍存為圖片檔案。", "Planning maps: Line-map download in Settings > General is now Planning maps — search cities by name, pinyin or initials, updated cities carry a green label, and each city opens planning-map cards with update date and author; Download still saves an image file."],
             ["车站档案：设置「通用」新增车站档案，可下载保存为文件；北京 3 号线换乘站图纸云端动态更新，", "車站檔案：設定「通用」新增車站檔案，可下載儲存為檔案；北京 3 號線換乘站圖紙雲端動態更新，", "Station archive: Station archive is now in Settings > General and can be saved as a file; the Beijing Line 3 interchange drawings update from the cloud."],
             ["线路图下载存文件：线路图与配线图可生成图片文件保存，在设置「通用」或线路图右上角下载。", "路線圖下載存檔案：路線圖與配線圖可生成圖片檔案儲存，在設定「通用」或路線圖右上角下載。", "Save line maps as files: Line maps and track-layout diagrams can be saved as image files from Settings > General or the top-right button on the line map."],
             ["搜索时间修复：修复搜索条件设置日期时间不生效；选择非今天日期时，页眉会显示完整日期与时间。", "搜尋時間修復：修復搜尋條件設定日期時間不生效；選擇非今天日期時，頁首會顯示完整日期與時間。", "Search time fix: Fixed date/time choices in search conditions not taking effect; non-today dates now show in full in the header."],
@@ -162,5 +163,5 @@ enum SettingsData {
     /// Train string matching MetroTrainBuild in Info.plist
     /// (CFBundleVersion is its numeric form: 26A57 -> 26.1.57,
     /// A=1, future B=2, ...). Keep in step at each bump.
-    static let fallbackBuild = "26B20"
+    static let fallbackBuild = "26B21"
 }
