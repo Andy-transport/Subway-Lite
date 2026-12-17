@@ -2251,16 +2251,20 @@ struct TransferHomeView: View {
     // content (city / fields / search-cancel / four action
     // buttons / results, unchanged) sits in a centred
     // column 55% of the page width instead of stretching
-    // edge to edge. iPhone and Duo (phone idiom) keep
-    // .infinity, i.e. exactly the old full-width layout;
+    // edge to edge. iPhone keeps .infinity (full width); Duo unfolded
+    // follows the iPad column (user 2026-12-17);
     // a narrow iPad window (split view / slide over,
     // < 700pt) also stays full width rather than squeezing
     // into 55% of an already narrow window. Only this
     // home root is framed — pushed pages (route detail /
     // city picker / meeting point) keep their full width.
     private var padColumnWidth: CGFloat {
-        guard UIDevice.current.userInterfaceIdiom == .pad,
-              pageWidth >= 700 else { return .infinity }
+        // Duo unfolded follows the iPad layout (user
+        // 2026-12-17): same 55% capped centred column.
+        guard pageWidth >= 700,
+              UIDevice.current.userInterfaceIdiom == .pad
+                || DuoLayout.isUnfolded(contentWidth: pageWidth)
+        else { return .infinity }
         return pageWidth * 0.55
     }
     private var tightHeight: Bool { pageHeight > 0 && pageHeight < 650 }
@@ -2367,6 +2371,7 @@ struct TransferHomeView: View {
         // layout is unchanged.
         .frame(maxWidth: padColumnWidth)
         .frame(maxWidth: .infinity, alignment: .center)
+        .duoScreenCentered()
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageHeight = g.size.height; pageWidth = g.size.width }
@@ -3238,6 +3243,7 @@ struct RouteResultsView: View {
             // the other pushed pages; iPhone full width.
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity, alignment: .center)
+            .duoScreenCentered()
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(store.t("tr.resultsTitle"))
@@ -4003,11 +4009,11 @@ struct RouteDetailView: View {
                                                                     fallback: "https://apps.apple.com/cn/app/id564818797")
                             } label: {
                                 detailActionLabel(store.t("tr.railway")) {
-                                    // SF Symbol only: no third-party
-                                    // 中国铁路12306 artwork.
-                                    Image(systemName: "tram.fill")
-                                        .font(.system(size: 16))
-                                        .frame(height: 18)
+                                    // Code-drawn train icon
+                                    // (TrainIcon.swift), no
+                                    // third-party 中国铁路12306 artwork.
+                                    TrainIcon(color: .primary)
+                                        .frame(width: 18, height: 18)
                                 }
                             }
                             .modifier(TransferActionButtonStyle(nativeGlass: true))

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Combine
 
 // 依赖 LiquidGlassSettings.swift 里的 GlassSettings / .glassTintChanged
@@ -88,5 +89,62 @@ struct GlassTintSlider: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 52, alignment: .trailing)
         }
+    }
+}
+
+// MARK: - iPhone Duo unfolded centering (user 2026-12-17)
+//
+// Unfolded Duo reserves a right-hand strip for the system
+// sidebar / time / status column. Hosted pages already stop
+// 88pt short of the window's right edge (duoTrailingConstant),
+// so a column centred in the page sits 44pt left of the
+// screen's true centre axis. Duo unfolded follows the iPad
+// layout (sidebar + capped centred column); on top of that,
+// centred columns get a leading pad equal to the reserved
+// strip, which moves their centre onto the screen axis while
+// the trailing edge still stops clear of the time/status
+// strip (the pad shrinks the available width, never pushes
+// content into the strip).
+enum DuoLayout {
+    /// Right strip reserved for the Duo sidebar/status column;
+    /// matches duoTrailingConstant's 88pt reservation.
+    static let stripWidth: CGFloat = 88
+
+    /// True when a page of this content width is running on an
+    /// unfolded Duo: phone idiom, wide page, and the screen is
+    /// wider than the page by roughly the reserved strip.
+    /// iPhone landscape (page == screen) and iPad (pad idiom,
+    /// page == screen) both return false.
+    static func isUnfolded(contentWidth: CGFloat) -> Bool {
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              contentWidth >= 700 else { return false }
+        let diff = UIScreen.main.bounds.width - contentWidth
+        return diff > 40 && diff < 160
+    }
+
+    static func centerLeadingPadding(contentWidth: CGFloat) -> CGFloat {
+        isUnfolded(contentWidth: contentWidth) ? stripWidth : 0
+    }
+}
+
+private struct DuoScreenCentered: ViewModifier {
+    @State private var width: CGFloat = 0
+    func body(content: Content) -> some View {
+        content
+            .padding(.leading, DuoLayout.centerLeadingPadding(contentWidth: width))
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { width = g.size.width }
+                    .onChange(of: g.size.width) { width = $0 }
+            })
+    }
+}
+
+extension View {
+    /// Centre this (already width-capped, centre-aligned)
+    /// column on the SCREEN axis on an unfolded Duo instead
+    /// of the narrowed page axis. No-op elsewhere.
+    func duoScreenCentered() -> some View {
+        modifier(DuoScreenCentered())
     }
 }

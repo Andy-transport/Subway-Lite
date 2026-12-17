@@ -315,6 +315,25 @@ extension UIView {
         guard reserved > 90 else { return 0 }
         return reserved - 88
     }
+    // 2026-12-17 (user Duo centering note): on an unfolded
+    // Duo the right strip (sidebar / time / status) narrows
+    // the page, so auto-centring lands left of the screen's
+    // true centre axis. Centred popups / cards / titles add
+    // this offset to their centerX constant to sit on the
+    // screen axis; their trailing >= margin constraints
+    // still keep them clear of the time/status strip.
+    // Full-window overlays already centre on the screen
+    // (offset ~0); folded phone / iPad return 0.
+    var duoScreenCenterOffset: CGFloat {
+        guard let win = window, win.bounds.width > 520,
+              UIDevice.current.userInterfaceIdiom == .phone
+        else { return 0 }
+        let frameInWindow = convert(bounds, to: win)
+        let reserved = (win.bounds.width - frameInWindow.maxX)
+            + safeAreaInsets.right
+        guard reserved > 90 else { return 0 }
+        return win.bounds.width / 2 - frameInWindow.midX
+    }
 }
 
 // SDK 26+ Apple corners: UICornerConfiguration gives the system corner
@@ -4429,7 +4448,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // the web's openRailApp (scheme-first 12306 jump).
     func makeRailButton() -> UIButton {
         var cfg = extButtonConfig()
-        cfg.image = UIImage(systemName: "tram.fill") // SF Symbol only, no third-party 中国铁路12306 artwork
+        cfg.image = TrainIconView.templateImage(size: 22) // code-drawn, no third-party 中国铁路12306 artwork
         let btn = UIButton(configuration: cfg)
         btn.translatesAutoresizingMaskIntoConstraints = true
         btn.accessibilityIdentifier = "railButton"

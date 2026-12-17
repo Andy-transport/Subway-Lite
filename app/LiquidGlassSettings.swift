@@ -217,7 +217,16 @@ final class LiquidGlassSettingsViewController: UIViewController {
     var historyDefaultTitle: String = "默认图片"
 
     private let slider = UISlider()
+    private var duoCenterConstraint: NSLayoutConstraint?
     private let previewImageView = UIImageView()
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let offset = view.duoScreenCenterOffset
+        if duoCenterConstraint?.constant != offset {
+            duoCenterConstraint?.constant = offset
+        }
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -347,7 +356,6 @@ final class LiquidGlassSettingsViewController: UIViewController {
             contentView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
 
             preview.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 12),
-            preview.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
             preview.leadingAnchor.constraint(greaterThanOrEqualTo: contentView.leadingAnchor, constant: 16),
             preview.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor, constant: -16),
             previewWidth,
@@ -386,6 +394,9 @@ final class LiquidGlassSettingsViewController: UIViewController {
             constraints.append(preview.widthAnchor.constraint(lessThanOrEqualToConstant: 560))
         }
         NSLayoutConstraint.activate(constraints)
+        // Duo unfolded: preview/card centre on the screen axis.
+        duoCenterConstraint = preview.centerXAnchor.constraint(equalTo: contentView.centerXAnchor)
+        duoCenterConstraint?.isActive = true
     }
 
     private func pin(_ v: UIView, to parent: UIView) {

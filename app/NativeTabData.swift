@@ -712,6 +712,12 @@ extension TransferEngine {
         var express: [Int: String] = [:]
         /// Express colour legend (hex, pattern text).
         var expressLegend: [(color: String, terminus: String)] = []
+        /// Origin mark text by clock minute (official wording).
+        var origin: [Int: String] = [:]
+        var originLegend: [(color: String, terminus: String)] = []
+        /// Temporary-dwell mark text by clock minute.
+        var dwell: [Int: String] = [:]
+        var dwellLegend: [(color: String, terminus: String)] = []
     }
 
     func fullDayTable(station: String, line: String, dir: String,
@@ -721,11 +727,15 @@ extension TransferEngine {
         var short = weekend ? ft.shortWeekend : ft.shortWeekday
         var term = weekend ? ft.terminusWeekend : ft.terminusWeekday
         var express = weekend ? ft.expressWeekend : ft.expressWeekday
+        var origin = weekend ? ft.originWeekend : ft.originWeekday
+        var dwell = weekend ? ft.dwellWeekend : ft.dwellWeekday
         if raw.isEmpty {
             raw = weekend ? ft.weekday : ft.weekend
             short = weekend ? ft.shortWeekday : ft.shortWeekend
             term = weekend ? ft.terminusWeekday : ft.terminusWeekend
             express = weekend ? ft.expressWeekday : ft.expressWeekend
+            origin = weekend ? ft.originWeekday : ft.originWeekend
+            dwell = weekend ? ft.dwellWeekday : ft.dwellWeekend
         }
         guard !raw.isEmpty else { return nil }
         // Legend must cover every terminus actually used in
@@ -753,6 +763,14 @@ extension TransferEngine {
             express: express,
             expressLegend: ft.expressLegend.filter {
                 Set(express.values).contains($0.terminus)
+            },
+            origin: origin,
+            originLegend: ft.originLegend.filter {
+                Set(origin.values).contains($0.terminus)
+            },
+            dwell: dwell,
+            dwellLegend: ft.dwellLegend.filter {
+                Set(dwell.values).contains($0.terminus)
             })
     }
 

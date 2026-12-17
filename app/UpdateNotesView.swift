@@ -104,6 +104,7 @@ struct UpdateNotesView: View {
         .frame(maxWidth: 680, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, 36)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .duoScreenCentered()
         .background(
             sheetBackground
                 .clipShape(RoundedCorner(radius: 36, corners: [.topLeft, .topRight]))

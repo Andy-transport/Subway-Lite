@@ -1010,6 +1010,7 @@ enum SettingsStrings {
         "tt.phLine": ["线路或车站名", "線路或車站名", "Line or station name"],
         "tt.phStation": ["输入车站名", "輸入車站名", "Enter station name"],
         "tt.expressSkip": ["快车·{s}", "快車·{s}", "Express · {s}"],
+        "tt.officialMark": ["{s}", "{s}", "{s}"],
         "tt.shortNote": ["带圈的为区间车", "帶圈的為區間車", "Circled = short-route train"],
         "tt.shortRoute": ["区间车", "區間車", "short-route"],
         "tt.shortRouteTerminus": ["区间车·终点{s}", "區間車·終點{s}", "short-route to {s}"],

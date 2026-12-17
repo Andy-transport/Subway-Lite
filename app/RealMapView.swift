@@ -1697,6 +1697,7 @@ struct RealMapHomeView: View {
                 .environmentObject(store)
                 .frame(maxWidth: 680)
                 .padding(.horizontal, 16)
+                .duoScreenCentered()
                 .padding(.bottom, 21)
                 .ignoresSafeArea(.container, edges: .bottom)
                 .transition(.move(edge: .bottom).combined(with: .opacity))

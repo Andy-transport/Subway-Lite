@@ -2,14 +2,13 @@ import UIKit
 
 // Search Conditions screen. Layout per user reference image
 // (2026-12-17): sectioned cards — 查询模式 (出发/到达 large cards),
-// 出发时间 card (date row + time row, tap to expand wheels),
+// 出发时间 card (old-style always-visible wheel DatePicker),
 // 特殊查询 (首班车/末班车 cards), 支付方式 pill, 避开出站换乘
 // switch row, bottom 现在出发 + 完成.
 // Colours: system background, city accent for selection/primary.
 // EVERY button is single-layer system Liquid Glass (2026-12-17
 // user: 按钮都是液态玻璃效果）: mode/special cards untinted,
-// selected card accent-tinted glass (not solid fill), date/time
-// rows glass (their container is plain — no glass-in-glass),
+// selected card accent-tinted glass (not solid fill),
 // payment capsules glass (selected accent-tinted), 现在出发
 // untinted glass, 完成 accent-tinted glass. No backing under
 // any glass. Glass off / below iOS 26: ordinary material, and
@@ -35,16 +34,13 @@ final class SearchConditionsViewController: UIViewController {
     private var avoidOut: Bool = false
     private var picker: UIDatePicker!
     private var pickerWrap: UIView!
-    private var dateValueLabel: UILabel!
-    private var timeValueLabel: UILabel!
-    private var timeRow: UIView!
     private var timeTitleLabel: UILabel!
     private var avoidOutSwitch: UISwitch!
     private var modeCards: [String: CardButton] = [:]
+    private var duoCenterConstraints: [NSLayoutConstraint] = []
     private var payButtons: [String: UIButton] = [:]
     private var nowButton: UIButton!
     private var doneButton: UIButton!
-    private var rowGlassViews: [UIVisualEffectView] = []
 
     private func L(_ key: String) -> String { labels[key] ?? key }
 
@@ -88,11 +84,23 @@ final class SearchConditionsViewController: UIViewController {
                 ? Self.darkened(base, 0.82) : base
         }
     }
-    // Text/icon colour on accent-tinted glass, per appearance:
-    // light mode's washed-out tint needs dark text sooner.
+    // Text/icon colour on accent-tinted BUTTON glass. The
+    // UIButton glass tint washes out over a light page
+    // (2026-12-17 user screenshot: 现金/完成 white text on
+    // near-white glass, unreadable), so in light mode with
+    // glass on the text is the deepened accent itself — dark
+    // on the pale tint, readable for every city accent.
+    // Dark mode glass sits on a dark page: white, flipping
+    // to black only for pale accents. Glass off / below
+    // iOS 26 the button is solid accent, so flip by luminance.
     private func dynamicOnAccentColor() -> UIColor {
-        UIColor { [accent] trait in
-            let lum = Self.luminance(of: accent.resolvedColor(with: trait))
+        let glass = Self.glassActive
+        return UIColor { [accent] trait in
+            let base = accent.resolvedColor(with: trait)
+            let lum = Self.luminance(of: base)
+            if glass && trait.userInterfaceStyle == .light {
+                return Self.darkened(base, 0.5)
+            }
             let threshold: CGFloat = trait.userInterfaceStyle == .light ? 0.25 : 0.35
             return lum > threshold ? .black : .white
         }
@@ -112,7 +120,7 @@ final class SearchConditionsViewController: UIViewController {
     // Selectable card: single-layer glass, accent-tinted when
     // selected, check badge top-right.
     private final class CardButton: UIControl {
-        let iconView = UIImageView()
+        let iconView = TrainIconView()
         let titleLabel = UILabel()
         let subLabel = UILabel()
         let checkView = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
@@ -120,7 +128,7 @@ final class SearchConditionsViewController: UIViewController {
         var accent: UIColor = .systemBlue { didSet { applyStyle() } }
         var isChosen = false { didSet { applyStyle() } }
 
-        init(icon: String, title: String, sub: String) {
+        init(title: String, sub: String) {
             super.init(frame: .zero)
             layer.cornerRadius = 20
             layer.cornerCurve = .continuous
@@ -128,8 +136,6 @@ final class SearchConditionsViewController: UIViewController {
             glass.isUserInteractionEnabled = false
             glass.translatesAutoresizingMaskIntoConstraints = false
             addSubview(glass)
-            iconView.image = UIImage(systemName: icon)
-            iconView.contentMode = .scaleAspectFit
             titleLabel.text = title
             titleLabel.font = UIFont.systemFont(ofSize: 20, weight: .bold)
             titleLabel.adjustsFontSizeToFitWidth = true
@@ -196,7 +202,7 @@ final class SearchConditionsViewController: UIViewController {
                     backgroundColor = accent
                 }
                 let fg: UIColor = lum > (dark ? 0.35 : 0.25) ? .black : .white
-                iconView.tintColor = fg
+                iconView.iconColor = fg
                 titleLabel.textColor = fg
                 subLabel.textColor = fg.withAlphaComponent(0.85)
                 checkView.tintColor = fg
@@ -208,7 +214,7 @@ final class SearchConditionsViewController: UIViewController {
                 // Accent icon, deepened in light mode when the
                 // accent itself is pale (gold/yellow/pink cities)
                 // so it stays visible on white glass.
-                iconView.tintColor = (!dark && lum > 0.35)
+                iconView.iconColor = (!dark && lum > 0.35)
                     ? SearchConditionsViewController.darkened(base, 0.55) : base
                 titleLabel.textColor = .label
                 subLabel.textColor = .secondaryLabel
@@ -245,13 +251,19 @@ final class SearchConditionsViewController: UIViewController {
         return row
     }
 
-    // Plain container for the time section: the date/time ROWS
-    // are the glass buttons, so the container itself carries
-    // no glass (no glass-in-glass double layer).
+    // Plain container for the time section (wheel picker).
     private func plainContainer() -> UIView {
         let card = UIView()
         card.backgroundColor = .clear
         return card
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let offset = view.duoScreenCenterOffset
+        for c in duoCenterConstraints where c.constant != offset {
+            c.constant = offset
+        }
     }
 
     override func viewDidLoad() {
@@ -280,11 +292,11 @@ final class SearchConditionsViewController: UIViewController {
 
         // 查询模式
         column.addArrangedSubview(sectionHeader(icon: "clock", title: L("search.mode")))
-        let departCard = CardButton(icon: "tram.fill", title: L("tr.depart"), sub: L("search.departSub"))
-        let arriveCard = CardButton(icon: "tram.fill", title: L("tr.arrive"), sub: L("search.arriveSub"))
+        let departCard = CardButton(title: L("tr.depart"), sub: L("search.departSub"))
+        let arriveCard = CardButton(title: L("tr.arrive"), sub: L("search.arriveSub"))
         column.addArrangedSubview(cardRow(departCard, arriveCard))
 
-        // 时间 card: date row + time row + expandable wheels
+        // 时间 card: old-style wheel picker, always visible
         let timeCard = plainContainer()
         let timeContent = timeCard
         let timeStack = UIStackView()
@@ -314,64 +326,6 @@ final class SearchConditionsViewController: UIViewController {
         timeHeader.addArrangedSubview(timeTitleLabel)
         timeStack.addArrangedSubview(timeHeader)
 
-        func valueRow(icon: String) -> (UIView, UILabel) {
-            let row = UIControl()
-            row.layer.cornerRadius = 14
-            row.layer.cornerCurve = .continuous
-            row.clipsToBounds = true
-            row.backgroundColor = .clear
-            // The row itself is a glass button (single layer,
-            // no fill under the glass).
-            let rowGlass = UIVisualEffectView(
-                effect: SearchConditionsViewController.buttonGlassEffect(tint: nil))
-            rowGlass.isUserInteractionEnabled = false
-            rowGlass.translatesAutoresizingMaskIntoConstraints = false
-            row.addSubview(rowGlass)
-            self.rowGlassViews.append(rowGlass)
-            NSLayoutConstraint.activate([
-                rowGlass.topAnchor.constraint(equalTo: row.topAnchor),
-                rowGlass.bottomAnchor.constraint(equalTo: row.bottomAnchor),
-                rowGlass.leadingAnchor.constraint(equalTo: row.leadingAnchor),
-                rowGlass.trailingAnchor.constraint(equalTo: row.trailingAnchor),
-            ])
-            let iv = UIImageView(image: UIImage(systemName: icon))
-            iv.tintColor = self.adaptiveAccentTint()
-            iv.contentMode = .scaleAspectFit
-            iv.isUserInteractionEnabled = false
-            iv.translatesAutoresizingMaskIntoConstraints = false
-            let lb = UILabel()
-            lb.font = UIFont.systemFont(ofSize: 19, weight: .medium)
-            lb.textColor = .label
-            lb.isUserInteractionEnabled = false
-            lb.translatesAutoresizingMaskIntoConstraints = false
-            let chev = UIImageView(image: UIImage(systemName: "chevron.right"))
-            chev.tintColor = .tertiaryLabel
-            chev.isUserInteractionEnabled = false
-            chev.translatesAutoresizingMaskIntoConstraints = false
-            row.addSubview(iv); row.addSubview(lb); row.addSubview(chev)
-            NSLayoutConstraint.activate([
-                row.heightAnchor.constraint(equalToConstant: 52),
-                iv.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 14),
-                iv.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-                iv.widthAnchor.constraint(equalToConstant: 26),
-                iv.heightAnchor.constraint(equalToConstant: 26),
-                lb.leadingAnchor.constraint(equalTo: iv.trailingAnchor, constant: 12),
-                lb.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-                chev.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -14),
-                chev.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            ])
-            return (row, lb)
-        }
-        let (dateRow, dateLb) = valueRow(icon: "calendar")
-        dateValueLabel = dateLb
-        (dateRow as? UIControl)?.addTarget(self, action: #selector(togglePicker), for: .touchUpInside)
-        timeStack.addArrangedSubview(dateRow)
-        let (tRow, timeLb) = valueRow(icon: "clock")
-        timeRow = tRow
-        timeValueLabel = timeLb
-        (tRow as? UIControl)?.addTarget(self, action: #selector(togglePicker), for: .touchUpInside)
-        timeStack.addArrangedSubview(tRow)
-
         picker = UIDatePicker()
         picker.datePickerMode = (mode == "first" || mode == "last") ? .date : .dateAndTime
         if #available(iOS 13.4, *) { picker.preferredDatePickerStyle = .wheels }
@@ -388,14 +342,13 @@ final class SearchConditionsViewController: UIViewController {
             picker.leadingAnchor.constraint(equalTo: pickerWrap.leadingAnchor),
             picker.trailingAnchor.constraint(equalTo: pickerWrap.trailingAnchor),
         ])
-        pickerWrap.isHidden = true
         timeStack.addArrangedSubview(pickerWrap)
         column.addArrangedSubview(timeCard)
 
         // 特殊查询
         column.addArrangedSubview(sectionHeader(icon: "star.fill", title: L("search.special")))
-        let firstCard = CardButton(icon: "tram.fill", title: L("search.first"), sub: L("search.firstSub"))
-        let lastCard = CardButton(icon: "tram.fill", title: L("search.last"), sub: L("search.lastSub"))
+        let firstCard = CardButton(title: L("search.first"), sub: L("search.firstSub"))
+        let lastCard = CardButton(title: L("search.last"), sub: L("search.lastSub"))
         column.addArrangedSubview(cardRow(firstCard, lastCard))
         modeCards = ["depart": departCard, "arrive": arriveCard, "first": firstCard, "last": lastCard]
         for (key, card) in modeCards {
@@ -492,15 +445,20 @@ final class SearchConditionsViewController: UIViewController {
             scroll.bottomAnchor.constraint(equalTo: bottomStack.topAnchor, constant: -12),
             column.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 16),
             column.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -16),
-            column.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
             column.widthAnchor.constraint(lessThanOrEqualTo: scroll.frameLayoutGuide.widthAnchor, constant: -32),
             column.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
-            bottomStack.centerXAnchor.constraint(equalTo: g.centerXAnchor),
             bottomStack.widthAnchor.constraint(lessThanOrEqualTo: g.widthAnchor, constant: -32),
             bottomStack.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
             bottomStack.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -12),
         ])
 
+        // Duo unfolded: centre on the screen axis, not the
+        // narrowed page axis (offset updated in layout).
+        duoCenterConstraints = [
+            column.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
+            bottomStack.centerXAnchor.constraint(equalTo: g.centerXAnchor),
+        ]
+        NSLayoutConstraint.activate(duoCenterConstraints)
         let colW = column.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -32)
         colW.priority = UILayoutPriority(999)
         colW.isActive = true
@@ -516,7 +474,6 @@ final class SearchConditionsViewController: UIViewController {
     }
 
     @objc private func glassSettingChanged() {
-        for v in rowGlassViews { v.effect = Self.buttonGlassEffect(tint: nil) }
         refreshSelection()
         applyBottomStyles()
     }
@@ -582,28 +539,11 @@ final class SearchConditionsViewController: UIViewController {
         }
         let firstLast = (mode == "first" || mode == "last")
         picker.datePickerMode = firstLast ? .date : .dateAndTime
-        timeRow.isHidden = firstLast
         timeTitleLabel.text = mode == "arrive" ? L("search.arriveTime")
             : (firstLast ? L("search.date") : L("search.departTime"))
-        updateValueLabels()
     }
 
-    private func updateValueLabels() {
-        let df = DateFormatter()
-        df.locale = Locale(identifier: localeIdentifier)
-        df.dateFormat = localeIdentifier.hasPrefix("en") ? "MMM d, EEE" : "M月d日 EEE"
-        dateValueLabel.text = df.string(from: picker.date)
-        df.dateFormat = "HH : mm"
-        timeValueLabel.text = df.string(from: picker.date)
-    }
-
-    @objc private func togglePicker() {
-        UIView.animate(withDuration: 0.25) {
-            self.pickerWrap.isHidden.toggle()
-            self.view.layoutIfNeeded()
-        }
-    }
-    @objc private func pickerChanged() { updateValueLabels() }
+    @objc private func pickerChanged() {}
 
     @objc private func modeCardTapped(_ sender: CardButton) {
         let keys = ["depart", "arrive", "first", "last"]

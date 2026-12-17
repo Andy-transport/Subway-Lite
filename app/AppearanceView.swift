@@ -104,6 +104,7 @@ final class AppearanceView: UIView {
     // are kept so safeAreaInsetsDidChange can push the content
     // below the strip on every device.
     private var titleTopConstraint: NSLayoutConstraint?
+    private var duoCenterConstraints: [NSLayoutConstraint] = []
     private var optionsCardTopConstraint: NSLayoutConstraint?
     private var baseTopInset: CGFloat = 64
     // 2026-12-13 (user: 把这个按钮和其他按钮改成一样的): when
@@ -236,7 +237,6 @@ final class AppearanceView: UIView {
                   : titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor, constant: -28),
 
             cardView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 10),
-            cardView.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
             cardView.leadingAnchor.constraint(greaterThanOrEqualTo: contentView.leadingAnchor, constant: 16),
             cardView.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor, constant: -16),
             cardView.widthAnchor.constraint(lessThanOrEqualToConstant: contentCap), // Wide screens (iPad / Duo): cap the card so the 1.9-aspect previews stay phone-sized and fit the screen height; iPhone widths are under the cap and unchanged (user 2026-11-21; iPad cap tightened 2026-12-04).
@@ -410,7 +410,6 @@ final class AppearanceView: UIView {
             optionsPage.bottomAnchor.constraint(equalTo: bottomAnchor),
             optionsCardTop,
             optionsCardWidth,
-            optionsCard.centerXAnchor.constraint(equalTo: optionsPage.centerXAnchor),
             optionsCard.leadingAnchor.constraint(greaterThanOrEqualTo: optionsPage.leadingAnchor, constant: 16),
             optionsCard.trailingAnchor.constraint(lessThanOrEqualTo: optionsPage.trailingAnchor, constant: -16),
             optionsCard.widthAnchor.constraint(lessThanOrEqualToConstant: contentCap),
@@ -443,7 +442,6 @@ final class AppearanceView: UIView {
             customCheck.heightAnchor.constraint(equalToConstant: 20),
             timesCard.topAnchor.constraint(equalTo: optionsCard.bottomAnchor, constant: 20),
             timesCardWidth,
-            timesCard.centerXAnchor.constraint(equalTo: optionsPage.centerXAnchor),
             timesCard.leadingAnchor.constraint(greaterThanOrEqualTo: optionsPage.leadingAnchor, constant: 16),
             timesCard.trailingAnchor.constraint(lessThanOrEqualTo: optionsPage.trailingAnchor, constant: -16),
             timesCard.widthAnchor.constraint(lessThanOrEqualToConstant: contentCap),
@@ -494,8 +492,26 @@ final class AppearanceView: UIView {
             glassRow.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -24),
         ])
 
+        // Duo unfolded: centred cards sit on the screen axis
+        // (offset updated in layoutSubviews); trailing margin
+        // constraints keep them clear of the time/status strip.
+        duoCenterConstraints = [
+            cardView.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
+            optionsCard.centerXAnchor.constraint(equalTo: optionsPage.centerXAnchor),
+            timesCard.centerXAnchor.constraint(equalTo: optionsPage.centerXAnchor),
+        ]
+        NSLayoutConstraint.activate(duoCenterConstraints)
+
         updateRadios()
         updateOptionsUI()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let offset = duoScreenCenterOffset
+        for c in duoCenterConstraints where c.constant != offset {
+            c.constant = offset
+        }
     }
 
     // 26H08 fix: keep the page content below the host's 44pt

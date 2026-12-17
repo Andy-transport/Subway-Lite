@@ -310,6 +310,19 @@ struct FullDirTimes {
     var expressWeekend: [Int: String] = [:]
     /// Express colour legend (hex, pattern text), bj-full xl.
     var expressLegend: [(color: String, terminus: String)] = []
+    /// Origin marks per departure minute (bj-full ow/oe):
+    /// official legend text verbatim, e.g. 四惠站始发空车 /
+    /// 列车始发站为珠市口站 / 始发站：霍营站，终点站：西直门站.
+    var originWeekday: [Int: String] = [:]
+    var originWeekend: [Int: String] = [:]
+    /// Origin colour legend (hex, official text), bj-full ol.
+    var originLegend: [(color: String, terminus: String)] = []
+    /// Temporary-dwell marks per departure minute (bj-full
+    /// dw/de; 6号线 dashed boxes), official text verbatim.
+    var dwellWeekday: [Int: String] = [:]
+    var dwellWeekend: [Int: String] = [:]
+    /// Dwell colour legend (hex, official text), bj-full dl.
+    var dwellLegend: [(color: String, terminus: String)] = []
 }
 
 /// One official headway period for Shanghai (timetable/
@@ -590,12 +603,16 @@ enum TransferDataLoader {
                                 legend.append((color: c, terminus: t))
                             }
                         }
-                        var expressLegend: [(color: String, terminus: String)] = []
-                        for item in tv["xl"]?.arr ?? [] {
-                            if let c = item["c"]?.str, let t = item["t"]?.str {
-                                expressLegend.append((color: c, terminus: t))
+                        func legendOf(_ k: String) -> [(color: String, terminus: String)] {
+                            var out: [(color: String, terminus: String)] = []
+                            for item in tv[k]?.arr ?? [] {
+                                if let c = item["c"]?.str, let t = item["t"]?.str {
+                                    out.append((color: c, terminus: t))
+                                }
                             }
+                            return out
                         }
+                        let expressLegend = legendOf("xl")
                         byDir[dir] = FullDirTimes(
                             weekday: mins("w"), weekend: mins("e"),
                             shortWeekday: Set(mins("sw")),
@@ -605,7 +622,13 @@ enum TransferDataLoader {
                             legend: legend,
                             expressWeekday: terms("xw"),
                             expressWeekend: terms("xe"),
-                            expressLegend: expressLegend)
+                            expressLegend: expressLegend,
+                            originWeekday: terms("ow"),
+                            originWeekend: terms("oe"),
+                            originLegend: legendOf("ol"),
+                            dwellWeekday: terms("dw"),
+                            dwellWeekend: terms("de"),
+                            dwellLegend: legendOf("dl"))
                     }
                     byLine[line] = byDir
                 }
