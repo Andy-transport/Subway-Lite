@@ -389,6 +389,12 @@ ipad_splash_b64 = (BASE.parent / "app" / "splash-ipad.b64").read_text(encoding="
 ipad_splash_dark_b64 = (BASE.parent / "app" / "splash-ipad-dark.b64").read_text(encoding="utf-8").strip()
 html = sub_once(r'/\*__IPAD_SPLASH__\*/', lambda _: ipad_splash_b64, html, "ipad splash")
 html = sub_once(r'/\*__IPAD_SPLASH_DARK__\*/', lambda _: ipad_splash_dark_b64, html, "ipad splash dark")
+# iPhone Duo outer-screen posters (2026-12-17 user pair); the
+# unfolded inner screen reuses the iPad pair above.
+duo_outer_splash_b64 = (BASE.parent / "app" / "splash-duo-outer.b64").read_text(encoding="utf-8").strip()
+duo_outer_splash_dark_b64 = (BASE.parent / "app" / "splash-duo-outer-dark.b64").read_text(encoding="utf-8").strip()
+html = sub_once(r'/\*__DUO_OUTER_SPLASH__\*/', lambda _: duo_outer_splash_b64, html, "duo outer splash")
+html = sub_once(r'/\*__DUO_OUTER_SPLASH_DARK__\*/', lambda _: duo_outer_splash_dark_b64, html, "duo outer splash dark")
 
 # 26F128: the Siri settings-row icon inline is gone with the Siri
 # Shortcuts feature (the placeholders left the template too).

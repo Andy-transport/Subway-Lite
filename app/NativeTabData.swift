@@ -782,9 +782,11 @@ extension TransferEngine {
             }
         }
         guard let ln = data.lines[line], ln.stations.count >= 2,
-              ln.stations.contains(station) else { return [] }
+              ln.stations.contains(station),
+              let firstStation = ln.stations.first,
+              let lastStation = ln.stations.last else { return [] }
         let names = ln.loop ? ["内环", "外环"]
-            : [ln.stations.first!, ln.stations.last!]
+            : [firstStation, lastStation]
         return names.map { name in
             var d = TimetableDir(dir: name, first: nil, last: nil)
             d.estimated = true
@@ -842,8 +844,10 @@ extension TransferEngine {
                 return Int((pts[0].1
                     + Double(idx - pts[0].0) * step).rounded())
             }
-            var slope = (pts.last!.1 - pts.first!.1)
-                / Double(max(1, pts.last!.0 - pts.first!.0))
+            guard let firstPt = pts.first, let lastPt = pts.last
+            else { return nil }
+            var slope = (lastPt.1 - firstPt.1)
+                / Double(max(1, lastPt.0 - firstPt.0))
             if sign != 0 {
                 slope = sign * min(4.0, max(0.5, abs(slope)))
             } else {

@@ -793,12 +793,16 @@ final class AppearanceView: UIView {
 // 1.9x width); the poster fills it edge-to-edge with
 // scaleAspectFill, so it scales/crops to any screen size
 // (iPhone / iPad / Duo) with no letterbox bars. The source
-// posters are 852x1846 / 851x1849, close to the card aspect,
+// posters are 1170x2532 (user light/dark pair, 2026-12-17),
 // so the centre crop only trims a little sky/track.
 final class PreviewCardView: UIView {
     init(dark: Bool) {
         super.init(frame: .zero)
-        backgroundColor = dark ? .black : .white
+        // Card backing matches the poster ground (B38 pair) so no
+        // white/black edge flashes while the poster loads.
+        backgroundColor = dark
+            ? UIColor(red: 10/255, green: 28/255, blue: 66/255, alpha: 1)
+            : UIColor(red: 48/255, green: 111/255, blue: 224/255, alpha: 1)
         applyAppleCorner(radius: 20)
         clipsToBounds = true
         isUserInteractionEnabled = false

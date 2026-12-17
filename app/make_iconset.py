@@ -84,23 +84,24 @@ for src, filename, appearances in VARIANTS:
 # pair, unchanged. Previously one ipad entry (landscape poster)
 # served both orientations, so portrait cold start flashed the
 # landscape poster cropped until the native splash covered it.
-# Renamed 26A78 -> 26B08 to bust the iOS launch-snapshot cache.
-splashset = OUT / "LaunchSplash26B08.imageset"
+# Renamed 26A78 -> 26B08 -> 26B38 (2026-12-17 new user light/dark
+# posters + user iPad landscape pair) to bust the launch cache.
+splashset = OUT / "LaunchSplash26B38.imageset"
 splashset.mkdir(parents=True, exist_ok=True)
 splash_images = []
 for src, filename, idiom, orientation, appearances in (
-        ("splash-st.b64", "LaunchSplash26B08.jpg", "iphone", None, None),
-        ("splash-st-dark.b64", "LaunchSplash26B08-dark.jpg", "iphone",
+        ("splash-st.b64", "LaunchSplash26B38.jpg", "iphone", None, None),
+        ("splash-st-dark.b64", "LaunchSplash26B38-dark.jpg", "iphone",
          None, [{"appearance": "luminosity", "value": "dark"}]),
-        ("splash-st.b64", "LaunchSplash26B08-ipad-portrait.jpg", "ipad",
+        ("splash-st.b64", "LaunchSplash26B38-ipad-portrait.jpg", "ipad",
          "portrait", None),
         ("splash-st-dark.b64",
-         "LaunchSplash26B08-ipad-portrait-dark.jpg", "ipad",
+         "LaunchSplash26B38-ipad-portrait-dark.jpg", "ipad",
          "portrait", [{"appearance": "luminosity", "value": "dark"}]),
-        ("splash-ipad.b64", "LaunchSplash26B08-ipad-landscape.jpg",
+        ("splash-ipad.b64", "LaunchSplash26B38-ipad-landscape.jpg",
          "ipad", "landscape", None),
         ("splash-ipad-dark.b64",
-         "LaunchSplash26B08-ipad-landscape-dark.jpg", "ipad",
+         "LaunchSplash26B38-ipad-landscape-dark.jpg", "ipad",
          "landscape", [{"appearance": "luminosity", "value": "dark"}])):
     raw = base64.b64decode((pathlib.Path(__file__).resolve().parent / src).read_text(encoding="utf-8").strip())
     if raw[:2] != b"\xff\xd8":
