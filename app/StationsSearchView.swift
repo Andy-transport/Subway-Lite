@@ -1103,7 +1103,7 @@ struct StationsSearchHomeView: View {
     /// Compact "往X 首05:35 末23:25 · 往Y 首.. 末.." for one line
     /// at one station (bundled timetable, same data as detail).
     private func firstLastSummary(engine e: TransferEngine, station: String, lineKey: String) -> String {
-        let dirs = e.data.timetable[station]?[lineKey] ?? []
+        let dirs = e.dirsFor(station: station, line: lineKey)
         let parts = dirs.compactMap { d0 -> String? in
             // Fri/Sat extended last where one applies
             // (Shanghai lastExt), same as the detail page.
@@ -1332,8 +1332,10 @@ struct StationsStationDetailView: View {
 
     /// Lines actually shown on this page (first/last data).
     private var displayedLines: [LineBadgeInfo] {
+        // B34: lines whose first/last are derived
+        // (estimated, labelled) show too.
         engine.stationLines(station).filter { ln in
-            (engine.data.timetable[station]?[ln.key] ?? [])
+            engine.dirsFor(station: station, line: ln.key)
                 .contains { $0.first != nil || $0.last != nil }
         }
     }
@@ -1352,7 +1354,7 @@ struct StationsStationDetailView: View {
     }
 
     private func stationLineBlock(line ln: LineBadgeInfo, now: Date) -> some View {
-        let dirs = engine.data.timetable[station]?[ln.key] ?? []
+        let dirs = engine.dirsFor(station: station, line: ln.key)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 LineBadgeView(parts: engine.badgeParts(ln), colorHex: ln.color, textHex: ln.text)
@@ -2204,7 +2206,7 @@ struct StationsFullDayTimetableView: View {
     /// labelled estimates instead of a minute grid.
     private var directions: [String] {
         var out: [String] = []
-        for d in engine.data.timetable[station]?[lineKey] ?? [] {
+        for d in engine.dirsFor(station: station, line: lineKey) {
             if !out.contains(d.dir) { out.append(d.dir) }
         }
         if out.isEmpty { out = [dirName] }
@@ -2224,7 +2226,7 @@ struct StationsFullDayTimetableView: View {
     /// the Fri/Sat extended last applied where one
     /// exists (same effectiveDir as the detail rows).
     private var dirEntry: TimetableDir? {
-        (engine.data.timetable[station]?[lineKey] ?? [])
+        engine.dirsFor(station: station, line: lineKey)
             .first { $0.dir == dir }
             .map { engine.effectiveDir($0, line: lineKey,
                                        station: station, now: now) }
@@ -2261,6 +2263,17 @@ struct StationsFullDayTimetableView: View {
                     topControls(table: table, weekend: weekend, dayType: dayType)
                     gridCard(table: table, weekend: weekend)
                     legend(table: table)
+                    if table.estimated {
+                        Text(t(engine.data.city == "sh"
+                               || engine.data.city == "hk"
+                               || engine.data.city == "mo"
+                               ? "tt.estTableNote.public"
+                               : "tt.estTableNote"))
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity,
+                                   alignment: .leading)
+                    }
                 } else if dir == station {
                     // Terminus direction, no departures
                     // (user 2026-12-17): no empty
@@ -3039,7 +3052,9 @@ struct StationsFullDayTimetableView: View {
                                     isShort: isShort)
         }
         if next.mins == 0 {
-            let x = wording("trip.nextTrainSoonReal")
+            let x = wording(table.estimated
+                            ? "trip.nextTrainSoon"
+                            : "trip.nextTrainSoonReal")
             return t(x.key, ["d": x.d]) + suffix
         }
         if let cur = engine.fullTrainCurrentStation(
@@ -3051,7 +3066,8 @@ struct StationsFullDayTimetableView: View {
                       "d": x.d,
                       "y": engine.arrivedStationStr(cur)]) + suffix
         }
-        let x = wording("tt.nextTrainBar")
+        let x = wording(table.estimated
+                        ? "trip.nextTrain" : "tt.nextTrainBar")
         return t(x.key,
                  ["n": String(next.mins),
                   "d": x.d]) + suffix

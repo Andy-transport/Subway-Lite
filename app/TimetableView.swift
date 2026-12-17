@@ -515,7 +515,7 @@ struct TimetableStationView: View {
                     // Unopened / no-data lines at this station
                     // (e.g. 龙泽西 13号线) are not shown at all.
                     ForEach(engine.stationLines(station).filter { ln in
-                        (engine.data.timetable[station]?[ln.key] ?? [])
+                        engine.dirsFor(station: station, line: ln.key)
                             .contains { $0.first != nil || $0.last != nil }
                     }, id: \.key) { ln in
                         stationLineBlock(line: ln, now: context.date)
@@ -553,7 +553,7 @@ struct TimetableStationView: View {
     }
 
     private func stationLineBlock(line ln: LineBadgeInfo, now: Date) -> some View {
-        let dirs = engine.data.timetable[station]?[ln.key] ?? []
+        let dirs = engine.dirsFor(station: station, line: ln.key)
         return VStack(alignment: .leading, spacing: 6) {
             LineBadgeView(parts: engine.badgeParts(ln), colorHex: ln.color, textHex: ln.text)
             if dirs.isEmpty {

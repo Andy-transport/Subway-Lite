@@ -1033,6 +1033,8 @@ enum SettingsStrings {
         "tt.nextNote.event": ["如遇大型活动及天气临时调整，请查询官方信息。", "如遇大型活動及天氣臨時調整，請查詢官方資訊。", "In case of temporary adjustments during major events or severe weather, please check official announcements."],
         "tt.noLines": ["没有找到相关线路", "沒有找到相關線路", "No matching lines"],
         "tt.nodata": ["暂无数据", "暫無數據", "No data"],
+        "tt.estTableNote": ["全天时刻表为估算值：按首末班时间与假定发车间隔推算（缺失车站首末班按站序推算），非运营方公布时刻，请以车站显示为准。", "全天時刻表為估算值：按首末班時間與假定發車間隔推算（缺失車站首末班按站序推算），非營運方公佈時刻，請以車站顯示為準。", "Estimated full-day timetable: derived from first/last times and assumed headways (missing station times interpolated along the line), not operator-published times — please follow station displays."],
+        "tt.estTableNote.public": ["全天时刻表为估算值：按首末班时间与运营方公开的发车间隔推算，非运营方公布的逐班时刻，请以车站显示为准。", "全天時刻表為估算值：按首末班時間與營運方公開的發車間隔推算，非營運方公佈的逐班時刻，請以車站顯示為準。", "Estimated full-day timetable: derived from first/last times and the operator's published headways, not operator-published departure times — please follow station displays."],
         "tt.noFullTable": ["暂无全天时刻表，以上为首末班时间，下一班为预估，请以车站显示为准。", "暫無全天時刻表，以上為首末班時間，下一班為預估，請以車站顯示為準。", "No full-day timetable yet. First/last times above; next trains are estimates — please follow station displays."],
         "ld.branch": ["支线", "支線", "Branch"],
         "tt.deferred": ["暂缓开通 To Be opened", "暫緩開通 To Be opened", "To Be opened"],
