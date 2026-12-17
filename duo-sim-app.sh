@@ -239,8 +239,30 @@ echo "== System language: Simplified Chinese (user 2026-12-17) =="
 xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array "zh-Hans" || true
 xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale -string "zh_CN" || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" AppleLanguages -array "zh-Hans" || true
-log "system_language=zh-Hans/zh_CN (set before first app launch)"
-sleep 5; shot duo-home-zh
+log "system_language=zh-Hans/zh_CN written; restarting simulator so it takes effect (run #4: still English without restart)"
+xcrun simctl shutdown "$UDID" >> "$ART/boot.log" 2>&1 || true
+sleep 5
+xcrun simctl boot "$UDID" >> "$ART/boot.log" 2>&1 || true
+ZH_START=$(date +%s)
+while :; do
+  NOW=$(date +%s); ELAPSED=$((NOW - ZH_START))
+  if [ "$ELAPSED" -ge 120 ]; then
+    xcrun simctl io "$UDID" screenshot --display=1 --mask=black "$ART/boot-poll-outer.png" 2>/dev/null || true
+    STATS=$(is_boot_or_black "$ART/boot-poll-outer.png" 2>/dev/null); IS_BOOT=$?
+    SB_PID=$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i springboard | awk '{print $1}' | head -1)
+    log "zh_boot_poll elapsed=${ELAPSED}s $STATS springboard_pid=${SB_PID:-none}"
+    if [ "$IS_BOOT" -ne 0 ] && [ -n "$SB_PID" ]; then
+      log "home_screen_reconfirmed_after_zh_restart_sec=$ELAPSED"
+      break
+    fi
+  fi
+  if [ "$ELAPSED" -ge 1800 ]; then
+    log "FAIL home screen not reached after zh restart (1800s)"
+    shot zh-boot-timeout; exit 4
+  fi
+  sleep 30
+done
+sleep 10; shot duo-home-zh
 
 APP="$BUILD_DIR/build/Payload/Subway Tools.app"
 if [ ! -d "$APP" ]; then log "FAIL app bundle missing: $APP"; exit 6; fi
@@ -269,9 +291,9 @@ assert d2['CFBundleSupportedPlatforms'] == ['iPhoneSimulator']
 print('plist patched ok:', d2['CFBundleIdentifier'], d2['CFBundleSupportedPlatforms'])
 PYEOF
 ls -l "$APP/Info.plist" | tee -a "$SUMMARY"
-plutil -extract CFBundleIdentifier raw "$APP/Info.plist" | tee -a "$SUMMARY"
-plutil -extract CFBundleExecutable raw "$APP/Info.plist" | tee -a "$SUMMARY"
-plutil -extract CFBundleSupportedPlatforms json "$APP/Info.plist" | tee -a "$SUMMARY" || true
+plutil -extract CFBundleIdentifier raw -o - "$APP/Info.plist" | tee -a "$SUMMARY"
+plutil -extract CFBundleExecutable raw -o - "$APP/Info.plist" | tee -a "$SUMMARY"
+plutil -extract CFBundleSupportedPlatforms json -o - "$APP/Info.plist" | tee -a "$SUMMARY" || true
 ls -la "$APP" >> "$SUMMARY"
 # Patch simulator platform keys in every nested bundle too, then sign
 # inside-out: Watch app, appexes (with App Group entitlements so the
@@ -279,14 +301,42 @@ ls -la "$APP" >> "$SUMMARY"
 python3 - "$APP" <<'PYEOF'
 import glob, os, plistlib, sys
 app = sys.argv[1]
-for path in glob.glob(os.path.join(app, "PlugIns", "*.appex", "Info.plist")):
+# Run #4 root cause: `plutil -extract` without `-o -` rewrote the main
+# Info.plist in place, truncating it to 19 bytes -> installd
+# "Missing bundle ID" even though the ID had just printed fine.
+# Inventory + patch EVERY bundle (main, appexes, Watch), print
+# CFBundleIdentifier/CFBundleExecutable for each, fill missing IDs.
+def patch(path, platforms, dtname, fallback_id):
     d = plistlib.load(open(path, 'rb'))
-    d['CFBundleSupportedPlatforms'] = ['iPhoneSimulator']
-    d['DTPlatformName'] = 'iphonesimulator'
+    if not d.get('CFBundleIdentifier'):
+        d['CFBundleIdentifier'] = fallback_id
+        print('WARN filled missing CFBundleIdentifier:', path, fallback_id)
+    d['CFBundleSupportedPlatforms'] = platforms
+    d['DTPlatformName'] = dtname
     plistlib.dump(d, open(path, 'wb'))
-    print('appex plist patched:', path, d.get('CFBundleIdentifier'))
+    d2 = plistlib.load(open(path, 'rb'))
+    exe = d2.get('CFBundleExecutable')
+    exe_path = os.path.join(os.path.dirname(path), exe) if exe else ''
+    print('bundle:', path, '| id=', d2.get('CFBundleIdentifier'),
+          '| exe=', exe, '| exe_exists=', os.path.isfile(exe_path),
+          '| platforms=', d2.get('CFBundleSupportedPlatforms'))
+    return d2
+patch(os.path.join(app, 'Info.plist'), ['iPhoneSimulator'], 'iphonesimulator', 'com.SubwayLite.Au')
+for path in sorted(glob.glob(os.path.join(app, "PlugIns", "*.appex", "Info.plist"))):
+    name = os.path.basename(os.path.dirname(path)).replace('.appex', '')
+    patch(path, ['iPhoneSimulator'], 'iphonesimulator', 'com.SubwayLite.Au.' + name)
+for path in sorted(glob.glob(os.path.join(app, "Watch", "*.app", "Info.plist"))):
+    patch(path, ['WatchSimulator'], 'watchsimulator', 'com.SubwayLite.Au.watchkitapp')
+    # nested Watch extension, if any
+    for sub in sorted(glob.glob(os.path.join(os.path.dirname(path), "PlugIns", "*.appex", "Info.plist"))):
+        patch(sub, ['WatchSimulator'], 'watchsimulator', 'com.SubwayLite.Au.watchkitapp.extension')
 PYEOF
 ENT="$BUILD_DIR/app/SubwayTools.entitlements"
+for WATCHAPPEX in "$APP"/Watch/*.app/PlugIns/*.appex; do
+  [ -d "$WATCHAPPEX" ] || continue
+  codesign -f -s - --entitlements "$ENT" "$WATCHAPPEX" \
+    && log "signed watch appex: $WATCHAPPEX" || log "WARN codesign watch appex failed: $WATCHAPPEX"
+done
 for WATCHAPP in "$APP"/Watch/*.app; do
   [ -d "$WATCHAPP" ] || continue
   codesign -f -s - --entitlements "$ENT" "$WATCHAPP" \
@@ -411,6 +461,50 @@ if brew install artemnovichkov/tap/hinge > "$ART/hinge-install.log" 2>&1; then
   hinge -d "$UDID" posture >> "$ART/hinge.log" 2>&1 || true
 else
   log "WARN hinge install failed (see hinge-install.log)"
+fi
+
+echo "== Shortcuts / App Intent: ask first train (user 2026-12-17) =="
+# Real Siri AI voice cannot run in Simulator (needs physical Apple
+# Intelligence device, iOS 27.3); verify intent registration and try
+# invoking via Shortcuts app / deep link, screenshot whatever shows.
+log "siri_ai_voice=not_available_in_simulator (physical device only)"
+xcrun simctl spawn "$UDID" defaults read "$APP_ID" AppleLanguages >> "$SUMMARY" 2>&1 || true
+deeplink shortcut-first-train "subwaymotion://first-train?station=$(urlenc 西直门)" 10
+xcrun simctl launch "$UDID" com.apple.shortcuts >> "$ART/launch.log" 2>&1 \
+  && log "shortcuts_app_launched=ok" || log "WARN shortcuts app launch failed"
+sleep 10; shot shortcuts-app
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+sleep 6; shot shortcut-back-to-app
+
+echo "== Posture sets: folded + unfolded, route/island/pages (user 2026-12-17) =="
+# Folded (closed) set first, then unfolded via hinge; every shot is
+# outer+inner. If hinge is unavailable the folded set still ships and
+# the gap is logged, never faked.
+deeplink folded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 10
+xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
+sleep 8; shot folded-island-backgrounded
+if [ -f "$ART/folded-island-backgrounded-outer.png" ]; then
+  sips -c 460 1398 --cropOffset 0 0 "$ART/folded-island-backgrounded-outer.png" \
+    --out "$ART/folded-island-top-outer.png" >/dev/null 2>&1 || true
+fi
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
+sleep 6
+if command -v hinge >/dev/null 2>&1 && hinge -d "$UDID" open >> "$ART/hinge.log" 2>&1; then
+  sleep 6; shot unfolded-home
+  deeplink unfolded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 10
+  deeplink unfolded-search "subwaymotion://search?station=$(urlenc 西直门)" 8
+  deeplink unfolded-line-map "subwaymotion://line-map" 8
+  deeplink unfolded-first-train "subwaymotion://first-train?station=$(urlenc 西直门)" 8
+  xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
+  sleep 8; shot unfolded-island-backgrounded
+  if [ -f "$ART/unfolded-island-backgrounded-outer.png" ]; then
+    sips -c 460 1398 --cropOffset 0 0 "$ART/unfolded-island-backgrounded-outer.png" \
+      --out "$ART/unfolded-island-top-outer.png" >/dev/null 2>&1 || true
+  fi
+  hinge -d "$UDID" close >> "$ART/hinge.log" 2>&1 || log "WARN hinge close after unfolded set failed"
+  sleep 6; shot folded-again-home
+else
+  log "WARN hinge unavailable/open failed: unfolded set missing (see hinge.log)"
 fi
 
 echo "== Languages (system language + relaunch) =="
