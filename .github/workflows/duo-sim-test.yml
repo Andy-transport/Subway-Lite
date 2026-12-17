@@ -13,7 +13,7 @@ concurrency:
 jobs:
   duo-sim-test:
     name: Boot Duo, build simulator app, install, screenshot
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 180
     steps:
       - name: Checkout duo-sim-test
