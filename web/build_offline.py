@@ -180,7 +180,16 @@ html = sub_once(r'/\*__METRO_ROUTES__\*/null', lambda _: routes, html, "routes j
 import json as _json
 bj_line_stations = (BASE / "beijing" / "stations-line.json").read_text(encoding="utf-8")
 assert "</script" not in bj_line_stations, "bj line stations json must not contain </script"
-html = sub_once(r'/\*__BJ_LINE_MAP__\*/""', lambda _: '""', html, "bj line map svg (26E126 J: on-demand, no longer bundled)")
+# B20 (user 2026-12-17 bug: Beijing 线路图下载失败 on device):
+# the Beijing line map is bundled again. It is the default city's
+# schematic and only ~61 KB gzipped in the IPA, so viewing/export
+# must never depend on jsDelivr/GitHub reachability from China.
+# Other cities stay on-demand. JSON-encode so quotes/newlines in
+# the SVG cannot break the inline script.
+bj_line_map = (BASE / "beijing" / "map-line.svg").read_text(encoding="utf-8")
+assert "</script" not in bj_line_map, "bj line map must not contain </script"
+assert 'id="svg8"' in bj_line_map, "bj line map root id"
+html = sub_once(r'/\*__BJ_LINE_MAP__\*/""', lambda _: _json.dumps(bj_line_map, ensure_ascii=False), html, "bj line map svg (B20: bundled seed)")
 html = sub_once(r'/\*__BJ_LINE_STATIONS__\*/\[\]', lambda _: bj_line_stations, html, "bj line stations json")
 bj_plan_stations = (BASE / "beijing" / "stations-plan.json").read_text(encoding="utf-8")
 assert "</script" not in bj_plan_stations

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Combine
 
 // 依赖 LiquidGlassSettings.swift 里的 GlassSettings / .glassTintChanged
@@ -88,5 +89,152 @@ struct GlassTintSlider: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 52, alignment: .trailing)
         }
+    }
+}
+
+// MARK: - iPhone Duo unfolded centering (user 2026-12-17)
+//
+// B27 (user 2026-12-17 「侧栏做成悬浮」, expanded Duo
+// included): the sidebar floats OVER the page — no
+// right-hand strip is reserved any more (duoTrailingConstant
+// extends hosted pages to the window edge), so page
+// backgrounds run full-bleed under the floating capsule and
+// a centred column already sits on the screen axis. Duo
+// unfolded still follows the iPad capped centred column,
+// which keeps tappable content clear of the capsule.
+enum DuoLayout {
+    /// No strip reserved: the sidebar floats over content.
+    static let stripWidth: CGFloat = 0
+
+    /// Current key-window size (26B31, Duo rule 01: never
+    /// screen bounds — the window is the container
+    /// the layout actually lives in, split view included).
+    /// Used only to seed measured widths and to tell an
+    /// unfolded Duo (both window dimensions wide) from a
+    /// landscape iPhone; layout itself keys off measured
+    /// container widths, size class and safe area.
+    static var windowSize: CGSize {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap { $0.windows }
+            .first { $0.isKeyWindow }
+            ?? scenes.first?.windows.first
+        return window?.bounds.size ?? .zero
+    }
+
+    static var windowWidth: CGFloat { windowSize.width }
+
+    /// True when a page of this content width is running on
+    /// an unfolded Duo (either orientation): phone idiom and
+    /// BOTH screen dimensions wide — an iPhone's short side
+    /// stays <= ~430pt in landscape, a Duo's short side is
+    /// ~600pt+. iPad (pad idiom) returns false. With the
+    /// floating sidebar the page is full width, so the old
+    /// screen-vs-page width difference no longer applies.
+    static func isUnfolded(contentWidth: CGFloat) -> Bool {
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              contentWidth >= 600 else { return false }
+        let win = windowSize
+        return min(win.width, win.height) >= 600
+    }
+
+    /// B30 (user 2026-12-17 「主页面和次页面平铺」 +
+    /// 「iPad改这种新版UI」): main and secondary pages
+    /// tile side by side instead of the secondary page
+    /// covering the main one — unfolded Duo (either
+    /// orientation) and iPad at regular width (>= 700pt).
+    /// iPhone and narrow iPad windows (split view /
+    /// slide over) keep the push layout.
+    static func isTiled(contentWidth: CGFloat) -> Bool {
+        isUnfolded(contentWidth: contentWidth)
+            || (UIDevice.current.userInterfaceIdiom == .pad
+                && contentWidth >= 700)
+    }
+
+    static func centerLeadingPadding(contentWidth: CGFloat) -> CGFloat {
+        isUnfolded(contentWidth: contentWidth) ? stripWidth : 0
+    }
+}
+
+private struct DuoScreenCentered: ViewModifier {
+    @State private var width: CGFloat = 0
+    func body(content: Content) -> some View {
+        content
+            .padding(.leading, DuoLayout.centerLeadingPadding(contentWidth: width))
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { width = g.size.width }
+                    .onChange(of: g.size.width) { width = $0 }
+            })
+    }
+}
+
+/// iPad content column (user 2026-12-17 screenshot:
+/// 总体按这个宽度优化，页面布局不变): page content sits
+/// in a centred column about 65% of the page width on
+/// iPad and unfolded Duo, layout inside unchanged.
+/// iPhone and narrow iPad windows (< 700pt, split view /
+/// slide over) stay full width. The outer frame
+/// re-expands to the full page so backgrounds applied
+/// after this modifier still span edge to edge.
+/// Set on a tiled secondary pane (B30): pages shown in
+/// the right-hand pane fill the pane instead of
+/// re-centring into a 65% column inside it.
+private struct TiledPaneKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var tiledPane: Bool {
+        get { self[TiledPaneKey.self] }
+        set { self[TiledPaneKey.self] = newValue }
+    }
+}
+
+private struct PadContentColumn: ViewModifier {
+    let background: Color?
+    @Environment(\.tiledPane) private var tiledPane
+    @State private var width: CGFloat = DuoLayout.windowWidth
+    private var columnWidth: CGFloat {
+        if tiledPane { return .infinity }
+        guard (width >= 700
+                && UIDevice.current.userInterfaceIdiom == .pad)
+                || DuoLayout.isUnfolded(contentWidth: width)
+        else { return .infinity }
+        return width * 0.65
+    }
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: columnWidth)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .duoScreenCentered()
+            .background {
+                if let background { background }
+            }
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { width = g.size.width }
+                    .onChange(of: g.size.width) { width = $0 }
+            })
+    }
+}
+
+extension View {
+    /// Centre this (already width-capped, centre-aligned)
+    /// column on the SCREEN axis on an unfolded Duo instead
+    /// of the narrowed page axis. No-op elsewhere.
+    func duoScreenCentered() -> some View {
+        modifier(DuoScreenCentered())
+    }
+
+    /// Centred ~65% content column on iPad / unfolded
+    /// Duo (see PadContentColumn). Default background
+    /// matches grouped List pages; pass nil where the
+    /// page paints its own background after this, or a
+    /// colour where it does not.
+    func padContentColumn(
+        background: Color? = Color(uiColor: .systemGroupedBackground)
+    ) -> some View {
+        modifier(PadContentColumn(background: background))
     }
 }

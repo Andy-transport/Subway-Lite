@@ -179,6 +179,10 @@ extension MapViewController: RealMapBridge {
     /// the route-detail exit button, ends the Live Activity.
     func realMapEndTrip() {
         transferStore?.exitPageTrip()
+        // B24: same direct backstop as the shell cancel button —
+        // cancelling the trip always closes the Dynamic Island /
+        // Live Activity, even if the store/bridge chain breaks.
+        endTripActivity()
     }
 
     /// 在地图上查看 focus failed (station has no lat/lng):
@@ -204,14 +208,37 @@ extension MapViewController: RealMapBridge {
         updateSideBarLayout()
     }
 
+    var realMapEndpoints: (from: String?, to: String?)? {
+        guard let t = transferStore else { return nil }
+        return (t.fromStation?.n, t.toStation?.n)
+    }
+
     func realMapSetEndpoint(isFrom: Bool, stationName: String) {
+        // Marker state first, so returning to the map shows
+        // the blue circle / green square on this station.
+        if isFrom { realMapStore?.fromStationName = stationName }
+        else { realMapStore?.toStationName = stationName }
         let which = isFrom ? "from" : "to"
         let js = "(function(){var a=window.metroApp;if(!a)return;"
             + "a.\(which)Station=a.resolveStation(\(jsString(stationName)));"
             + "a.\(which)Query=a.\(which)Station?a.stName(a.\(which)Station):'';"
             + "a.\(which)Line=null;})()"
         webView.evaluateJavaScript(js, completionHandler: nil)
-        if let idx = tabKeys.firstIndex(of: "transfer") {
+        // Stay on the map after setting one end (user
+        // 2026-12-17: 设为出发站不立即跳转，留在地图
+        // 继续选到达站）; jump to the transfer tab only
+        // once BOTH ends are set. Effective ends count
+        // the native transfer store too, in case it holds
+        // an end the map store has not mirrored yet.
+        let fromName = isFrom ? stationName
+            : (realMapStore?.fromStationName
+               ?? transferStore?.fromStation?.n)
+        let toName = isFrom
+            ? (realMapStore?.toStationName
+               ?? transferStore?.toStation?.n)
+            : stationName
+        if fromName != nil, toName != nil,
+           let idx = tabKeys.firstIndex(of: "transfer") {
             syncTabSelection(idx)
             setWebTab(index: idx)
         }

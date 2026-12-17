@@ -121,6 +121,10 @@ protocol SettingsBridge: AnyObject {
     /// 建设图检索 toggled: shell drops 建设地图 overlay at once.
     func settingsPlanSearchChanged(_ on: Bool)
     func settingsOpenExternal(_ url: URL, fallback: URL?)
+    /// B18: export a map as a PNG file via the
+    /// system share sheet (Save to Files), not Photos and
+    /// not the offline pack.
+    func settingsExportMapFile(city: String, type: String, filename: String)
 }
 
 /// Byte progress for one download (user 2026-12-08: every
@@ -473,6 +477,10 @@ final class SettingsStore: ObservableObject {
     // (the Beijing row itself only shows a button once its LINE
     // map is ready). Shown only while planSearch is on.
     @Published var planMapState: String = ""
+    /// B18: "city:type" currently being exported as a file
+    /// from the 线路图下载 page (button reads 生成中…).
+    @Published var exportingMapFile: String? = nil
+    @Published var mapExportFailed = false
     @Published var mapDownloadingAll: Bool = false
     /// Per-city line-map byte progress mirrored from the web
     /// (mapBytesProgress), plus 下载全部 count progress.
@@ -777,22 +785,48 @@ final class SettingsStore: ObservableObject {
         return Self.fmtMapSize(total)
     }
 
+    /// B18 （线路图下载 = save as file): ask the shell to
+    /// render the map to a PNG file and present
+    /// the system share sheet (存储到文件）. type is
+    /// "line" / "track" （配线图） / "plan" （建设图） /
+    /// "plan2050" （远期规划建设图， 规划图 page only).
+    /// Completion comes back through
+    /// mapFileExportFinished from the mapFileExport message.
+    func exportMapFile(city: String, type: String, filename: String) {
+        guard exportingMapFile == nil else { return }
+        exportingMapFile = city + ":" + type
+        bridge?.settingsExportMapFile(city: city, type: type, filename: filename)
+        // Backstop: never leave the button stuck on 生成中…
+        // if the web post is lost.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [weak self] in
+            if self?.exportingMapFile == city + ":" + type {
+                self?.exportingMapFile = nil
+            }
+        }
+    }
+
+    func mapFileExportFinished(failed: Bool) {
+        exportingMapFile = nil
+        if failed { mapExportFailed = true }
+    }
+
     func downloadCityMap(_ key: String) {
-        mapState[key] = "loading"
+        // B20: Beijing line map is bundled; never loading.
+        mapState[key] = key == "bj" ? "ready" : "loading"
         bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.downloadCityMap('\(key)')", completion: nil)
     }
 
     func deleteCityMap(_ key: String) {
         bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.deleteCityMap('\(key)')", completion: nil)
-        mapState[key] = ""
+        // B20: bundled Beijing seed survives delete.
+        mapState[key] = key == "bj" ? "ready" : ""
     }
 
     /// Beijing 建设图 manual download (Switch City row under
-    /// Beijing, planSearch on only — the web method re-checks
-    /// the switch, so a stale tap with it off downloads
-    /// nothing). Downloads only; never switches map type.
+    /// Beijing). Downloads only; never
+    /// switches map type. Viewing/search stay gated by
+    /// planSearch elsewhere.
     func downloadPlanMap() {
-        guard planSearch else { return }
         planMapState = "loading"
         bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.downloadPlanMap && window.metroApp.downloadPlanMap()", completion: nil)
     }
@@ -804,10 +838,12 @@ final class SettingsStore: ObservableObject {
 
     /// Delete every downloaded line map (Switch City 删除所有
     /// 线路图， user 2026-12-13): web clears each city's cache,
-    /// rows flip back to 下载 and the count returns to zero.
+    /// rows flip back to 下载. B20: the bundled Beijing map
+    /// stays ready, so the count keeps 1.
     func deleteAllMaps() {
         bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.deleteAllMaps()", completion: nil)
-        for key in mapState.keys where mapState[key] == "ready" { mapState[key] = "" }
+        for key in mapState.keys where key != "bj" && mapState[key] == "ready" { mapState[key] = "" }
+        mapState["bj"] = "ready"
     }
 
     func downloadAllMaps() {
@@ -1399,17 +1435,19 @@ final class TrainsStore: ObservableObject {
         if updated.isEmpty { updated = seed.updated ?? "" }
     }
 
-    /// Same matching as the web (template.html trainResults): strip
-    /// 地铁/轨道交通/城市轨道交通 + whitespace, then city-name hit shows
-    /// the whole city, city+line narrows by line, else model/maker/line hit.
-    func results(for rawQuery: String) -> [(city: TrainCity, trains: [TrainEntry])] {
+    /// Same matching as the web (template.html trainResults), scoped to
+    /// the current city only (user 2026-12-17 车型检索切换哪座城市只能看
+    /// 哪座城市的列车）: strip 地铁/轨道交通/城市轨道交通 + whitespace,
+    /// then city-name hit shows the whole city, city+line narrows by
+    /// line, else model/maker/line hit — never another city's trains.
+    func results(for rawQuery: String, city key: String) -> [(city: TrainCity, trains: [TrainEntry])] {
         var q = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if q.isEmpty { return [] }
         q = q.replacingOccurrences(of: "城市轨道交通", with: "").replacingOccurrences(of: "轨道交通", with: "")
             .replacingOccurrences(of: "地铁", with: "").replacingOccurrences(of: " ", with: "")
         if q.isEmpty { return [] }
         var out: [(TrainCity, [TrainEntry])] = []
-        for c in cities {
+        for c in cities where c.key == key {
             let cn = c.name.lowercased(), en = (c.name_en ?? "").lowercased()
             let cityHit = (!cn.isEmpty && cn.contains(q)) || (!en.isEmpty && en.contains(q))
             var trains: [TrainEntry] = []
@@ -1421,8 +1459,12 @@ final class TrainsStore: ObservableObject {
                 if !en.isEmpty { rest = rest.replacingOccurrences(of: en, with: "") }
                 trains = c.trains.filter { lineMatches(rest, line: $0.line) }
             } else {
+                // Paren-insensitive so SFM01B still finds SFM01(B).
+                let qp = q.replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
                 trains = c.trains.filter {
-                    (($0.model + " " + $0.maker + " " + $0.line).lowercased().contains(q))
+                    (($0.model + " " + $0.maker + " " + $0.line).lowercased()
+                        .replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
+                        .contains(qp))
                 }
             }
             if !trains.isEmpty { out.append((c, trains)) }

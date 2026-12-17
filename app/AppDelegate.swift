@@ -262,8 +262,9 @@ extension UIView {
     // strip so content fills the width; otherwise follow
     // the safe area exactly (iPhone/iPad unchanged).
     var duoContentTrailingInset: CGFloat {
+        // B27 floating sidebar: no strip reserved.
         (bounds.width > 520 && safeAreaInsets.right > 90)
-            ? 88 : safeAreaInsets.right
+            ? 0 : safeAreaInsets.right
     }
     // 2026-12-16 (user Duo English screenshot: content still
     // ~60% wide, placeholders/buttons truncated — B04 inset
@@ -288,7 +289,9 @@ extension UIView {
         let gapRight = win.bounds.width - frameInWindow.maxX
         let reserved = gapRight + safeAreaInsets.right
         guard reserved > 90 else { return -safeAreaInsets.right }
-        return gapRight - 88
+        // B27 floating sidebar: extend to the window edge,
+        // the capsule floats over the page background.
+        return gapRight
     }
     // Excess right safe area to cancel on child hosting
     // controllers (negative additionalSafeAreaInsets), or
@@ -313,7 +316,23 @@ extension UIView {
         let reserved = (win.bounds.width - frameInWindow.maxX)
             + safeAreaInsets.right
         guard reserved > 90 else { return 0 }
-        return reserved - 88
+        // B27 floating sidebar: cancel the whole inset.
+        return reserved
+    }
+    // 2026-12-17 (user Duo centering note): on an unfolded
+    // Duo the right strip (sidebar / time / status) narrows
+    // the page, so auto-centring lands left of the screen's
+    // true centre axis. Centred popups / cards / titles add
+    // this offset to their centerX constant to sit on the
+    // screen axis; their trailing >= margin constraints
+    // still keep them clear of the time/status strip.
+    // Full-window overlays already centre on the screen
+    // (offset ~0); folded phone / iPad return 0.
+    var duoScreenCenterOffset: CGFloat {
+        // B27 floating sidebar: pages run full width under
+        // the capsule, so the page centre IS the screen
+        // centre — no offset on any device.
+        0
     }
 }
 
@@ -497,6 +516,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // hidden while the 建设图检索 switch is off.
     var mapPlanGeoMode = UserDefaults.standard.bool(forKey: "metro-map-plangeo")
     var tabBar: UITabBar!
+    // B27: long-press tab-name labels beside the floating
+    // Duo sidebar (icons only at rest); nil while hidden.
+    var tabNameLabelsView: UIVisualEffectView?
     // System containers (26A18): the embedded UITabBarController
     // and the map tab's container (holds the WKWebView + the
     // real-map overlay). `tabBar` above points at the SYSTEM bar
@@ -558,6 +580,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var locateButton: UIButton!
     var resetZoomButton: UIButton!
     var searchPill: UIButton!
+    // B23 (user 2026-12-17 「去掉」): no download button in
+    // the map tools capsule; saving a map as a PNG file
+    // stays in Settings → 通用 → 规划图.
     // Native Liquid Glass route-sort tabs (build 33): a UISegmentedControl
     // (Liquid Glass on iOS 26+) overlaid on the web panel's tab row.
     var sortTabs: UISegmentedControl!
@@ -665,9 +690,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var mapCardHost: MapStationCardHost!
     // Selected-station name label on the line/track map
     // (user 2026-12-17 「选中站名标签改原生液态玻璃」):
-    // a native UIGlassEffect chip (metroGlassEffect) whose
-    // frame/text the web reports via mapLabelFrame as the
-    // map pans/zooms; zh over en, no hand backing/tint.
+    // a native UIGlassEffect chip (mapLabelGlassEffect,
+    // tinted more solid 2026-12-17) whose frame/text the
+    // web reports via mapLabelFrame as the map pans/zooms;
+    // zh over en, no hand backing plate.
     var mapLabelGlass: UIVisualEffectView?
     var mapLabelZh: UILabel?
     var mapLabelEn: UILabel?
@@ -1259,10 +1285,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             return traitCollection.userInterfaceStyle == .dark
         }
     }
-    // Native launch splash view (build 53): shows the current city's
-    // splash image from launch, covering the white gap before the web
-    // page loads and its own splash appears. Hidden in splashFinished().
-    var splashImageView: UIImageView!
+    // Native launch splash view (build 53; natively rendered
+    // 26B30): drawn by NativeSplashView from launch, covering
+    // the white gap before the web page loads. Hidden in
+    // splashFinished().
+    var splashImageView: NativeSplashView!
     // First-launch What's New, native full-screen page (26E125):
     // the 26E124 web overlay's confirm button sat under the native
     // tab bar, so users could not enter the app at all. The page is
@@ -1276,6 +1303,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // build is only recorded after the last page is confirmed.
     var whatsNewQueue: [[String: Any]] = []
     var whatsNewShowing = false
+    var whatsNewCurrentStyle: String? = nil
     var whatsNewView: UIView? = nil
     // Update-notes page is native SwiftUI (user 2026-12-17);
     // its hosting controller is a child while the page is up
@@ -1371,6 +1399,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "map.type.plan": ["建设图", "建設圖", "Construction Map"],
         "map.type.planmap": ["建设地图", "建設地圖", "Construction Map (Geo)"],
         "map.type.geo": ["地图", "地圖", "Map"],
+        "map.planLongTerm": ["远期规划2050+", "遠期規劃2050+", "Long-term plan 2050+"],
+        "map.downloadFailed": ["线路图下载失败，请检查网络后重试", "線路圖下載失敗，請檢查網絡後重試", "Line map download failed — check the network and retry"],
         "tab.timetable": ["时刻表", "時刻表", "Timetable"],
         "tab.more": ["设置", "設定", "Settings"],
         "city.bj": ["北京", "北京", "Beijing"],
@@ -1448,12 +1478,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "map.firstLast": ["首末班", "首末班", "First / Last"],
         // Station elevation tag （地上站/高架站， OSM-derived;
         // values mirror SettingsStrings / template I18N).
-        "elev.elevated": ["高架站", "高架站", "Elevated station"],
+        "elev.elevated": ["地上站", "地上站", "Above-ground station"],
         "elev.underground": ["地下站", "地下站", "Underground station"],
-        "elev.surface": ["地上站", "地上站", "Surface station"],
-        "elev.elevatedPartial": ["部分高架", "部分高架", "Partly elevated"],
-        "elev.surfacePartial": ["部分地上", "部分地上", "Partly at surface"],
-        "elev.surfaceElevated": ["地上+高架", "地上+高架", "Surface + elevated"],
+        "elev.surface": ["地上站", "地上站", "Above-ground station"],
+        "elev.elevatedPartial": ["部分地上", "部分地上", "Partly above ground"],
+        "elev.surfacePartial": ["部分地上", "部分地上", "Partly above ground"],
+        "elev.surfaceElevated": ["地上站", "地上站", "Above-ground station"],
         "elev.mixed": ["地上+地下", "地上+地下", "Above + underground"],
         "map.facilities": ["服务设施", "服務設施", "Facilities"],
         "tt.nodata": ["暂无数据", "暫無數據", "No data"],
@@ -1482,6 +1512,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "map.downloaded": ["已下载 {n}/35 张线路图", "已下載 {n}/35 張線路圖", "Downloaded {n}/35 line maps"],
         "map.downloadingCount": ["正在下载 {done}/{total}", "正在下載 {done}/{total}", "Downloading {done}/{total}"],
         "map.download": ["下载", "下載", "Download"],
+        "map.downloadTitle": ["线路图下载", "線路圖下載", "Line maps"],
         "map.delete": ["删除", "刪除", "Delete"],
         "map.deleteAll": ["删除所有线路图", "刪除所有線路圖", "Delete all line maps"],
         "map.retry": ["重试", "重試", "Retry"],
@@ -1695,6 +1726,21 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let buildVersion = Bundle.main.infoDictionary?["MetroTrainBuild"] as? String ?? SettingsData.fallbackBuild
         let buildEscaped = buildVersion.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
         config.userContentController.addUserScript(WKUserScript(source: "window._metroBuildVersion = '\(buildEscaped)';", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // Welcome page only on first install (user 2026-12-17:
+        // 开屏第一个页面仅在初次下载时弹，更新不弹). The flag
+        // lives in UserDefaults (web localStorage does not reliably
+        // survive); existing installs updating to a build that
+        // introduces the flag have no flag yet, so any earlier
+        // first-flow marker (privacy consent / browse choice /
+        // location ask / saved city or theme) also counts as
+        // "not a first install" and suppresses the welcome page.
+        let _welcomeSeen = UserDefaults.standard.bool(forKey: "metro-welcomeSeen")
+            || UserDefaults.standard.object(forKey: "metro-privacyPolicyVersion") != nil
+            || UserDefaults.standard.object(forKey: "metro-privacyBrowseOnlyVersion") != nil
+            || UserDefaults.standard.object(forKey: "metro-locAsked") != nil
+            || UserDefaults.standard.object(forKey: "metro-city") != nil
+            || UserDefaults.standard.object(forKey: "metro-theme") != nil
+        config.userContentController.addUserScript(WKUserScript(source: "window._metroWelcomeSeen = \(_welcomeSeen ? "true" : "false");", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.add(self, name: "tabChanged")
         config.userContentController.add(self, name: "mapJumpMode")
         config.userContentController.add(self, name: "cityMenu")
@@ -1742,6 +1788,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         config.userContentController.add(self, name: "cityAppBtnFrame") // 26H06: city transit-app button
         config.userContentController.add(self, name: "addShortcut") // 26H06: Siri shortcut rows
         config.userContentController.add(self, name: "saveCardFace") // card-face download to Photos
+        config.userContentController.add(self, name: "mapFileExport") // B18: map PNG file -> system share / Save to Files
         config.userContentController.add(self, name: "notifAuth") // 26H06: last-train notification permission
         config.userContentController.add(self, name: "searchFieldFrame") // 26F130 fold-in 8
         config.userContentController.add(self, name: "mapProgress")
@@ -1825,6 +1872,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let swipeRight = UISwipeGestureRecognizer(target: self, action: #selector(handleTabSwipe(_:)))
         swipeRight.direction = .right
         tabBar.addGestureRecognizer(swipeRight)
+        // B27 (user 2026-12-17 「长按显示名称」, expanded Duo
+        // included): the floating sidebar shows icons only;
+        // long-pressing it reveals the tab names in a glass
+        // panel beside the capsule until the finger lifts.
+        // cancelsTouchesInView (default) keeps the release
+        // from also switching tabs.
+        let tabLongPress = UILongPressGestureRecognizer(
+            target: self, action: #selector(handleTabLongPress(_:)))
+        tabLongPress.minimumPressDuration = 0.35
+        tabBar.addGestureRecognizer(tabLongPress)
 
         // Left-edge swipe-back (26D104, restored): a screen-edge pan on
         // the root view. It is DISABLED by default and enabled only
@@ -2148,12 +2205,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Native launch splash (build 53, user 2026-11-15 "点进去为什么
         // 第一时刻没有开屏动画是白屏"): the web splash only appears after
         // the 6.7 MB page loads, so the first moment was a white screen
-        // (blank LaunchScreen + blank web view). Show the current city's
-        // splash image natively from launch — same image as the web
-        // per-city splash — and hide it when the web posts splashDone.
-        // currentCity was restored from UserDefaults above, so the image
-        // matches the city the user last used.
-        splashImageView = UIImageView()
+        // (blank LaunchScreen + blank web view). 26B30 (user
+        // 2026-12-17 "你能不能原生渲染"): the poster is now drawn
+        // natively by NativeSplashView at the real screen size —
+        // no splash image is loaded or cropped — and hidden when
+        // the web posts splashDone.
+        splashImageView = NativeSplashView()
         splashImageView.translatesAutoresizingMaskIntoConstraints = false
         splashImageView.clipsToBounds = true
         view.addSubview(splashImageView)
@@ -2165,15 +2222,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             splashImageView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             splashImageView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
-        // refreshSplashImage owns the image, the content mode and the
-        // background colour (26C101): fill on phone widths (poster
-        // aspect ≈ phone aspect, so no letterbox at all), fit on
-        // iPad / Duo widths with the background set to the picked
-        // poster's OWN background colour, so any letterbox area is
-        // invisible. The old code used aspect-fit everywhere and set
-        // the background once from the appearance flag — in dark mode
-        // a light poster then sat on black, which is exactly the
-        // "black bars top and bottom" the user reported.
+        // refreshSplashImage owns the dark/light variant and the
+        // background colour; the drawing itself adapts to the
+        // view size in NativeSplashView.draw (26B30).
         refreshSplashImage()
         webView.addObserver(self, forKeyPath: "canGoBack", options: .new, context: nil)
         // 26H05: App Intents in-process deep links (ported from
@@ -2184,6 +2235,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         NotificationCenter.default.addObserver(self, selector: #selector(consumePendingIntentDeepLink), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshSunsetScheduleIfNeeded), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(checkNewServiceNoticesOnActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+        // Tinted glass vanishing after backgrounding (user
+        // 2026-12-17 「后台染色玻璃消失修复」): iOS 26 glass
+        // effects can come back from the background snapshot
+        // with their tint dropped. Re-apply every glass
+        // surface on becoming active — posting the tint
+        // notification rebuilds UIKit glass effects
+        // (glassTintDidChange -> refreshGlassChrome),
+        // GlassBackgroundViews and the SwiftUI glass model
+        // (tinted capsules/circles) in one pass.
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshGlassAfterBackground), name: UIApplication.didBecomeActiveNotification, object: nil)
         loadMap()
         // iPhone Duo sidebar (build 63): pick sidebar vs bottom tab
         // bar for the launch width; viewDidLayoutSubviews re-picks it
@@ -4037,6 +4098,56 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         webView.evaluateJavaScript("window.metroApp && window.metroApp.downloadCityMap('\(city)')", completionHandler: nil)
     }
 
+    /// Ask the web to render the map to PNG;
+    /// the result returns on the mapFileExport message.
+    func exportMapFile(city: String, type: String, filename: String) {
+        let js = "window.metroApp && window.metroApp.exportMapFile && window.metroApp.exportMapFile('\(city)', '\(type)', \(jsStringLiteral(filename)))"
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    /// mapFileExport result: write the PNG to a temp file
+    /// and present the system share sheet with the FILE
+    /// URL (so 存储到文件 appears and the filename is
+    /// kept; sharing a UIImage would offer Save Image to
+    /// Photos instead, which the user ruled out).
+    func handleMapFileExport(_ dict: [String: Any]) {
+        if dict["error"] as? Bool == true {
+            settingsStore?.mapFileExportFinished(failed: settingsActive)
+            if !settingsActive { showToast(L("map.downloadFailed")) }
+            return
+        }
+        guard let b64 = dict["pngBase64"] as? String,
+              let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters),
+              !data.isEmpty else {
+            settingsStore?.mapFileExportFinished(failed: settingsActive)
+            if !settingsActive { showToast(L("map.downloadFailed")) }
+            return
+        }
+        let rawName = (dict["filename"] as? String) ?? "map.png"
+        let safe = rawName.components(separatedBy: CharacterSet(charactersIn: "/\\:"))
+            .joined(separator: "-")
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(safe.isEmpty ? "map.png" : safe)
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            settingsStore?.mapFileExportFinished(failed: settingsActive)
+            if !settingsActive { showToast(L("map.downloadFailed")) }
+            return
+        }
+        settingsStore?.mapFileExportFinished(failed: false)
+        var top: UIViewController = self
+        while let presented = top.presentedViewController { top = presented }
+        let avc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        avc.setValue(url.lastPathComponent, forKey: "subject")
+        if let pop = avc.popoverPresentationController {
+            pop.sourceView = top.view
+            pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+            pop.permittedArrowDirections = []
+        }
+        top.present(avc, animated: true)
+    }
+
     // Native "download all line maps" control, positioned over the
     // web's #mapsDownloadSlot in the city sub-page (same frame
     // pattern as placeSwitch: dict + webOffset, hidden unless the
@@ -4429,7 +4540,17 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // the web's openRailApp (scheme-first 12306 jump).
     func makeRailButton() -> UIButton {
         var cfg = extButtonConfig()
-        cfg.image = UIImage(systemName: "tram.fill") // SF Symbol only, no third-party 中国铁路12306 artwork
+        // User-supplied 中国铁路 icon (2026-12-17, cut out
+        // locally, web/chinarail-icon.b64 decoded by build.sh
+        // to ChinaRailIcon.png), 18pt like the city-app icon;
+        // code-drawn train as fallback.
+        if let raw = UIImage(named: "ChinaRailIcon") {
+            let sz = CGSize(width: 18, height: 18)
+            let r = UIGraphicsImageRenderer(size: sz)
+            cfg.image = r.image { _ in raw.draw(in: CGRect(origin: .zero, size: sz)) }.withRenderingMode(.alwaysOriginal)
+        } else {
+            cfg.image = TrainIconView.templateImage(size: 22)
+        }
         let btn = UIButton(configuration: cfg)
         btn.translatesAutoresizingMaskIntoConstraints = true
         btn.accessibilityIdentifier = "railButton"
@@ -5701,14 +5822,19 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // syncWebAnchoredChrome; safe-area fallback until then.
         mapCardBottomAligned = mapCardView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -21)
         mapCardBottomFallback = mapCardView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -84)
-        mapCardWebTrailing = mapCardView.trailingAnchor.constraint(equalTo: webView.trailingAnchor, constant: -16)
-        mapCardFallbackTrailing = mapCardView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16)
+        // Side insets match the top chrome capsules (city pill /
+        // map tools, 12pt — user 2026-12-17 时光街截图「没对齐」:
+        // the card sat 16pt in, 4pt inside the capsules' edges,
+        // and its leading anchor ignored the safe area while the
+        // trailing one followed it, so landscape/Duo shifted it).
+        mapCardWebTrailing = mapCardView.trailingAnchor.constraint(equalTo: webView.trailingAnchor, constant: -12)
+        mapCardFallbackTrailing = mapCardView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12)
         NSLayoutConstraint.activate([
             hostVC.view.leadingAnchor.constraint(equalTo: mapCardView.leadingAnchor),
             hostVC.view.trailingAnchor.constraint(equalTo: mapCardView.trailingAnchor),
             hostVC.view.topAnchor.constraint(equalTo: mapCardView.topAnchor),
             hostVC.view.bottomAnchor.constraint(equalTo: mapCardView.bottomAnchor),
-            mapCardView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            mapCardView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
             mapCardFallbackTrailing!,
             mapCardBottomFallback!,
         ])
@@ -5762,14 +5888,34 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         setLineMapCardOpen(false)
     }
 
+    // Selected-station label glass (user 2026-12-17
+    // 「削弱一下鼓楼大街的玻璃透明度」): still ONE native
+    // glass surface, no backing plate — the glass itself is
+    // tinted toward the page colour (white in light, black
+    // in dark) so it reads more solid over dense line maps
+    // and the station name stays clear. Glass off / below
+    // iOS 26 falls back to the thicker system material.
+    func mapLabelGlassEffect() -> UIVisualEffect {
+        if #available(iOS 26.0, *), GlassSettings.enabled {
+            let glass = UIGlassEffect(style: .regular)
+            glass.tintColor = UIColor {
+                $0.userInterfaceStyle == .dark
+                    ? UIColor(white: 0, alpha: 0.55)
+                    : UIColor(white: 1, alpha: 0.62)
+            }
+            return glass
+        }
+        return UIBlurEffect(style: .systemThickMaterial)
+    }
+
     // Selected-station label chip (user 2026-12-17): the
     // web reports the label rect in screen coords on every
     // pan/zoom frame; native draws ONE system glass surface
-    // (metroGlassEffect — UIGlassEffect .regular on iOS 26+,
-    // ordinary material when glass is off / below 26) with
-    // the zh/en names on it. No backing plate, tint, stroke
-    // or shadow. Registered in generalGlassViews so the
-    // one-key glass switch refreshes it with the rest.
+    // (mapLabelGlassEffect above) with the zh/en names on
+    // it. No backing plate, stroke or shadow. Registered
+    // in generalGlassViews so the one-key glass switch
+    // refreshes it with the rest (applyGlassSettings keeps
+    // its tinted effect instead of the plain one).
     func placeMapLabel(_ dict: [String: Any]) {
         guard (dict["show"] as? Bool) == true,
               currentTab == "map", !splashShowing,
@@ -5788,7 +5934,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if let g = mapLabelGlass, let z = mapLabelZh, let e = mapLabelEn {
             glass = g; zhLabel = z; enLabel = e
         } else {
-            glass = UIVisualEffectView(effect: metroGlassEffect())
+            glass = UIVisualEffectView(effect: mapLabelGlassEffect())
             glass.isUserInteractionEnabled = false
             glass.clipsToBounds = true
             zhLabel = UILabel()
@@ -5798,7 +5944,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             zhLabel.minimumScaleFactor = 0.5
             enLabel = UILabel()
             enLabel.textAlignment = .center
-            enLabel.textColor = .secondaryLabel
+            enLabel.textColor = UIColor.label.withAlphaComponent(0.78)
             enLabel.adjustsFontSizeToFitWidth = true
             enLabel.minimumScaleFactor = 0.5
             glass.contentView.addSubview(zhLabel)
@@ -6098,7 +6244,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             tabBar.standardAppearance = ap
             tabBar.scrollEdgeAppearance = ap
         }
-        for v in generalGlassViews { v.effect = tintedGlassEffect(clear: false, opacity: glassGeneral) }
+        for v in generalGlassViews {
+            // Selected-station label keeps its more-solid
+            // tinted glass (mapLabelGlassEffect), not plain.
+            v.effect = v === mapLabelGlass
+                ? mapLabelGlassEffect()
+                : tintedGlassEffect(clear: false, opacity: glassGeneral)
+        }
         for v in queryGlassViews { v.effect = tintedGlassEffect(clear: true, opacity: glassQuery) }
         if let g = subHeaderGlass { subHeaderEffect = g.effect }
         applySubScrollState(animated: false)
@@ -6123,6 +6275,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // __setGlass) from the single slider value. The tab bar
     // itself stays untinted system glass (see
     // applyGlassSettings).
+    @objc private func refreshGlassAfterBackground() {
+        NotificationCenter.default.post(
+            name: .glassTintChanged, object: nil)
+    }
+
     @objc private func glassTintDidChange() {
         let t = Double(GlassSettings.tint)
         setGlassOpacity(tab: t, general: t, query: t)
@@ -7444,91 +7601,37 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // clears the line-map route trace and ends the Live
         // Activity through the trip "end" post.
         transferStore?.exitPageTrip()
+        // B24 backstop (user 2026-12-17: 取消行程的时候，关闭
+        // 灵动岛和实时活动）: end the activity directly too, so
+        // the island closes even if the store/bridge chain is
+        // ever broken (store recreated, bridge nil). Idempotent
+        // — ending with nothing running is a no-op.
+        endTripActivity()
     }
 
     // Called when the web splash finishes (or the fallback timer fires):
     // reveal the native controls.
-    // (Re)pick the native splash poster for the current city and
-    // appearance (2026-11-20 fix, user: "每个城市都显示北京" — both
-    // splash layers showed Beijing). The launch-time pick reads
-    // UserDefaults, which the web refreshes only when it reports in;
-    // if the two stores ever diverge (web store reset, a switch whose
-    // report never landed), the native poster stays on the default.
-    // The web's launch sequence always reports themeState from
-    // mounted() BEFORE it posts splashDone, so the handlers call
-    // this while the splash is still up and the poster is corrected
-    // in place. Falls back to the original Beijing poster if the
-    // image is ever missing, so the launch screen is never blank.
+    // Pick the native splash variant for the current appearance
+    // (26B30 native rendering): NativeSplashView redraws itself
+    // at the real size, so this only forwards the resolved
+    // dark/light choice. The launch-time pick reads the scene
+    // resolution; the web's launch sequence reports themeState
+    // from mounted() BEFORE it posts splashDone, so the handlers
+    // call this while the splash is still up and the variant is
+    // corrected in place.
     func refreshSplashImage() {
         guard splashShowing, let iv = splashImageView else { return }
-        // Universal splash (26C105): ONE pair for the whole app —
-        // the user-supplied 'Subway Tools' posters, picked by
-        // dark/light only (no per-city selection anymore). The
-        // per-city posters stay in the bundle unreferenced for a
-        // possible later re-enable.
-        // iPad landscape (26A78): user-supplied landscape poster
-        // pair, aspect-fill. iPad PORTRAIT (user 2026-12-16): the
-        // iPhone SplashST pair enlarged aspect-fill (centre crop,
-        // never stretched) instead of the landscape poster cropped
-        // down. iPhone keeps SplashST in both orientations.
-        // viewDidLayoutSubviews re-runs this on every size change,
-        // so rotating while the splash is up swaps the poster.
-        let isPadDevice = UIDevice.current.userInterfaceIdiom == .pad
-        let usePadPoster = isPadDevice && view.bounds.width > view.bounds.height
-        let splashName = usePadPoster ? "SplashIPad" : "SplashST"
         // Dark variant per splashDarkResolved() (26E109): this
         // session's web report once it lands; before that, the
         // scene-connection-time resolution (persisted mode + scene
         // trait) — NOT the raw persisted metro-dark flag, whose
         // staleness across appearance flips caused the one-frame
         // wrong-variant flash on cold start.
-        let splashDark = splashDarkResolved()
-        // The dark variant counts as present if named lookup OR the
-        // explicit .jpg path finds it (26D104 — same miss that hit the
-        // load chain below).
-        let darkExists = UIImage(named: splashName + "Dark") != nil || Bundle.main.path(forResource: splashName + "Dark", ofType: "jpg") != nil
-        let useDark = splashDark && darkExists
-        let splashImageName = useDark ? splashName + "Dark" : splashName
-        // Load chain (26D104): named lookup first, then an
-        // explicit-path load of the .jpg files (the .png-named duplicate
-        // copies were removed in the BUG04 dedup; this explicit .jpg
-        // path is what makes the single .jpg pair sufficient), and only then the
-        // original Beijing 'Splash' poster as the last resort. On
-        // 26D103 the .jpg-named pair was missed by named lookup on
-        // device, so the fallback Beijing poster is what users saw.
-        var splashImg = UIImage(named: splashImageName) ?? UIImage(named: splashName)
-        if splashImg == nil, let path = Bundle.main.path(forResource: splashImageName, ofType: "jpg") {
-            splashImg = UIImage(contentsOfFile: path)
-        }
-        if splashImg == nil, splashImageName != splashName, let path = Bundle.main.path(forResource: splashName, ofType: "jpg") {
-            splashImg = UIImage(contentsOfFile: path)
-        }
-        if splashImg == nil { splashImg = UIImage(named: "Splash") }
-        // Splash.jpg holds JPEG bytes under the matching suffix
-        // (it was Splash.png with JPEG content); named lookup can
-        // miss .jpg files (26D104), so try the explicit path too.
-        if splashImg == nil, let path = Bundle.main.path(forResource: "Splash", ofType: "jpg") {
-            splashImg = UIImage(contentsOfFile: path)
-        }
-        if let img = splashImg {
-            iv.image = img
-        }
-        // Background follows the poster ACTUALLY shown, not the
-        // appearance flag (26C101): the current posters are blue
-        // (light) / deep navy (dark) edge-to-edge, so matching the
-        // background to the picked variant's top-edge colour makes
-        // any area outside the image invisible.
-        // Edge colour follows the poster shown (iPad portrait now
-        // shows the iPhone poster, so it takes the iPhone edges).
-        iv.backgroundColor = useDark
-            ? UIColor(red: 0/255, green: (usePadPoster ? 13 : 15)/255, blue: (usePadPoster ? 39 : 42)/255, alpha: 1)
-            : UIColor(red: (usePadPoster ? 64 : 63)/255, green: (usePadPoster ? 136 : 134)/255, blue: (usePadPoster ? 247 : 248)/255, alpha: 1)
-        // Always fill (user 2026-12-12, 自动适配屏幕大小): the poster
-        // covers the whole screen on every size (iPhone / iPad / Duo,
-        // portrait or landscape), centre-cropping the overflow — no
-        // letterbox bars anywhere.
-        iv.contentMode = .scaleAspectFill
-        iv.clipsToBounds = true
+        iv.dark = splashDarkResolved()
+        iv.backgroundColor = iv.dark
+            ? UIColor(red: 3/255, green: 18/255, blue: 52/255, alpha: 1)
+            : UIColor(red: 43/255, green: 122/255, blue: 246/255, alpha: 1)
+        iv.setNeedsDisplay()
     }
 
     func splashFinished() {
@@ -7536,17 +7639,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         splashShowing = false
         hideNearbySmartSwitch()
         hideCellularSwitch(); hideWifiSwitch()
-        // Remove the native launch splash WITHOUT its own fade (flash
-        // fix, user 2026-11-19): splashDone is posted at the moment the
-        // web overlay — the identical poster, underneath this view —
-        // starts its single 0.4s fade. Fading both at once crossfaded
-        // two slightly different renderings of the same poster, which
-        // read as a flicker. Instant removal is invisible (the web
-        // overlay is still fully opaque at that instant) and leaves
-        // exactly one fade.
+        // Fade the native splash out over 0.4s (26B30): the web
+        // overlay underneath is now plain sky blue in the native
+        // app (no poster image), fading in step, so the drawn
+        // artwork crossfades straight into the main UI with no
+        // second rendering of the poster flashing through.
         if let splash = splashImageView {
-            splash.removeFromSuperview()
             splashImageView = nil
+            UIView.animate(withDuration: 0.4, animations: {
+                splash.alpha = 0
+            }, completion: { _ in
+                splash.removeFromSuperview()
+            })
         }
         // 26H08: first launch (or a policy bump) asks for privacy
         // consent before anything else — splash -> consent -> What's
@@ -7610,6 +7714,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         } else {
             whatsNewQueue = []
         }
+        whatsNewCurrentStyle = payload["style"] as? String
         // Update notes: native SwiftUI Home-style sheet
         // (user 2026-12-17; UpdateNotesView.swift). The
         // welcome page below keeps its diagram hero.
@@ -7787,6 +7892,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // the 26E124 confirm wrote), then reveal the app.
     @objc func dismissWhatsNewPage() {
         guard whatsNewShowing else { return }
+        // Welcome page completed: never show it again on update
+        // (first install only, user 2026-12-17).
+        if whatsNewCurrentStyle == "cardwall" {
+            UserDefaults.standard.set(true, forKey: "metro-welcomeSeen")
+        }
+        whatsNewCurrentStyle = nil
         // Next popup page (introduction -> update notes): swap the
         // card without recording the seen build or revealing the
         // app; only the last page's confirm does that below.
@@ -7805,6 +7916,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // popup after the last version bump.
         let buildVersion = Bundle.main.infoDictionary?["MetroTrainBuild"] as? String ?? SettingsData.fallbackBuild
         let buildEscaped = buildVersion.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+        UserDefaults.standard.set(true, forKey: "metro-welcomeSeen")
         webView.evaluateJavaScript("try{localStorage.setItem('metro-lastSeenVersion','\(buildEscaped)')}catch(e){}", completionHandler: nil)
         removeWhatsNewPageView()
         // 26H08: in the first-launch flow the permission step comes
@@ -8081,7 +8193,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // removed — it would have treated an arrive-by time as a
     // departure time. The payment choice never changes fares (no
     // verified card-vs-cash discount rule) and is remembered locally.
-    func presentSearchConditions(current: String?) {
+    func presentSearchConditions(current: String?, date: String? = nil) {
         let vc = SearchConditionsViewController()
         vc.labels = [
             "search.title": L("search.title"),
@@ -8115,7 +8227,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
            ["depart", "arrive", "first", "last"].contains(savedMode) {
             vc.initialMode = savedMode
         }
-        vc.initialDate = dateFromDepartTime(current) ?? Date()
+        vc.initialDate = dateFromDepartTime(current, date: date) ?? Date()
         if let savedPay = UserDefaults.standard.string(forKey: "metro-payment"),
            ["card", "cash", "applepay"].contains(savedPay) {
             vc.initialPayment = savedPay
@@ -8143,14 +8255,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                let time = dict["time"] as? String,
                let payment = dict["payment"] as? String {
                 let now = dict["now"] as? Bool == true
-                let js = "if(window.metroApp && window.metroApp.applySearchConditions){window.metroApp.applySearchConditions({mode:\(self.jsString(mode)),date:\(self.jsString(date)),time:\(self.jsString(time)),payment:\(self.jsString(payment)),now:\(now)})}"
+                let avoid = dict["avoidOut"] as? Bool == true
+                let js = "if(window.metroApp && window.metroApp.applySearchConditions){window.metroApp.applySearchConditions({mode:\(self.jsString(mode)),date:\(self.jsString(date)),time:\(self.jsString(time)),payment:\(self.jsString(payment)),now:\(now),avoidOut:\(avoid)})}"
                 self.webView.evaluateJavaScript(js, completionHandler: nil)
             }
             // Native Transfer page applies the same conditions
             // natively (depart/arrive/first/last + re-search).
-            if self.transferActive {
-                self.transferStore?.applySearchConditions(dict)
-            }
+            // Always apply natively, even when the conditions
+            // were opened from the web entry while the native
+            // transfer page was not active — gating on
+            // transferActive silently dropped the chosen time
+            // (2026-12-17 设置时间失败）.
+            self.transferStore?.applySearchConditions(dict)
         }
         // Presented inside a UINavigationController so the screen
         // gets a proper navigation bar with the standard back chevron
@@ -8164,7 +8280,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     // Parse the web's departTime ("HH:mm") into today's date at that
     // time, for the Search Conditions picker's initial date.
-    private func dateFromDepartTime(_ t: String?) -> Date? {
+    private func dateFromDepartTime(_ t: String?, date: String? = nil) -> Date? {
         guard let t = t, !t.isEmpty else { return nil }
         let fmt = DateFormatter()
         fmt.locale = Locale(identifier: "en_US_POSIX")
@@ -8172,7 +8288,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         guard let time = fmt.date(from: t) else { return nil }
         let cal = Calendar.current
         let parts = cal.dateComponents([.hour, .minute], from: time)
-        return cal.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: 0, of: Date())
+        // Honour the chosen searchDate: reopening the picker
+        // used to snap back to today because only HH:mm was
+        // passed in, so a future date looked unapplied.
+        var base = Date()
+        if let date = date, !date.isEmpty {
+            fmt.dateFormat = "yyyy-MM-dd"
+            if let parsed = fmt.date(from: date) { base = parsed }
+        }
+        return cal.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: 0, of: base)
     }
 
     // MARK: - Transit app link
@@ -8631,6 +8755,65 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
     }
 
+    // B27: long-press on the (vertical, floating) Duo
+    // sidebar shows the five tab names beside the capsule,
+    // one row aligned with each icon; lifting the finger
+    // hides them. Horizontal bars (iPhone bottom / iPad top)
+    // already show names, so they ignore the gesture.
+    @objc func handleTabLongPress(_ gesture: UILongPressGestureRecognizer) {
+        switch gesture.state {
+        case .began, .changed:
+            showTabNameLabels()
+        default:
+            hideTabNameLabels()
+        }
+    }
+
+    func showTabNameLabels() {
+        guard tabBar != nil, !tabBar.isHidden,
+              tabBar.bounds.height > tabBar.bounds.width
+        else { return }
+        let titles = tabTitles()
+        let barFrame = tabBar.convert(tabBar.bounds, to: view)
+        let rowH = barFrame.height / CGFloat(max(titles.count, 1))
+        let font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        let textW = titles.map {
+            ($0 as NSString).size(withAttributes: [.font: font]).width
+        }.max() ?? 60
+        let panelW = max(76, textW + 28)
+        hideTabNameLabels()
+        let panel = makeGlassEffectView()
+        panel.isUserInteractionEnabled = false
+        panel.overrideUserInterfaceStyle = tabBar.overrideUserInterfaceStyle
+        panel.layer.cornerRadius = 20
+        panel.layer.cornerCurve = .continuous
+        panel.clipsToBounds = true
+        panel.frame = CGRect(x: barFrame.minX - panelW - 10,
+                             y: barFrame.minY,
+                             width: panelW,
+                             height: barFrame.height)
+        let selected = tabBar.selectedItem?.tag
+            ?? tabKeys.firstIndex(of: currentTab) ?? 0
+        for (i, title) in titles.enumerated() {
+            let label = UILabel(frame: CGRect(
+                x: 0, y: CGFloat(i) * rowH,
+                width: panelW, height: rowH))
+            label.text = title
+            label.font = font
+            label.textAlignment = .center
+            label.textColor = i == selected ? .systemBlue : .label
+            panel.contentView.addSubview(label)
+        }
+        view.addSubview(panel)
+        view.bringSubviewToFront(panel)
+        tabNameLabelsView = panel
+    }
+
+    func hideTabNameLabels() {
+        tabNameLabelsView?.removeFromSuperview()
+        tabNameLabelsView = nil
+    }
+
     @objc func handleTabSwipe(_ gesture: UISwipeGestureRecognizer) {
         let current = tabKeys.firstIndex(of: currentTab) ?? tabBar.selectedItem?.tag ?? 1
         var next = current
@@ -8824,20 +9007,26 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // current, so leaving the tab always restores the bar.
     func updateSideBarLayout() {
         guard tabBar != nil else { return }
+        // B30 tiled layout (unfolded Duo / iPad): main and
+        // secondary pages tile side by side, so a secondary
+        // page no longer hides the bar — the main page and
+        // its navigation stay on screen.
+        let tiledLayout = DuoLayout.isTiled(contentWidth: view.bounds.width)
         let detailHidesBar = (routeDetailOpenNative && mapJumpMode) || (stationMapJumpName != nil && currentTab == "map")
-        let settingsHidesBar = settingsSubPageOpen && currentTab == "more"
-        let searchHidesBar = searchSubPageOpen && currentTab == "stations"
-        let transferPickerHidesBar = transferCityPickerOpen && currentTab == "transfer"
-        let meetingHidesBar = transferMeetingOpen && currentTab == "transfer"
+        let settingsHidesBar = !tiledLayout && settingsSubPageOpen && currentTab == "more"
+        let searchHidesBar = !tiledLayout && searchSubPageOpen && currentTab == "stations"
+        let transferPickerHidesBar = !tiledLayout && transferCityPickerOpen && currentTab == "transfer"
+        let meetingHidesBar = !tiledLayout && transferMeetingOpen && currentTab == "transfer"
         // Results page hides the bar; the route detail pushed
         // on top of it keeps it (detail exception above).
-        let resultsHidesBar = transferResultsOpen && currentTab == "transfer" && !routeDetailOpenNative
-        let notesHidesBar = notesSubPageOpen && currentTab == "notes"
+        let resultsHidesBar = !tiledLayout && transferResultsOpen && currentTab == "transfer" && !routeDetailOpenNative
+        let notesHidesBar = !tiledLayout && notesSubPageOpen && currentTab == "notes"
         // Station card up on the map tab hides the bar (user
         // 2026-12-17); closing the card restores it.
         let stationCardHidesBar = (lineMapCardOpen || realMapCardOpen) && currentTab == "map"
         let padChromeHidesBar = UIDevice.current.userInterfaceIdiom == .pad && topChromeHidden
         tabBar.isHidden = splashShowing || whatsNewShowing || detailHidesBar || settingsHidesBar || searchHidesBar || transferPickerHidesBar || meetingHidesBar || resultsHidesBar || notesHidesBar || stationCardHidesBar || padChromeHidesBar
+        if tabBar.isHidden { hideTabNameLabels() }
         reportBarFrame()
     }
 
@@ -9088,10 +9277,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     func endTripActivity() {
-        guard #available(iOS 16.2, *) else { return }
         // Cancel the arrival alert so it never fires after the trip ends.
+        // Before the availability guard (B24): cancelling the trip
+        // must clear the reminder on every OS, not just 16.2+.
         cancelTripArrivalNotification()
         tripActivity = nil
+        guard #available(iOS 16.2, *) else { return }
         // End EVERY running trip activity, not just the stored one
         // (user 2026-12-07: 点击结束行程应该关闭灵动岛). The stored
         // reference is nil after an app relaunch (the activity itself
@@ -9100,9 +9291,26 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // list synchronously so an activity requested right after
         // this call (end-then-start) is not caught by the Task.
         let activities = Activity<TripAttributes>.activities
+        recordLAResult("ended:\(activities.count)")
+        // B24: hold a background-task assertion until every end
+        // lands — cancelling the trip and immediately locking the
+        // phone / leaving the app must not suspend the process
+        // mid-end and leave the island / lock-screen card up.
+        final class BGTaskBox { var id: UIBackgroundTaskIdentifier = .invalid }
+        let bgBox = BGTaskBox()
+        bgBox.id = UIApplication.shared.beginBackgroundTask(withName: "endTripActivity") {
+            if bgBox.id != .invalid {
+                UIApplication.shared.endBackgroundTask(bgBox.id)
+                bgBox.id = .invalid
+            }
+        }
         Task {
             for activity in activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
+            }
+            if bgBox.id != .invalid {
+                UIApplication.shared.endBackgroundTask(bgBox.id)
+                bgBox.id = .invalid
             }
         }
     }
@@ -9361,8 +9569,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             let line = dict["line"] as? [String: Any]
             if which == "from" {
                 fromField.text = name
+                realMapStore?.fromStationName = name.isEmpty ? nil : name
             } else {
                 toField.text = name
+                realMapStore?.toStationName = name.isEmpty ? nil : name
             }
             // 26E110 P: the post carries ALL lines of the station;
             // show one pill per line. Older posts fall back to the
@@ -9457,7 +9667,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         } else if message.name == "timePicker",
                   let dict = message.body as? [String: Any] {
             let current = dict["departTime"] as? String
-            presentSearchConditions(current: current)
+            presentSearchConditions(current: current, date: dict["searchDate"] as? String)
         } else if message.name == "openTransitApp" {
             openTransitApp()
         } else if message.name == "openRideCode",
@@ -9660,6 +9870,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                     }
                 }
             }
+        } else if message.name == "mapFileExport",
+                  let dict = message.body as? [String: Any] {
+            handleMapFileExport(dict)
         } else if message.name == "notifAuth" {
             // 26H06: Siri settings page asks for notification
             // permission (last-train alerts). Reuses the trip

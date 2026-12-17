@@ -295,6 +295,10 @@ final class NotesStore: ObservableObject {
 
     private func cityDidChange(_ c: String) {
         city = c
+        // History search is per-city (user 2026-12-17
+        // 搜索只搜当前城市）: never filter the new city's
+        // chains with the old city's query.
+        historyQuery = ""
         slots = [nil, nil]
         editorText = ""
         invalidTokens = []
@@ -1154,6 +1158,9 @@ struct NotesRootView: View {
                 legacyBody
             }
         }
+        // B30 tiled layout: notes already tile main +
+        // secondary (split view), so they span the full
+        // Duo / iPad width instead of the 65% column.
         .background(pageBackground)
         .sheet(item: $sharePayload) { payload in
             NotesActivityView(items: payload.items, subject: payload.subject)
@@ -1770,7 +1777,11 @@ struct NotesRootView: View {
     /// Target column ≈180pt: the sidebar / portrait stays
     /// at 2 columns, iPhone landscape full width gets 3–4.
     private func updateGalleryColumnWidth(_ totalWidth: CGFloat) {
-        let count = min(6, max(2, Int((totalWidth - 32 + 14) / 194)))
+        // Duo rule 05: grids default to an even column
+        // count so a half-open hinge splits between
+        // columns instead of through one (2 / 4 / 6).
+        let raw = min(6, max(2, Int((totalWidth - 32 + 14) / 194)))
+        let count = raw % 2 == 0 ? raw : raw - 1
         let w = (totalWidth - 32 - 14 * CGFloat(count - 1)) / CGFloat(count)
         if w > 80 {
             if count != galleryColumnCount {
@@ -2011,9 +2022,11 @@ struct NotesRootView: View {
                     Button {
                         store.completeCurrentToken(with: sug.st.n, lineKey: nil)
                     } label: {
-                        Text(e.stName(sug.st))
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(e.stName(sug.st))
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                        }
                     }
                     .buttonStyle(.plain)
                     ForEach(sug.lines, id: \.key) { ln in

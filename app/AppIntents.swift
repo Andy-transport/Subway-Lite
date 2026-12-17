@@ -208,6 +208,69 @@ enum SubwayTimetable {
     }
 
     static let cityOrder = ["bj", "sy", "sh", "hb", "dl", "jh", "cz", "cq", "cc", "sz", "cd", "qd", "sjz", "tj", "wx", "gz", "nj", "wh", "hz", "zz", "xa", "su", "hf", "jn", "cs", "fz", "km", "nc", "ly", "dg", "ty", "nt", "lz", "hhht", "tz", "chuzhou", "fs", "gy", "nn", "nb", "sx", "wlmq", "wz", "wuhu", "xm", "xz", "hk", "mo"]
+
+    /// Direction-copy station name (user 2026-12-17): only a
+    /// railway station takes a trailing 站 （西直门站； 朝阳站
+    /// already ends in 站， never doubled); ordinary termini
+    /// take none. Loop directions （内环/外环） are written as
+    /// the next station from `station` on `lineKey`, same
+    /// rule; without that context the ring name stands.
+    /// Self-contained copies (this file compiles alone for
+    /// the appex harvest): ring orientation mirrors
+    /// TransferEngine.ringForwardIsInner, and the suffix
+    /// list is the railway-table names not already ending
+    /// in 站 (airport entries excluded — not railway
+    /// stations).
+    private static let ringForwardIsInner: [String: [String: Bool]] = [
+        "bj": ["2": false, "10": true], "sh": ["4": true],
+        "cd": ["7": false], "cq": ["0": true], "gz": ["11": false],
+        "hb": ["3": true], "wh": ["12": true], "xa": ["8": false],
+        "zz": ["5": true],
+    ]
+    private static let railwaySuffixStations: [String: [String]] = [
+        "bj": ["西直门", "雄安", "雄安城际"],
+        "gz": ["新塘", "庆盛"],
+        "sz": ["罗湖", "福田", "布吉", "光明城", "坪山围"],
+        "cd": ["犀浦"],
+        "cq": ["沙坪坝"],
+    ]
+
+    static func dirStationName(city: String? = nil, dir: String,
+                               lineKey: String? = nil,
+                               station: String? = nil) -> String {
+        var raw = dir
+        if raw == "内环" || raw == "外环" {
+            guard let city, let lineKey, let station,
+                  let forwardInner = ringForwardIsInner[city]?[lineKey]
+            else { return raw }
+            let sts = stationsOnLine(city: city, key: lineKey).map { $0.name }
+            guard sts.count > 1, let idx = sts.firstIndex(of: station)
+            else { return raw }
+            let forward = (raw == "内环") == forwardInner
+            let n = sts.count
+            raw = forward ? sts[(idx + 1) % n] : sts[(idx - 1 + n) % n]
+        }
+        if raw.hasSuffix("站") { return raw }
+        let lists = city.map { [railwaySuffixStations[$0] ?? []] }
+            ?? Array(railwaySuffixStations.values)
+        return lists.contains(where: { $0.contains(raw) }) ? raw + "站" : raw
+    }
+
+    /// Next-train subject (user 2026-12-17 「以XX为终点的
+    /// 列车」): terminus directions name the terminus;
+    /// loop directions name the next station and a
+    /// short-route train whose own terminus is not parsed
+    /// here keep 开往X方向 — neither may claim a terminus.
+    static func nextTrainSubject(city: String, dir: String,
+                                 lineKey: String, station: String,
+                                 forceDirection: Bool = false) -> String {
+        let name = dirStationName(city: city, dir: dir,
+                                  lineKey: lineKey, station: station)
+        if forceDirection || dir == "内环" || dir == "外环" {
+            return "开往\(name)方向的下一班列车"
+        }
+        return "以\(name)为终点的下一班列车"
+    }
     // AppIntents entry points (entities(for:) / entities(matching:) /
     // suggestedEntities() / perform()) can be invoked concurrently
     // by the system — e.g. tapping a Shortcuts tile resolves the
@@ -910,10 +973,10 @@ enum SubwayTimetable {
             let firstDate = serviceDate(d.first)
             let lastDate = serviceDate(effLast)
             if let lastDate, now > lastDate, let last = effLast {
-                parts.append("开往\(d.dir)方向末班车已过（\(last)）")
+                parts.append("开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向末班车已过（\(last)）")
             } else if let firstDate, now < firstDate, let first = d.first {
                 let mins = max(1, Int(firstDate.timeIntervalSince(now) / 60))
-                parts.append("开往\(d.dir)方向首班车还没发，首班\(first)，还有约\(mins)分钟")
+                parts.append("开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向首班车还没到站，首班\(first)，还有约\(mins)分钟")
             } else if city == "bj",
                       let buckets = bjFull[matchedStation]?[lineKey]?[d.dir],
                       let full = fullNextDeparture(buckets: buckets,
@@ -923,7 +986,7 @@ enum SubwayTimetable {
                                                    officialLast: effLast) {
                 // Beijing full-day table (bj-full.json): real
                 // departure, no 预估 label; 区间车 flagged.
-                var seg = "开往\(d.dir)方向下一班还有约\(full.mins)分钟（\(full.timeText)"
+                var seg = "\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation, forceDirection: full.isShort))还有约\(full.mins)分钟（\(full.timeText)"
                 if full.isLast { seg += "，末班车" }
                 if full.isShort { seg += "，区间车" }
                 seg += "）"
@@ -975,7 +1038,7 @@ enum SubwayTimetable {
                     let hh = cal.component(.hour, from: expressNext)
                     let mm = cal.component(.minute, from: expressNext)
                     let timeText = String(format: "%02d:%02d", hh, mm)
-                    parts.append("开往\(d.dir)方向下一班还有约\(mins)分钟（\(timeText)，直达车）")
+                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation, forceDirection: true))还有约\(mins)分钟（\(timeText)，直达车）")
                     continue
                 }
                 let mins = max(1, Int((next.timeIntervalSince(now) / 60).rounded(.up)))
@@ -983,12 +1046,12 @@ enum SubwayTimetable {
                 let mm = cal.component(.minute, from: next)
                 let timeText = String(format: "%02d:%02d", hh, mm)
                 if isRealLast {
-                    parts.append("开往\(d.dir)方向下一班还有约\(mins)分钟（\(timeText)，末班车）")
+                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))还有约\(mins)分钟（\(timeText)，末班车）")
                 } else {
-                    parts.append("开往\(d.dir)方向下一班还有约\(mins)分钟（\(timeText)，预估）")
+                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))还有约\(mins)分钟（\(timeText)，预估）")
                 }
             } else if d.first != nil || effLast != nil {
-                var seg = "开往\(d.dir)方向正在运营"
+                var seg = "开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向正在运营"
                 if let first = d.first { seg += "，首班\(first)" }
                 if let last = effLast { seg += "，末班\(last)" }
                 parts.append(seg)
@@ -1328,19 +1391,19 @@ enum SubwayTimetable {
                 switch mode {
                 case .firstOnly:
                     if let f = d.first {
-                        parts.append("\(lineName(city: city, key: key))开往\(d.dir)方向，首班车\(f)")
+                        parts.append("\(lineName(city: city, key: key))开往\(dirStationName(city: city, dir: d.dir, lineKey: key, station: station))方向，首班车\(f)")
                     }
                 case .lastOnly:
                     if let l = effLast {
-                        parts.append("\(lineName(city: city, key: key))开往\(d.dir)方向，末班车\(l)")
+                        parts.append("\(lineName(city: city, key: key))开往\(dirStationName(city: city, dir: d.dir, lineKey: key, station: station))方向，末班车\(l)")
                     }
                 case .both:
                     if let f = d.first, let l = effLast {
-                        parts.append("\(lineName(city: city, key: key))开往\(d.dir)方向，首班车\(f)，末班车\(l)")
+                        parts.append("\(lineName(city: city, key: key))开往\(dirStationName(city: city, dir: d.dir, lineKey: key, station: station))方向，首班车\(f)，末班车\(l)")
                     } else if let l = effLast {
-                        parts.append("\(lineName(city: city, key: key))开往\(d.dir)方向，末班车\(l)（首班时间暂无记录）")
+                        parts.append("\(lineName(city: city, key: key))开往\(dirStationName(city: city, dir: d.dir, lineKey: key, station: station))方向，末班车\(l)（首班时间暂无记录）")
                     } else if let f = d.first {
-                        parts.append("\(lineName(city: city, key: key))开往\(d.dir)方向，首班车\(f)")
+                        parts.append("\(lineName(city: city, key: key))开往\(dirStationName(city: city, dir: d.dir, lineKey: key, station: station))方向，首班车\(f)")
                     }
                 }
                 // Both null = that direction does not run from this
@@ -1410,7 +1473,7 @@ enum SubwayTimetable {
                                                 standard: d.last,
                                                 serviceStart: serviceStart)
                     if let f = d.first, let l = effLast {
-                        parts.append("\(d.dir)方向，首班车\(f)，末班车\(l)")
+                        parts.append("\(dirStationName(city: city, dir: d.dir, lineKey: key, station: s))方向，首班车\(f)，末班车\(l)")
                     }
                 }
                 if !parts.isEmpty {
@@ -1425,9 +1488,9 @@ enum SubwayTimetable {
                                             standard: d.last,
                                             serviceStart: serviceStart)
                 if let f = d.first, let l = effLast {
-                    parts.append("从\(t)站开往\(d.dir)方向，首班车\(f)，末班车\(l)")
+                    parts.append("从\(t)站开往\(dirStationName(city: city, dir: d.dir, lineKey: key, station: t))方向，首班车\(f)，末班车\(l)")
                 } else if let l = effLast {
-                    parts.append("从\(t)站开往\(d.dir)方向，末班车\(l)（首班时间暂无记录）")
+                    parts.append("从\(t)站开往\(dirStationName(city: city, dir: d.dir, lineKey: key, station: t))方向，末班车\(l)（首班时间暂无记录）")
                 }
             }
         }
@@ -1863,7 +1926,7 @@ enum SubwayNotify {
         let minutes = max(0, Int(date.timeIntervalSinceNow / 60))
         let nowContent = UNMutableNotificationContent()
         nowContent.title = "\(station)末班车"
-        nowContent.body = "还剩 \(minutes) 分钟（\(line) 开往\(dir) \(time) 发车）"
+        nowContent.body = "还剩 \(minutes) 分钟（\(line) 开往\(SubwayTimetable.dirStationName(dir: dir)) \(time) 发车）"
         nowContent.sound = .default
         nowContent.interruptionLevel = .timeSensitive
         try? await center.add(UNNotificationRequest(identifier: "lasttrain-now-\(station)", content: nowContent, trigger: nil))
@@ -1871,7 +1934,7 @@ enum SubwayNotify {
         if warnDate.timeIntervalSinceNow > 30 {
             let warn = UNMutableNotificationContent()
             warn.title = "\(station)末班车"
-            warn.body = "10 分钟后发车（\(line) 开往\(dir) \(time)）"
+            warn.body = "10 分钟后发车（\(line) 开往\(SubwayTimetable.dirStationName(dir: dir)) \(time)）"
             warn.sound = .default
             warn.interruptionLevel = .timeSensitive
             let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: warnDate)
@@ -1980,20 +2043,20 @@ struct LastTrainAlertIntent: AppIntent {
         let todays = SubwayTimetable.lastTrainsToday(city: lineCity, station: station.name, lineKey: lineKey)
         if !todays.isEmpty, todays.allSatisfy({ $0.date <= Date() }) {
             let name = SubwayTimetable.lineName(city: lineCity, key: lineKey)
-            let parts = todays.map { "开往\($0.dir) \($0.time)" }
+            let parts = todays.map { "开往\(SubwayTimetable.dirStationName(city: lineCity, dir: $0.dir, lineKey: lineKey, station: station.name)) \($0.time)" }
             return .result(dialog: IntentDialog("\(station.name)末班车已过，末班车通过时间：\(name)\(parts.joined(separator: "，"))。"))
         }
         // Fallback (picked line has no rows at this station):
         // the station-wide latest last train.
         if let latest = SubwayTimetable.latestLastTrainToday(station: station.name, city: station.cityKey),
            latest.date <= Date() {
-            return .result(dialog: IntentDialog("\(station.name)末班车已过，末班车通过时间：\(latest.line)开往\(latest.dir) \(latest.time)。"))
+            return .result(dialog: IntentDialog("\(station.name)末班车已过，末班车通过时间：\(latest.line)开往\(SubwayTimetable.dirStationName(city: station.cityKey, dir: latest.dir)) \(latest.time)。"))
         }
         guard let next = SubwayTimetable.nextLastTrain(station: station.name, city: station.cityKey) else {
             return .result(dialog: IntentDialog("\(station.name)今天的末班车已经开走了，不用提醒了。"))
         }
         await SubwayNotify.lastTrainAlerts(station: station.name, city: station.cityKey)
-        return .result(dialog: IntentDialog("已为\(station.name)开启末班车通知：\(next.line)开往\(next.dir)末班车\(next.time)，还剩\(next.minutes)分钟。"))
+        return .result(dialog: IntentDialog("已为\(station.name)开启末班车通知：\(next.line)开往\(SubwayTimetable.dirStationName(city: station.cityKey, dir: next.dir))末班车\(next.time)，还剩\(next.minutes)分钟。"))
     }
 }
 

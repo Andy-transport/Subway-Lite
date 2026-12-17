@@ -344,6 +344,34 @@ extension TransferEngine {
         !(data.fullTimetable[station]?.isEmpty ?? true)
     }
 
+    /// Line-level full-table presence (user 2026-12-17
+    /// 「没有时刻表就不留时刻表入口了」): true when any
+    /// station on the line has a harvested full-day table.
+    /// Line-level, not station-level — a station missing
+    /// its own table on a covered line keeps its entry and
+    /// the page falls back to first/last there.
+    /// Lines with no table anywhere （亦庄T1 / 西郊线 / 22号线，
+    /// and every line in cities without a `-full.json`) get
+    /// no timetable entry at all.
+    func hasFullTimetable(line: String) -> Bool {
+        if data.fullTimetable.values.contains(where: { byLine in
+            byLine[line]?.values.contains {
+                !$0.weekday.isEmpty || !$0.weekend.isEmpty
+            } ?? false
+        }) { return true }
+        // B34 (user 2026-12-17 「咱们也推算整体补齐」
+        // 「47城市都补齐」): every other city/line gets an
+        // estimated full-day table derived from its
+        // first/last times and headways, labelled 预估 —
+        // so the timetable entry shows wherever the line
+        // has any first/last anchor to derive from.
+        return data.timetable.values.contains { byLine in
+            (byLine[line] ?? []).contains {
+                $0.first != nil && $0.last != nil
+            }
+        }
+    }
+
     /// Service-day context for the full table: before 04:00 the
     /// previous day's service still runs, so the day type and
     /// the "now" minute both roll back (same 04:00 rule as the
@@ -436,6 +464,88 @@ extension TransferEngine {
         return FullNext(kind: .run, deps: Array(upcoming), lastSvcMin: last)
     }
 
+    /// Estimated current station of the train that next
+    /// departs `station` at `depSvcMin` (service-day minute)
+    /// towards `dir`, inferred by chaining the same train's
+    /// departures backwards through upstream stations' full
+    /// tables (user 2026-12-17 「目前已到达YY站」). Nil when
+    /// it cannot be inferred — no full table, unknown travel
+    /// direction, branch/interval origin not yet departed,
+    /// or the chain breaks — callers then keep the
+    /// 即将进站 wording. The result is an estimate from the
+    /// timetable, never a live position.
+    func fullTrainCurrentStation(station: String, line: String,
+                                 dir: String, depSvcMin: Int,
+                                 now: Date = Date()) -> String? {
+        guard let ln = data.lines[line],
+              let idx = ln.stations.firstIndex(of: station) else { return nil }
+        // Travel sign along the station list. Loop directions
+        // are named 内环/外环, not a terminus: Beijing station
+        // order runs 外环 on 2号线 and 内环 on 10号线
+        // (convert_bj_full ring rule); other loops have no
+        // full table, so they stay uninferred.
+        let step: Int
+        if dir == "内环" || dir == "外环" {
+            guard line == "2" || line == "10" else { return nil }
+            let plusIsInner = line == "10"
+            step = (dir == "内环") == plusIsInner ? 1 : -1
+        } else if let termIdx = ln.stations.firstIndex(of: dir) {
+            guard termIdx != idx else { return nil }
+            step = termIdx > idx ? 1 : -1
+        } else {
+            return nil
+        }
+        let (weekend, nowSvc) = fullServiceContext(now: now)
+        var curIdx = idx
+        var curTime = depSvcMin
+        // Walk upstream matching the same train: at each
+        // previous station its departure is the latest one
+        // before the time at the next station, within a
+        // plausible inter-station gap. The first upstream
+        // station whose matched departure is already past
+        // is where the train roughly is now.
+        for _ in 0..<ln.stations.count {
+            var prevIdx = curIdx - step
+            if ln.loop {
+                prevIdx = (prevIdx + ln.stations.count) % ln.stations.count
+            } else if prevIdx < 0 || prevIdx >= ln.stations.count {
+                return nil   // origin not reached yet / terminus
+            }
+            let prev = ln.stations[prevIdx]
+            guard let ft = fullTimes(station: prev, line: line, dir: dir),
+                  let curFt = fullTimes(station: ln.stations[curIdx],
+                                        line: line, dir: dir)
+            else { return nil }
+            let deps = fullDepartures(ft, weekend: weekend).deps
+            let curDeps = fullDepartures(curFt, weekend: weekend).deps
+            // Typical inter-station gap from the two tables
+            // (median first-departure-after gap). Matching by
+            // latest departure before curTime alone would pick
+            // the FOLLOWING train at peak headways shorter
+            // than the inter-station run, so match nearest to
+            // curTime minus the typical gap instead.
+            var gaps: [Int] = []
+            var j = 0
+            for d in deps {
+                while j < curDeps.count && curDeps[j] <= d { j += 1 }
+                if j < curDeps.count && curDeps[j] - d <= 15 {
+                    gaps.append(curDeps[j] - d)
+                }
+            }
+            guard !gaps.isEmpty else { return nil }
+            let typical = gaps.sorted()[gaps.count / 2]
+            let target = curTime - typical
+            guard let t = deps.min(by: { abs($0 - target) < abs($1 - target) }),
+                  abs(t - target) <= 2, t < curTime else { return nil }
+            if Double(t) <= nowSvc {
+                return prev == station ? nil : prev
+            }
+            curIdx = prevIdx
+            curTime = t
+        }
+        return nil
+    }
+
     /// Shanghai Fri/Sat extended last train for one direction
     /// (sh-headway.json lastExt), when the service day of
     /// `now` (04:00 rule) is Friday or Saturday. Nil otherwise
@@ -461,13 +571,38 @@ extension TransferEngine {
     func effectiveDir(_ d: TimetableDir, line: String, station: String,
                       now: Date) -> TimetableDir {
         guard let ext = shExtLast(line: line, station: station, dir: d.dir, now: now),
-              let extM = toMin(ext) else { return d }
+              let extM = toMin(ext) else {
+            return filledEstimatedDir(d, line: line, station: station)
+        }
         if let std = d.last, let stdM = toMin(std) {
             func svc(_ m: Int) -> Int { m < 240 ? m + 1440 : m }
-            guard svc(extM) > svc(stdM) else { return d }
+            guard svc(extM) > svc(stdM) else {
+                return filledEstimatedDir(d, line: line, station: station)
+            }
         }
         var out = d
         out.last = ext
+        return filledEstimatedDir(out, line: line, station: station)
+    }
+
+    /// Fill missing first/last by derivation along the
+    /// line (B34 estimated tables), marked estimated so
+    /// every display labels it 预估. Terminus direction
+    /// (dir == station, no departures) stays empty.
+    func filledEstimatedDir(_ d: TimetableDir, line: String,
+                            station: String) -> TimetableDir {
+        guard d.first == nil || d.last == nil, d.dir != station,
+              let fl = estimatedFirstLast(station: station,
+                                          line: line, dir: d.dir)
+        else { return d }
+        var out = d
+        func fmt(_ m: Int) -> String {
+            let v = ((m % 1440) + 1440) % 1440
+            return String(format: "%02d:%02d", v / 60, v % 60)
+        }
+        if out.first == nil { out.first = fmt(fl.first) }
+        if out.last == nil { out.last = fmt(fl.last) }
+        out.estimated = true
         return out
     }
 
@@ -501,7 +636,17 @@ extension TransferEngine {
                                      dir: d.dir, now: now) {
             result = nextTrains(d, now: now, headwayAt: hw)
         } else {
-            result = nextTrains(d, now: now)
+            // B34: same estimated headway model as the
+            // estimated full-day table (HK/Macau public
+            // frequencies, generic period model elsewhere),
+            // still labelled 预估.
+            let weekend = fullServiceContext(now: now).weekend
+            result = nextTrains(
+                d, now: now,
+                headwayAt: estimatedHeadway(line: line,
+                                            station: station,
+                                            dir: d.dir,
+                                            weekend: weekend))
         }
         // Shanghai Line 16: merge the official express
         // (direct) departures into the estimate.
@@ -555,7 +700,8 @@ extension TransferEngine {
     /// Sat/Sun weekend; Friday its own table where published;
     /// else weekday. Nil when the line/station has no table.
     func shHeadwayContext(line: String, station: String, dir: String,
-                          now: Date) -> ((Double) -> Double)? {
+                          now: Date,
+                          weekendOverride: Bool? = nil) -> ((Double) -> Double)? {
         guard data.city == "sh", let hl = data.shHeadway[line],
               let segIdx = hl.stationSeg[station],
               hl.segments.indices.contains(segIdx) else { return nil }
@@ -566,7 +712,11 @@ extension TransferEngine {
             ? (cal.date(byAdding: .day, value: -1, to: now) ?? now) : now
         let wd = cal.component(.weekday, from: svcDate)   // 1=Sun ... 7=Sat
         let base: [ShHeadwayPeriod]?
-        if wd == 1 || wd == 7 {
+        if let weekendOverride {
+            base = weekendOverride
+                ? (seg.periods["we"] ?? seg.periods["wd"])
+                : seg.periods["wd"]
+        } else if wd == 1 || wd == 7 {
             base = seg.periods["we"] ?? seg.periods["wd"]
         } else if wd == 6, let fri = seg.periods["fri"] {
             base = fri
@@ -574,7 +724,8 @@ extension TransferEngine {
             base = seg.periods["wd"]
         }
         guard let base = base, !base.isEmpty else { return nil }
-        let ext = (wd == 6 || wd == 7) ? seg.periods["ext"] : nil
+        let ext = (weekendOverride == nil && (wd == 6 || wd == 7))
+            ? seg.periods["ext"] : nil
         let extFrom = ext?.first.map { Double($0.from) } ?? .infinity
         func pick(_ periods: [ShHeadwayPeriod], _ t: Double) -> Double {
             for p in periods where t >= Double(p.from) && t < Double(p.to) {
@@ -587,6 +738,270 @@ extension TransferEngine {
             if let ext = ext, t >= extFrom { return pick(ext, t) }
             return pick(base, t)
         }
+    }
+
+
+    // MARK: Estimated full-day tables (B34, all cities)
+    //
+    // User 2026-12-17: 「咱们也推算整体补齐」「47城市都
+    // 补齐」「香港澳门公开时刻表用」. Beijing keeps its
+    // harvested official table; every other city/line
+    // (and Beijing lines without one: 亦庄T1 / 西郊线 /
+    // 22号线） gets a full-day minute grid derived from
+    // the first/last times already in the app plus a
+    // headway model, always labelled 预估/估算:
+    //  - Shanghai: official period headways
+    //    (sh-headway.json, service.shmetro.com).
+    //  - Hong Kong: MTR published average frequencies
+    //    (mtr.com.hk Service Hours / Average Train
+    //    Frequency, read 2026-12-17; ranges midpointed).
+    //  - Macau: MLM published intervals （氹仔线约
+    //    5–10.5 分， 石排灣/橫琴约 6 分；周五至日末班
+    //    23:59, read 2026-12-17).
+    //  - Elsewhere: generic period model by city size
+    //    (assumed intervals, labelled as such).
+    // Missing per-station first/last (e.g. 佛山/温州/厦门
+    // only termini published, 澳门 intermediate stations)
+    // are interpolated along the line's station order
+    // from the known anchors (~2 min/stop fit).
+
+    /// Directions for a station/line, synthesising
+    /// terminus directions when the timetable file has
+    /// no entry at this station (澳门 intermediate
+    /// stations etc.). Synthesised rows are estimated.
+    func dirsFor(station: String, line: String) -> [TimetableDir] {
+        let real = data.timetable[station]?[line] ?? []
+        if !real.isEmpty { return real }
+        // Branch keys whose timetable lives under the
+        // parent line (Shanghai 5B/10B/11B under 5/10/11):
+        // the parent block already covers this station.
+        if line.hasSuffix("B") {
+            let parent = String(line.dropLast())
+            if !(data.timetable[station]?[parent] ?? []).isEmpty {
+                return []
+            }
+        }
+        guard let ln = data.lines[line], ln.stations.count >= 2,
+              ln.stations.contains(station) else { return [] }
+        let names = ln.loop ? ["内环", "外环"]
+            : [ln.stations.first!, ln.stations.last!]
+        return names.map { name in
+            var d = TimetableDir(dir: name, first: nil, last: nil)
+            d.estimated = true
+            return filledEstimatedDir(d, line: line, station: station)
+        }
+    }
+
+    /// First/last in service-day minutes for one
+    /// direction, derived when the file has no value at
+    /// this station. Nil for the terminus direction and
+    /// when the line has no anchor at all.
+    func estimatedFirstLast(station: String, line: String,
+                            dir: String)
+        -> (first: Int, last: Int, estimated: Bool)? {
+        if dir == station { return nil }
+        func svc(_ m: Int) -> Int { m < 240 ? m + 1440 : m }
+        let entry = data.timetable[station]?[line]?
+            .first { $0.dir == dir }
+        var first = entry?.first.flatMap(toMin).map(svc)
+        var last = entry?.last.flatMap(toMin).map(svc)
+        if let f = first, let l = last {
+            return (f, l < f ? l + 1440 : l, entry?.estimated ?? false)
+        }
+        guard let ln = data.lines[line],
+              let idx = ln.stations.firstIndex(of: station)
+        else { return nil }
+        // Known anchors for this direction along the line.
+        var firstPts: [(Int, Double)] = []
+        var lastPts: [(Int, Double)] = []
+        for (i, st) in ln.stations.enumerated() {
+            guard let e = data.timetable[st]?[line]?
+                .first(where: { $0.dir == dir }) else { continue }
+            if let f = e.first.flatMap(toMin) {
+                firstPts.append((i, Double(svc(f))))
+            }
+            if let l = e.last.flatMap(toMin) {
+                var v = svc(l)
+                if let f = e.first.flatMap(toMin), v < svc(f) {
+                    v += 1440
+                }
+                lastPts.append((i, Double(v)))
+            }
+        }
+        // Travel sign along the station list (+1 / -1);
+        // loops and branches fall back to the anchors'
+        // own gradient.
+        var sign = 0.0
+        if let t = ln.stations.firstIndex(of: dir), t != idx {
+            sign = t > idx ? 1 : -1
+        }
+        func fit(_ pts: [(Int, Double)]) -> Int? {
+            guard !pts.isEmpty else { return nil }
+            if pts.count == 1 {
+                let step = sign == 0 ? 2.0 : sign * 2.0
+                return Int((pts[0].1
+                    + Double(idx - pts[0].0) * step).rounded())
+            }
+            var slope = (pts.last!.1 - pts.first!.1)
+                / Double(max(1, pts.last!.0 - pts.first!.0))
+            if sign != 0 {
+                slope = sign * min(4.0, max(0.5, abs(slope)))
+            } else {
+                slope = min(4.0, max(-4.0, slope))
+                if abs(slope) < 0.5 { slope = slope < 0 ? -2 : 2 }
+            }
+            let intercepts = pts.map { $0.1 - slope * Double($0.0) }
+                .sorted()
+            let mid = intercepts[intercepts.count / 2]
+            return Int((mid + slope * Double(idx)).rounded())
+        }
+        if first == nil { first = fit(firstPts) }
+        if last == nil { last = fit(lastPts) }
+        if first == nil || last == nil {
+            // Mirror fallback: opposite directions' anchors
+            // (e.g. 乌鲁木齐机场捷运 only one direction
+            // published) — same window, estimated.
+            var ofs: [Int] = []
+            var ols: [Int] = []
+            for st in ln.stations {
+                for e in data.timetable[st]?[line] ?? []
+                where e.dir != dir {
+                    if let f = e.first.flatMap(toMin) {
+                        ofs.append(svc(f))
+                    }
+                    if let l = e.last.flatMap(toMin) {
+                        ols.append(svc(l))
+                    }
+                }
+            }
+            if first == nil { first = ofs.min() }
+            if last == nil { last = ols.max() }
+        }
+        guard var f = first, var l = last else { return nil }
+        f = min(720, max(240, f))
+        if l < f { l += 1440 }
+        l = min(1560, max(f + 60, l))
+        return (f, l, true)
+    }
+
+    /// Headway model (service-minute -> minutes between
+    /// trains) for estimated tables / next trains.
+    func estimatedHeadway(line: String, station: String,
+                          dir: String,
+                          weekend: Bool) -> (Double) -> Double {
+        if data.city == "sh",
+           let hw = shHeadwayContext(line: line, station: station,
+                                     dir: dir, now: Date(),
+                                     weekendOverride: weekend) {
+            return hw
+        }
+        // (peak, off-peak, weekend-day) minutes.
+        let base: (Double, Double, Double)
+        switch data.city {
+        case "hk":
+            // MTR Average Train Frequency (public table,
+            // ranges midpointed; early/late capped 12).
+            let table: [String: (Double, Double, Double)] = [
+                "ISL": (2.0, 4.3, 4.1), "TWL": (2.1, 4.3, 3.6),
+                "KTL": (2.2, 4.3, 3.9), "TKL": (3.3, 5.3, 4.5),
+                "TKLB": (6.7, 11.5, 10.0),
+                "SIL": (3.3, 6.3, 5.7), "TCL": (6.5, 8.5, 8.3),
+                "DRL": (5, 10, 7.5), "TML": (3.1, 6.5, 6.3),
+                "EAL": (4.0, 6.0, 5.9), "EALB": (10, 11, 11),
+                "AEL": (10, 10, 10),
+            ]
+            base = table[line] ?? (3, 6, 6)
+        case "mo":
+            // MLM published intervals: 氹仔线约 5–10.5 分，
+            // 石排灣/橫琴约 6 分.
+            base = line == "TPL" ? (6, 8, 7) : (6, 6, 6)
+        default:
+            if data.city == "bj" {
+                // 亦庄T1 图定 15 分 (user口径）; 西郊线
+                // ~12; 大兴机场线 ~11; 首都机场线 ~10.
+                switch line {
+                case "T1": base = (15, 15, 15)
+                case "XJ": base = (12, 12, 12)
+                case "DAX": base = (11, 11, 11)
+                case "AP": base = (10, 10, 10)
+                default: base = (5, 7, 6.5)
+                }
+            } else if data.city == "wx", line == "S1" {
+                // Public: weekday peak ~10, off-peak ~15,
+                // weekend peak ~12.
+                base = (10, 15, 12)
+            } else if ["gz", "sz", "cd", "cq", "tj", "wh",
+                       "hz", "xa", "nj", "zz", "cs", "su",
+                       "qd", "nb", "sy", "dl", "hf", "jn",
+                       "km", "nc", "fz", "xm", "nn", "gy",
+                       "cc", "wx"].contains(data.city) {
+                base = (5, 7, 6.5)
+            } else if ["chuzhou", "tz", "wuhu", "sx", "dg",
+                       "nt", "lz", "hhht", "ly", "jh",
+                       "cz", "wz"].contains(data.city) {
+                base = (8, 11, 10)
+            } else {
+                base = (6, 8.5, 8)
+            }
+        }
+        return { t in
+            // t: service-day minutes (04:00 = 240).
+            if weekend {
+                if t < 480 || t >= 1320 {
+                    return min(12, base.2 * 1.6)
+                }
+                return base.2
+            }
+            if (t >= 420 && t < 570) || (t >= 1020 && t < 1170) {
+                return base.0
+            }
+            if t < 420 || t >= 1320 {
+                return min(14, base.1 * 1.5)
+            }
+            return base.1
+        }
+    }
+
+    /// Estimated full-day minute grid for one direction.
+    func estimatedDayTable(station: String, line: String,
+                           dir: String,
+                           weekend: Bool) -> FullDayTable? {
+        guard dir != station,
+              var fl = estimatedFirstLast(station: station,
+                                          line: line, dir: dir)
+        else { return nil }
+        // Macau Fri–Sun/public-holiday last 23:59
+        // (published); weekend table uses it.
+        if data.city == "mo", weekend {
+            fl.last = max(fl.last, 23 * 60 + 59)
+        }
+        let hw = estimatedHeadway(line: line, station: station,
+                                  dir: dir, weekend: weekend)
+        var deps: [Int] = []
+        var t = Double(fl.first)
+        var guardSteps = 0
+        while t <= Double(fl.last) && guardSteps < 600 {
+            let m = Int(t.rounded())
+            if deps.last != m { deps.append(m) }
+            t += max(1.0, hw(t))
+            guardSteps += 1
+        }
+        if deps.last != fl.last { deps.append(fl.last) }
+        var byHour: [Int: [Int]] = [:]
+        for m in deps {
+            let clock = ((m % 1440) + 1440) % 1440
+            byHour[clock / 60, default: []].append(clock % 60)
+        }
+        let hours = byHour.keys.sorted {
+            ($0 < 4 ? $0 + 24 : $0) < ($1 < 4 ? $1 + 24 : $1)
+        }
+        var table = FullDayTable(
+            byHour: hours.map {
+                (hour: $0, minutes: byHour[$0]!.sorted())
+            },
+            short: [], weekend: weekend)
+        table.estimated = true
+        return table
     }
 
     // MARK: Shanghai short-turn directions + headway table
@@ -691,20 +1106,55 @@ extension TransferEngine {
         var terminus: [Int: String] = [:]
         /// Colour legend (hex, terminus) for display.
         var legend: [(color: String, terminus: String)] = []
+        /// Express pattern text by clock minute （快车）.
+        var express: [Int: String] = [:]
+        /// Express colour legend (hex, pattern text).
+        var expressLegend: [(color: String, terminus: String)] = []
+        /// Origin mark text by clock minute (official wording).
+        var origin: [Int: String] = [:]
+        var originLegend: [(color: String, terminus: String)] = []
+        /// Temporary-dwell mark text by clock minute.
+        var dwell: [Int: String] = [:]
+        var dwellLegend: [(color: String, terminus: String)] = []
+        /// B34: derived table (first/last + headway
+        ///推算）, never presented as official — the page
+        /// labels it 预估/估算.
+        var estimated: Bool = false
     }
 
     func fullDayTable(station: String, line: String, dir: String,
                       weekend: Bool) -> FullDayTable? {
-        guard let ft = fullTimes(station: station, line: line, dir: dir) else { return nil }
+        guard let ft = fullTimes(station: station, line: line, dir: dir) else {
+            return estimatedDayTable(station: station, line: line,
+                                     dir: dir, weekend: weekend)
+        }
         var raw = weekend ? ft.weekend : ft.weekday
         var short = weekend ? ft.shortWeekend : ft.shortWeekday
         var term = weekend ? ft.terminusWeekend : ft.terminusWeekday
+        var express = weekend ? ft.expressWeekend : ft.expressWeekday
+        var origin = weekend ? ft.originWeekend : ft.originWeekday
+        var dwell = weekend ? ft.dwellWeekend : ft.dwellWeekday
         if raw.isEmpty {
             raw = weekend ? ft.weekday : ft.weekend
             short = weekend ? ft.shortWeekday : ft.shortWeekend
             term = weekend ? ft.terminusWeekday : ft.terminusWeekend
+            express = weekend ? ft.expressWeekday : ft.expressWeekend
+            origin = weekend ? ft.originWeekday : ft.originWeekend
+            dwell = weekend ? ft.dwellWeekday : ft.dwellWeekend
         }
         guard !raw.isEmpty else { return nil }
+        // Legend must cover every terminus actually used in
+        // this day type's table, or those circles fall back
+        // to grey (4号线 新宫/黄村西大街 were missing from
+        // most stations' lg, 1526 grey circles, 2026-12-17).
+        // Synthesise any missing entry; the display palette
+        // recolours by terminus name, so the placeholder
+        // colour here is never what the user sees.
+        var legend = ft.legend
+        let legendTermini = Set(legend.map(\.terminus))
+        for t in Set(term.values).subtracting(legendTermini).sorted() {
+            legend.append((color: "#888888", terminus: t))
+        }
         var byHour: [Int: [Int]] = [:]
         for m in raw { byHour[m / 60, default: []].append(m % 60) }
         // Service-day order: 04:00 first, after-midnight last.
@@ -714,7 +1164,19 @@ extension TransferEngine {
             short: short,
             weekend: weekend,
             terminus: term,
-            legend: ft.legend)
+            legend: legend,
+            express: express,
+            expressLegend: ft.expressLegend.filter {
+                Set(express.values).contains($0.terminus)
+            },
+            origin: origin,
+            originLegend: ft.originLegend.filter {
+                Set(origin.values).contains($0.terminus)
+            },
+            dwell: dwell,
+            dwellLegend: ft.dwellLegend.filter {
+                Set(dwell.values).contains($0.terminus)
+            })
     }
 
     /// Whether "today" (service-day) uses the weekend table.
@@ -726,6 +1188,7 @@ extension TransferEngine {
 
     struct NextLastInfo {
         var dir: String
+        var lineKey: String = ""
         var text: String   // "H:MM:SS" or "MM:SS"
         var seconds: Int   // seconds until that last train
     }
@@ -734,7 +1197,7 @@ extension TransferEngine {
     /// (times before 04:00 belong to tomorrow, web rule).
     func nextLast(station: String, now: Date = Date()) -> NextLastInfo? {
         let cal = Calendar.current
-        var best: (dir: String, diff: Int)?
+        var best: (dir: String, lineKey: String, diff: Int)?
         for ln in stationLines(station) {
             for d0 in data.timetable[station]?[ln.key] ?? [] {
                 // Fri/Sat extended last where one applies
@@ -757,14 +1220,14 @@ extension TransferEngine {
                 }
                 let diff = Int(date.timeIntervalSince(now))
                 if diff <= 0 { continue }
-                if best == nil || diff < best!.diff { best = (d.dir, diff) }
+                if best == nil || diff < best!.diff { best = (d.dir, ln.key, diff) }
             }
         }
         guard let b = best else { return nil }
         let hh = b.diff / 3600, mm = (b.diff % 3600) / 60, ss = b.diff % 60
         func pad(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
         let text = (hh > 0 ? "\(hh):\(pad(mm))" : "\(mm)") + ":" + pad(ss)
-        return NextLastInfo(dir: b.dir, text: text, seconds: b.diff)
+        return NextLastInfo(dir: b.dir, lineKey: b.lineKey, text: text, seconds: b.diff)
     }
 
     // MARK: Reserved-structure chips (web reservedOpenedChips)

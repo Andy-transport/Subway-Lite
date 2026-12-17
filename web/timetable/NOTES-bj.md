@@ -402,3 +402,222 @@ Not in the official API, left as-is and still unverified:
   images / 19 lines as the 2026-12-01 harvest; bj-full.json still
   has OCR gaps and terminus mislabels under re-parse. Lines
   4/14/16/17/19/DAX/XJ/YF/T1 have no bjsubway posters.
+
+## 2026-12-17 short-working (区间车) completion, all lines
+User: Line 6 short workings missing entirely. Cause: table-style
+poster legends were never sampled for several families, pale discs
+（霍营 beige, 沙河高教园 purple, 海淀五路居 purple-grey) failed the
+saturation gate, and origin-ring colours shadowed terminus colours
+（回龙观 yellow). Visually verified every (line, direction, day)
+legend on the official posters (1439 images, bjsubway
+trainSchedules, harvested 2026-12-01 in ~/workspace/bj-timetable-harvest),
+added manual colour->terminus entries in repair/merge2.py, re-ran
+merge, and applied shorts-only (sw/se/tw/te/lg) into bj-full.json;
+departure minutes w/e untouched, marks not in the table dropped
+(1号线 weekend 72, 15号线 7). Do NOT re-run convert_bj_full.py.
+- 6: 1629->2057 marks. Westbound was 0: 朝阳门 107 + 车公庄西 56 +
+  海淀五路居 49 weekday, 海淀五路居 13 weekend. Eastbound added
+  通州北关 141 weekday, 草房 weekend 111->173 (yellow discs).
+- 13: 168->257 （东直门方向霍营 34w/8e, 西直门方向回龙观 weekend 47).
+- 15: 156->773 （清华东路西口方向大屯路东 576 weekday,
+  俸伯方向马泉营 156->197). Weekend 马泉营 hollow-ring discs are
+  not detected by the reparse — still blank, not invented.
+- CP: 716->1381 （昌平西山口方向沙河高教园 665 weekday).
+- FS: 0->102 （燕山方向苏庄 102 weekday; weekend none on posters).
+- 7: weekend 双合 +36, 高楼金 -48 relabelled (legend colours swap
+  by day). 1: weekend 果园 +21, 四惠东 -12, 土桥 -4 (candidate
+  re-derivation). 10: 内环巴沟 -44 (candidate re-derivation).
+- No short workings on official posters: 3/5/9/11/12/AP/S1/YZ
+  (legends show origin/through only), 18 already complete.
+- No bjsubway posters: 4/14 (existing marks kept), 16/17 (no marks,
+  no shortDir in bj.json either), 19/DAX/XJ/YF/T1/22 (not in
+  bj-full). Left blank, not invented.
+- Known residual gaps: 草房 westbound 23:21 海淀五路居 disc missed
+  by reparse; 15 weekend 马泉营 ring discs undetected.
+
+## 2026-12-17 Line 4/14 short workings from MTR Beijing posters
+Source: mtr.bj.cn line pages line-4 / line-14, 68 stations,
+264 timetable JPGs (weekday/weekend x 2 directions, terminus
+stations 2 each), downloaded with station-page Referer into
+~/workspace/bj-timetable-harvest/mtr414/ (images, extracted.json,
+parse/extract/merge scripts). Minutes OCR'd with digit templates
+built from visually read rows; discs matched to nearest minute;
+direction by header name colour (4: blue=天宫院 red=安河桥北;
+14: blue=张郭庄 red=善各庄), weekend by yellow header text.
+Poster minutes replaced w/e (after-midnight kept as small
+minutes; old small-minute trains not on posters kept).
+- 4: minutes +484/-6 (peak blocks missing at 平安里/西直门/
+  西苑 etc), marks 3738->3783 (+162/-117, 0 relabelled).
+  Deleted old marks were mostly extra 黄村西大街 morning marks
+  not on posters; 20 final-train 公益西桥 marks kept where the
+  poster disc was not detected but bj.json shortLast agrees.
+  Disc colours: yellow=黄村西大街 (天宫院 dir) / 中关村
+  (安河桥北 dir, weekday only), green=新宫, purple=公益西桥
+  (weekend interval is 公益西桥 only).
+- 14: minutes +6/-6 (1-min corrections), marks 1158->1471
+  (+313 weekday, 0 deleted/relabelled). Weekend posters have
+  no interval discs; 善各庄 direction none either. Yellow=
+  大瓦窑, green=丽泽商务区.
+- Grey-disc bug: lg legend lists were incomplete (e.g.
+  安河桥北 only 公益西桥 purple), so 黄村西大街/新宫 marks
+  fell back to grey in the app. lg rebuilt complete for every
+  4/14 direction from marks present, colours #FED255 yellow /
+  #92D151 green / #C8BEF3 purple (poster legend medians).
+- 14 shortDir/shortLast NOT added to bj.json: interval lasts
+  (大瓦窑 ~20:14-21:28 by station, 丽泽商务区 earlier) are
+  all before the full-train last (22:42+), and shortLast
+  semantics elsewhere is an interval last later than the full
+  last. Interval trains are in the full-day marks.
+- Residual: 角门西 weekday 天宫院 poster itself prints
+  10:59 10:54 10:59 (likely 10:49 typo); kept as printed,
+  deduped. 东湖渠 weekday 张郭庄 poster has a stray green
+  dot at 4:59 row with no minute; dropped. Duplicate-minute
+  trains on posters （中关村 8:00/8:04... interval+full same
+  minute) deduped to one minute with the interval mark.
+  Backup: mtr414/bj-full-before-mtr414.json. Local only,
+  not pushed/compiled.
+
+## 2026-12-17 燕房线全天表 (bjmoa.cn)
+
+- Source: 北京市轨道交通运营管理有限公司
+  https://www.bjmoa.cn/trainTimeList_363.html?sline=24
+  (user-supplied). 9 stations, 32 poster images
+  (weekday/weekend x direction; termini single direction).
+  Harvest + parsers: ~/workspace/bj-timetable-harvest/yanfang/
+  (manifest-yf.json, parse_yf.py jpg template match,
+  parse_png.py png template match, yf-assembled.json).
+- Added `YF` to bj-full.json for all 9 stations:
+  weekday 143 departures/direction, weekend 131
+  (阎村东 weekend 130, see below), +4383 departures total.
+  No interval trains: posters print plain minutes, no
+  coloured discs/legend, so no sw/se/tw/te/lg marks.
+- Validation: every weekday first/last matches bj.json
+  exactly (16 direction entries); all lists monotonic, no
+  duplicates; adjacent-station offsets 2-6 min throughout.
+  bj.json unchanged.
+- Residual inconsistency in official posters: 阎村东
+  weekend to 燕山 last is 22:19 (130 trains) while 紫草坞
+  weekend to 燕山 last is 22:32, implying a 22:30 departure
+  from 阎村东 that its own poster does not print. Kept as
+  printed per station, not fabricated.
+- Same bjmoa timetable section also covers 大兴机场线 and
+  19号线 (tabs on the page); not harvested yet.
+  Local only, not pushed/compiled.
+
+## 2026-12-17 大兴机场线+19号线全天表 (bjmoa.cn)
+
+- Source: 北京市轨道交通运营管理有限公司 timetable tabs
+  https://www.bjmoa.cn/trainTimeList_363.html?sline=26
+  （大兴机场线） and ?sline=16 (19号线）, same section as
+  燕房线 sline=24. Posters: 大兴机场线 3 stations, 8 images
+  （星期一至星期五及重点保障时期 / 星期六和星期日 x
+  direction; termini single direction); 19号线 10 stations,
+  36 images （工作日/双休日 x direction). Harvest + parser:
+  ~/workspace/bj-timetable-harvest/bjmoa-dax19/
+  (manifest-dax.json, manifest-l19.json, parse.py navy-glyph
+  template match seeded from hand-read 草桥/新发地 weekday
+  posters, assemble.py, assembled.json; backup
+  bj-full-before-dax19.json).
+- Added `DAX` (3 stations, +938 departures: weekday
+  124-125/direction, weekend 109-110) and `19` (10 stations,
+  +5882 departures: weekday 193-197/direction, weekend
+  130-131) to bj-full.json. No interval marks: posters print
+  plain minutes, no coloured discs/legend, so no
+  sw/se/tw/te/lg. (19号线 weekday 牡丹园方向 has 4 more
+  trains from 新发地 than from 新宫， and 大兴机场线
+  草桥方向 大兴新城 has 1 fewer weekday/weekend train than
+  大兴机场； posters do not annotate these, kept as printed.)
+- Validation: every weekday first/last matches bj.json
+  exactly (DAX 4 + 19号线 18 direction entries); weekend
+  first/last identical to weekday on both lines; all lists
+  monotonic, no duplicates; adjacent-station first/last
+  offsets consistent (DAX 7/12 min, 19号线 1-4 min).
+  bj.json unchanged. Local only, not pushed/compiled.
+
+## 2026-12-17 full audit (all lines, local only)
+Re-audited bj-full.json + bj.json line by line: coverage, short
+marks, grey fallback, legend completeness, first/last vs table,
+timetable entry presence. Fixes applied locally, not pushed:
+- 51 unmarked interval last trains marked from bj.json
+  shortDir/shortLast (official mobile API): 1四惠东18, 6海淀五路居11,
+  13霍营8, 7高楼金7, 15马泉营4, 10成寿寺3. Legend completed
+  (+18 entries); grey fallback now 0 of 25113 marks.
+- 49 large gaps (>=45min, 06:00-22:00) verified against bjsubway
+  posters: all true missing rows (whole hour rows dropped, e.g.
+  军事博物馆 weekend even hours). +544 minutes from posters
+  (1:294, 15:88, 9:57, S1:38, FS:28, 10:23, 6:10, 11:6).
+  Only remaining >=45 gap: 16丰台南路→北安河 weekend 10:57-12:01
+  (no 16 poster in harvest; left blank, not invented).
+- Line 2 inner/outer ring were swapped in bj-full (bj.json and
+  posters agree: 东四十条 inner first 05:15 to 朝阳门, outer 05:21
+  to 东直门). Swapped back at all 18 stations; marks/legends moved
+  with their tables （积水潭=outer, 西直门=inner).
+- YF full-day table merged from bjmoa posters (9 stations,
+  weekday 143/dir, weekend 131; 阎村东 weekend last 22:19 on
+  poster vs bj.json 22:30, kept as printed, flagged).
+- 19/DAX full-day tables merged from bjmoa during this audit by
+  parallel work (19: 10 stations, DAX: 3). Still no full table:
+  T1, XJ, 22 (construction), 安贞门 8号线； timetable entry exists
+  for every line, fallback shows first/last + labelled estimates.
+- First/last vs table remaining diffs are mostly semantics
+  (loop full-loop last, interval last later than full last);
+  small first-train diffs remain on 9/S1/FS/11/15 east section
+  where poster first train is later than bj.json depot-start
+  first — bj.json kept (official API), not overwritten.
+- Follow-up same audit: gap-fill minutes' interval marks synced
+  from posters (1果园/土桥/四惠, 15马泉营, 10车道沟), 崔各庄
+  大屯路东 origin-disc mislabels removed, Line 2 weekday tail
+  segments restored from posters (+52 min, 13 directions +
+  复兴门 first train), convert_bj_full.py ring rule fixed
+  (Line 2 next=outer, Line 10 next=inner).
+- 2026-12-17 user link loc=150997523 rechecked live: it is
+  安贞门 10号线 only (4 posters, already in bj-full: 内环 w288/e170,
+  外环 w287/e181). Official Line 8 station list (35 stations,
+  北土城→安华桥) still has no 安贞门, so no 8号线 poster exists;
+  bj.json 8号线 est entries kept, nothing fabricated.
+- 2026-12-17 correction (user: 8号线没有安贞门这站): 安贞门 is
+  10号线 only; Line 8 runs 奥体中心→北土城→安华桥. Removed the
+  erroneous 8号线 安贞门 everywhere: bj.json est first/last,
+  routes.json station list + edges (direct 北土城-安华桥 edge
+  added), finalize_routes.py, track-bj.json segments merged to
+  北土城>安华桥, station-elevation lines, deferred-opening
+  tables (TransferEngine.swift + template.html). routes_geo.json
+  Line 8 chain had 安贞桥 inserted at the same spot — also removed.
+  distances/bj.json has no 北土城|安华桥 pair; left blank, not
+  fabricated. 10号线 安贞门 data untouched.
+
+## 2026-12-17 6号线快车（通过不停车）标注
+
+- Official posters DO carry express marks (merge2.py had skipped
+  通过不停车 legends): hollow rings, weekday only, 373 marks.
+  R red: eastbound 褡裢坡—北运河东 skip (5 trains), westbound
+  北运河东—褡裢坡 skip (12); G green: 金台路—郝家府 skip
+  both ways (1+1, 海淀五路居/潞城 through); C cyan westbound
+  东夏园/郝家府/北运河东/常营/黄渠 skip (1, from 潞阳);
+  P pink westbound 郝家府—金台路 skip （潞城—车公庄西， 1).
+  Weekend: none.
+- Extracted from all 143 posters by ring hue/shape
+  (~/workspace/bj-timetable-harvest/line6-express.json +
+  apply_line6_express.py); dashed dwell boxes （常营/通运门
+  temporary stop) excluded. Stored as bj-full xw/xe
+  {minute: pattern text} + xl legend; displayed as hollow
+  ring + 快车 legend in the full-day timetable.
+- Marks run origin→end of skip segment and include the
+  skipped stations' passing times (as printed); no mark
+  after the segment. Zero overlap with 区间车 marks.
+
+## 2026-12-17 all-lines special marks （始发/快车/停靠）
+Official poster legends audited per line (bjsubway 1439 posters,
+MTR 4/14 + newly harvested 16/17 in mtr1617/, bjmoa YF/19/DAX).
+Added to bj-full: ow/oe+ol origin marks （始发空车/列车始发站为…/
+始发站-终点站 pairs; 1/6/7/8/9/12/13/15/FS), CP express xw
+（列车在昌平西山口站、…、沙河高教园站通过不停车， 25),
+6号线 dwell dw （常营/通运门预计停靠虚线框， 404). Legend text
+verbatim official. Confirmed none beyond terminus: 2/3/5/10/11/
+AP/S1/YZ (699-poster legend OCR), 4/14 terminus-only, 16/17 no
+legend at all, YF/19/DAX plain minutes. Residuals: 18号线始发
+legend exists (9 posters) but minutes not extracted; 13西直门→霍营
+米色圈/FS阎村东→国家图书馆紫圈/15望京东绿圈 partial misses;
+15 weekend 马泉营 hollow + 6草房23:21 still blank; DAX Sunday
+23:00+ extension footnote not in weekend table. Fragments/scripts
+in ~/workspace/bj-timetable-harvest/special-marks/. Local only.

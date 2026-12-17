@@ -299,6 +299,7 @@ struct TimetableHomeView: View {
                 Spacer()
             }
         }
+        .padContentColumn(background: nil)
         .background(pageBackground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
@@ -505,7 +506,7 @@ struct TimetableStationView: View {
                     // Countdown only in the last 20 minutes before
                     // the soonest last train (user 2026-12-01).
                     if let cd = engine.nextLast(station: station, now: context.date), cd.seconds <= 1200 {
-                        Text("\(store.t("tt.countdown")) · \(store.t("tt.countdownTo", ["d": engine.stNameStr(cd.dir), "t": cd.text]))")
+                        Text("\(store.t("tt.countdown")) · \(store.t("tt.countdownTo", ["d": engine.dirStationStr(cd.dir, lineKey: cd.lineKey, station: station), "t": cd.text]))")
                             .font(.subheadline.weight(.semibold))
                             .foregroundColor(.orange)
                             .padding(.horizontal, 16)
@@ -514,7 +515,7 @@ struct TimetableStationView: View {
                     // Unopened / no-data lines at this station
                     // (e.g. 龙泽西 13号线) are not shown at all.
                     ForEach(engine.stationLines(station).filter { ln in
-                        (engine.data.timetable[station]?[ln.key] ?? [])
+                        engine.dirsFor(station: station, line: ln.key)
                             .contains { $0.first != nil || $0.last != nil }
                     }, id: \.key) { ln in
                         stationLineBlock(line: ln, now: context.date)
@@ -525,6 +526,7 @@ struct TimetableStationView: View {
                 .padding(.bottom, 24)
             }
         }
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 
     private var titleRow: some View {
@@ -551,7 +553,7 @@ struct TimetableStationView: View {
     }
 
     private func stationLineBlock(line ln: LineBadgeInfo, now: Date) -> some View {
-        let dirs = engine.data.timetable[station]?[ln.key] ?? []
+        let dirs = engine.dirsFor(station: station, line: ln.key)
         return VStack(alignment: .leading, spacing: 6) {
             LineBadgeView(parts: engine.badgeParts(ln), colorHex: ln.color, textHex: ln.text)
             if dirs.isEmpty {
@@ -723,6 +725,7 @@ struct TimetableLineView: View {
                 }
             }
         }
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 
     // Web ttLineStationFiltered: display name / raw name / Hant.
@@ -778,10 +781,10 @@ struct TimetableDirRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Text(store.t("tt.to", ["d": engine.stNameStr(dir.dir)]))
+                Text(store.t("tt.to", ["d": engine.dirStationStr(dir.dir, lineKey: lineKey, station: station)]))
                     .font(.subheadline.weight(.semibold))
                 if effDir.first != nil || effDir.last != nil {
-                    Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.stNameStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
+                    Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.dirStationStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                     opBadge
@@ -855,7 +858,7 @@ struct TimetableDirRow: View {
                         if term == "始发空车" {
                             s += "（\(store.t("tt.emptyOriginShort"))）"
                         } else {
-                            s += "（\(store.t("tt.shortRouteTerminus", ["s": engine.stNameStr(term)]))）"
+                            s += "（\(store.t("tt.shortRouteTerminus", ["s": engine.dirStationStr(term)]))）"
                         }
                     } else {
                         s += "（\(store.t("tt.shortRoute"))）"

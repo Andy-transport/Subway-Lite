@@ -140,9 +140,10 @@ enum SettingsData {
     /// First release only (user 2026-12-09): the latest build is
     /// version 1.0.0, with no earlier release entries. Two first-
     /// update popups (user 2026-12-12): lines = introduction,
-    /// updateLines = update notes, shown in that order.
+    /// updateLines = update notes, shown in that order. Update
+    /// notes synced to the B18 features (user 2026-12-17).
     static let releaseNotes: [ReleaseNote] = [
-        ReleaseNote(version: "1.0.0", date: "2026-12-09", lines: [
+        ReleaseNote(version: "1.0.0", date: "2026-12-17", lines: [
             ["轻地铁（Subway Lite）——让城市出行更简单。", "輕地鐵（Subway Lite）——讓城市出行更簡單。", "Subway Lite — making city travel simpler."],
             ["轻地铁是一款面向城市轨道交通出行场景的综合查询工具，致力于为用户提供便捷、高效、全面的轨道交通信息服务。", "輕地鐵是一款面向城市軌道交通出行場景的綜合查詢工具，致力於為用戶提供便捷、高效、全面的軌道交通資訊服務。", "Subway Lite is an all-in-one inquiry tool for urban rail transit, dedicated to providing convenient, efficient and comprehensive rail transit information."],
             ["应用覆盖多个城市的轨道交通网络，提供线路图查询、站点信息、换乘规划、票价计算、首末班车查询等实用功能，帮助用户快速了解城市轨道交通网络，合理规划出行路线。", "應用覆蓋多個城市的軌道交通網絡，提供路線圖查詢、站點資訊、換乘規劃、票價計算、首末班車查詢等實用功能，幫助用戶快速了解城市軌道交通網絡，合理規劃出行路線。", "Covering rail transit networks in many cities, the app offers line maps, station information, transfer planning, fare calculation, first and last train times and more, helping you understand the network and plan your journey with ease."],
@@ -150,14 +151,13 @@ enum SettingsData {
             ["从线路查询到行程规划，从站点信息到运营动态，轻地铁希望将分散的城市轨道交通信息整合起来，为每一次出行提供便利。", "從路線查詢到行程規劃，從站點資訊到營運動態，輕地鐵希望將分散的城市軌道交通資訊整合起來，為每一次出行提供便利。", "From line inquiries to trip planning, and from station information to service updates, Subway Lite brings scattered urban rail transit information together to make every journey easier."],
             ["轻地铁，让每一段旅程都有迹可循。", "輕地鐵，讓每一段旅程都有跡可循。", "Subway Lite — every journey, on track."],
         ], updateLines: [
-            ["轻地铁正式上线！", "輕地鐵正式上線！", "Subway Lite is officially live!"],
-            ["欢迎使用轻地铁（Subway Lite）。", "歡迎使用輕地鐵（Subway Lite）。", "Welcome to Subway Lite."],
-            ["这是轻地铁与大家的首次见面。我们致力于打造一款便捷、全面的城市轨道交通查询工具，让城市出行更加简单高效。", "這是輕地鐵與大家的首次見面。我們致力於打造一款便捷、全面的城市軌道交通查詢工具，讓城市出行更加簡單高效。", "This is Subway Lite's first meeting with everyone. We are dedicated to building a convenient, comprehensive urban rail transit inquiry tool that makes city travel simpler and more efficient."],
-            ["本次版本主要功能：", "本次版本主要功能：", "Key features in this release:"],
-            ["• 城市轨道交通线路图查询\n• 站点信息及换乘路线规划\n• 票价计算与首末班车查询\n• 线路及站点相关信息查询\n• Siri 快捷指令与桌面小组件\n• 灵动岛及相关实时信息展示\n• 城市轨道交通资讯", "• 城市軌道交通路線圖查詢\n• 站點資訊及換乘路線規劃\n• 票價計算與首末班車查詢\n• 線路及站點相關資訊查詢\n• Siri 快捷指令與桌面小組件\n• 靈動島及相關即時資訊展示\n• 城市軌道交通資訊", "• Urban rail transit line maps\n• Station information and transfer route planning\n• Fare calculation and first/last train times\n• Line and station information\n• Siri shortcuts and Home Screen widgets\n• Dynamic Island and related live information\n• Urban rail transit news"],
-            ["感谢你的使用与支持。", "感謝你的使用與支持。", "Thank you for using and supporting Subway Lite."],
-            ["未来，我们将持续完善产品功能，优化使用体验，拓展更多城市与线路。", "未來，我們將持續完善產品功能，優化使用體驗，拓展更多城市與線路。", "Going forward, we will continue to improve our features and experience, and expand to more cities and lines."],
-            ["轻地铁，让每一段旅程都有迹可循。", "輕地鐵，讓每一段旅程都有跡可循。", "Subway Lite — every journey, on track."],
+            ["乘车页新排版：出发/到达卡、搜索/取消与四入口按新版式排布（Apple Pay 图标换为卡片图标）；Duo 展开侧栏改为悬浮，长按侧栏显示名称；路线方案在 Duo 展开与 iPad 上换新版大卡片（线路标志与系统底色不变）；时刻表区间车圆圈染色玻璃加深，亦庄 T1 估算时刻旁标注请以站内屏幕显示的到站时间为准；启动页改为原生渲染，按屏幕尺寸绘制，不再裁切图片；Duo 展开与 iPad 改主页面和次页面左右平铺，次页面不再盖住主页面；按 Duo 九条规范自检：布局改按窗口与安全区、网格偶数列、工具栏图标带标题；搜索与取消按钮只显示文字，时刻表顶部改为工作日、双休日、切换方向三个按钮，搜索记录与创作团队加分隔线，规划图作者折叠显示、下载按钮换液态玻璃，修复切后台回来染色玻璃消失；全部城市补齐全天时刻表：北京为官方时刻表，其余城市按首末班与发车间隔推算并标注估算，上海、香港、澳门按运营方公开间隔推算。", "乘車頁新排版：出發/到達卡、搜尋/取消與四入口按新版式排布（Apple Pay 圖標換為卡片圖標）；Duo 展開側欄改為懸浮，長按側欄顯示名稱；路線方案在 Duo 展開與 iPad 上換新版大卡片（線路標誌與系統底色不變）；時刻表區間車圓圈染色玻璃加深，亦庄 T1 估算時刻旁標註請以站內屏幕顯示的到站時間為準；啟動頁改為原生渲染，按屏幕尺寸繪製，不再裁切圖片；Duo 展開與 iPad 改主頁面和次頁面左右平鋪，次頁面不再蓋住主頁面；按 Duo 九條規範自檢：佈局改按視窗與安全區、網格偶數列、工具列圖標帶標題；搜尋與取消按鈕只顯示文字，時刻表頂部改為工作日、雙休日、切換方向三個按鈕，搜尋記錄與創作團隊加分隔線，規劃圖作者折疊顯示、下載按鈕換液態玻璃，修復切後台回來染色玻璃消失；全部城市補齊全天時刻表：北京為官方時刻表，其餘城市按首末班與發車間隔推算並標註估算，上海、香港、澳門按營運方公開間隔推算。", "New Ride layout: origin/destination card, Search/Cancel and the four entries follow the new layout (Apple Pay now uses a card icon); the unfolded Duo sidebar now floats, and long-pressing it shows the tab names; route results use the new large cards on unfolded Duo and iPad (line badges and system colours unchanged); timetable short-route glass circles are deeper, and Yizhuang T1 estimated times now note to follow station screens; the launch screen is now rendered natively at screen size instead of cropping a poster image; unfolded Duo and iPad now tile the main and secondary pages side by side instead of covering the main page; Duo nine-rule self-check: layout now follows the window and safe area, grids use even column counts, and toolbar icons carry titles; Search and Cancel are text-only, the timetable top is now three buttons (Weekdays, Weekends, Switch direction), search history and the creation team get divider lines, planning-map authors fold away and its download button is Liquid Glass, tinted glass no longer vanishes after backgrounding, and every city now has a full-day timetable: Beijing uses the official timetable, other cities are estimated from first/last times and headways and labelled as estimates, with Shanghai, Hong Kong and Macao derived from operators’ published headways."],
+            ["取消行程关岛：取消/退出行程时立即关闭灵动岛与实时活动，并取消到站提醒。", "取消行程關島：取消/退出行程時立即關閉靈動島與即時活動，並取消到站提醒。", "Cancel closes the island: Cancelling or ending a trip now immediately closes the Dynamic Island and Live Activity and cancels the arrival reminder."],
+            ["规划图：设置「通用」线路图下载改为规划图，城市列表可按城市名、拼音、首字母搜索，有更新的城市带绿色标记；点进城市看规划图卡片（更新日期与作者），点下载仍存为图片文件。", "規劃圖：設定「通用」路線圖下載改為規劃圖，城市列表可按城市名、拼音、首字母搜尋，有更新的城市帶綠色標記；點進城市看規劃圖卡片（更新日期與作者），點下載仍存為圖片檔案。", "Planning maps: Line-map download in Settings > General is now Planning maps — search cities by name, pinyin or initials, updated cities carry a green label, and each city opens planning-map cards with update date and author; Download still saves an image file."],
+            ["车站档案：设置「通用」新增车站档案，可下载保存为文件；北京 3 号线换乘站图纸云端动态更新，", "車站檔案：設定「通用」新增車站檔案，可下載儲存為檔案；北京 3 號線換乘站圖紙雲端動態更新，", "Station archive: Station archive is now in Settings > General and can be saved as a file; the Beijing Line 3 interchange drawings update from the cloud."],
+            ["线路图下载存文件：线路图与配线图可生成图片文件保存，在设置「通用」「规划图」下载。", "路線圖下載存檔案：路線圖與配線圖可生成圖片檔案儲存，在設定「通用」「規劃圖」下載。", "Save line maps as files: Line maps and track-layout diagrams can be saved as image files from Settings > General > Planning maps."],
+            ["搜索时间修复：修复搜索条件设置日期时间不生效；选择非今天日期时，页眉会显示完整日期与时间。", "搜尋時間修復：修復搜尋條件設定日期時間不生效；選擇非今天日期時，頁首會顯示完整日期與時間。", "Search time fix: Fixed date/time choices in search conditions not taking effect; non-today dates now show in full in the header."],
+            ["权限页补齐：获取权限页补齐相册（仅写入），定位、通知、灵动岛与相册四项一次看清；选中站名玻璃标签也更清晰。", "權限頁補齊：取得權限頁補齊相簿（僅寫入），定位、通知、靈動島與相簿四項一次看清；選中站名玻璃標籤也更清晰。", "Permissions completed: The permissions page now includes Photos (add only) alongside location, notifications and the Dynamic Island; the selected-station glass label is clearer too."],
         ]),
     ]
     /// Fallbacks for the version display (the bundle values win at runtime).
@@ -165,5 +165,5 @@ enum SettingsData {
     /// Train string matching MetroTrainBuild in Info.plist
     /// (CFBundleVersion is its numeric form: 26A57 -> 26.1.57,
     /// A=1, future B=2, ...). Keep in step at each bump.
-    static let fallbackBuild = "26B14"
+    static let fallbackBuild = "26B34"
 }

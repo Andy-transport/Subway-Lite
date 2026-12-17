@@ -491,7 +491,7 @@ struct FirstLastTrainView: View {
             .lineLimit(1)
             .fixedSize()
             .frame(width: badgeWidth, alignment: .leading)
-            Text(WidgetData.t("widget.toward", lang: lang) + d.dir)
+            Text(WidgetData.t("widget.toward", lang: lang) + WidgetData.directionLabel(city: entry.cityKey, dir: d.dir, lineKey: line.key, station: entry.stationName, lang: lang))
                 .font(rowFont)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -534,7 +534,7 @@ struct FirstLastTrainView: View {
     private var nextTrainRow: some View {
         if let pick = soonestNextTrain() {
             let est = pick.estimate
-            let toward = WidgetData.t("widget.toward", lang: lang) + pick.dir
+            let toward = WidgetData.t("widget.toward", lang: lang) + WidgetData.directionLabel(city: entry.cityKey, dir: pick.dir, lineKey: pick.lineKey, station: entry.stationName, lang: lang)
             let wait = est.waitMinutes == 0
                 ? WidgetData.t("widget.soon", lang: lang)
                 : WidgetData.t("widget.aboutMins", lang: lang, vars: ["n": "\(est.waitMinutes)"])
@@ -565,9 +565,9 @@ struct FirstLastTrainView: View {
     /// Soonest next departure across every line/direction of
     /// the entry; when every direction's last train has gone,
     /// the latest last train (for the 末班车已过 line).
-    private func soonestNextTrain() -> (lineName: String, dir: String, estimate: NextTrainEstimate)? {
-        var upcoming: (lineName: String, dir: String, estimate: NextTrainEstimate)? = nil
-        var latestPassed: (lineName: String, dir: String, estimate: NextTrainEstimate)? = nil
+    private func soonestNextTrain() -> (lineName: String, lineKey: String, dir: String, estimate: NextTrainEstimate)? {
+        var upcoming: (lineName: String, lineKey: String, dir: String, estimate: NextTrainEstimate)? = nil
+        var latestPassed: (lineName: String, lineKey: String, dir: String, estimate: NextTrainEstimate)? = nil
         for line in entry.lines {
             for d in line.dirs {
                 // Beijing directions with a full-day table use
@@ -591,10 +591,10 @@ struct FirstLastTrainView: View {
                 guard let est = est else { continue }
                 if est.kind == .passed {
                     if latestPassed == nil || est.serviceMinute > latestPassed!.estimate.serviceMinute {
-                        latestPassed = (line.name, d.dir, est)
+                        latestPassed = (line.name, line.key, d.dir, est)
                     }
                 } else if upcoming == nil || est.serviceMinute < upcoming!.estimate.serviceMinute {
-                    upcoming = (line.name, d.dir, est)
+                    upcoming = (line.name, line.key, d.dir, est)
                 }
             }
         }
@@ -642,7 +642,7 @@ struct FirstLastTrainView: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            Text(WidgetData.t("widget.toward", lang: lang) + d.dir)
+            Text(WidgetData.t("widget.toward", lang: lang) + WidgetData.directionLabel(city: entry.cityKey, dir: d.dir, lineKey: lineKey, station: entry.stationName, lang: lang))
                 .font(rowFont)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

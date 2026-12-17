@@ -26,7 +26,27 @@ for v in $XCODE_WANT; do
   CAND=$(ls -d /Applications/Xcode_${v}*.app /Applications/Xcode-${v}*.app 2>/dev/null | head -n 1)
   if [ -n "$CAND" ]; then XCODE_SEL="$CAND"; break; fi
 done
-if [ -n "$XCODE_SEL" ]; then
+if [ "$CI_XCODE_CLOUD" = "TRUE" ]; then
+  # Xcode Cloud chooses the toolchain in the workflow environment and
+  # custom/build scripts cannot use sudo. Respect that selection via
+  # DEVELOPER_DIR (xcrun/xcodebuild honour it), but still refuse an
+  # unexpected Xcode version. The workflow must select a release
+  # Xcode 27.2 or 27.3; METRO_XCODE_VERSION can pin one exact version.
+  if [ -z "$DEVELOPER_DIR" ] && [ -n "$XCODE_SEL" ]; then
+    DEVELOPER_DIR="$XCODE_SEL/Contents/Developer"
+    export DEVELOPER_DIR
+  fi
+  echo "Xcode Cloud toolchain (DEVELOPER_DIR=${DEVELOPER_DIR:-<workflow default>})"
+  XCODE_ACTUAL=$(xcodebuild -version | head -n 1 | awk '{print $2}')
+  case " $XCODE_WANT " in
+    *" $XCODE_ACTUAL "*) echo "Xcode Cloud Xcode $XCODE_ACTUAL accepted" ;;
+    *)
+      echo "ERROR: Xcode Cloud selected Xcode $XCODE_ACTUAL, expected one of [$XCODE_WANT]."
+      echo "Set the workflow Environment Xcode version to a release 27.2/27.3 build."
+      exit 1
+      ;;
+  esac
+elif [ -n "$XCODE_SEL" ]; then
   echo "Selecting Xcode: $XCODE_SEL"
   sudo xcode-select -s "$XCODE_SEL" || { echo "ERROR: xcode-select failed for $XCODE_SEL"; exit 1; }
 else
@@ -73,17 +93,17 @@ mkdir -p build/obj
 # harvest below emits NO .swiftconstvalues at all (experiments 1-3,
 # 2026-11-21); with it plus the plain-AppIntent declarations the
 # harvest produces the real 57 KB file the metadata step consumes.
-SWIFT_SOURCES="app/AppDelegate.swift app/UpdateNotesView.swift app/AppIntents.swift app/SearchConditionsViewController.swift app/AppearanceView.swift app/LanguageView.swift app/LiveActivity/TripAttributes.swift app/SettingsStore.swift app/SettingsStrings.swift app/ExtraStrings.swift app/SettingsData.swift app/SettingsSeedData.swift app/SettingsViews.swift app/SettingsHosting.swift app/MapStationCard.swift app/StationElevation.swift app/PrivacyGate.swift app/TransferData.swift app/PlanData.swift app/TransferTables.swift app/TransferEngine.swift app/TransferFare.swift app/TransferLabels.swift app/TransferAnchored.swift app/TransferSearch.swift app/TransferView.swift app/TransferHosting.swift app/MeetingPoint.swift app/NativeTabData.swift app/TimetableView.swift app/TimetableHosting.swift app/StationsSearchView.swift app/StationsSearchHosting.swift app/LineDiagramView.swift app/LineDiagramHosting.swift app/NotesView.swift app/NotesHosting.swift app/RealMapView.swift app/RealMapHosting.swift app/CGoStudioViews.swift app/CGoDesigners.swift app/CGoPictograms.swift app/CGoMainSignView.swift app/CGoWallStaViews.swift app/LiquidGlassSettings.swift app/AdjustableGlass.swift app/SpeedometerView.swift"
+SWIFT_SOURCES="app/AppDelegate.swift app/NativeSplashView.swift app/UpdateNotesView.swift app/AppIntents.swift app/SearchConditionsViewController.swift app/TrainIcon.swift app/AppearanceView.swift app/LanguageView.swift app/LiveActivity/TripAttributes.swift app/SettingsStore.swift app/SettingsStrings.swift app/ExtraStrings.swift app/SettingsData.swift app/SettingsSeedData.swift app/SettingsViews.swift app/SettingsHosting.swift app/MapStationCard.swift app/StationElevation.swift app/PrivacyGate.swift app/TransferData.swift app/PlanData.swift app/TransferTables.swift app/TransferEngine.swift app/TransferFare.swift app/TransferLabels.swift app/TransferAnchored.swift app/TransferSearch.swift app/TransferView.swift app/TransferHosting.swift app/MeetingPoint.swift app/NativeTabData.swift app/TimetableView.swift app/TimetableHosting.swift app/StationArchive.swift app/StationsSearchView.swift app/StationsSearchHosting.swift app/LineDiagramView.swift app/LineDiagramHosting.swift app/NotesView.swift app/NotesHosting.swift app/RealMapView.swift app/RealMapHosting.swift app/CGoStudioViews.swift app/CGoDesigners.swift app/CGoPictograms.swift app/CGoMainSignView.swift app/CGoWallStaViews.swift app/LiquidGlassSettings.swift app/AdjustableGlass.swift app/SpeedometerView.swift"
 xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -parse-as-library -emit-const-values \
   -const-gather-protocols-list Metro_const_extract_protocols.json \
   -module-name Metro -c \
-  -framework UIKit -framework WebKit -framework AppIntents -framework CoreSpotlight -framework StoreKit -framework UserNotifications -Xlinker -weak_framework -Xlinker ActivityKit \
+  -framework UIKit -framework WebKit -framework AppIntents -framework CoreSpotlight -framework StoreKit -framework UserNotifications -framework Photos -Xlinker -weak_framework -Xlinker ActivityKit \
   app/AppIntents.swift -o build/obj/AppIntents-harvest.o \
   || echo "WARNING: AppIntents const-values harvest failed; continuing without Siri metadata"
 ls -la build/obj/*.swiftconstvalues || echo "WARNING: no .swiftconstvalues produced"
 xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -parse-as-library -emit-const-values \
   -module-name Metro \
-  -framework UIKit -framework WebKit -framework AppIntents -framework CoreSpotlight -framework StoreKit -framework UserNotifications -framework SwiftUI -framework PhotosUI -framework WidgetKit -framework LinkPresentation -Xlinker -weak_framework -Xlinker ActivityKit \
+  -framework UIKit -framework WebKit -framework AppIntents -framework CoreSpotlight -framework StoreKit -framework UserNotifications -framework SwiftUI -framework PDFKit -framework Photos -framework PhotosUI -framework WidgetKit -framework LinkPresentation -Xlinker -weak_framework -Xlinker ActivityKit \
   $SWIFT_SOURCES -o "build/Payload/Subway Tools.app/Subway Tools"
 # The metadata processor locates the module's const values beside the
 # binary (Xcode leaves them in the products dir during its run); copy
@@ -682,8 +702,10 @@ test -f "build/Payload/Subway Tools.app/web/mainsign/cgoui/cgo_element.css" || {
 # are third-party artwork and must not enter the bundle, so decode
 # icons.json here with those entries filtered out.
 python3 -c "import base64,json,pathlib; app=pathlib.Path('build/Payload/Subway Tools.app'); [ (app/name).write_bytes(base64.b64decode(b64)) for name,b64 in json.loads(pathlib.Path('app/icons.json').read_text()).items() if not name.startswith('air-') ]"
-# Hard guard: no 12306 / airline artwork may enter the bundle.
-python3 -c "import pathlib,sys; app=pathlib.Path('build/Payload/Subway Tools.app'); bad=[p.name for p in app.glob('air-*.png')]+(['Rail12306Icon.png'] if (app/'Rail12306Icon.png').exists() else []); print('ERROR: third-party 12306/airline icons in bundle: '+', '.join(bad), file=sys.stderr) or sys.exit(1) if bad else None"
+# Hard guard: no airline artwork may enter the bundle. (The
+# 中国铁路 button icon is user-supplied artwork, 2026-12-17,
+# decoded below as ChinaRailIcon.png — allowed by user request.)
+python3 -c "import pathlib,sys; app=pathlib.Path('build/Payload/Subway Tools.app'); bad=[p.name for p in app.glob('air-*.png')]; print('ERROR: third-party airline icons in bundle: '+', '.join(bad), file=sys.stderr) or sys.exit(1) if bad else None"
 # app/splash.b64 is JPEG data — ship it as Splash.jpg so the suffix
 # matches the format (was Splash.png holding JPEG bytes).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/Splash.jpg','wb').write(base64.b64decode(open('app/splash.b64').read()))"
@@ -1001,6 +1023,10 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/FareIcon.png','w
 # (user-supplied grey tile artwork, cut out locally; same 18pt
 # slot as the 一卡通 transit icon).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/ViewRouteIcon.png','wb').write(base64.b64decode(open('web/viewroute-icon.b64').read()))"
+# 中国铁路 button icon (user-supplied 2026-12-17, cut out locally
+# with transparent corners, 192x192; 18pt slot in both the native
+# route-detail button and the web-overlay rail button).
+python3 -c "import base64; open('build/Payload/Subway Tools.app/ChinaRailIcon.png','wb').write(base64.b64decode(open('web/chinarail-icon.b64').read()))"
 # 26A18: Notes transfer-marker tile icon (user-supplied grey tile
 # with white circular arrows, cut out locally; master
 # ~/workspace/settings-icons/transfer.png).
@@ -1116,6 +1142,8 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconPlanMap.p
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconNotice.png','wb').write(base64.b64decode(open('web/seticon-notice.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconFareTip.png','wb').write(base64.b64decode(open('web/seticon-faretip.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconCardFace.png','wb').write(base64.b64decode(open('web/seticon-cardface.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconMapDownload.png','wb').write(base64.b64decode(open('web/seticon-mapdownload.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SetIconArchive.png','wb').write(base64.b64decode(open('web/seticon-archive.b64').read()))"
 # Commemorative card designs are NOT bundled (37 JPEGs,
 # ~11.9 MiB): CardFaceRemote / template download
 # web/cardface-*.b64 on demand from native-26h

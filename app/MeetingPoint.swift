@@ -398,6 +398,7 @@ struct MeetingPointView: View {
             .padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.interactively)
+        .padContentColumn(background: nil)
         .background(pageBackground)
         .navigationDestination(isPresented: $showResult) {
             resultPage
@@ -413,16 +414,33 @@ struct MeetingPointView: View {
                     history = MeetingSearchHistory.load()
                     showHistory = true
                 } label: {
-                    Image(systemName: "clock.arrow.circlepath")
+                    Label(store.t("tr.history"),
+                          systemImage: "clock.arrow.circlepath")
+                        .labelStyle(.iconOnly)
                         .frame(width: 36, height: 36)
                 }
                 .disabled(computing)
-                .accessibilityLabel(store.t("tr.history"))
             }
         }
         .onAppear {
             history = MeetingSearchHistory.load()
             prefill()
+        }
+        // City switch resets every field/result (user
+        // 2026-12-17 搜索只搜当前城市）: station picks and
+        // queries from the old city must not resolve against
+        // same-name stations in the new one. History itself
+        // is stored per city and only shown for this city.
+        .onChange(of: store.city) { _ in
+            queries = Array(repeating: "", count: 6)
+            stations = Array(repeating: nil, count: 6)
+            result = nil
+            errorText = ""
+            prefilled = false
+            showResult = false
+            showHistory = false
+            focused = nil
+            history = MeetingSearchHistory.load()
         }
     }
 
@@ -458,6 +476,7 @@ struct MeetingPointView: View {
             .padding(.top, 10)
             .padding(.bottom, 20)
         }
+        .padContentColumn(background: nil)
         .background(pageBackground)
         .navigationTitle(store.t("meet.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -522,6 +541,7 @@ struct MeetingPointView: View {
                 .padding(16)
             }
         }
+        .padContentColumn(background: nil)
         .background(pageBackground)
         .navigationTitle(store.t("tr.history"))
         .navigationBarTitleDisplayMode(.inline)
@@ -531,10 +551,11 @@ struct MeetingPointView: View {
                     Button {
                         clearHistory()
                     } label: {
-                        Image(systemName: "trash")
+                        Label(store.t("tr.history.clear"),
+                              systemImage: "trash")
+                            .labelStyle(.iconOnly)
                             .frame(width: 36, height: 36)
                     }
-                    .accessibilityLabel(store.t("tr.history.clear"))
                 }
             }
         }

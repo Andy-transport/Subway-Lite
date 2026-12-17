@@ -35,7 +35,7 @@ protocol TransferBridge: AnyObject {
     func transferSetResultsOpen(_ open: Bool)
     func transferOpenStationDetail(_ name: String)
     func transferPickCity(_ key: String)
-    func transferPresentSearchConditions(current: String?)
+    func transferPresentSearchConditions(current: String?, date: String?)
     func transferRequestNearbyLocation()
     func transferTripPost(_ dict: [String: Any])
     func transferSyncSelectedRoute()
@@ -180,8 +180,8 @@ extension MapViewController: TransferBridge {
 
     func transferPickCity(_ key: String) { pickCity(key) }
 
-    func transferPresentSearchConditions(current: String?) {
-        presentSearchConditions(current: current)
+    func transferPresentSearchConditions(current: String?, date: String?) {
+        presentSearchConditions(current: current, date: date)
     }
 
     func transferRequestNearbyLocation() { requestNearbyLocation() }

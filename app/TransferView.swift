@@ -66,7 +66,7 @@ final class TransferStore: ObservableObject {
 
     // Search conditions (web departTime/searchDate/arriveTarget/pendingCond/payMethod)
     @Published var departTime: String? { didSet { engine?.departTime = departTime; refreshServiceGate() } }
-    @Published var searchDate: String? { didSet { engine?.searchDate = searchDate } }
+    @Published var searchDate: String? { didSet { engine?.searchDate = searchDate; refreshServiceGate() } }
     var arriveTarget: (date: String?, time: String)?
     var pendingCond: (mode: String, date: String?)?
     var payMethod: String = "cash"
@@ -274,7 +274,7 @@ final class TransferStore: ObservableObject {
         detailOpen = false
         cityPickerOpen = false
         meetingOpen = false
-        departTime = nil; routeTab = "rec"
+        departTime = nil; searchDate = nil; arriveTarget = nil; pendingCond = nil; routeTab = "rec"
         nearbyList = []; smartList = []; nearbyMsg = ""; nearbyLoading = false; nearbyNote = ""
         userLat = nil; userLng = nil
         suggestFor = nil
@@ -678,7 +678,7 @@ final class TransferStore: ObservableObject {
             return
         }
         let when = departTime ?? e.fmtTime(Date())
-        let key = [city, fs.n, ts.n, when, fromLineKey ?? "", toLineKey ?? "", String(dataVersion)]
+        let key = [city, fs.n, ts.n, searchDate ?? "", when, fromLineKey ?? "", toLineKey ?? "", String(dataVersion)]
             .joined(separator: "|")
         if key == serviceGateKey { return }
         serviceGateKey = key
@@ -813,6 +813,9 @@ final class TransferStore: ObservableObject {
         pickedTrains = [:]
         expandedTrains = -1
         fullTrainsFor = -1
+        transferFocus = -1
+        editAltFor = -1
+        editMsg = ""
         latestBoarding = ""
         routeError = ""
         suggestFor = nil
@@ -942,6 +945,21 @@ final class TransferStore: ObservableObject {
             arriveTarget = nil
             if fromStation != nil, toStation != nil { doSearch() }
         }
+    }
+
+    /// Departure label incl. the date when it is not today, so
+    /// a future-date condition is visibly applied (2026-12-17
+    /// 设置时间失败：只显示 13:34 看不出 12月19日已生效）.
+    var departLabel: String? {
+        guard let dt = departTime else { return nil }
+        if let sd = searchDate, !sd.isEmpty,
+           sd != engine?.fmtDate(Date()) {
+            let p = sd.split(separator: "-")
+            if p.count == 3, let mo = Int(p[1]), let d = Int(p[2]) {
+                return t("tr.departAt", ["t": "\(mo)月\(d)日 \(dt)"])
+            }
+        }
+        return t("tr.departAt", ["t": dt])
     }
 
     /// 到达倒推 (2026-12-06): anchor backwards from the
@@ -1394,7 +1412,7 @@ final class TransferStore: ObservableObject {
         // arrived card (trip ended itself) reads routeResult.
         guard let e = engine,
               let r = tripActive ? tripRoute : routeResult,
-              let idx = pageTripIdx else { return nil }
+              let idx = pageTripIdx, !r.stations.isEmpty else { return nil }
         if !tripActive {
             // Auto-arrived card (trip ended itself at the last
             // station; pageTripIdx kept for 已到达目的地).
@@ -1404,7 +1422,7 @@ final class TransferStore: ObservableObject {
         let seg = (p.segIndex >= 0 && p.segIndex < r.segments.count)
             ? r.segments[p.segIndex] : nil
         return TransferEngine.TripInfo(
-            next: p.done ? nil : r.stations[min(p.cur + 1, r.stations.count - 1)],
+            next: p.done ? nil : r.stations[min(max(0, p.cur + 1), r.stations.count - 1)],
             current: r.stations[min(max(0, p.cur), r.stations.count - 1)],
             remainStops: p.remaining,
             remainMin: p.remainMin,
@@ -1822,7 +1840,7 @@ struct TransferBadgeRows: View {
     var minRows: Int = 1
     let onTap: (String) -> Void
     @State private var columnWidth: CGFloat =
-        max(160, UIScreen.main.bounds.width - 150)
+        max(160, DuoLayout.windowWidth - 150)
 
     private static func textWidth(_ s: String, size: CGFloat,
                                   weight: UIFont.Weight) -> CGFloat {
@@ -1983,10 +2001,11 @@ struct StationEnglishSubtitle: View {
 }
 
 struct TransferFieldsGlassCard: ViewModifier {
+    var cornerRadius: CGFloat = 16
     @ObservedObject private var glass = GlassTintModel.shared
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         Group {
             if #available(iOS 26.0, *), glass.enabled {
                 // 系统原生一层（2026-12-17 玻璃审计）：去掉
@@ -2244,24 +2263,28 @@ struct TransferHomeView: View {
     // is right on the first frame; the background measure
     // in body then keeps it at the real page width (split
     // view / rotation).
-    @State private var pageWidth: CGFloat = UIScreen.main.bounds.width
+    @State private var pageWidth: CGFloat = DuoLayout.windowWidth
     private var compactHeight: Bool { pageHeight > 0 && pageHeight < 500 }
     // iPad content column (user 2026-12-16: 乘车页内容居中
-    // 限宽约55%，不贴左，横竖屏都居中): on iPad the home
+    // 限宽约65%，不贴左，横竖屏都居中): on iPad the home
     // content (city / fields / search-cancel / four action
     // buttons / results, unchanged) sits in a centred
-    // column 55% of the page width instead of stretching
-    // edge to edge. iPhone and Duo (phone idiom) keep
-    // .infinity, i.e. exactly the old full-width layout;
+    // column 65% of the page width instead of stretching
+    // edge to edge. iPhone keeps .infinity (full width); Duo unfolded
+    // follows the iPad column (user 2026-12-17);
     // a narrow iPad window (split view / slide over,
     // < 700pt) also stays full width rather than squeezing
-    // into 55% of an already narrow window. Only this
+    // into 65% of an already narrow window. Only this
     // home root is framed — pushed pages (route detail /
     // city picker / meeting point) keep their full width.
     private var padColumnWidth: CGFloat {
-        guard UIDevice.current.userInterfaceIdiom == .pad,
-              pageWidth >= 700 else { return .infinity }
-        return pageWidth * 0.55
+        // Duo unfolded follows the iPad layout (user
+        // 2026-12-17): same 65% capped centred column.
+        guard (pageWidth >= 700
+                && UIDevice.current.userInterfaceIdiom == .pad)
+                || DuoLayout.isUnfolded(contentWidth: pageWidth)
+        else { return .infinity }
+        return pageWidth * 0.65
     }
     private var tightHeight: Bool { pageHeight > 0 && pageHeight < 650 }
     private var foldChrome: Bool {
@@ -2272,101 +2295,94 @@ struct TransferHomeView: View {
         false
     }
 
-    var body: some View {
-        // Fixed top block + scrolling results (user 2026-12-06
-        // "点取消按钮还是跳一下", after two earlier attempts):
-        // the header, fields card, search/cancel row and the
-        // 一卡通 row used to live INSIDE the page ScrollView, so
-        // tapping Search/Cancel (which dismisses the keyboard
-        // and swaps the results) made the ScrollView animate
-        // its content offset for the keyboard-inset change —
-        // the whole page, buttons included, slid and jumped.
-        // No-animation transactions cannot stop that offset
-        // adjustment. The button rows are now pinned in a
-        // fixed block above the ScrollView; only the results
-        // area scrolls, so results appearing/disappearing and
-        // keyboard show/hide can never move them.
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: tightHeight ? 8 : 12) {
-                if !foldChrome || store.cityPickerOpen {
-                header
-                    // City-picker destination on its own entry
-                    // view (see the note at detailOpen below:
-                    // one isPresented destination per source
-                    // view, or only the first one pushes).
-                    .navigationDestination(isPresented: $store.cityPickerOpen) {
-                        TransferCityPickerView()
-                    }
-                }
-                // zIndex: the suggestion panel overlays BELOW the
-                // fields card, over the search/actions/meeting
-                // rows. Later VStack siblings draw on top by
-                // default, so without this the (glass) button
-                // rows painted over the panel and its badges
-                // showed through them (user 2026-12-06 "css"
-                // screenshot). Raise the card + its overlay
-                // above the rows below; layout is unaffected.
-                fieldsCardWithSuggest
-                    .zIndex(1)
-                // Empty-state hint (user 2026-12-08: 提示气泡
-                // 盖住搜索/取消按钮 + 改成液态玻璃): in-flow
-                // glass capsule between the card and the
-                // search row, never an overlay, so it cannot
-                // cover Search/Cancel. Only the non-empty
-                // suggestion list still overlays.
-                if let hint = emptySuggestHintText {
-                    Text(hint)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .modifier(NativeGlassCapsuleSurface())
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-                searchButton
-                    // Results destination on the search row's
-                    // own view (one isPresented destination per
-                    // source view — see detailOpen below).
-                    .navigationDestination(isPresented: $store.resultsOpen) {
-                        RouteResultsView()
-                    }
-                if !foldChrome || store.meetingOpen {
-                    actionsRow
+    // B30 tiled layout (user 2026-12-17 「主页面和次页面
+    // 平铺」, iPad included): on unfolded Duo / iPad the
+    // secondary page (route results / route detail /
+    // meeting point / city picker) tiles beside the home
+    // page instead of pushing over it. The home page
+    // keeps its layout in the left column; the secondary
+    // page gets its own NavigationStack in the right
+    // pane, so tertiary pushes (results -> detail,
+    // meeting -> result/history) stay inside the pane.
+    // iPhone / narrow iPad windows keep the push layout.
+    private var tiledLayout: Bool {
+        DuoLayout.isTiled(contentWidth: pageWidth)
+    }
+    private var secondaryOpen: Bool {
+        store.resultsOpen || store.detailOpen
+            || store.cityPickerOpen || store.meetingOpen
+    }
+    /// Push destination gate: in tiled layout the flag
+    /// drives the right pane instead of a stack push.
+    private func gated(
+        _ keyPath: ReferenceWritableKeyPath<TransferStore, Bool>
+    ) -> Binding<Bool> {
+        Binding(
+            get: { self.store[keyPath: keyPath] && !self.tiledLayout },
+            // Layout flip to tiled also drives this false;
+            // only a real back-pop in push layout clears.
+            set: { if !$0 && !self.tiledLayout {
+                self.store[keyPath: keyPath] = false
+            } })
+    }
+    private func closeSecondary() {
+        if store.detailOpen && !store.resultsOpen {
+            store.detailOpen = false
+        } else if store.resultsOpen {
+            store.resultsOpen = false
+        } else if store.meetingOpen {
+            store.meetingOpen = false
+        } else if store.cityPickerOpen {
+            store.cityPickerOpen = false
+        }
+    }
+    private var secondaryPane: some View {
+        NavigationStack {
+            Group {
+                if store.resultsOpen {
+                    RouteResultsView(tiled: true)
+                } else if store.detailOpen {
+                    RouteDetailView()
+                } else if store.meetingOpen {
+                    MeetingPointView()
+                } else {
+                    TransferCityPickerView()
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, tightHeight ? 4 : 8)
-            .padding(.bottom, tightHeight ? 8 : 12)
-            // Above the results ScrollView so the suggestion
-            // overlay (anchored to the fields card) draws over
-            // the results, as before.
-            .zIndex(1)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    scrollContent
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, compactHeight ? 12 : 24)
-                        .id("transferTop")
-                }
-                .onChange(of: store.detailOpen) { open in
-                    // 26G140: the results list returns to the top when
-                    // the detail closes.
-                    if !open {
-                        withAnimation { proxy.scrollTo("transferTop", anchor: .top) }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .cancel) {
+                        closeSecondary()
+                    } label: {
+                        Label(store.t("search.cancel"),
+                              systemImage: "chevron.left")
+                            .labelStyle(.iconOnly)
+                            .font(.body.weight(.semibold))
                     }
                 }
             }
         }
-        // iPad centred column (see padColumnWidth): the
-        // column frame caps the content, the outer frame
-        // re-expands to the full page width and centres
-        // it, so the measure / background below still span
-        // the whole page (grouped background edge to edge,
-        // pageWidth = full width, no feedback loop). On
-        // iPhone / Duo both widths are .infinity and the
-        // layout is unchanged.
-        .frame(maxWidth: padColumnWidth)
-        .frame(maxWidth: .infinity, alignment: .center)
+    }
+
+    var body: some View {
+        Group {
+            if tiledLayout && secondaryOpen {
+                HStack(spacing: 0) {
+                    homeColumn
+                        .frame(width: max(340, min(460, pageWidth * 0.40)))
+                    Divider()
+                    secondaryPane
+                        .frame(maxWidth: .infinity)
+                }
+                .environment(\.tiledPane, true)
+            } else {
+                homeColumn
+                    .frame(maxWidth: padColumnWidth)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: secondaryOpen)
+        .duoScreenCentered()
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageHeight = g.size.height; pageWidth = g.size.width }
@@ -2376,19 +2392,20 @@ struct TransferHomeView: View {
         .background(transferPageBackground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
-        .navigationDestination(isPresented: $store.detailOpen) {
+        // Detail pushes from whichever page is on top:
+        // home when results are closed, the results page
+        // when they are open (see RouteResultsView).
+        // Pushing from the covered home root while the
+        // results page is up is a SwiftUI navigation
+        // instability (pop/blank/crash on route search,
+        // user 2026-12-17 金台路->通州北关). In tiled
+        // layout the detail shows in the right pane
+        // instead (gated off here).
+        .navigationDestination(isPresented: Binding(
+            get: { store.detailOpen && !store.resultsOpen && !tiledLayout },
+            set: { if !$0 && !tiledLayout { store.detailOpen = false } })) {
             RouteDetailView()
         }
-        // The city-picker and meeting destinations live on
-        // their own entry views (header / actions-row button),
-        // NOT stacked here: SwiftUI honours only one
-        // isPresented destination per source view, so with
-        // all three on this root VStack only detailOpen (the
-        // first) pushed and the meeting button looked dead
-        // (user 2026-12-06 "集结点点击没反应").
-        // Custom binding: dismissal advances the auto-pop
-        // queue (several fast-transfer stations on one
-        // route show their cards one after another).
         .alert(item: Binding(get: { store.fastNote },
                              set: { if $0 == nil { store.fastNoteDismissed() } })) { item in
             Alert(
@@ -2426,6 +2443,93 @@ struct TransferHomeView: View {
         }
     }
 
+    private var homeColumn: some View {
+        // Fixed top block + scrolling results (user 2026-12-06
+        // "点取消按钮还是跳一下", after two earlier attempts):
+        // the header, fields card, search/cancel row and the
+        // 一卡通 row used to live INSIDE the page ScrollView, so
+        // tapping Search/Cancel (which dismisses the keyboard
+        // and swaps the results) made the ScrollView animate
+        // its content offset for the keyboard-inset change —
+        // the whole page, buttons included, slid and jumped.
+        // No-animation transactions cannot stop that offset
+        // adjustment. The button rows are now pinned in a
+        // fixed block above the ScrollView; only the results
+        // area scrolls, so results appearing/disappearing and
+        // keyboard show/hide can never move them.
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: tightHeight ? 8 : 16) {
+                if !foldChrome || store.cityPickerOpen {
+                header
+                    // City-picker destination on its own entry
+                    // view (see the note at detailOpen below:
+                    // one isPresented destination per source
+                    // view, or only the first one pushes).
+                    .navigationDestination(isPresented: gated(\.cityPickerOpen)) {
+                        TransferCityPickerView()
+                    }
+                }
+                // zIndex: the suggestion panel overlays BELOW the
+                // fields card, over the search/actions/meeting
+                // rows. Later VStack siblings draw on top by
+                // default, so without this the (glass) button
+                // rows painted over the panel and its badges
+                // showed through them (user 2026-12-06 "css"
+                // screenshot). Raise the card + its overlay
+                // above the rows below; layout is unaffected.
+                fieldsCardWithSuggest
+                    .zIndex(1)
+                // Empty-state hint (user 2026-12-08: 提示气泡
+                // 盖住搜索/取消按钮 + 改成液态玻璃): in-flow
+                // glass capsule between the card and the
+                // search row, never an overlay, so it cannot
+                // cover Search/Cancel. Only the non-empty
+                // suggestion list still overlays.
+                if let hint = emptySuggestHintText {
+                    Text(hint)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .modifier(NativeGlassCapsuleSurface())
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+                searchButton
+                    // Results destination on the search row's
+                    // own view (one isPresented destination per
+                    // source view — see detailOpen below).
+                    .navigationDestination(isPresented: gated(\.resultsOpen)) {
+                        RouteResultsView()
+                    }
+                if !foldChrome || store.meetingOpen {
+                    actionsRow
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, tightHeight ? 4 : 12)
+            .padding(.bottom, tightHeight ? 8 : 12)
+            // Above the results ScrollView so the suggestion
+            // overlay (anchored to the fields card) draws over
+            // the results, as before.
+            .zIndex(1)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    scrollContent
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, compactHeight ? 12 : 24)
+                        .id("transferTop")
+                }
+                .onChange(of: store.detailOpen) { open in
+                    // 26G140: the results list returns to the top when
+                    // the detail closes.
+                    if !open {
+                        withAnimation { proxy.scrollTo("transferTop", anchor: .top) }
+                    }
+                }
+            }
+        }
+    }
+
     private var transferPageBackground: Color {
         // iOS Settings two-level colours (user 2026-12-13):
         // grouped page background under white
@@ -2440,9 +2544,9 @@ struct TransferHomeView: View {
                 store.cityPickerOpen = true
             } label: {
                 HStack(spacing: 6) {
-                    CityLogoImage(imageName: SettingsData.cities.first(where: { $0.key == store.city })?.logoImageName ?? "BeijingLogo", size: 24, label: settings.t("city." + store.city), circularAdaptive: true)
+                    CityLogoImage(imageName: SettingsData.cities.first(where: { $0.key == store.city })?.logoImageName ?? "BeijingLogo", size: 28, label: settings.t("city." + store.city), circularAdaptive: true)
                     Text(settings.t("city." + store.city))
-                        .font(.headline)
+                        .font(.system(size: 20, weight: .semibold))
                         .foregroundColor(.primary)
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.semibold))
@@ -2456,8 +2560,8 @@ struct TransferHomeView: View {
             }
             .modifier(TransferHeaderGlassCapsule())
             Spacer()
-            if let dt = store.departTime {
-                Text(store.t("tr.departAt", ["t": dt]))
+            if let dt = store.departLabel {
+                Text(dt)
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }
@@ -2469,7 +2573,7 @@ struct TransferHomeView: View {
             // yields a 40pt disc; the outer 44pt frame keeps
             // the tap target at the 44pt minimum.
             Button {
-                store.bridge?.transferPresentSearchConditions(current: store.departTime)
+                store.bridge?.transferPresentSearchConditions(current: store.departTime, date: store.searchDate)
             } label: {
                 Image(systemName: "figure.walk")
                     .font(.body.weight(.semibold))
@@ -2488,11 +2592,11 @@ struct TransferHomeView: View {
         ZStack(alignment: .trailing) {
             VStack(spacing: 0) {
                 fieldRow(.from)
-                Divider().padding(.leading, 58)
+                Divider().padding(.leading, 66)
                 fieldRow(.to)
             }
-            .padding(.vertical, 6)
-            .modifier(TransferFieldsGlassCard())
+            .padding(.vertical, 8)
+            .modifier(TransferFieldsGlassCard(cornerRadius: 26))
             Button {
                 store.swapStations()
             } label: {
@@ -2504,7 +2608,7 @@ struct TransferHomeView: View {
             .modifier(CircleButtonShape())
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
-            .padding(.trailing, 8)
+            .padding(.trailing, 12)
             .accessibilityLabel(store.t("tr.swap"))
         }
     }
@@ -2549,7 +2653,7 @@ struct TransferHomeView: View {
             Circle()
                 .fill(isFrom ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255)
                              : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255))
-                .frame(width: 14, height: 14)
+                .frame(width: 16, height: 16)
                 // Dot centre on the 18pt text centre: the label
                 // and the field share the same top (no top
                 // padding on either), so their baselines match
@@ -2577,7 +2681,7 @@ struct TransferHomeView: View {
                     .foregroundColor(.primary)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
-                    .frame(width: settings.effectiveLanguage.usesLatinNames ? 76 : 44, alignment: .leading)
+                    .frame(width: settings.effectiveLanguage.usesLatinNames ? 80 : 48, alignment: .leading)
             }
             .buttonStyle(.plain)
             .layoutPriority(1)
@@ -2634,10 +2738,10 @@ struct TransferHomeView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Spacer(minLength: 38)
+            Spacer(minLength: 44)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, foldChrome ? 6 : 10)
+        .padding(.horizontal, 18)
+        .padding(.vertical, foldChrome ? 6 : 14)
     }
 
     // Hint text when the suggestion list is empty (typing hint
@@ -2652,12 +2756,14 @@ struct TransferHomeView: View {
 
     private func suggestionName(_ sug: TransferEngine.Suggestion,
                                 width: CGFloat) -> some View {
-        Text(store.engine?.stName(sug.st) ?? sug.st.n)
-            .font(.body)
-            .foregroundColor(.primary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .frame(width: width, alignment: .leading)
+        HStack(spacing: 5) {
+            Text(store.engine?.stName(sug.st) ?? sug.st.n)
+                .font(.body)
+                .foregroundColor(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(width: width, alignment: .leading)
     }
 
     private func suggestionSubtitle(_ sug: TransferEngine.Suggestion) -> some View {
@@ -2755,7 +2861,7 @@ struct TransferHomeView: View {
         // names shrink via minimumScaleFactor instead of
         // truncating; the English subtitle stays right-aligned.
         let nameFont = UIFont.preferredFont(forTextStyle: .body)
-        let nameColWidth = min(120, list.map {
+        let nameColWidth = min(148, list.map {
             ((store.engine?.stName($0.st) ?? $0.st.n) as NSString)
                 .size(withAttributes: [.font: nameFont]).width
         }.max() ?? 0) + 2
@@ -2791,7 +2897,7 @@ struct TransferHomeView: View {
     // button is disabled (grey) and a 不在运营时间 note shows below.
     private var searchButton: some View {
         // B09: 40pt row in compact landscape, 48pt otherwise.
-        let rowH: CGFloat = compactHeight ? 40 : 48
+        let rowH: CGFloat = compactHeight ? 40 : 56
         return VStack(spacing: 6) {
             // Equal size, same row (user 2026-12-13 26A78
             // bug screenshot: Search sat top-left, Cancel
@@ -2815,16 +2921,17 @@ struct TransferHomeView: View {
             // both capsule bounds to the row geometry; the
             // button style is plain so nothing re-sizes it.
             GeometryReader { geo in
-            let buttonWidth = max(0, (geo.size.width - 8) / 2)
-            HStack(spacing: 8) {
+            let buttonWidth = max(0, (geo.size.width - 12) / 2)
+            HStack(spacing: 12) {
                 Button {
                     withTransaction(Transaction(animation: nil)) {
                         focused = nil
                         store.doSearch()
                     }
                 } label: {
+                    // Text only, no icon (user 2026-12-17).
                     Text(store.t("tr.search"))
-                        .font(.headline)
+                        .font(.system(size: 19, weight: .semibold))
                         .foregroundColor(.white)
                         .frame(width: buttonWidth, height: rowH)
                         .modifier(SearchRowGlassCapsule(prominentBlue: true, tint: CityLogoTint.color(for: store.city)))
@@ -2840,8 +2947,9 @@ struct TransferHomeView: View {
                         store.clearInputsAndResults()
                     }
                 } label: {
+                    // Text only, no icon (user 2026-12-17).
                     Text(store.t("search.cancel"))
-                        .font(.headline)
+                        .font(.system(size: 19, weight: .semibold))
                         .foregroundColor(.primary)
                         .frame(width: buttonWidth, height: rowH)
                         .modifier(SearchRowGlassCapsule(prominentBlue: false))
@@ -2881,22 +2989,21 @@ struct TransferHomeView: View {
     // without overflow (long transit-app names / "Meeting
     // Point" shrink instead of truncating).
     private var actionsRow: some View {
-        // System native Liquid Glass (user 2026-12-17):
-        // SearchRowGlassCapsule draws the system's own
-        // .regular.interactive() glassEffect on the label
-        // (plain button style, so nothing re-sizes it),
-        // replacing the hand-backed glass that rendered
-        // as solid white capsules in light mode. Equal
-        // widths via HStack distribution: every button
-        // and label takes maxWidth .infinity, so the row
-        // splits the padded width into four equal columns
-        // minus spacing and cannot overflow the screen.
-        HStack(spacing: 8) {
+        // B27 (user reference layout): the four entries sit
+        // in ONE rounded glass card, icon above label, thin
+        // vertical dividers between columns. Icon artwork /
+        // symbols unchanged (transit-app icon, mappin,
+        // person.2). B32 (user 2026-12-17): Apple Pay drops
+        // the apple.logo glyph for the card icon the user
+        // supplied (creditcard.fill), sized to match the
+        // other entry icons. Same actions as before.
+        HStack(spacing: 0) {
             Button {
                 store.bridge?.transferOpenTransitApp()
             } label: {
-                HStack(spacing: 4) {
-                    TransitAppIcon(city: store.city, size: 18)
+                VStack(spacing: 6) {
+                    TransitAppIcon(city: store.city, size: 26)
+                        .frame(height: 28)
                     Text(settings.t("transit." + store.city))
                         .font(.subheadline)
                         .lineLimit(1)
@@ -2905,52 +3012,65 @@ struct TransferHomeView: View {
                         .multilineTextAlignment(.center)
                 }
                 .foregroundColor(.primary)
-                .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
-                .modifier(SearchRowGlassCapsule(prominentBlue: false))
-                .contentShape(Capsule())
+                .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84)
+            Divider().frame(height: 48)
             Button {
                 store.requestNearby()
             } label: {
-                HStack(spacing: 4) {
+                VStack(spacing: 6) {
                     Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 12))
-                    Text(store.t("tr.nearby"))
+                        .font(.system(size: 22))
+                        .frame(height: 28)
+                    HStack(spacing: 4) {
+                        Text(store.t("tr.nearby"))
+                            .font(.subheadline)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .allowsTightening(true)
+                            .multilineTextAlignment(.center)
+                        if store.nearbyLoading {
+                            Text(store.t("tr.nearby.locating"))
+                                .font(.caption)
+                        }
+                    }
+                }
+                .foregroundColor(.primary)
+                .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84)
+            Divider().frame(height: 48)
+            Button {
+                store.bridge?.transferOpenExternal(url: "wallet://", fallback: nil)
+            } label: {
+                VStack(spacing: 6) {
+                    // Card icon (user-supplied glyph), fitted
+                    // into the same 28pt icon slot as the
+                    // other three entries so all four icons
+                    // read at one size.
+                    Image(systemName: "creditcard.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 28, height: 28)
+                    Text(store.t("tr.applepay"))
                         .font(.subheadline)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .allowsTightening(true)
                         .multilineTextAlignment(.center)
-                    if store.nearbyLoading {
-                        Text(store.t("tr.nearby.locating"))
-                            .font(.caption)
-                    }
                 }
                 .foregroundColor(.primary)
-                .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
-                .modifier(SearchRowGlassCapsule(prominentBlue: false))
-                .contentShape(Capsule())
+                .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
-            Button {
-                store.bridge?.transferOpenExternal(url: "wallet://", fallback: nil)
-            } label: {
-                Text(store.t("tr.applepay"))
-                    .font(.subheadline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .allowsTightening(true)
-                    .multilineTextAlignment(.center)
-                    .foregroundColor(.primary)
-                    .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
-                    .modifier(SearchRowGlassCapsule(prominentBlue: false))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84)
+            Divider().frame(height: 48)
             // 集结点 entry (user 2026-12-06), now beside
             // Apple Pay. Meeting destination stays on this
             // button's own view (same one-per-source-view
@@ -2958,9 +3078,10 @@ struct TransferHomeView: View {
             Button {
                 store.meetingOpen = true
             } label: {
-                HStack(spacing: 4) {
+                VStack(spacing: 6) {
                     Image(systemName: "person.2.fill")
-                        .font(.system(size: 12))
+                        .font(.system(size: 20))
+                        .frame(height: 28)
                     Text(store.t("meet.title"))
                         .font(.subheadline)
                         .lineLimit(1)
@@ -2969,18 +3090,18 @@ struct TransferHomeView: View {
                         .multilineTextAlignment(.center)
                 }
                 .foregroundColor(.primary)
-                .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
-                .modifier(SearchRowGlassCapsule(prominentBlue: false))
-                .contentShape(Capsule())
+                .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
-            .navigationDestination(isPresented: $store.meetingOpen) {
+            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84)
+            .navigationDestination(isPresented: gated(\.meetingOpen)) {
                 MeetingPointView()
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 50)
+        .frame(height: 84)
+        .modifier(TransferFieldsGlassCard(cornerRadius: 26))
     }
 
     // Scroll content (web .tr-scroll).
@@ -3053,7 +3174,7 @@ struct TransferHomeView: View {
             }
             .buttonStyle(.bordered)
             Button(store.t("tr.op.changeTime")) {
-                store.bridge?.transferPresentSearchConditions(current: store.departTime)
+                store.bridge?.transferPresentSearchConditions(current: store.departTime, date: store.searchDate)
             }
             .buttonStyle(.bordered)
         }
@@ -3161,7 +3282,12 @@ struct TransferHomeView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            ForEach(store.historyForCity, id: \.self) { h in
+            // Divider lines between search-history rows
+            // (user 2026-12-17 「搜索记录分隔线」): under the
+            // header and between entries, inset to the text.
+            ForEach(Array(store.historyForCity.enumerated()),
+                    id: \.element) { _, h in
+                Divider().padding(.leading, 14)
                 HStack {
                     Button {
                         store.runHistory(h)
@@ -3210,38 +3336,142 @@ struct TransferHomeView: View {
 
 struct RouteResultsView: View {
     @EnvironmentObject var store: TransferStore
+    /// B30: shown in the tiled right pane beside the
+    /// home page — wide cards follow the pane width and
+    /// no Duo sidebar clearance is reserved inside it.
+    var tiled: Bool = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                summaryHeader
-                if store.noOperable {
-                    Text(store.t("tr.op.noService"))
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                } else if !store.routeList.isEmpty {
-                    routeTabs
-                    ForEach(Array(store.sortedRoutes.enumerated()), id: \.offset) { idx, r in
-                        RouteCardView(route: r, number: idx + 1,
-                                      selected: store.routeResult == r)
+        GeometryReader { geo in
+            let duo = DuoLayout.isUnfolded(contentWidth: geo.size.width)
+            // B27 (user 2026-12-17 Duo route-results mockup,
+            // then "iPad也按这个UI"): unfolded Duo and iPad
+            // (regular width) share the wide card layout;
+            // iPhone and narrow iPad windows keep the
+            // existing layout untouched. System grouped
+            // colours throughout, original line badges.
+            let wide = tiled ? geo.size.width >= 540
+                : duo || (UIDevice.current.userInterfaceIdiom == .pad
+                               && geo.size.width >= 700)
+            Group {
+                if wide {
+                    ScrollView {
+                        resultsContent(wide: true)
+                            // Cards a bit longer (user
+                            // 2026-12-17 「路线方案框拉长
+                            // 一点」): wider cap, tighter
+                            // side margins; Duo trailing
+                            // still clears the floating
+                            // sidebar capsule.
+                            .frame(maxWidth: 1240)
+                            .padding(.leading, 20)
+                            .padding(.trailing, tiled ? 20 : (duo ? 88 : 20))
+                            .frame(maxWidth: .infinity, alignment: .center)
                     }
-                } else if !store.routeError.isEmpty {
-                    Text(store.routeError)
-                        .font(.subheadline)
-                        .foregroundColor(.red)
+                } else {
+                    ScrollView {
+                        resultsContent(wide: false)
+                    }
+                    .padContentColumn(background: nil)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
-            // iPad/Duo: centred readable column, same cap as
-            // the other pushed pages; iPhone full width.
-            .frame(maxWidth: 680)
-            .frame(maxWidth: .infinity, alignment: .center)
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationDestination(isPresented: Binding(
+                get: { store.detailOpen && store.resultsOpen },
+                set: { if !$0 { store.detailOpen = false } })) {
+                RouteDetailView()
+            }
+            .navigationTitle(store.t("tr.resultsTitle"))
+            .navigationBarTitleDisplayMode(.inline)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle(store.t("tr.resultsTitle"))
-        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func resultsContent(wide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: wide ? 16 : 12) {
+            if wide { wideSummaryHeader } else { summaryHeader }
+            if store.noOperable {
+                Text(store.t("tr.op.noService"))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            } else if !store.routeList.isEmpty {
+                if wide { wideRouteTabs } else { routeTabs }
+                ForEach(Array(store.sortedRoutes.enumerated()), id: \.offset) { idx, r in
+                    RouteCardView(route: r, number: idx + 1,
+                                  selected: store.routeResult == r,
+                                  wide: wide)
+                }
+            } else if !store.routeError.isEmpty {
+                Text(store.routeError)
+                    .font(.subheadline)
+                    .foregroundColor(.red)
+            }
+        }
+        .padding(.horizontal, wide ? 0 : 12)
+        .padding(.top, wide ? 14 : 8)
+        .padding(.bottom, 24)
+    }
+
+    private var wideSummaryHeader: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                TrainIcon(color: .primary)
+                    .frame(width: 26, height: 26)
+                Text(summaryText)
+                    .font(.title2.weight(.bold))
+                    .foregroundColor(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let dt = store.departLabel {
+                Text(dt)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .padding(.leading, 36)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // Wide sort tabs (mockup): one system-fill capsule,
+    // selected segment on the card colour with accent
+    // text. Same four sorts / labels as the narrow
+    // segmented control — "fewest" sorts by stops, so
+    // its label stays 站数最少， not the mockup's
+    // 换乘最少.
+    private var wideRouteTabs: some View {
+        HStack(spacing: 4) {
+            ForEach([("rec", "tr.tab.rec"), ("early", "tr.tab.early"),
+                     ("fewest", "tr.tab.fewest"), ("cheap", "tr.tab.cheap")],
+                    id: \.0) { tab, key in
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        store.routeTab = tab
+                    }
+                } label: {
+                    Text(store.t(key))
+                        .font(.body.weight(store.routeTab == tab
+                                           ? .semibold : .regular))
+                        .foregroundColor(store.routeTab == tab
+                                         ? .accentColor : .primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background(
+                            store.routeTab == tab
+                                ? Color(uiColor: .secondarySystemGroupedBackground)
+                                : Color.clear,
+                            in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(store.routeTab == tab
+                                        ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Color(uiColor: .tertiarySystemFill),
+                    in: Capsule())
     }
 
     private var summaryHeader: some View {
@@ -3250,8 +3480,8 @@ struct RouteResultsView: View {
                 .font(.title3.weight(.semibold))
                 .foregroundColor(.primary)
                 .fixedSize(horizontal: false, vertical: true)
-            if let dt = store.departTime {
-                Text(store.t("tr.departAt", ["t": dt]))
+            if let dt = store.departLabel {
+                Text(dt)
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }
@@ -3407,6 +3637,7 @@ struct TransferCityPickerView: View {
         // 26A60; .always keeps the drawer open under the inline
         // title instead of hiding until pull-down.
         .searchable(text: $cityQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: settings.t("city.searchPh"))
+        .onChange(of: store.city) { _ in cityQuery = "" }
         .onAppear {
             settings.fetchMapState()
             // Keep download states fresh while this page is up
@@ -3420,18 +3651,19 @@ struct TransferCityPickerView: View {
             pollTimer?.invalidate(); pollTimer = nil
             bjPlanExpanded = false
         }
+        .padContentColumn()
     }
 
     /// Per-city map button, identical to Settings → Switch City
     /// (web .more-city-dl states): ready -> 删除， loading ->
-    /// 下载中， error -> 重试， else 下载. Beijing only gets the
-    /// button once its map is ready (web slot rule). Tapping it
+    /// 下载中， error -> 重试， else 下载. B20: Beijing's line map
+    /// is bundled, so no download/delete button for it. Tapping
     /// downloads/deletes only — the row's switch action is a
     /// separate button and does not fire.
     @ViewBuilder
     private func downloadButton(for key: String) -> some View {
         let state = settings.mapState[key] ?? ""
-        if key != "bj" || state == "ready" {
+        if key != "bj" {
             if state == "ready" {
                 Button(settings.t("map.delete")) { settings.deleteCityMap(key) }
                     .font(.subheadline).foregroundColor(.red)
@@ -3477,8 +3709,15 @@ struct RouteCardView: View {
     let route: RouteOption
     let number: Int
     let selected: Bool
+    /// B27 wide layout (unfolded Duo / iPad, mockup
+    /// 2026-12-17); false keeps the phone card as-is.
+    var wide: Bool = false
 
     var body: some View {
+        if wide { wideBody } else { phoneBody }
+    }
+
+    private var phoneBody: some View {
         // Tap gesture (not a Button) so the chain's transfer-name
         // and fast-tag buttons keep their own taps (web
         // @click.stop). B10: the card still carries button
@@ -3585,6 +3824,219 @@ struct RouteCardView: View {
         )
     }
 
+    // MARK: Wide card (B27 mockup)
+    //
+    // Number chip + 推荐路线 / 最优选择 on the first
+    // recommended route, oversized minutes with
+    // depart · arrive under it, fare + transfer count
+    // on the right, then the original badge chain and
+    // a km · walking footer between hairlines. Card and
+    // page colours are the system grouped set (no
+    // mockup tint); LineBadgeView is untouched.
+    private var isRecommendedFirst: Bool {
+        number == 1 && store.routeTab == "rec"
+    }
+
+    private var wideBody: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Text("\(number)")
+                    .font(.headline.weight(.bold))
+                    .foregroundColor(isRecommendedFirst
+                                     ? .accentColor : .secondary)
+                    .frame(width: 34, height: 34)
+                    .background(isRecommendedFirst
+                                ? Color.accentColor.opacity(0.14)
+                                : Color(uiColor: .tertiarySystemFill),
+                                in: RoundedRectangle(cornerRadius: 10))
+                if isRecommendedFirst {
+                    Text(store.t("tr.recommendedRoute"))
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                }
+                Spacer()
+                if isRecommendedFirst {
+                    widePill(store.t("tr.bestChoice"))
+                } else {
+                    HStack(spacing: 5) {
+                        if route.isEarly { badgeCircle(store.t("tr.badge.early"), bg: Color(red: 0xFD / 255, green: 0xE8 / 255, blue: 0xE8 / 255), fg: Color(red: 0xDD / 255, green: 0x33 / 255, blue: 0x33 / 255)) }
+                        if route.isShortest { badgeCircle(store.t("tr.badge.few"), bg: Color(red: 0xE3 / 255, green: 0xF2 / 255, blue: 0xFD / 255), fg: Color(red: 0x19 / 255, green: 0x76 / 255, blue: 0xD2 / 255)) }
+                        if route.isCheap { badgeCircle(store.t("tr.badge.cheap"), bg: Color(red: 0xFF / 255, green: 0xF3 / 255, blue: 0xCD / 255), fg: Color(red: 0x8A / 255, green: 0x6D / 255, blue: 0x00 / 255)) }
+                        if route.isFirstTrain { badgeCircle(store.t("tr.badge.first"), bg: Color(red: 0xE6 / 255, green: 0xF4 / 255, blue: 0xEA / 255), fg: Color(red: 0x13 / 255, green: 0x73 / 255, blue: 0x33 / 255)) }
+                        if route.isLastTrain { badgeCircle(store.t("tr.badge.last"), bg: Color(red: 0xF3 / 255, green: 0xE8 / 255, blue: 0xFD / 255), fg: Color(red: 0x7B / 255, green: 0x1F / 255, blue: 0xA2 / 255)) }
+                    }
+                }
+            }
+            HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if timing.rank > 1 {
+                            Text(store.t("tr.approxMark"))
+                                .font(.title3.weight(.semibold))
+                                .foregroundColor(.secondary)
+                        }
+                        Text("\(displayMinutes)")
+                            .font(.system(size: 44, weight: .bold,
+                                          design: .rounded))
+                            .foregroundColor(.primary)
+                        Text(store.t("tr.minutesUnit"))
+                            .font(.headline)
+                            .foregroundColor(.primary)
+                    }
+                    Text(wideTimeText)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    if let e = store.engine {
+                        let breakdown = e.routeTimingBreakdownText(route)
+                        if !breakdown.isEmpty {
+                            Text(breakdown)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 4) {
+                    if let f = route.fare, let e = store.engine {
+                        Text(e.fareRangeText(f))
+                            .font(.title3.weight(.bold))
+                            .foregroundColor(.primary)
+                    }
+                    Text(store.t("tr.transfersCount",
+                                 ["n": String(route.transfers)]))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+            }
+            if store.engine != nil {
+                Divider()
+                RouteChainView(route: route, wide: true)
+                Divider()
+                HStack(spacing: 12) {
+                    Text(wideFooterText)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    if walkIsLeast { widePill(store.t("tr.walkLess")) }
+                }
+                wideWarnings
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 18)
+        .contentShape(Rectangle())
+        .onTapGesture { store.pickSortedRoute(route) }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityLabel("\(timeText), \(metaText)")
+        .accessibilityAction { store.pickSortedRoute(route) }
+        .modifier(RouteCardFocusable())
+        .background(Color(uiColor: .secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 24))
+        .opacity(store.avoidOut && route.hasVirtual ? 0.55 : 1)
+        .overlay(
+            RoundedRectangle(cornerRadius: 24)
+                .stroke(selected || isRecommendedFirst
+                        ? Color.accentColor.opacity(0.75)
+                        : Color(uiColor: .separator).opacity(0.35),
+                        lineWidth: selected || isRecommendedFirst ? 1.5 : 1)
+        )
+    }
+
+    @ViewBuilder
+    private var wideWarnings: some View {
+        if let e = store.engine {
+            let warn = e.routeOpWarning(route)
+            if !warn.isEmpty {
+                Text("⚠ \(warn)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            let demote = e.routeDemoteText(route)
+            if !demote.isEmpty {
+                Text("⚠ \(demote)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            let tradeoff = e.walkTradeoffText(route, in: store.routeList)
+            if !tradeoff.isEmpty {
+                Text(tradeoff)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            let indoor = e.indoorTradeoffText(route, in: store.routeList)
+            if !indoor.isEmpty {
+                Text(indoor)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func widePill(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline.weight(.semibold))
+            .foregroundColor(Color(red: 0x13 / 255, green: 0x73 / 255,
+                                   blue: 0x33 / 255))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(Color(red: 0xE6 / 255, green: 0xF4 / 255,
+                              blue: 0xEA / 255), in: Capsule())
+    }
+
+    private var wideTimeText: String {
+        if timing.rank <= 1, let e = store.engine {
+            return "\(e.fmtSvcMin(timing.baseSvc)) \(store.t("tr.depart"))"
+                + " · \(e.fmtSvcMin(timing.arriveSvc)) \(store.t("tr.arrive"))"
+        }
+        return timeText
+    }
+
+    private var wideFooterText: String {
+        var parts: [String] = []
+        if let km = route.km {
+            parts.append(store.t("tr.km",
+                                 ["n": TransferEngine.kmText(km)]))
+        }
+        if let e = store.engine {
+            let walk = e.walkTotalText(route)
+            if !walk.isEmpty { parts.append(walk) }
+            let outs = e.outStations(route)
+            if !outs.isEmpty {
+                parts.append(store.t("tr.outAt",
+                    ["st": outs.map { e.stNameStr($0) }
+                        .joined(separator: "、")]))
+            }
+        }
+        parts.append(store.t("tr.stops", ["n": String(route.stops)]))
+        return parts.joined(separator: " · ")
+    }
+
+    /// 步行较少 pill only when this route really walks
+    /// the least of the listed routes (and not all walk
+    /// the same) — measured from the same walk totals
+    /// the footer prints, never poster copy.
+    private var walkIsLeast: Bool {
+        guard let e = store.engine,
+              let mine = e.walkTotalMeters(route)?.metres
+        else { return false }
+        var least = mine
+        var most = mine
+        for other in store.routeList {
+            if let m = e.walkTotalMeters(other)?.metres {
+                least = min(least, m)
+                most = max(most, m)
+            }
+        }
+        return mine == least && most > least
+    }
+
     /// Canonical timing (B04/N01): search base → base +
     /// total (in-transit + first-train waiting), so the
     /// printed span, the printed minutes and every sort
@@ -3653,19 +4105,22 @@ struct RouteCardView: View {
 struct RouteChainView: View {
     @EnvironmentObject var store: TransferStore
     let route: RouteOption
+    /// B27 wide card: → separators and larger transfer
+    /// names; badges themselves unchanged.
+    var wide: Bool = false
 
     var body: some View {
         if let e = store.engine {
             // Segments that miss their last usable train are
             // marked red on the chain (2026-12-06 末班逐段）.
             let missed = Set(e.routeMissedSegs(route, anchor: .depart(e.departBase())))
-            MapBadgeFlowLayout(spacing: 5) {
+            MapBadgeFlowLayout(spacing: wide ? 10 : 5) {
                 // Same-station out-of-gate walk: show the two
                 // lines it connects around the walk tag.
                 ForEach(Array(e.sameStationBadges(route).enumerated()),
                         id: \.offset) { bi, ln in
                     if bi > 0 {
-                        Text("▸").font(.caption).foregroundColor(.secondary)
+                        Text(wide ? "→" : "▸").font(wide ? .headline : .caption).foregroundColor(.secondary)
                     }
                     LineBadgeView(parts: e.badgeParts(ln),
                                   colorHex: ln.color, textHex: ln.text,
@@ -3693,14 +4148,14 @@ struct RouteChainView: View {
                     if si < route.segments.count - 1 {
                         let nextSeg = route.segments[si + 1]
                         HStack(spacing: 3) {
-                            Text("▸")
-                                .font(.caption)
+                            Text(wide ? "→" : "▸")
+                                .font(wide ? .headline : .caption)
                                 .foregroundColor(.secondary)
                             Button {
                                 store.showTransferAt(route, segIndex: si)
                             } label: {
                                 Text(e.stNameStr(seg.to))
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(wide ? .headline : .subheadline.weight(.semibold))
                                     .foregroundColor(missed.contains(si + 1) ? .red : .primary)
                             }
                             .buttonStyle(.plain)
@@ -3821,6 +4276,7 @@ struct RouteDetailView: View {
                 .padding(.bottom, 28)
             }
         }
+        .padContentColumn(background: nil)
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(store.t("trd.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -3833,12 +4289,13 @@ struct RouteDetailView: View {
             // native detail at the web slot rect.
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
-                    store.bridge?.transferPresentSearchConditions(current: store.departTime)
+                    store.bridge?.transferPresentSearchConditions(current: store.departTime, date: store.searchDate)
                 } label: {
-                    Image(systemName: "figure.walk")
+                    Label(store.t("tr.departNow"),
+                          systemImage: "figure.walk")
+                        .labelStyle(.iconOnly)
                         .font(.body.weight(.semibold))
                 }
-                .accessibilityLabel(store.t("tr.departNow"))
             }
         }
         .onDisappear {
@@ -4002,11 +4459,20 @@ struct RouteDetailView: View {
                                                                     fallback: "https://apps.apple.com/cn/app/id564818797")
                             } label: {
                                 detailActionLabel(store.t("tr.railway")) {
-                                    // SF Symbol only: no third-party
-                                    // 中国铁路12306 artwork.
-                                    Image(systemName: "tram.fill")
-                                        .font(.system(size: 16))
-                                        .frame(height: 18)
+                                    // User-supplied 中国铁路 icon
+                                    // (2026-12-17, cut out locally,
+                                    // web/chinarail-icon.b64 decoded
+                                    // by build.sh to ChinaRailIcon.png);
+                                    // 18pt slot like 一卡通 neighbours.
+                                    if let img = UIImage(named: "ChinaRailIcon") {
+                                        Image(uiImage: img)
+                                            .resizable().scaledToFit()
+                                            .frame(width: 18, height: 18)
+                                            .clipShape(RoundedRectangle(cornerRadius: 18 * 0.23))
+                                    } else {
+                                        TrainIcon(color: .primary)
+                                            .frame(width: 18, height: 18)
+                                    }
                                 }
                             }
                             .modifier(TransferActionButtonStyle(nativeGlass: true))
@@ -4464,7 +4930,7 @@ struct RouteDetailView: View {
                 }
                 if !wideBadge {
                     if !dir.isEmpty {
-                        Text(store.t("trd.toward", ["st": e.stNameStr(dir)]))
+                        Text(store.t("trd.toward", ["st": e.dirStationStr(dir, lineKey: seg.line, station: seg.from)]))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.leading)
@@ -4481,7 +4947,7 @@ struct RouteDetailView: View {
             if wideBadge {
                 HStack(spacing: 8) {
                     if !dir.isEmpty {
-                        Text(store.t("trd.toward", ["st": e.stNameStr(dir)]))
+                        Text(store.t("trd.toward", ["st": e.dirStationStr(dir, lineKey: seg.line, station: seg.from)]))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
@@ -4532,14 +4998,10 @@ struct RouteDetailView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundColor(tr.through ? Color(red: 0x17 / 255, green: 0x72 / 255, blue: 0x45 / 255) : .primary)
                         Spacer()
-                        Button(store.t("trd.otherTrains")) {
-                            store.expandedTrains = store.expandedTrains == i ? -1 : i
-                        }
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(.accentColor)
+                        otherTrainsEntry(r, e, i: i, tr: tr)
                     }
                     if store.expandedTrains == i {
-                        ForEach(leg.alternatives, id: \.departMin) { alt in
+                        ForEach(Array(leg.alternatives.enumerated()), id: \.offset) { _, alt in
                             trainAltRow(r, e, i: i, leg: leg, alt: alt, current: tr)
                         }
                         Button(store.t("trd.moreTrains")) {
@@ -4565,16 +5027,58 @@ struct RouteDetailView: View {
         }
     }
 
+    /// 「其他班次」 entry (user 2026-12-17 「也做成新版
+    /// 时刻表」): when this segment's boarding station /
+    /// line / direction has a harvested full-day table,
+    /// push the same new timetable page as station detail
+    /// （概要卡 / 工作日·节假日·切换方向 / 下一班 /
+    /// 分钟网格区间圈图例）, opened at that station, line
+    /// and direction. Segments without a full-day table
+    /// keep the original expandable 其他班次 list below
+    /// (alternatives + 更多班次， estimates labelled).
+    @ViewBuilder
+    private func otherTrainsEntry(_ r: RouteOption,
+                                  _ e: TransferEngine,
+                                  i: Int,
+                                  tr: AnchoredTrain) -> some View {
+        let seg = r.segments[i]
+        if e.fullDayTable(station: seg.from, line: seg.line,
+                          dir: tr.direction, weekend: false) != nil
+            || e.fullDayTable(station: seg.from, line: seg.line,
+                              dir: tr.direction, weekend: true) != nil {
+            NavigationLink {
+                StationsFullDayTimetableView(
+                    translate: { store.t($0, $1) },
+                    engine: e,
+                    station: seg.from,
+                    lineKey: seg.line,
+                    dirName: tr.direction,
+                    now: Date())
+            } label: {
+                Text(store.t("trd.otherTrains"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.accentColor)
+            }
+            .buttonStyle(.plain)
+        } else {
+            Button(store.t("trd.otherTrains")) {
+                store.expandedTrains = store.expandedTrains == i ? -1 : i
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundColor(.accentColor)
+        }
+    }
+
     private func trainLineText(_ tr: AnchoredTrain, seg: RouteSegment,
                                e: TransferEngine, current: Bool) -> String {
         var s = "\(e.fmtSvcMin(tr.departMin)) → \(e.fmtSvcMin(tr.arriveMin))"
-        s += " · " + store.t("trd.toward", ["st": e.stNameStr(tr.direction)])
+        s += " · " + store.t("trd.toward", ["st": e.dirStationStr(tr.direction, lineKey: seg.line, station: seg.from)])
         if current { s += store.t("trd.currentTrain") }
         if let term = tr.terminus, term != tr.direction, term != "始发空车" {
             // 区间车标明区间终点：区间车·终点X (not just 区间车).
             s += " · " + (tr.isShort
-                ? store.t("tt.shortRouteTerminus", ["s": e.stNameStr(term)])
-                : store.t("trd.trainTerminus", ["st": e.stNameStr(term)]))
+                ? store.t("tt.shortRouteTerminus", ["s": e.dirStationStr(term)])
+                : store.t("trd.trainTerminus", ["st": e.dirStationStr(term)]))
         } else if tr.isShort {
             s += " · " + store.t("trd.shortTrain")
         }
@@ -4658,7 +5162,7 @@ struct RouteDetailView: View {
                             .frame(width: 22, alignment: .leading)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 4)],
                                   alignment: .leading, spacing: 4) {
-                            ForEach(byHour[h] ?? [], id: \.min) { c in
+                            ForEach(Array((byHour[h] ?? []).enumerated()), id: \.offset) { _, c in
                                 let covers = e.trainCovers(seg, terminus: c.terminus)
                                 let usable = covers && c.min >= ready
                                 Button {
@@ -4701,10 +5205,12 @@ struct RouteDetailView: View {
         return nil
     }
 
+    @ViewBuilder
     private func transferNode(_ r: RouteOption, _ e: TransferEngine, i: Int) -> some View {
+        if i > 0, i < r.segments.count {
         let seg = r.segments[i]
         let prev = r.segments[i - 1]
-        return VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
                 splitDot(top: prev.color, bottom: seg.color)
                 VStack(alignment: .leading, spacing: 3) {
@@ -4765,6 +5271,7 @@ struct RouteDetailView: View {
             }
         }
         .padding(.vertical, 6)
+        }
     }
 
     private func nodeLabel(_ r: RouteOption, _ e: TransferEngine, i: Int) -> String {
@@ -4774,9 +5281,11 @@ struct RouteDetailView: View {
         return e.transferNodeText(r, i)
     }
 
+    @ViewBuilder
     private func walkNode(_ r: RouteOption, _ e: TransferEngine, i: Int) -> some View {
+        if i >= 0, i < r.segments.count {
         let seg = r.segments[i]
-        return VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
                 Circle()
                     .fill(Color.secondary.opacity(0.5))
@@ -4817,10 +5326,11 @@ struct RouteDetailView: View {
             }
         }
         .padding(.vertical, 6)
+        }
     }
 
     private func guideLines(_ lines: [String]) -> some View {
-        ForEach(lines, id: \.self) { line in
+        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
             Text(line)
                 .font(.caption)
                 .foregroundColor(.secondary)
@@ -4839,9 +5349,11 @@ struct RouteDetailView: View {
     }
 
     // Expanded transfer detail (web .tr-transfer-detail).
+    @ViewBuilder
     private func transferDetail(_ r: RouteOption, _ e: TransferEngine, i: Int) -> some View {
+        if i >= 0, i < r.segments.count {
         let seg = r.segments[i]
-        return VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(store.t("tr.transferAt", ["st": e.stNameStr(seg.from)]))
                 .font(.subheadline.weight(.semibold))
             if !seg.virtual, i > 0, !r.segments[i - 1].virtual {
@@ -4945,6 +5457,7 @@ struct RouteDetailView: View {
             }
         }
         .padding(.vertical, 4)
+        }
     }
 
     private func detailWalkText(_ r: RouteOption, _ e: TransferEngine, i: Int) -> String {

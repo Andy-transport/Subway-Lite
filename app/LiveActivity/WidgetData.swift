@@ -608,4 +608,49 @@ enum WidgetData {
         for (k, v) in vars { s = s.replacingOccurrences(of: "{" + k + "}", with: v) }
         return s
     }
+
+    /// Direction-copy station name (user 2026-12-17): only a
+    /// railway station takes a trailing 站 （西直门站； 朝阳站
+    /// never doubled); ordinary termini take none. Loop
+    /// directions （内环/外环） are written as the next station
+    /// from `station` on `lineKey`, same rule. Mirrors
+    /// TransferEngine.dirStationStr; the small tables are
+    /// duplicated because the widget/Watch targets do not
+    /// compile TransferTables/TransferLabels (ring
+    /// orientation = ringForwardIsInner there, suffix list =
+    /// railway-table names not already ending in 站， airport
+    /// entries excluded).
+    private static let ringForwardIsInner: [String: [String: Bool]] = [
+        "bj": ["2": false, "10": true], "sh": ["4": true],
+        "cd": ["7": false], "cq": ["0": true], "gz": ["11": false],
+        "hb": ["3": true], "wh": ["12": true], "xa": ["8": false],
+        "zz": ["5": true],
+    ]
+    private static let railwaySuffixStations: [String: [String]] = [
+        "bj": ["西直门", "雄安", "雄安城际"],
+        "gz": ["新塘", "庆盛"],
+        "sz": ["罗湖", "福田", "布吉", "光明城", "坪山围"],
+        "cd": ["犀浦"],
+        "cq": ["沙坪坝"],
+    ]
+
+    static func directionLabel(city: String, dir: String,
+                               lineKey: String? = nil,
+                               station: String? = nil,
+                               lang: WidgetLanguage = .zhHans) -> String {
+        var raw = dir
+        if raw == "内环" || raw == "外环" {
+            guard let lineKey, let station,
+                  let forwardInner = ringForwardIsInner[city]?[lineKey]
+            else { return raw }
+            let sts = lineStationSequence(city: city, lineKey: lineKey)
+            guard sts.count > 1, let idx = sts.firstIndex(of: station)
+            else { return raw }
+            let forward = (raw == "内环") == forwardInner
+            let n = sts.count
+            raw = forward ? sts[(idx + 1) % n] : sts[(idx - 1 + n) % n]
+        }
+        if lang == .english || raw.hasSuffix("站") { return raw }
+        return (railwaySuffixStations[city] ?? []).contains(raw) ? raw + "站" : raw
+    }
 }

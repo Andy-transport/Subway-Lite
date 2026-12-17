@@ -2,6 +2,7 @@ import UIKit
 import ActivityKit
 import CoreLocation
 import UserNotifications
+import Photos
 
 // First-launch privacy gate (26H08, user: 开屏先取得隐私政策允许).
 // Flow: splash -> privacy consent -> What's New (existing page) ->
@@ -38,6 +39,8 @@ final class PrivacyGate: NSObject {
     private var notifEnableButton: UIButton?
     private var liveStatusLabel: UILabel?
     private var liveEnableButton: UIButton?
+    private var photoStatusLabel: UILabel?
+    private var photoEnableButton: UIButton?
     private var consentChecks = [false, false]
     private var consentShowingFull = false
     private weak var consentAgreeButton: UIButton?
@@ -428,11 +431,12 @@ final class PrivacyGate: NSObject {
         host = vc
         // Skip entirely when both are already decided — never re-prompt.
         let locDecided = CLLocationManager.authorizationStatus() != .notDetermined
+        let photoDecided = PHPhotoLibrary.authorizationStatus(for: .addOnly) != .notDetermined
         UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 let notifDecided = settings.authorizationStatus != .notDetermined
-                if locDecided && notifDecided {
+                if locDecided && notifDecided && photoDecided {
                     self.finishFirstFlow()
                 } else {
                     self.showPermissionPage(on: vc)
@@ -597,6 +601,12 @@ final class PrivacyGate: NSObject {
             icon: "dot.radiowaves.left.and.right", color: .systemPurple,
             titleKey: "privacy.perm.live", descKey: "privacy.perm.liveDesc",
             action: #selector(enableLiveTapped))
+        let (photoRow, photoStatus, photoEnable) = makeRow(
+            icon: "photo.on.rectangle.angled", color: .systemPink,
+            titleKey: "privacy.perm.photo", descKey: "privacy.perm.photoDesc",
+            action: #selector(enablePhotoTapped))
+        photoStatusLabel = photoStatus
+        photoEnableButton = photoEnable
         locStatusLabel = locStatus
         notifStatusLabel = notifStatus
         locEnableButton = locEnable
@@ -633,6 +643,7 @@ final class PrivacyGate: NSObject {
         column.addSubview(locRow)
         column.addSubview(notifRow)
         column.addSubview(liveRow)
+        column.addSubview(photoRow)
         column.addSubview(doneButton)
         column.addSubview(laterButton)
         vc.view.addSubview(page)
@@ -675,7 +686,10 @@ final class PrivacyGate: NSObject {
             liveRow.topAnchor.constraint(equalTo: notifRow.bottomAnchor, constant: 16),
             liveRow.leadingAnchor.constraint(equalTo: column.leadingAnchor),
             liveRow.trailingAnchor.constraint(equalTo: column.trailingAnchor),
-            doneButton.topAnchor.constraint(equalTo: liveRow.bottomAnchor, constant: 28),
+            photoRow.topAnchor.constraint(equalTo: liveRow.bottomAnchor, constant: 16),
+            photoRow.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            photoRow.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            doneButton.topAnchor.constraint(equalTo: photoRow.bottomAnchor, constant: 28),
             doneButton.leadingAnchor.constraint(equalTo: column.leadingAnchor),
             doneButton.trailingAnchor.constraint(equalTo: column.trailingAnchor),
             doneButton.heightAnchor.constraint(equalToConstant: 58),
@@ -710,6 +724,12 @@ final class PrivacyGate: NSObject {
         host?.requestTripNotificationPermission()
     }
 
+    @objc private func enablePhotoTapped() {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] _ in
+            DispatchQueue.main.async { self?.refreshStatuses() }
+        }
+    }
+
     @objc private func enableLiveTapped() {
         if let url = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(url)
@@ -735,6 +755,24 @@ final class PrivacyGate: NSObject {
             Self.liveActivityStatusKey() == "privacy.perm.liveOn"
             ? .systemGreen : .secondaryLabel
         liveEnableButton?.isHidden = Self.liveActivityStatusKey() != "privacy.perm.liveOff"
+        switch PHPhotoLibrary.authorizationStatus(for: .addOnly) {
+        case .authorized, .limited:
+            photoStatusLabel?.text = t("more.loc.granted")
+            photoStatusLabel?.textColor = .systemGreen
+            photoEnableButton?.isHidden = true
+        case .denied:
+            photoStatusLabel?.text = t("more.loc.denied")
+            photoStatusLabel?.textColor = .systemRed
+            photoEnableButton?.isHidden = true
+        case .restricted:
+            photoStatusLabel?.text = t("more.loc.restricted")
+            photoStatusLabel?.textColor = .systemRed
+            photoEnableButton?.isHidden = true
+        default:
+            photoStatusLabel?.text = t("more.loc.unknown")
+            photoStatusLabel?.textColor = .secondaryLabel
+            photoEnableButton?.isHidden = false
+        }
         switch CLLocationManager.authorizationStatus() {
         case .authorizedWhenInUse, .authorizedAlways:
             locStatusLabel?.text = t("more.loc.granted")
@@ -813,6 +851,8 @@ final class PrivacyGate: NSObject {
         notifEnableButton = nil
         liveStatusLabel = nil
         liveEnableButton = nil
+        photoStatusLabel = nil
+        photoEnableButton = nil
         consentAgreeButton = nil
         consentCheckButtons = []
         consentBodyView = nil

@@ -290,6 +290,7 @@ struct SettingsHomeView: View {
         .onAppear {
             store.refreshFromWeb()
         }
+        .padContentColumn()
     }
 }
 
@@ -322,6 +323,7 @@ struct LanguagePickerView: View {
             }
         }
         .navigationTitle(store.t("more.lang"))
+        .padContentColumn()
     }
 
     private func langRow(key: String, title: String, detail: String?) -> some View {
@@ -541,6 +543,7 @@ struct CityView: View {
         .navigationTitle(store.t("more.switchCity"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $cityQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: store.t("city.searchPh"))
+        .onChange(of: store.city) { _ in cityQuery = "" }
         .confirmationDialog(store.t("map.deleteAllConfirm"), isPresented: $confirmDeleteAllMaps, titleVisibility: .visible) {
             Button(store.t("map.deleteAll"), role: .destructive) { store.deleteAllMaps() }
             Button(store.t("native.cancel"), role: .cancel) {}
@@ -557,15 +560,17 @@ struct CityView: View {
             pollTimer?.invalidate(); pollTimer = nil
             bjPlanExpanded = false
         }
+        .padContentColumn()
     }
 
     /// Per-city map button (web .more-city-dl states): ready -> 删除,
-    /// loading -> 下载中， error -> 重试， else 下载. Beijing only gets
-    /// the button once its map is ready (web slot rule).
+    /// loading -> 下载中， error -> 重试， else 下载. B20: Beijing's
+    /// line map is bundled in the app, so it gets no download/
+    /// delete button at all (web slot rule matches).
     @ViewBuilder
     private func downloadButton(for key: String) -> some View {
         let state = store.mapState[key] ?? ""
-        if key != "bj" || state == "ready" {
+        if key != "bj" {
             if state == "ready" {
                 Button(store.t("map.delete")) { store.deleteCityMap(key) }
                     .font(.subheadline).foregroundColor(.red)
@@ -603,6 +608,740 @@ struct CityView: View {
             .buttonStyle(.borderless)
         }
     }
+}
+
+// MARK: - 规划图 (ex-线路图下载, user 2026-12-17 按图改)
+//
+// Two-level page after the user's screenshots: a searchable
+// city list (logo + city name, green 有更新 on the right,
+// chevron) and, per city, stacked map cards (cropped preview,
+// centred title, 更新： date / 作者： author under it).
+// Downloading a card keeps the B18 behaviour exactly: the map
+// is rendered to a PNG file and offered through the system
+// share sheet （存储到文件）; the Beijing 建设图 and the
+// 远期规划建设图 downloads are watermarked, others are not.
+// Cards are the maps the app already has — every city's
+// 线网图， plus Beijing 配线图， 建设图 (the original planning
+// SVG, restored 2026-12-17) and 远期规划建设图 (the user PPT
+// image, which appears ONLY on this page, never as the
+// line-map menu's 建设图） — no new map artwork is invented.
+//
+// Metadata (title / updated / author / version) comes from
+// the cloud manifest web/plan-maps/manifest.json on
+// native-26h (jsDelivr primary, GitHub raw backup, cached in
+// Caches/PlanMaps), so a cloud update lands without an app
+// update, like 车站档案. Before the first fetch (or offline)
+// the seed below stands in: dates are the maps' own verInfo
+// dates from web/template.html. Authors are per actual map
+// (user 2026-12-17 「不是每个城市作者都闫总，按实际」):
+// Beijing Dec-2026 network map 闫总， Beijing 建设图 寒，
+// Beijing 配线图 SierraQin (CC0, credited in the SDK list),
+// 远期规划建设图 闫总； other cities' individual authors are
+// not in the map files, so author stays blank (never
+// invented) and the team credit is RMP Gallery, the source
+// those maps came from. Every card carries a team credit
+// (user 「每城作者加团队」), shown folded under 作者.
+//
+// 有更新 (user 2026-12-17 「不显示有更新」「云端换文件才
+// 显示有更新」): the label shows ONLY when the cloud
+// manifest version for that city differs from the baseline
+// version this device has already seen
+// (UserDefaults metro-planmap-seen-<city>). No baseline yet
+// (first fetch) or seed-only data never shows it — the
+// first cloud fetch silently baselines every city, opening
+// a city marks its version seen, and only a later cloud
+// file change brings the green label back.
+
+struct PlanMapCard: Codable, Identifiable {
+    let id: String
+    // line / track / plan （建设图） / plan2050 （远期规划建设图，
+    // this page only) — also the web export type.
+    let type: String
+    let titleHans: String
+    let titleHant: String
+    let titleEn: String
+    let updated: String
+    let author: String
+    /// Team credit shown with the author (folded). Older
+    /// cached manifests have no team key — decode as blank.
+    let team: String
+    let lines: Int
+    let stations: Int
+    let size: Int
+    let path: String
+    let ref: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, type, titleHans, titleHant, titleEn, updated
+        case author, team, lines, stations, size, path, ref
+    }
+
+    init(id: String, type: String, titleHans: String,
+         titleHant: String, titleEn: String, updated: String,
+         author: String, team: String, lines: Int,
+         stations: Int, size: Int, path: String, ref: String) {
+        self.id = id; self.type = type
+        self.titleHans = titleHans; self.titleHant = titleHant
+        self.titleEn = titleEn; self.updated = updated
+        self.author = author; self.team = team
+        self.lines = lines; self.stations = stations
+        self.size = size; self.path = path; self.ref = ref
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        type = try c.decode(String.self, forKey: .type)
+        titleHans = try c.decode(String.self, forKey: .titleHans)
+        titleHant = try c.decode(String.self, forKey: .titleHant)
+        titleEn = try c.decode(String.self, forKey: .titleEn)
+        updated = try c.decode(String.self, forKey: .updated)
+        author = try c.decode(String.self, forKey: .author)
+        team = try c.decodeIfPresent(String.self, forKey: .team) ?? ""
+        lines = try c.decode(Int.self, forKey: .lines)
+        stations = try c.decode(Int.self, forKey: .stations)
+        size = try c.decode(Int.self, forKey: .size)
+        path = try c.decode(String.self, forKey: .path)
+        ref = try c.decode(String.self, forKey: .ref)
+    }
+}
+
+struct PlanMapCityEntry: Codable {
+    let version: String
+    let cards: [PlanMapCard]
+}
+
+struct PlanMapManifest: Codable {
+    let version: Int
+    let updated: String
+    let cities: [String: PlanMapCityEntry]
+}
+
+enum PlanMapStore {
+    static let manifestPath = "web/plan-maps/manifest.json"
+    static let ref = RemoteData.cardFaceRef
+
+    /// Seed verInfo per city: key:date,lines,stations —
+    /// verbatim from web/template.html map.verInfo.
+    private static let seedVerInfo =
+        "bj:2026-07,27,417;sy:2026-06,6,144;sh:2026-11,22,413;"
+        + "hb:2026-08,3,73;dl:2026-11,6,100;jh:2026-11,2,29;"
+        + "cz:2026-11,2,43;cq:2026-11,14,282;cc:2026-11,8,142;"
+        + "sz:2026-11,17,351;cd:2026-11,17,364;qd:2026-11,8,176;"
+        + "sjz:2026-11,3,60;tj:2026-11,12,229;wx:2026-12,5,94;"
+        + "ly:2026-11,2,33;dg:2026-12,2,39;ty:2026-12,2,46;"
+        + "nt:2026-12,2,43;lz:2026-12,2,27;hhht:2026-12,2,43;"
+        + "tz:2026-12,1,15;gz:2026-11,19,317;nj:2026-11,15,263;"
+        + "wh:2026-11,13,297;hz:2026-11,12,259;zz:2026-11,13,233;"
+        + "xa:2026-11,13,248;su:2026-11,9,235;hf:2026-11,9,204;"
+        + "jn:2026-11,6,102;cs:2026-11,7,151;fz:2026-11,6,102;"
+        + "km:2026-11,6,103;nc:2026-11,4,113;hk:2026-12,12,98;"
+        + "xz:2026-12,4,70;xm:2026-12,5,92;wuhu:2026-12,2,35;"
+        + "wz:2026-12,2,36;wlmq:2026-12,3,31;sx:2026-12,3,40;"
+        + "nb:2026-12,9,179;nn:2026-12,5,95;gy:2026-12,4,93;"
+        + "fs:2026-12,3,75;chuzhou:2026-12,1,10;mo:2026-12,3,15"
+
+    /// City key -> web/<dir>/map.svg directory (same table as
+    /// web mapUrlFor).
+    private static let dirs: [String: String] = [
+        "sy": "shenyang", "sh": "shanghai", "hb": "harbin",
+        "dl": "dalian", "jh": "jinhua", "cz": "changzhou",
+        "cq": "chongqing", "cc": "changchun", "sz": "shenzhen",
+        "cd": "chengdu", "qd": "qingdao", "sjz": "shijiazhuang",
+        "tj": "tianjin", "wx": "wuxi", "ly": "luoyang",
+        "dg": "dongguan", "ty": "taiyuan", "nt": "nantong",
+        "lz": "lanzhou", "hhht": "hohhot", "tz": "taizhou",
+        "gz": "guangzhou", "nj": "nanjing", "wh": "wuhan",
+        "hz": "hangzhou", "zz": "zhengzhou", "xa": "xian",
+        "su": "suzhou", "hf": "hefei", "jn": "jinan",
+        "cs": "changsha", "fz": "fuzhou", "km": "kunming",
+        "nc": "nanchang", "chuzhou": "chuzhou", "mo": "macau",
+        "fs": "foshan", "gy": "guiyang", "nn": "nanning",
+        "nb": "ningbo", "sx": "shaoxing", "wlmq": "urumqi",
+        "wz": "wenzhou", "wuhu": "wuhu", "xm": "xiamen",
+        "xz": "xuzhou", "hk": "hongkong",
+    ]
+
+    /// Seed entry for one city (pre-manifest / offline).
+    static func seedEntry(_ city: SettingsData.City) -> PlanMapCityEntry {
+        var date = "", lines = 0, stations = 0
+        for part in seedVerInfo.split(separator: ";") {
+            let kv = part.split(separator: ":", maxSplits: 1)
+            guard kv.count == 2, String(kv[0]) == city.key else { continue }
+            let f = kv[1].split(separator: ",")
+            if f.count == 3 {
+                date = String(f[0])
+                lines = Int(f[1]) ?? 0
+                stations = Int(f[2]) ?? 0
+            }
+        }
+        let path = city.key == "bj" ? "web/beijing/map-line.svg"
+            : "web/" + (dirs[city.key] ?? city.key) + "/map.svg"
+        // Per-actual authors (user 2026-12-17): Beijing's
+        // Dec-2026 network map is 闫总； other cities' map
+        // files carry no individual author, so author is
+        // blank and the team is RMP Gallery (their source).
+        let isBj = city.key == "bj"
+        var cards = [PlanMapCard(
+            id: city.key + "-line", type: "line",
+            titleHans: city.nameHans + "地铁线网图",
+            titleHant: city.nameHant + "地鐵線網圖",
+            titleEn: city.nameEn + " Metro network map",
+            updated: isBj ? "2026-12" : date,
+            author: isBj ? "闫总" : "",
+            team: isBj ? "轻地铁创作团队" : "RMP Gallery",
+            lines: lines, stations: stations, size: 0,
+            path: path, ref: RemoteData.dataRef)]
+        if isBj {
+            cards.append(PlanMapCard(
+                id: "bj-track", type: "track",
+                titleHans: "北京地铁配线图",
+                titleHant: "北京地鐵配線圖",
+                titleEn: "Beijing Metro track layout",
+                updated: "2026-07-14", author: "SierraQin",
+                team: "SierraQin/metro",
+                lines: 0, stations: 0, size: 0,
+                path: "web/vendor/MTR2.8.0.svg", ref: ref))
+            // 建设图 restored to the original planning SVG
+            // (user 2026-12-17 「改回去」); author 寒.
+            cards.append(PlanMapCard(
+                id: "bj-plan", type: "plan",
+                titleHans: "北京建设图",
+                titleHant: "北京建設圖",
+                titleEn: "Beijing construction map",
+                updated: "", author: "寒",
+                team: "轻地铁创作团队",
+                lines: 0, stations: 0, size: 0,
+                path: "web/beijing/map-plan.svg",
+                ref: RemoteData.dataRef))
+            // 远期规划建设图 (PPT image): only on this page.
+            cards.append(PlanMapCard(
+                id: "bj-plan2050", type: "plan2050",
+                titleHans: "北京远期规划建设图",
+                titleHant: "北京遠期規劃建設圖",
+                titleEn: "Beijing long-term construction plan 2050+",
+                updated: "2026-12-17", author: "闫总",
+                team: "轻地铁创作团队",
+                lines: 0, stations: 0, size: 0,
+                path: "web/beijing/map-plan-2050.b64", ref: ref))
+        }
+        let version = cards.map { $0.updated + ":" + String($0.size) }
+            .joined(separator: "|")
+        return PlanMapCityEntry(version: version, cards: cards)
+    }
+
+    private static func cacheURL() -> URL? {
+        guard let caches = FileManager.default.urls(
+            for: .cachesDirectory, in: .userDomainMask).first
+        else { return nil }
+        let dir = caches.appendingPathComponent("PlanMaps",
+                                               isDirectory: true)
+        try? FileManager.default.createDirectory(
+            at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("manifest.json")
+    }
+
+    /// Last successfully fetched manifest, if any.
+    static func cachedManifest() -> PlanMapManifest? {
+        guard let url = cacheURL(),
+              let data = try? Data(contentsOf: url)
+        else { return nil }
+        return try? JSONDecoder().decode(PlanMapManifest.self, from: data)
+    }
+
+    /// Force-refresh the manifest from the cloud; failure
+    /// keeps the cached copy (seed covers a cold start).
+    static func refreshManifest() async -> PlanMapManifest? {
+        for url in RemoteData.urls(path: manifestPath, ref: ref,
+                                   forceRefresh: true) {
+            var req = URLRequest(url: url)
+            req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+            req.timeoutInterval = 15
+            req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+            guard let (data, response) = try? await URLSession.shared.data(for: req),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let m = try? JSONDecoder().decode(
+                      PlanMapManifest.self, from: data)
+            else { continue }
+            if let dest = cacheURL() {
+                try? data.write(to: dest, options: .atomic)
+            }
+            return m
+        }
+        return cachedManifest()
+    }
+
+    static func entry(_ city: SettingsData.City,
+                      manifest: PlanMapManifest?) -> PlanMapCityEntry {
+        manifest?.cities[city.key] ?? seedEntry(city)
+    }
+
+    /// 有更新： only a cloud manifest version that differs
+    /// from this device's seen baseline (see header).
+    static func seenVersions() -> [String: String] {
+        var out: [String: String] = [:]
+        for city in SettingsData.cities {
+            if let v = UserDefaults.standard.string(
+                forKey: "metro-planmap-seen-" + city.key) {
+                out[city.key] = v
+            }
+        }
+        return out
+    }
+
+    static func hasUpdate(_ city: SettingsData.City,
+                          manifest: PlanMapManifest?,
+                          seen: String?) -> Bool {
+        guard let manifest, let seen,
+              let cloud = manifest.cities[city.key] else {
+            return false
+        }
+        return seen != cloud.version
+    }
+
+    /// First cloud fetch baselines every city silently, so
+    /// 有更新 only appears when the cloud file later changes.
+    static func baselineSeen(_ manifest: PlanMapManifest) {
+        for (key, entry) in manifest.cities {
+            let k = "metro-planmap-seen-" + key
+            if UserDefaults.standard.string(forKey: k) == nil {
+                UserDefaults.standard.set(entry.version, forKey: k)
+            }
+        }
+    }
+
+    static func markSeen(_ city: SettingsData.City,
+                         manifest: PlanMapManifest?) {
+        UserDefaults.standard.set(
+            entry(city, manifest: manifest).version,
+            forKey: "metro-planmap-seen-" + city.key)
+    }
+}
+
+struct MapDownloadView: View {
+    @EnvironmentObject var store: SettingsStore
+    @State private var query = ""
+    @State private var manifest: PlanMapManifest? =
+        PlanMapStore.cachedManifest()
+    /// Seen versions snapshot, refreshed on appear so 有更新
+    /// labels clear after returning from a city page.
+    @State private var seenVersions: [String: String] =
+        PlanMapStore.seenVersions()
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                searchField
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 12)
+                ForEach(filteredCities, id: \.key) { city in
+                    NavigationLink {
+                        PlanMapCityView(city: city, manifest: manifest)
+                    } label: {
+                        cityRow(city)
+                    }
+                    .buttonStyle(.plain)
+                    Divider().padding(.leading, 76)
+                }
+                if filteredCities.isEmpty {
+                    Text(store.t("city.noResult"))
+                        .foregroundColor(.secondary)
+                        .padding(.top, 40)
+                }
+                Text(store.t("map.exportDesc"))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+            }
+        }
+        .padContentColumn(background: nil)
+        .background(Color(uiColor: .systemBackground))
+        .navigationTitle(store.t("map.planTitle"))
+        .navigationBarTitleDisplayMode(.inline)
+        .alert(store.t("map.downloadFailed"), isPresented: $store.mapExportFailed) {
+            Button(store.t("map.confirm"), role: .cancel) {}
+        }
+        .onAppear { seenVersions = PlanMapStore.seenVersions() }
+        .task {
+            if let m = await PlanMapStore.refreshManifest() {
+                PlanMapStore.baselineSeen(m)
+                manifest = m
+                seenVersions = PlanMapStore.seenVersions()
+            }
+        }
+    }
+
+    /// Search capsule from the screenshot: magnifier +
+    /// 城市名·拼音·首字母 placeholder, light-grey fill.
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundColor(.secondary)
+            TextField(store.t("map.planSearchPh"), text: $query)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 44)
+        .background(Color(uiColor: .secondarySystemFill),
+                    in: Capsule())
+    }
+
+    private func cityRow(_ city: SettingsData.City) -> some View {
+        HStack(spacing: 16) {
+            CityLogoImage(imageName: city.logoImageName, size: 44,
+                          label: cityName(city), adaptiveCutout: true)
+            Text(cityName(city))
+                .font(.title3.weight(.semibold))
+                .foregroundColor(.primary)
+            Spacer()
+            if PlanMapStore.hasUpdate(city, manifest: manifest,
+                                      seen: seenVersions[city.key]) {
+                Text(store.t("map.planHasUpdate"))
+                    .font(.subheadline)
+                    .foregroundColor(.green)
+            }
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(Color(uiColor: .tertiaryLabel))
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 72)
+        .contentShape(Rectangle())
+    }
+
+    /// Current city first, the rest in the usual city order.
+    private var orderedCities: [SettingsData.City] {
+        let all = SettingsData.cities
+        guard let cur = all.first(where: { $0.key == store.city })
+        else { return all }
+        return [cur] + all.filter { $0.key != cur.key }
+    }
+
+    private var filteredCities: [SettingsData.City] {
+        let q = query.lowercased()
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: "'", with: "")
+        guard !q.isEmpty else { return orderedCities }
+        return orderedCities.filter { city in
+            let forms = Self.pinyinForms(city)
+            let haystacks = [city.nameHans, city.nameHant,
+                             city.nameEn.lowercased()
+                                .replacingOccurrences(of: " ", with: "")
+                                .replacingOccurrences(of: "'", with: "")
+                                .replacingOccurrences(of: "’", with: ""),
+                             city.key, forms.full, forms.initials]
+            return haystacks.contains { $0.contains(q) }
+        }
+    }
+
+    private func cityName(_ city: SettingsData.City) -> String {
+        store.effectiveLanguage.usesLatinNames ? city.nameEn
+            : (store.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans)
+    }
+
+    /// Toneless pinyin + syllable initials for the city name
+    /// （北京 -> beijing / bj), via the system transliteration;
+    /// polyphonic city names get their reading pinned.
+    static func pinyinForms(_ city: SettingsData.City)
+        -> (full: String, initials: String) {
+        let pinned: [String: [String]] = [
+            "cq": ["chong", "qing"],
+            "xm": ["xia", "men"],
+            "cc": ["chang", "chun"],
+            "hk": ["xiang", "gang"],
+            "mo": ["ao", "men"],
+        ]
+        if let syllables = pinned[city.key] {
+            return (syllables.joined(),
+                    syllables.compactMap { $0.first }.map(String.init).joined())
+        }
+        let latin = city.nameHans.applyingTransform(
+            StringTransform(rawValue: "Mandarin-Latin"), reverse: false)
+            ?? city.nameHans
+        let plain = latin.applyingTransform(.stripDiacritics,
+                                            reverse: false) ?? latin
+        let syllables = plain.lowercased()
+            .components(separatedBy: CharacterSet.whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+        return (syllables.joined(),
+                syllables.compactMap { $0.first }.map(String.init).joined())
+    }
+}
+
+/// One city's planning-map cards (screenshot 2): cropped
+/// preview, centred title, 更新/作者 line, download button.
+struct PlanMapCityView: View {
+    @EnvironmentObject var store: SettingsStore
+    let city: SettingsData.City
+    @State private var manifest: PlanMapManifest?
+    /// Cards whose 作者 row is expanded (folded by default,
+    /// user 2026-12-17 「作者折叠」).
+    @State private var authorExpanded: Set<String> = []
+
+    init(city: SettingsData.City, manifest: PlanMapManifest?) {
+        self.city = city
+        _manifest = State(initialValue: manifest)
+    }
+
+    var body: some View {
+        let entry = PlanMapStore.entry(city, manifest: manifest)
+        ScrollView {
+            VStack(spacing: 28) {
+                ForEach(entry.cards) { card in
+                    cardView(card)
+                }
+                Text(store.t("map.exportDesc"))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 16)
+        }
+        .padContentColumn(background: nil)
+        .background(Color(uiColor: .systemBackground))
+        .navigationTitle(cityName)
+        .navigationBarTitleDisplayMode(.inline)
+        .alert(store.t("map.downloadFailed"), isPresented: $store.mapExportFailed) {
+            Button(store.t("map.confirm"), role: .cancel) {}
+        }
+        .onAppear {
+            PlanMapStore.markSeen(city, manifest: manifest)
+        }
+        .task {
+            if manifest == nil,
+               let m = await PlanMapStore.refreshManifest() {
+                manifest = m
+                PlanMapStore.markSeen(city, manifest: m)
+            }
+        }
+    }
+
+    private var cityName: String {
+        store.effectiveLanguage.usesLatinNames ? city.nameEn
+            : (store.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans)
+    }
+
+    private func cardTitle(_ card: PlanMapCard) -> String {
+        if store.effectiveLanguage.usesLatinNames { return card.titleEn }
+        return store.effectiveLanguage == .zhHant
+            ? card.titleHant : card.titleHans
+    }
+
+    /// 更新： {date} — omitted when the manifest has no real
+    /// value for it. 作者/团队 live in the folded row below.
+    private func cardSubtitle(_ card: PlanMapCard) -> String {
+        card.updated.isEmpty ? ""
+            : store.t("map.planUpdated", vars: ["d": card.updated])
+    }
+
+    /// 作者折叠 (user 2026-12-17): folded by default to a
+    /// single 作者 row with a chevron; tapping expands the
+    /// actual author and the team credit, tapping again
+    /// folds it back. Blank author (other cities) shows the
+    /// team only — no author is invented.
+    @ViewBuilder
+    private func authorRow(_ card: PlanMapCard) -> some View {
+        if !card.author.isEmpty || !card.team.isEmpty {
+            let expanded = authorExpanded.contains(card.id)
+            VStack(spacing: 4) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        if expanded {
+                            authorExpanded.remove(card.id)
+                        } else {
+                            authorExpanded.insert(card.id)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(store.t("map.planAuthorFold"))
+                        Image(systemName: expanded
+                              ? "chevron.up" : "chevron.down")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if expanded {
+                    if !card.author.isEmpty {
+                        Text(store.t("map.planAuthor",
+                                     vars: ["a": card.author]))
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                    if !card.team.isEmpty {
+                        Text(store.t("map.planTeam",
+                                     vars: ["t": card.team]))
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    /// "北京线路图.png" / "北京配线图.png" / "北京建设图.png" /
+    /// "北京远期规划建设图.png" in the UI language.
+    private func filename(_ card: PlanMapCard) -> String {
+        let kind = store.t(card.type == "track" ? "map.type.track"
+                           : card.type == "plan" ? "map.type.plan"
+                           : card.type == "plan2050"
+                               ? "map.type.plan2050"
+                               : "map.type.line")
+        return cityName + kind + ".png"
+    }
+
+    private func cardView(_ card: PlanMapCard) -> some View {
+        let busy = store.exportingMapFile == city.key + ":" + card.type
+        // 图和底板层次感 (user 2026-12-17): the card sits on
+        // a raised backing plate (grouped background, soft
+        // shadow), and the preview image is lifted off the
+        // plate with its own shadow + hairline edge — three
+        // readable layers instead of one flat stack. No
+        // download button on the preview's top-right corner
+        // any more (user 「去掉右上角下载按钮」); the single
+        // download button below is system Liquid Glass
+        // (user 「下载按钮液态玻璃」, single layer, follows
+        // the one-tap glass switch via adjustableGlass).
+        return VStack(spacing: 10) {
+            PlanMapPreview(card: card, city: city)
+                .aspectRatio(2.35, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(
+                            Color(uiColor: .separator).opacity(0.5),
+                            lineWidth: 0.5))
+                .shadow(color: Color.black.opacity(0.18),
+                        radius: 10, y: 4)
+            Text(cardTitle(card))
+                .font(.title3.weight(.bold))
+                .foregroundColor(.primary)
+                .multilineTextAlignment(.center)
+            if !cardSubtitle(card).isEmpty {
+                Text(cardSubtitle(card))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            authorRow(card)
+            Button {
+                store.exportMapFile(city: city.key, type: card.type,
+                                    filename: filename(card))
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down.circle")
+                    Text(busy ? store.t("map.exportGenerating")
+                                : store.t("map.download"))
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.primary)
+                .padding(.horizontal, 22)
+                .frame(height: 40)
+                .adjustableGlass(in: Capsule(), interactive: true)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(store.exportingMapFile != nil)
+        }
+        .padding(14)
+        .background(
+            Color(uiColor: .secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 24))
+        .shadow(color: Color.black.opacity(0.10),
+                radius: 12, y: 4)
+    }
+}
+
+/// Cropped card preview. Line/track/建设图 maps are remote
+/// SVGs shown cover-cropped in a non-interactive web view;
+/// the 远期规划建设图 card is the user-supplied PPT image
+/// (base64 JPEG in the repo), decoded natively. A failed
+/// preview leaves the city logo placeholder — the download
+/// button below the card still works through the web export.
+struct PlanMapPreview: View {
+    let card: PlanMapCard
+    let city: SettingsData.City
+    @State private var planImage: UIImage?
+
+    var body: some View {
+        ZStack {
+            Color(uiColor: .secondarySystemBackground)
+            CityLogoImage(imageName: city.logoImageName, size: 56,
+                          label: city.nameHans, adaptiveCutout: true)
+            if card.type == "plan2050" {
+                if let planImage {
+                    Image(uiImage: planImage)
+                        .resizable()
+                        .scaledToFill()
+                }
+            } else if let url = RemoteData.urls(
+                        path: card.path, ref: card.ref,
+                        forceRefresh: false).first {
+                PlanMapSVGPreview(url: url)
+            }
+        }
+        .clipped()
+        .task {
+            if card.type == "plan2050", planImage == nil {
+                planImage = await Self.loadPlanImage(card)
+            }
+        }
+    }
+
+    private static func loadPlanImage(_ card: PlanMapCard) async -> UIImage? {
+        for url in RemoteData.urls(path: card.path, ref: card.ref,
+                                   forceRefresh: false) {
+            var req = URLRequest(url: url)
+            req.timeoutInterval = 30
+            guard let (data, response) = try? await URLSession.shared.data(for: req),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let text = String(data: data, encoding: .utf8),
+                  let jpeg = Data(base64Encoded: text.trimmingCharacters(
+                      in: .whitespacesAndNewlines),
+                      options: .ignoreUnknownCharacters),
+                  let image = UIImage(data: jpeg)
+            else { continue }
+            return image
+        }
+        return nil
+    }
+}
+
+struct PlanMapSVGPreview: UIViewRepresentable {
+    let url: URL
+
+    func makeUIView(context: Context) -> WKWebView {
+        let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        web.isOpaque = false
+        web.backgroundColor = .clear
+        web.scrollView.isScrollEnabled = false
+        web.isUserInteractionEnabled = false
+        let html = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+            + "<style>html,body{margin:0;padding:0;height:100%;background:transparent}"
+            + "img{width:100%;height:100%;object-fit:cover;display:block}</style>"
+            + "<img src=\"" + url.absoluteString + "\">"
+        web.loadHTMLString(html, baseURL: nil)
+        return web
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
 }
 
 // MARK: - Appearance (pushed)
@@ -651,11 +1390,13 @@ struct AppearancePageView: View {
             .navigationBarBackButtonHidden(page != "main")
             .toolbar {
                 if page != "main" {
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        Button {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .cancel) {
                             _ = box.picker?.handleBack()
                         } label: {
-                            Image(systemName: "chevron.left")
+                            Label(store.t("search.cancel"),
+                                  systemImage: "chevron.left")
+                                .labelStyle(.iconOnly)
                                 .font(.body.weight(.semibold))
                         }
                     }
@@ -669,6 +1410,7 @@ struct AppearancePageView: View {
         .navigationDestination(isPresented: $showGlass) {
             LiquidGlassToggleView()
         }
+        .padContentColumn(background: nil)
         .background(Color(uiColor: .systemBackground))
     }
 }
@@ -695,6 +1437,7 @@ struct LiquidGlassToggleView: View {
         }
         .navigationTitle(store.t("more.glass"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -882,6 +1625,33 @@ struct GeneralView: View {
                         Text(store.t("more.cardface")).foregroundColor(.primary)
                     }
                 }
+                // 线路图下载 (2026-12-17, user: 通用加一个线路图
+                // 下载； B18 correction: save as a FILE via the
+                // system share sheet / 存储到文件， not Photos,
+                // not offline-pack management); icon is the
+                // user's brown download tile, cut out by the
+                // assistant (web/seticon-mapdownload.b64).
+                // Beijing also lists 配线图 and 建设图 ·
+                // 远期规划2050+ there.
+                NavigationLink(value: SettingsRoute.mapDownload) {
+                    HStack(spacing: 12) {
+                        SetIcon(name: "SetIconMapDownload")
+                        Text(store.t("map.planTitle")).foregroundColor(.primary)
+                    }
+                }
+                // 车站档案 (2026-12-17, user: 不应该在通用吗):
+                // archive entry also lives in General, beside
+                // 线路图下载; icon is the user's blue folder+gear
+                // tile, cut out by the assistant
+                // (web/seticon-archive.b64 -> SetIconArchive).
+                // Tapping opens the archive list (cloud docs,
+                // not bundled); the station-detail entry stays.
+                NavigationLink(value: SettingsRoute.stationArchive) {
+                    HStack(spacing: 12) {
+                        SetIcon(name: "SetIconArchive")
+                        Text(store.t("archive.title")).foregroundColor(.primary)
+                    }
+                }
                 // 预留检索 (2026-12-13, user: 把预留检索放到
                 // 通用里边): moved off the Settings home into
                 // General; original icon, same ReservedView.
@@ -952,6 +1722,7 @@ struct GeneralView: View {
                 }
             }
         }
+        .padContentColumn()
     }
 
     /// Official-colour line badge for the armed alert's line
@@ -1118,6 +1889,7 @@ struct CardFaceView: View {
             .padding(.top, 12)
             .padding(.bottom, 14)
         }
+        .padContentColumn(background: nil)
         .background(Color(.systemGroupedBackground))
         .navigationTitle(store.t("more.cardface"))
         .navigationBarTitleDisplayMode(.inline)
@@ -1322,6 +2094,21 @@ struct LastTrainAlertPickerView: View {
                 }
             }
         }
+        // Search isolation (user 2026-12-17 搜索只搜当前城市）:
+        // a city switch clears both queries and reloads the
+        // engine, so no line/station from the old city can
+        // surface (or be armed) in the new one.
+        .onChange(of: store.city) { newCity in
+            query = ""
+            stationQuery = ""
+            loadedEngine = nil
+            NativeCityDataCache.shared.load(newCity) { data in
+                if let data = data, store.city == newCity {
+                    loadedEngine = TransferEngine(data: data, lang: store.effectiveLanguage)
+                }
+            }
+        }
+        .padContentColumn()
     }
 
     /// Lines of the current city that actually have last-train
@@ -1350,7 +2137,7 @@ struct LastTrainAlertPickerView: View {
                                       textHex: e.flowLineChip(alert.line).text)
                         Text(alert.station).foregroundColor(.primary)
                         Text(store.t("siri.notif.current",
-                                     vars: ["dir": alert.dir, "time": alert.time]))
+                                     vars: ["dir": e.dirStationStr(alert.dir, station: alert.station), "time": alert.time]))
                             .font(.subheadline).foregroundColor(.secondary)
                         Spacer()
                         Button(store.t("siri.notif.off")) {
@@ -1391,6 +2178,7 @@ struct LastTrainAlertPickerView: View {
             }
         }
         .searchable(text: $query, prompt: store.t("search.ph"))
+        .padContentColumn()
     }
 
     private struct StationResult: Identifiable {
@@ -1428,6 +2216,7 @@ struct LastTrainAlertPickerView: View {
             }
         }
         .searchable(text: $stationQuery, prompt: store.t("search.ph"))
+        .padContentColumn()
         .navigationTitle(line.name.isEmpty ? lineKey : line.name)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { stationQuery = "" }
@@ -1455,7 +2244,7 @@ struct LastTrainAlertPickerView: View {
                             LineBadgeView(parts: e.badgeParts(lineKey: lineKey, lineName: nil),
                                           colorHex: line.color,
                                           textHex: e.lineTextColor(line.color, lineKey))
-                            Text(store.t("siri.notif.current", vars: ["dir": d.dir, "time": d.time]))
+                            Text(store.t("siri.notif.current", vars: ["dir": e.dirStationStr(d.dir, lineKey: lineKey, station: station), "time": d.time]))
                                 .foregroundColor(passed ? .secondary : .primary)
                             Spacer()
                             if armed {
@@ -1470,6 +2259,7 @@ struct LastTrainAlertPickerView: View {
                 }
             }
         }
+        .padContentColumn()
         .navigationTitle(store.t("siri.notif.pickDir"))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -1555,6 +2345,7 @@ struct LocView: View {
         .navigationTitle(store.t("more.loc"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { store.refreshFromWeb() }
+        .padContentColumn()
     }
 }
 
@@ -1677,6 +2468,7 @@ struct LegalDocView: View {
         }
         .navigationTitle(store.t(titleKey))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 }
 
@@ -1802,6 +2594,7 @@ struct WhatsNewView: View {
         }
         .navigationTitle(store.t("more.whatsnew.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 }
 
@@ -1848,6 +2641,7 @@ struct UpcomingView: View {
         }
         .navigationTitle(store.t("more.upcoming"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 
     /// Official badge parts for an upcoming line (user 2026-12-02:
@@ -1944,6 +2738,7 @@ struct RankingView: View {
         }
         .navigationTitle(store.t("more.ranking"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -2028,6 +2823,7 @@ struct FlowView: View {
                 }
             }
         }
+        .padContentColumn()
     }
 
     /// All flow sections for one city — shared verbatim between
@@ -2541,6 +3337,7 @@ struct BriefingView: View {
             }
         }
         .onAppear { if store.infoRefresh { briefing.refresh() } }
+        .padContentColumn()
     }
 }
 
@@ -2625,8 +3422,9 @@ private struct SearchCancelButtonStyle: ButtonStyle {
     }
 }
 
-/// by model / maker / line across all cities; with an empty query the
-/// current city's trains are listed. Cities without bundled data show
+/// by model / maker / line within the current city only (user
+/// 2026-12-17: 切换哪座城市只能看哪座城市的列车）; with an empty query
+/// the current city's trains are listed. Cities without bundled data show
 /// 「暂无数据」. Tapping a train opens its detail page.
 struct TrainsView: View {
     @EnvironmentObject var store: SettingsStore
@@ -2638,7 +3436,7 @@ struct TrainsView: View {
     }
 
     private var groups: [(city: TrainCity, trains: [TrainEntry])] {
-        isSearching ? trains.results(for: query) : []
+        isSearching ? trains.results(for: query, city: store.city) : []
     }
 
     /// Current city's trains grouped by line, in data order.
@@ -2656,7 +3454,9 @@ struct TrainsView: View {
         List {
             if isSearching {
                 if groups.isEmpty {
-                    Text(store.t("more.trains.none")).foregroundColor(.secondary)
+                    Text(store.t(trains.trains(forCity: store.city).isEmpty
+                                 ? "more.trains.nodata" : "more.trains.none"))
+                        .foregroundColor(.secondary)
                 }
                 ForEach(groups.indices, id: \.self) { gi in
                     let group = groups[gi]
@@ -2689,6 +3489,11 @@ struct TrainsView: View {
         }
         .navigationTitle(store.t("more.trains"))
         .navigationBarTitleDisplayMode(.inline)
+        // City switch clears the query (user 2026-12-17
+        // 搜索只搜当前城市）: results already filter to the
+        // current city; the typed text must not carry over.
+        .onChange(of: store.city) { _ in query = "" }
+        .padContentColumn()
     }
 
     private func trainRow(_ tr: TrainEntry, cityName: String?, cityKey: String) -> some View {
@@ -2862,6 +3667,7 @@ struct TrainDetailView: View {
         }
         .navigationTitle(train.model)
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -2890,6 +3696,7 @@ struct ToolboxView: View {
         }
         .navigationTitle(store.t("more.moreTools"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -2979,6 +3786,10 @@ struct ReservedView: View {
         .navigationTitle(store.t("more.reserved"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if store.city == "bj" || store.city == "sh" || store.city == "sy" || store.city == "sz" { reserved.fetchChips(city: store.city, bridge: store.bridge) } }
+        // City switch clears the query (user 2026-12-17
+        // 搜索只搜当前城市）.
+        .onChange(of: store.city) { _ in query = "" }
+        .padContentColumn()
     }
 }
 
@@ -3076,7 +3887,7 @@ struct SiriView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(alert.station).font(.subheadline).foregroundColor(.primary)
                             Text(store.t("siri.notif.current",
-                                         vars: ["dir": alert.dir, "time": alert.time]))
+                                         vars: ["dir": engine?.dirStationStr(alert.dir, station: alert.station) ?? alert.dir, "time": alert.time]))
                                 .font(.caption).foregroundColor(.secondary)
                         }
                         Spacer()
@@ -3099,6 +3910,7 @@ struct SiriView: View {
                 }
             }
         }
+        .padContentColumn()
     }
 
     /// Official-colour line badge for the armed alert's line
@@ -3142,6 +3954,7 @@ struct SiriHelpView: View {
         }
         .navigationTitle(store.t("siri.help.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -3226,6 +4039,7 @@ struct AboutView: View {
         } message: {
             Text(updateResultMessage)
         }
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 
     private var header: some View {
@@ -3389,10 +4203,12 @@ struct TeamView: View {
                     ("CRの瑞雪迎春", nil),
                     ("兔糖-栖燕影", nil),
                 ])
+                .listRowSeparator(.visible)
             }
         }
         .navigationTitle(store.t("more.team"))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -3416,12 +4232,17 @@ struct TeamGroupView: View {
                                 .foregroundColor(.secondary)
                         }
                     }
-                    .listRowSeparator(.hidden)
+                    // Divider lines between members (user
+                    // 2026-12-17 「创作团队分隔线」).
+                    .listRowSeparator(.visible)
+                    .listRowSeparatorTint(
+                        Color(uiColor: .separator))
                 }
             }
         }
         .navigationTitle(store.t(titleKey))
         .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
@@ -3501,6 +4322,7 @@ struct ContactView: View {
         } message: {
             Text(store.t("more.about.email.copied"))
         }
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 
     // MARK: Row pieces (same style as AboutView)
@@ -3694,7 +4516,9 @@ struct NoticeView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button(action: { Task { await load(forceRefresh: true) } }) {
-                    Image(systemName: "arrow.clockwise")
+                    Label(store.t("flow.refresh"),
+                          systemImage: "arrow.clockwise")
+                        .labelStyle(.iconOnly)
                 }
             }
         }
@@ -3711,6 +4535,7 @@ struct NoticeView: View {
                 }
             }
         }
+        .padContentColumn()
     }
 }
 
@@ -3764,5 +4589,6 @@ struct FareTipView: View {
                 }
             }
         }
+        .padContentColumn()
     }
 }

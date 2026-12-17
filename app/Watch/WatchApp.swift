@@ -500,6 +500,9 @@ struct StationListView: View {
         .searchable(text: $query, prompt: "站名/首字母")
         .autocorrectionDisabled(true)
         .navigationTitle(title ?? WidgetData.cityName(city))
+        // Query never carries into another city (user
+        // 2026-12-17 搜索只搜当前城市）.
+        .onChange(of: city) { _ in query = "" }
     }
 }
 
@@ -604,7 +607,7 @@ struct DirRow: View {
                                             station: station, dir: dir.dir,
                                             standard: dir.last, at: now)
         VStack(alignment: .leading, spacing: 2) {
-            Text("开往\(dir.dir)").font(.headline)
+            Text("开往\(WidgetData.directionLabel(city: city, dir: dir.dir, lineKey: line.key, station: station))").font(.headline)
             Text("首 \(dir.first ?? "—") · 末 \(last ?? "—")")
                 .font(.caption).foregroundStyle(.secondary)
             if let estimate {

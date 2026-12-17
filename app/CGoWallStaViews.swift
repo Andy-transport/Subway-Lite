@@ -205,10 +205,8 @@ struct CGoWallDesignerView: View {
                     Button("新建") { newDocument() }
                     Button("保存") { requestSave() }
                     Button("导出PNG") { exportPNG() }
-                } label: { toolLabel("文件", glyph: "doc") }
-                Menu {
                     Button("恢复示例") { state = CGoWallState() }
-                } label: { toolLabel("更多", glyph: "ellipsis.circle") }
+                } label: { toolLabel("文件", glyph: "doc") }
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
         }
@@ -527,7 +525,7 @@ struct CGoStaSignDesignerView: View {
                     ForEach(CGoColors.swatches, id: \.hex) { sw in
                         Button("底色 · \(sw.name)") { state.bgHex = sw.hex }
                     }
-                } label: { toolLabel("更多", glyph: "ellipsis.circle") }
+                } label: { toolLabel("底色", glyph: "paintpalette") }
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
         }

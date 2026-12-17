@@ -339,9 +339,17 @@ final class LineDiagramStore: ObservableObject {
         }
     }
 
-    /// Display name of a terminus in the current language.
+    /// Direction-copy terminus name （开往X）: Chinese UI
+    /// follows the railway-only 站 rule (user 2026-12-17,
+    /// TransferEngine.dirStationStr); Latin UI keeps the
+    /// English station name. Loop lines show 内环/外环
+    /// here — the diagram has no current station, so no
+    /// next station can be named.
     func terminusLabel(_ name: String) -> String {
-        stationLabels(name).primary
+        if let engine, !engine.lang.usesLatinNames {
+            return engine.dirStationStr(name)
+        }
+        return stationLabels(name).primary
     }
 }
 

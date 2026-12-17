@@ -434,6 +434,7 @@ struct SpeedometerView: View {
         }
         .onAppear { speed.start() }
         .onDisappear { speed.stop() }   // stop on leave: battery
+        .padContentColumn(background: Color(uiColor: .systemBackground))
     }
 
     private func cell(_ title: String, _ value: String?) -> some View {
