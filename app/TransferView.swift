@@ -813,6 +813,9 @@ final class TransferStore: ObservableObject {
         pickedTrains = [:]
         expandedTrains = -1
         fullTrainsFor = -1
+        transferFocus = -1
+        editAltFor = -1
+        editMsg = ""
         latestBoarding = ""
         routeError = ""
         suggestFor = nil
@@ -1394,7 +1397,7 @@ final class TransferStore: ObservableObject {
         // arrived card (trip ended itself) reads routeResult.
         guard let e = engine,
               let r = tripActive ? tripRoute : routeResult,
-              let idx = pageTripIdx else { return nil }
+              let idx = pageTripIdx, !r.stations.isEmpty else { return nil }
         if !tripActive {
             // Auto-arrived card (trip ended itself at the last
             // station; pageTripIdx kept for 已到达目的地).
@@ -1404,7 +1407,7 @@ final class TransferStore: ObservableObject {
         let seg = (p.segIndex >= 0 && p.segIndex < r.segments.count)
             ? r.segments[p.segIndex] : nil
         return TransferEngine.TripInfo(
-            next: p.done ? nil : r.stations[min(p.cur + 1, r.stations.count - 1)],
+            next: p.done ? nil : r.stations[min(max(0, p.cur + 1), r.stations.count - 1)],
             current: r.stations[min(max(0, p.cur), r.stations.count - 1)],
             remainStops: p.remaining,
             remainMin: p.remainMin,
@@ -2381,7 +2384,16 @@ struct TransferHomeView: View {
         .background(transferPageBackground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
-        .navigationDestination(isPresented: $store.detailOpen) {
+        // Detail pushes from whichever page is on top:
+        // home when results are closed, the results page
+        // when they are open (see RouteResultsView).
+        // Pushing from the covered home root while the
+        // results page is up is a SwiftUI navigation
+        // instability (pop/blank/crash on route search,
+        // user 2026-12-17 金台路->通州北关).
+        .navigationDestination(isPresented: Binding(
+            get: { store.detailOpen && !store.resultsOpen },
+            set: { if !$0 { store.detailOpen = false } })) {
             RouteDetailView()
         }
         // The city-picker and meeting destinations live on
@@ -3246,6 +3258,11 @@ struct RouteResultsView: View {
             .duoScreenCentered()
         }
         .background(Color(uiColor: .systemGroupedBackground))
+        .navigationDestination(isPresented: Binding(
+            get: { store.detailOpen && store.resultsOpen },
+            set: { if !$0 { store.detailOpen = false } })) {
+            RouteDetailView()
+        }
         .navigationTitle(store.t("tr.resultsTitle"))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -4542,7 +4559,7 @@ struct RouteDetailView: View {
                         otherTrainsEntry(r, e, i: i, tr: tr)
                     }
                     if store.expandedTrains == i {
-                        ForEach(leg.alternatives, id: \.departMin) { alt in
+                        ForEach(Array(leg.alternatives.enumerated()), id: \.offset) { _, alt in
                             trainAltRow(r, e, i: i, leg: leg, alt: alt, current: tr)
                         }
                         Button(store.t("trd.moreTrains")) {
@@ -4703,7 +4720,7 @@ struct RouteDetailView: View {
                             .frame(width: 22, alignment: .leading)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 4)],
                                   alignment: .leading, spacing: 4) {
-                            ForEach(byHour[h] ?? [], id: \.min) { c in
+                            ForEach(Array((byHour[h] ?? []).enumerated()), id: \.offset) { _, c in
                                 let covers = e.trainCovers(seg, terminus: c.terminus)
                                 let usable = covers && c.min >= ready
                                 Button {
@@ -4746,10 +4763,12 @@ struct RouteDetailView: View {
         return nil
     }
 
+    @ViewBuilder
     private func transferNode(_ r: RouteOption, _ e: TransferEngine, i: Int) -> some View {
+        if i > 0, i < r.segments.count {
         let seg = r.segments[i]
         let prev = r.segments[i - 1]
-        return VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
                 splitDot(top: prev.color, bottom: seg.color)
                 VStack(alignment: .leading, spacing: 3) {
@@ -4810,6 +4829,7 @@ struct RouteDetailView: View {
             }
         }
         .padding(.vertical, 6)
+        }
     }
 
     private func nodeLabel(_ r: RouteOption, _ e: TransferEngine, i: Int) -> String {
@@ -4819,9 +4839,11 @@ struct RouteDetailView: View {
         return e.transferNodeText(r, i)
     }
 
+    @ViewBuilder
     private func walkNode(_ r: RouteOption, _ e: TransferEngine, i: Int) -> some View {
+        if i >= 0, i < r.segments.count {
         let seg = r.segments[i]
-        return VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
                 Circle()
                     .fill(Color.secondary.opacity(0.5))
@@ -4862,10 +4884,11 @@ struct RouteDetailView: View {
             }
         }
         .padding(.vertical, 6)
+        }
     }
 
     private func guideLines(_ lines: [String]) -> some View {
-        ForEach(lines, id: \.self) { line in
+        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
             Text(line)
                 .font(.caption)
                 .foregroundColor(.secondary)
@@ -4884,9 +4907,11 @@ struct RouteDetailView: View {
     }
 
     // Expanded transfer detail (web .tr-transfer-detail).
+    @ViewBuilder
     private func transferDetail(_ r: RouteOption, _ e: TransferEngine, i: Int) -> some View {
+        if i >= 0, i < r.segments.count {
         let seg = r.segments[i]
-        return VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(store.t("tr.transferAt", ["st": e.stNameStr(seg.from)]))
                 .font(.subheadline.weight(.semibold))
             if !seg.virtual, i > 0, !r.segments[i - 1].virtual {
@@ -4990,6 +5015,7 @@ struct RouteDetailView: View {
             }
         }
         .padding(.vertical, 4)
+        }
     }
 
     private func detailWalkText(_ r: RouteOption, _ e: TransferEngine, i: Int) -> String {

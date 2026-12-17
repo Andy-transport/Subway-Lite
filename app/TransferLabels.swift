@@ -1954,8 +1954,21 @@ extension TransferEngine {
         // figure the card/detail print. The model minutes
         // alone erased the wait and let a not-yet-running
         // route outrank a rideable one.
+        // Precompute once: routeTiming reads the clock, so
+        // recomputing inside the comparator can give
+        // inconsistent keys across comparisons (Swift sort
+        // traps on inconsistent comparators) and repeats
+        // engine work on every render.
+        var effCache: [String: Int] = [:]
+        for r in list {
+            let k = r.segments.map { $0.line + ":" + $0.from + "-" + $0.to }
+                .joined(separator: "|")
+            if effCache[k] == nil { effCache[k] = routeTiming(r).totalMin }
+        }
         func effMinutes(_ r: RouteOption) -> Int {
-            routeTiming(r).totalMin
+            let k = r.segments.map { $0.line + ":" + $0.from + "-" + $0.to }
+                .joined(separator: "|")
+            return effCache[k] ?? r.minutes
         }
         switch tab {
         case "early":
