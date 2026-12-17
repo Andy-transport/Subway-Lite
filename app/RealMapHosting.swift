@@ -179,6 +179,10 @@ extension MapViewController: RealMapBridge {
     /// the route-detail exit button, ends the Live Activity.
     func realMapEndTrip() {
         transferStore?.exitPageTrip()
+        // B24: same direct backstop as the shell cancel button —
+        // cancelling the trip always closes the Dynamic Island /
+        // Live Activity, even if the store/bridge chain breaks.
+        endTripActivity()
     }
 
     /// 在地图上查看 focus failed (station has no lat/lng):

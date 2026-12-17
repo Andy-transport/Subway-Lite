@@ -7578,6 +7578,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // clears the line-map route trace and ends the Live
         // Activity through the trip "end" post.
         transferStore?.exitPageTrip()
+        // B24 backstop (user 2026-12-17: 取消行程的时候，关闭
+        // 灵动岛和实时活动）: end the activity directly too, so
+        // the island closes even if the store/bridge chain is
+        // ever broken (store recreated, bridge nil). Idempotent
+        // — ending with nothing running is a no-op.
+        endTripActivity()
     }
 
     // Called when the web splash finishes (or the fallback timer fires):
@@ -9242,10 +9248,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     func endTripActivity() {
-        guard #available(iOS 16.2, *) else { return }
         // Cancel the arrival alert so it never fires after the trip ends.
+        // Before the availability guard (B24): cancelling the trip
+        // must clear the reminder on every OS, not just 16.2+.
         cancelTripArrivalNotification()
         tripActivity = nil
+        guard #available(iOS 16.2, *) else { return }
         // End EVERY running trip activity, not just the stored one
         // (user 2026-12-07: 点击结束行程应该关闭灵动岛). The stored
         // reference is nil after an app relaunch (the activity itself
@@ -9254,9 +9262,26 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // list synchronously so an activity requested right after
         // this call (end-then-start) is not caught by the Task.
         let activities = Activity<TripAttributes>.activities
+        recordLAResult("ended:\(activities.count)")
+        // B24: hold a background-task assertion until every end
+        // lands — cancelling the trip and immediately locking the
+        // phone / leaving the app must not suspend the process
+        // mid-end and leave the island / lock-screen card up.
+        final class BGTaskBox { var id: UIBackgroundTaskIdentifier = .invalid }
+        let bgBox = BGTaskBox()
+        bgBox.id = UIApplication.shared.beginBackgroundTask(withName: "endTripActivity") {
+            if bgBox.id != .invalid {
+                UIApplication.shared.endBackgroundTask(bgBox.id)
+                bgBox.id = .invalid
+            }
+        }
         Task {
             for activity in activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
+            }
+            if bgBox.id != .invalid {
+                UIApplication.shared.endBackgroundTask(bgBox.id)
+                bgBox.id = .invalid
             }
         }
     }

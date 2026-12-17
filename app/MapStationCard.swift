@@ -517,9 +517,17 @@ struct StationSummarySection: View {
 /// the card read as one piece of glass; only the middle
 /// hairline divider separates 出发 from 到达. (Earlier
 /// same-day steps — white plate, then its own static
-/// glass plate — are superseded.) The button style adds
-/// no pressed wash — taps register with no visual press
-/// effect (user 2026-12-17 「不要按钮按压效果」).
+/// glass plate — are superseded.) Pressed state (user
+/// 2026-12-17 correction 「按第一图改，点击有阴影」,
+/// superseding the earlier same-day 「不要按钮按压效果」):
+/// the tapped half shows a soft grey rounded plate with a
+/// drop shadow while pressed; at rest it stays plateless,
+/// fused into the card glass as in the first screenshot.
+///
+/// A hairline runs across the top of the bar (user
+/// 2026-12-17 「上面画细线」), same colour/weight as the
+/// middle divider, separating the buttons from the
+/// summary rows above; it adds no plate of its own.
 ///
 /// Hit-testing (user 2026-12-17 「点不了」 on an earlier
 /// version): plain Buttons whose labels carry
@@ -591,17 +599,48 @@ struct StationEndpointButtons: View {
             .frame(maxWidth: .infinity)
             .buttonStyle(EndpointHalfButtonStyle())
         }
+        // Hairline above the buttons (user 2026-12-17
+        // 「上面画细线」): full-width, same primary-0.14
+        // as the middle divider, drawn as a top overlay so
+        // the bar's height and the fused-glass look are
+        // unchanged. Shared component, so the line-map
+        // card and the real-map (normal/construction)
+        // card both get it.
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Color.primary.opacity(0.14))
+                .frame(height: 1)
+                .allowsHitTesting(false)
+        }
         // No plate modifier: fused into the card glass.
     }
 }
 
-/// No press effect for one half of the endpoint bar
-/// (user 2026-12-17 「不要按钮按压效果」): the label is
-/// returned unchanged whether pressed or not — no wash,
-/// no dimming, no scale.
+/// Pressed shadow for one half of the endpoint bar (user
+/// 2026-12-17 correction 「按第一图改，点击有阴影」):
+/// while pressed, a soft grey rounded plate with a drop
+/// shadow appears behind the icon + label and the half
+/// scales down a touch; released, it returns to the
+/// plateless first-screenshot look. The plate is inset
+/// 4pt horizontally / 2pt vertically so the shadow stays
+/// inside the card glass instead of clipping at its edge.
 private struct EndpointHalfButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .background {
+                RoundedRectangle(cornerRadius: 12,
+                                 style: .continuous)
+                    .fill(Color.primary.opacity(
+                        configuration.isPressed ? 0.08 : 0))
+                    .shadow(color: .black.opacity(
+                                configuration.isPressed ? 0.28 : 0),
+                            radius: 8, x: 0, y: 3)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+            }
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12),
+                       value: configuration.isPressed)
     }
 }
 
