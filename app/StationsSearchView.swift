@@ -2114,10 +2114,9 @@ private struct DayTypeThumbGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *), glass.enabled {
             content.glassEffect(.regular.tint(.blue).interactive(),
-                                in: RoundedRectangle(cornerRadius: 12))
+                                in: Capsule())
         } else {
-            content.background(Color.blue,
-                               in: RoundedRectangle(cornerRadius: 12))
+            content.background(Color.blue, in: Capsule())
         }
     }
 }
@@ -2339,15 +2338,17 @@ struct StationsFullDayTimetableView: View {
     // current day-type segment; with a single direction
     // it is disabled/greyed.)
 
-    /// Three segments on one single-layer native-glass
-    /// track; the selected thumb is blue-tinted system
-    /// glass sliding between segments (matched geometry),
-    /// no hand-built backing/border/shadow. Glass off or
-    /// below iOS 26: track falls back to material and the
-    /// thumb to solid blue, sliding animation unchanged.
+    /// Three separate buttons — 工作日 / 双休日 / 切换方向
+    /// (user 2026-12-17 「三个按钮」): each its own
+    /// single-layer native-glass capsule, the selected one
+    /// blue-tinted glass sliding between them (matched
+    /// geometry), no shared track, no hand-built
+    /// backing/border/shadow. Glass off or below iOS 26:
+    /// unselected fall back to material, selected to solid
+    /// blue, sliding animation unchanged.
     private func dayTypeControl(dayType: DayType) -> some View {
         GeometryReader { geo in
-            HStack(spacing: 4) {
+            HStack(spacing: 8) {
                 dayTypeSegment(type: .weekday,
                                selected: !switchFlash
                                    && dayType == .weekday)
@@ -2356,8 +2357,6 @@ struct StationsFullDayTimetableView: View {
                                    && dayType == .weekend)
                 switchDirectionSegment()
             }
-            .padding(4)
-            .adjustableGlass(in: RoundedRectangle(cornerRadius: 16))
             .animation(.spring(response: 0.35, dampingFraction: 0.85),
                        value: dayType)
             .animation(.spring(response: 0.35, dampingFraction: 0.85),
@@ -2449,14 +2448,19 @@ struct StationsFullDayTimetableView: View {
             .frame(height: 42)
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: 12)
+                    Capsule()
                         .fill(Color.clear)
                         .modifier(DayTypeThumbGlass())
                         .matchedGeometryEffect(id: "dayTypeThumb",
                                                in: dayTypeThumb)
+                } else {
+                    Capsule()
+                        .fill(Color.clear)
+                        .adjustableGlass(in: Capsule(),
+                                         interactive: true)
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .contentShape(Capsule())
     }
 
     private func dayTypeSegment(type: DayType,

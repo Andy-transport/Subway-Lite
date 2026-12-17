@@ -3,16 +3,17 @@
  "updated": "2026-12-17",
  "cities": {
   "bj": {
-   "version": "2026-07:1473435|2026-07-14:4592704|2026-12-17:1489656",
+   "version": "2026-12:1473435|2026-07-14:4592704|:8770902|2026-12-17:1489656",
    "cards": [
     {
      "id": "bj-line",
      "type": "line",
-     "titleHans": "北京建设图",
-     "titleHant": "北京建設圖",
-     "titleEn": "Beijing construction map",
-     "updated": "2026-07",
+     "titleHans": "北京地铁线网图",
+     "titleHant": "北京地鐵線網圖",
+     "titleEn": "Beijing Metro network map",
+     "updated": "2026-12",
      "author": "闫总",
+     "team": "轻地铁创作团队",
      "lines": 27,
      "stations": 417,
      "size": 1473435,
@@ -27,6 +28,7 @@
      "titleEn": "Beijing Metro track layout",
      "updated": "2026-07-14",
      "author": "SierraQin",
+     "team": "SierraQin/metro",
      "lines": 0,
      "stations": 0,
      "size": 4592704,
@@ -36,11 +38,27 @@
     {
      "id": "bj-plan",
      "type": "plan",
-     "titleHans": "北京建设图·远期规划2050+",
-     "titleHant": "北京建設圖·遠期規劃2050+",
-     "titleEn": "Beijing construction map · Long-term plan 2050+",
+     "titleHans": "北京建设图",
+     "titleHant": "北京建設圖",
+     "titleEn": "Beijing construction map",
+     "updated": "",
+     "author": "寒",
+     "team": "轻地铁创作团队",
+     "lines": 0,
+     "stations": 0,
+     "size": 8770902,
+     "path": "web/beijing/map-plan.svg",
+     "ref": "test/structure"
+    },
+    {
+     "id": "bj-plan2050",
+     "type": "plan2050",
+     "titleHans": "北京远期规划建设图",
+     "titleHant": "北京遠期規劃建設圖",
+     "titleEn": "Beijing long-term construction plan 2050+",
      "updated": "2026-12-17",
      "author": "闫总",
+     "team": "轻地铁创作团队",
      "lines": 0,
      "stations": 0,
      "size": 1489656,
@@ -59,12 +77,13 @@
      "titleHant": "瀋陽地鐵線網圖",
      "titleEn": "Shenyang Metro network map",
      "updated": "2026-06",
-     "author": "闫总",
+     "author": "",
      "lines": 6,
      "stations": 144,
      "size": 295404,
      "path": "web/shenyang/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -78,12 +97,13 @@
      "titleHant": "上海地鐵線網圖",
      "titleEn": "Shanghai Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 22,
      "stations": 413,
      "size": 518199,
      "path": "web/shanghai/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -97,12 +117,13 @@
      "titleHant": "哈爾濱地鐵線網圖",
      "titleEn": "Harbin Metro network map",
      "updated": "2026-08",
-     "author": "闫总",
+     "author": "",
      "lines": 3,
      "stations": 73,
      "size": 67131,
      "path": "web/harbin/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -116,12 +137,13 @@
      "titleHant": "大連地鐵線網圖",
      "titleEn": "Dalian Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 6,
      "stations": 100,
      "size": 170384,
      "path": "web/dalian/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -135,12 +157,13 @@
      "titleHant": "金華地鐵線網圖",
      "titleEn": "Jinhua Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 2,
      "stations": 29,
      "size": 37580,
      "path": "web/jinhua/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -154,12 +177,13 @@
      "titleHant": "常州地鐵線網圖",
      "titleEn": "Changzhou Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 2,
      "stations": 43,
      "size": 39642,
      "path": "web/changzhou/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -173,12 +197,13 @@
      "titleHant": "重慶地鐵線網圖",
      "titleEn": "Chongqing Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 14,
      "stations": 282,
      "size": 406102,
      "path": "web/chongqing/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -192,12 +217,13 @@
      "titleHant": "長春地鐵線網圖",
      "titleEn": "Changchun Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 8,
      "stations": 142,
      "size": 431588,
      "path": "web/changchun/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -211,12 +237,13 @@
      "titleHant": "深圳地鐵線網圖",
      "titleEn": "Shenzhen Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 17,
      "stations": 351,
      "size": 516503,
      "path": "web/shenzhen/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -230,12 +257,13 @@
      "titleHant": "成都地鐵線網圖",
      "titleEn": "Chengdu Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 17,
      "stations": 364,
      "size": 459390,
      "path": "web/chengdu/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -249,12 +277,13 @@
      "titleHant": "青島地鐵線網圖",
      "titleEn": "Qingdao Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 8,
      "stations": 176,
      "size": 200930,
      "path": "web/qingdao/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -268,12 +297,13 @@
      "titleHant": "石家莊地鐵線網圖",
      "titleEn": "Shijiazhuang Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 3,
      "stations": 60,
      "size": 42920,
      "path": "web/shijiazhuang/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -287,12 +317,13 @@
      "titleHant": "天津地鐵線網圖",
      "titleEn": "Tianjin Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 12,
      "stations": 229,
      "size": 249548,
      "path": "web/tianjin/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -306,12 +337,13 @@
      "titleHant": "無錫地鐵線網圖",
      "titleEn": "Wuxi Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 5,
      "stations": 94,
      "size": 100020,
      "path": "web/wuxi/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -325,12 +357,13 @@
      "titleHant": "洛陽地鐵線網圖",
      "titleEn": "Luoyang Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 2,
      "stations": 33,
      "size": 40515,
      "path": "web/luoyang/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -344,12 +377,13 @@
      "titleHant": "東莞地鐵線網圖",
      "titleEn": "Dongguan Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 2,
      "stations": 39,
      "size": 7795,
      "path": "web/dongguan/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -363,12 +397,13 @@
      "titleHant": "太原地鐵線網圖",
      "titleEn": "Taiyuan Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 2,
      "stations": 46,
      "size": 10890,
      "path": "web/taiyuan/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -382,12 +417,13 @@
      "titleHant": "南通地鐵線網圖",
      "titleEn": "Nantong Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 2,
      "stations": 43,
      "size": 8497,
      "path": "web/nantong/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -401,12 +437,13 @@
      "titleHant": "蘭州地鐵線網圖",
      "titleEn": "Lanzhou Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 2,
      "stations": 27,
      "size": 5583,
      "path": "web/lanzhou/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -420,12 +457,13 @@
      "titleHant": "呼和浩特地鐵線網圖",
      "titleEn": "Hohhot Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 2,
      "stations": 43,
      "size": 8574,
      "path": "web/hohhot/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -439,12 +477,13 @@
      "titleHant": "台州地鐵線網圖",
      "titleEn": "Taizhou Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 1,
      "stations": 15,
      "size": 3087,
      "path": "web/taizhou/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -458,12 +497,13 @@
      "titleHant": "廣州地鐵線網圖",
      "titleEn": "Guangzhou Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 19,
      "stations": 317,
      "size": 1022410,
      "path": "web/guangzhou/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -477,12 +517,13 @@
      "titleHant": "南京地鐵線網圖",
      "titleEn": "Nanjing Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 15,
      "stations": 263,
      "size": 407584,
      "path": "web/nanjing/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -496,12 +537,13 @@
      "titleHant": "武漢地鐵線網圖",
      "titleEn": "Wuhan Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 13,
      "stations": 297,
      "size": 982294,
      "path": "web/wuhan/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -515,12 +557,13 @@
      "titleHant": "杭州地鐵線網圖",
      "titleEn": "Hangzhou Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 12,
      "stations": 259,
      "size": 387596,
      "path": "web/hangzhou/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -534,12 +577,13 @@
      "titleHant": "鄭州地鐵線網圖",
      "titleEn": "Zhengzhou Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 13,
      "stations": 233,
      "size": 711351,
      "path": "web/zhengzhou/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -553,12 +597,13 @@
      "titleHant": "西安地鐵線網圖",
      "titleEn": "Xi’an Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 13,
      "stations": 248,
      "size": 290990,
      "path": "web/xian/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -572,12 +617,13 @@
      "titleHant": "蘇州地鐵線網圖",
      "titleEn": "Suzhou Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 9,
      "stations": 235,
      "size": 290258,
      "path": "web/suzhou/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -591,12 +637,13 @@
      "titleHant": "合肥地鐵線網圖",
      "titleEn": "Hefei Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 9,
      "stations": 204,
      "size": 409803,
      "path": "web/hefei/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -610,12 +657,13 @@
      "titleHant": "濟南地鐵線網圖",
      "titleEn": "Jinan Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 6,
      "stations": 102,
      "size": 643244,
      "path": "web/jinan/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -629,12 +677,13 @@
      "titleHant": "長沙地鐵線網圖",
      "titleEn": "Changsha Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 7,
      "stations": 151,
      "size": 216753,
      "path": "web/changsha/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -648,12 +697,13 @@
      "titleHant": "福州地鐵線網圖",
      "titleEn": "Fuzhou Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 6,
      "stations": 102,
      "size": 496755,
      "path": "web/fuzhou/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -667,12 +717,13 @@
      "titleHant": "昆明地鐵線網圖",
      "titleEn": "Kunming Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 6,
      "stations": 103,
      "size": 105499,
      "path": "web/kunming/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -686,12 +737,13 @@
      "titleHant": "南昌地鐵線網圖",
      "titleEn": "Nanchang Metro network map",
      "updated": "2026-11",
-     "author": "闫总",
+     "author": "",
      "lines": 4,
      "stations": 113,
      "size": 144466,
      "path": "web/nanchang/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -705,12 +757,13 @@
      "titleHant": "香港地鐵線網圖",
      "titleEn": "Hong Kong Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 12,
      "stations": 98,
      "size": 20746,
      "path": "web/hongkong/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -724,12 +777,13 @@
      "titleHant": "徐州地鐵線網圖",
      "titleEn": "Xuzhou Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 4,
      "stations": 70,
      "size": 13735,
      "path": "web/xuzhou/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -743,12 +797,13 @@
      "titleHant": "廈門地鐵線網圖",
      "titleEn": "Xiamen Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 5,
      "stations": 92,
      "size": 17922,
      "path": "web/xiamen/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -762,12 +817,13 @@
      "titleHant": "蕪湖地鐵線網圖",
      "titleEn": "Wuhu Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 2,
      "stations": 35,
      "size": 6910,
      "path": "web/wuhu/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -781,12 +837,13 @@
      "titleHant": "溫州地鐵線網圖",
      "titleEn": "Wenzhou Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 2,
      "stations": 36,
      "size": 7032,
      "path": "web/wenzhou/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -800,12 +857,13 @@
      "titleHant": "烏魯木齊地鐵線網圖",
      "titleEn": "Urumqi Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 3,
      "stations": 31,
      "size": 6292,
      "path": "web/urumqi/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -819,12 +877,13 @@
      "titleHant": "紹興地鐵線網圖",
      "titleEn": "Shaoxing Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 3,
      "stations": 40,
      "size": 8754,
      "path": "web/shaoxing/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -838,12 +897,13 @@
      "titleHant": "寧波地鐵線網圖",
      "titleEn": "Ningbo Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 9,
      "stations": 179,
      "size": 36767,
      "path": "web/ningbo/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -857,12 +917,13 @@
      "titleHant": "南寧地鐵線網圖",
      "titleEn": "Nanning Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 5,
      "stations": 95,
      "size": 18996,
      "path": "web/nanning/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -876,12 +937,13 @@
      "titleHant": "貴陽地鐵線網圖",
      "titleEn": "Guiyang Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 4,
      "stations": 93,
      "size": 18037,
      "path": "web/guiyang/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -895,12 +957,13 @@
      "titleHant": "佛山地鐵線網圖",
      "titleEn": "Foshan Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 3,
      "stations": 75,
      "size": 14495,
      "path": "web/foshan/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -914,12 +977,13 @@
      "titleHant": "滁州地鐵線網圖",
      "titleEn": "Chuzhou Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 1,
      "stations": 10,
      "size": 2141,
      "path": "web/chuzhou/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   },
@@ -933,12 +997,13 @@
      "titleHant": "澳門地鐵線網圖",
      "titleEn": "Macao Metro network map",
      "updated": "2026-12",
-     "author": "闫总",
+     "author": "",
      "lines": 3,
      "stations": 15,
      "size": 3449,
      "path": "web/macau/map.svg",
-     "ref": "test/structure"
+     "ref": "test/structure",
+     "team": "RMP Gallery"
     }
    ]
   }

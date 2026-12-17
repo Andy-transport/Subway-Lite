@@ -2235,6 +2235,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         NotificationCenter.default.addObserver(self, selector: #selector(consumePendingIntentDeepLink), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshSunsetScheduleIfNeeded), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(checkNewServiceNoticesOnActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+        // Tinted glass vanishing after backgrounding (user
+        // 2026-12-17 「后台染色玻璃消失修复」): iOS 26 glass
+        // effects can come back from the background snapshot
+        // with their tint dropped. Re-apply every glass
+        // surface on becoming active — posting the tint
+        // notification rebuilds UIKit glass effects
+        // (glassTintDidChange -> refreshGlassChrome),
+        // GlassBackgroundViews and the SwiftUI glass model
+        // (tinted capsules/circles) in one pass.
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshGlassAfterBackground), name: UIApplication.didBecomeActiveNotification, object: nil)
         loadMap()
         // iPhone Duo sidebar (build 63): pick sidebar vs bottom tab
         // bar for the launch width; viewDidLayoutSubviews re-picks it
@@ -6265,6 +6275,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // __setGlass) from the single slider value. The tab bar
     // itself stays untinted system glass (see
     // applyGlassSettings).
+    @objc private func refreshGlassAfterBackground() {
+        NotificationCenter.default.post(
+            name: .glassTintChanged, object: nil)
+    }
+
     @objc private func glassTintDidChange() {
         let t = Double(GlassSettings.tint)
         setGlassOpacity(tab: t, general: t, query: t)

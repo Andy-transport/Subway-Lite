@@ -788,8 +788,9 @@ final class SettingsStore: ObservableObject {
     /// B18 （线路图下载 = save as file): ask the shell to
     /// render the map to a PNG file and present
     /// the system share sheet (存储到文件）. type is
-    /// "line" / "track" （配线图） / "plan" （建设图
-    /// 远期规划2050+). Completion comes back through
+    /// "line" / "track" （配线图） / "plan" （建设图） /
+    /// "plan2050" （远期规划建设图， 规划图 page only).
+    /// Completion comes back through
     /// mapFileExportFinished from the mapFileExport message.
     func exportMapFile(city: String, type: String, filename: String) {
         guard exportingMapFile == nil else { return }
@@ -822,9 +823,7 @@ final class SettingsStore: ObservableObject {
     }
 
     /// Beijing 建设图 manual download (Switch City row under
-    /// Beijing, and the 线路图下载 page where it is open for
-    /// download labelled 远期规划2050+, user 2026-12-17).
-    /// Downloads only; never
+    /// Beijing). Downloads only; never
     /// switches map type. Viewing/search stay gated by
     /// planSearch elsewhere.
     func downloadPlanMap() {

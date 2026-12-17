@@ -2929,10 +2929,8 @@ struct TransferHomeView: View {
                         store.doSearch()
                     }
                 } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                        Text(store.t("tr.search"))
-                    }
+                    // Text only, no icon (user 2026-12-17).
+                    Text(store.t("tr.search"))
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundColor(.white)
                         .frame(width: buttonWidth, height: rowH)
@@ -2949,10 +2947,8 @@ struct TransferHomeView: View {
                         store.clearInputsAndResults()
                     }
                 } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "trash")
-                        Text(store.t("search.cancel"))
-                    }
+                    // Text only, no icon (user 2026-12-17).
+                    Text(store.t("search.cancel"))
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundColor(.primary)
                         .frame(width: buttonWidth, height: rowH)
@@ -3286,7 +3282,12 @@ struct TransferHomeView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            ForEach(store.historyForCity, id: \.self) { h in
+            // Divider lines between search-history rows
+            // (user 2026-12-17 「搜索记录分隔线」): under the
+            // header and between entries, inset to the text.
+            ForEach(Array(store.historyForCity.enumerated()),
+                    id: \.element) { _, h in
+                Divider().padding(.leading, 14)
                 HStack {
                     Button {
                         store.runHistory(h)
@@ -3620,7 +3621,7 @@ struct TransferCityPickerView: View {
                     HStack(spacing: 12) {
                         Text((settings.effectiveLanguage.usesLatinNames ? city.nameEn :
                               (settings.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
-                             + " · " + settings.t("more.planmap") + " · " + settings.t("map.planLongTerm"))
+                             + " · " + settings.t("more.planmap"))
                             .foregroundColor(.primary)
                         Spacer()
                         planDownloadButton()

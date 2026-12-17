@@ -508,7 +508,7 @@ struct CityView: View {
                         HStack(spacing: 12) {
                             Text((store.effectiveLanguage.usesLatinNames ? city.nameEn :
                                   (store.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans))
-                                 + " · " + store.t("more.planmap") + " · " + store.t("map.planLongTerm"))
+                                 + " · " + store.t("more.planmap"))
                                 .foregroundColor(.primary)
                             Spacer()
                             planDownloadButton()
@@ -618,10 +618,13 @@ struct CityView: View {
 // centred title, 更新： date / 作者： author under it).
 // Downloading a card keeps the B18 behaviour exactly: the map
 // is rendered to a PNG file and offered through the system
-// share sheet （存储到文件）; only the Beijing construction map
-// is watermarked. Cards are the maps the app already has —
-// every city's 线网图， plus Beijing 配线图 and 建设图 ·
-// 远期规划2050+ — no new map artwork is invented.
+// share sheet （存储到文件）; the Beijing 建设图 and the
+// 远期规划建设图 downloads are watermarked, others are not.
+// Cards are the maps the app already has — every city's
+// 线网图， plus Beijing 配线图， 建设图 (the original planning
+// SVG, restored 2026-12-17) and 远期规划建设图 (the user PPT
+// image, which appears ONLY on this page, never as the
+// line-map menu's 建设图） — no new map artwork is invented.
 //
 // Metadata (title / updated / author / version) comes from
 // the cloud manifest web/plan-maps/manifest.json on
@@ -629,30 +632,78 @@ struct CityView: View {
 // Caches/PlanMaps), so a cloud update lands without an app
 // update, like 车站档案. Before the first fetch (or offline)
 // the seed below stands in: dates are the maps' own verInfo
-// dates from web/template.html. Author is 闫总 (user
-// 2026-12-17), except the Beijing 配线图 which keeps its
-// real SierraQin credit (CC0, credited in the SDK list);
-// a blank author in the manifest omits 作者 on the card.
+// dates from web/template.html. Authors are per actual map
+// (user 2026-12-17 「不是每个城市作者都闫总，按实际」):
+// Beijing Dec-2026 network map 闫总， Beijing 建设图 寒，
+// Beijing 配线图 SierraQin (CC0, credited in the SDK list),
+// 远期规划建设图 闫总； other cities' individual authors are
+// not in the map files, so author stays blank (never
+// invented) and the team credit is RMP Gallery, the source
+// those maps came from. Every card carries a team credit
+// (user 「每城作者加团队」), shown folded under 作者.
 //
-// 有更新 = the cloud/seed version for that city differs from
-// the version last seen on this device
-// (UserDefaults metro-planmap-seen-<city>). Opening a city
-// marks its current version seen, so the green label clears;
-// a later manifest bump brings it back.
+// 有更新 (user 2026-12-17 「不显示有更新」「云端换文件才
+// 显示有更新」): the label shows ONLY when the cloud
+// manifest version for that city differs from the baseline
+// version this device has already seen
+// (UserDefaults metro-planmap-seen-<city>). No baseline yet
+// (first fetch) or seed-only data never shows it — the
+// first cloud fetch silently baselines every city, opening
+// a city marks its version seen, and only a later cloud
+// file change brings the green label back.
 
 struct PlanMapCard: Codable, Identifiable {
     let id: String
-    let type: String // line / track / plan (export type)
+    // line / track / plan （建设图） / plan2050 （远期规划建设图，
+    // this page only) — also the web export type.
+    let type: String
     let titleHans: String
     let titleHant: String
     let titleEn: String
     let updated: String
     let author: String
+    /// Team credit shown with the author (folded). Older
+    /// cached manifests have no team key — decode as blank.
+    let team: String
     let lines: Int
     let stations: Int
     let size: Int
     let path: String
     let ref: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, type, titleHans, titleHant, titleEn, updated
+        case author, team, lines, stations, size, path, ref
+    }
+
+    init(id: String, type: String, titleHans: String,
+         titleHant: String, titleEn: String, updated: String,
+         author: String, team: String, lines: Int,
+         stations: Int, size: Int, path: String, ref: String) {
+        self.id = id; self.type = type
+        self.titleHans = titleHans; self.titleHant = titleHant
+        self.titleEn = titleEn; self.updated = updated
+        self.author = author; self.team = team
+        self.lines = lines; self.stations = stations
+        self.size = size; self.path = path; self.ref = ref
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        type = try c.decode(String.self, forKey: .type)
+        titleHans = try c.decode(String.self, forKey: .titleHans)
+        titleHant = try c.decode(String.self, forKey: .titleHant)
+        titleEn = try c.decode(String.self, forKey: .titleEn)
+        updated = try c.decode(String.self, forKey: .updated)
+        author = try c.decode(String.self, forKey: .author)
+        team = try c.decodeIfPresent(String.self, forKey: .team) ?? ""
+        lines = try c.decode(Int.self, forKey: .lines)
+        stations = try c.decode(Int.self, forKey: .stations)
+        size = try c.decode(Int.self, forKey: .size)
+        path = try c.decode(String.self, forKey: .path)
+        ref = try c.decode(String.self, forKey: .ref)
+    }
 }
 
 struct PlanMapCityEntry: Codable {
@@ -726,35 +777,51 @@ enum PlanMapStore {
         }
         let path = city.key == "bj" ? "web/beijing/map-line.svg"
             : "web/" + (dirs[city.key] ?? city.key) + "/map.svg"
-        // Beijing's bundled map is the 建设图 (user
-        // 2026-12-17: 包内的是建设图), so its card carries
-        // that name; other cities show their 线网图.
+        // Per-actual authors (user 2026-12-17): Beijing's
+        // Dec-2026 network map is 闫总； other cities' map
+        // files carry no individual author, so author is
+        // blank and the team is RMP Gallery (their source).
+        let isBj = city.key == "bj"
         var cards = [PlanMapCard(
             id: city.key + "-line", type: "line",
-            titleHans: city.key == "bj" ? "北京建设图"
-                : city.nameHans + "地铁线网图",
-            titleHant: city.key == "bj" ? "北京建設圖"
-                : city.nameHant + "地鐵線網圖",
-            titleEn: city.key == "bj" ? "Beijing construction map"
-                : city.nameEn + " Metro network map",
-            updated: date, author: "闫总", lines: lines,
-            stations: stations, size: 0, path: path,
-            ref: RemoteData.dataRef)]
-        if city.key == "bj" {
+            titleHans: city.nameHans + "地铁线网图",
+            titleHant: city.nameHant + "地鐵線網圖",
+            titleEn: city.nameEn + " Metro network map",
+            updated: isBj ? "2026-12" : date,
+            author: isBj ? "闫总" : "",
+            team: isBj ? "轻地铁创作团队" : "RMP Gallery",
+            lines: lines, stations: stations, size: 0,
+            path: path, ref: RemoteData.dataRef)]
+        if isBj {
             cards.append(PlanMapCard(
                 id: "bj-track", type: "track",
                 titleHans: "北京地铁配线图",
                 titleHant: "北京地鐵配線圖",
                 titleEn: "Beijing Metro track layout",
                 updated: "2026-07-14", author: "SierraQin",
+                team: "SierraQin/metro",
                 lines: 0, stations: 0, size: 0,
                 path: "web/vendor/MTR2.8.0.svg", ref: ref))
+            // 建设图 restored to the original planning SVG
+            // (user 2026-12-17 「改回去」); author 寒.
             cards.append(PlanMapCard(
                 id: "bj-plan", type: "plan",
-                titleHans: "北京建设图·远期规划2050+",
-                titleHant: "北京建設圖·遠期規劃2050+",
-                titleEn: "Beijing construction map · Long-term plan 2050+",
+                titleHans: "北京建设图",
+                titleHant: "北京建設圖",
+                titleEn: "Beijing construction map",
+                updated: "", author: "寒",
+                team: "轻地铁创作团队",
+                lines: 0, stations: 0, size: 0,
+                path: "web/beijing/map-plan.svg",
+                ref: RemoteData.dataRef))
+            // 远期规划建设图 (PPT image): only on this page.
+            cards.append(PlanMapCard(
+                id: "bj-plan2050", type: "plan2050",
+                titleHans: "北京远期规划建设图",
+                titleHant: "北京遠期規劃建設圖",
+                titleEn: "Beijing long-term construction plan 2050+",
                 updated: "2026-12-17", author: "闫总",
+                team: "轻地铁创作团队",
                 lines: 0, stations: 0, size: 0,
                 path: "web/beijing/map-plan-2050.b64", ref: ref))
         }
@@ -809,8 +876,8 @@ enum PlanMapStore {
         manifest?.cities[city.key] ?? seedEntry(city)
     }
 
-    /// 有更新： manifest/seed version differs from the version
-    /// last seen on this device for the city.
+    /// 有更新： only a cloud manifest version that differs
+    /// from this device's seen baseline (see header).
     static func seenVersions() -> [String: String] {
         var out: [String: String] = [:]
         for city in SettingsData.cities {
@@ -825,7 +892,22 @@ enum PlanMapStore {
     static func hasUpdate(_ city: SettingsData.City,
                           manifest: PlanMapManifest?,
                           seen: String?) -> Bool {
-        seen != entry(city, manifest: manifest).version
+        guard let manifest, let seen,
+              let cloud = manifest.cities[city.key] else {
+            return false
+        }
+        return seen != cloud.version
+    }
+
+    /// First cloud fetch baselines every city silently, so
+    /// 有更新 only appears when the cloud file later changes.
+    static func baselineSeen(_ manifest: PlanMapManifest) {
+        for (key, entry) in manifest.cities {
+            let k = "metro-planmap-seen-" + key
+            if UserDefaults.standard.string(forKey: k) == nil {
+                UserDefaults.standard.set(entry.version, forKey: k)
+            }
+        }
     }
 
     static func markSeen(_ city: SettingsData.City,
@@ -884,7 +966,9 @@ struct MapDownloadView: View {
         .onAppear { seenVersions = PlanMapStore.seenVersions() }
         .task {
             if let m = await PlanMapStore.refreshManifest() {
+                PlanMapStore.baselineSeen(m)
                 manifest = m
+                seenVersions = PlanMapStore.seenVersions()
             }
         }
     }
@@ -1002,6 +1086,9 @@ struct PlanMapCityView: View {
     @EnvironmentObject var store: SettingsStore
     let city: SettingsData.City
     @State private var manifest: PlanMapManifest?
+    /// Cards whose 作者 row is expanded (folded by default,
+    /// user 2026-12-17 「作者折叠」).
+    @State private var authorExpanded: Set<String> = []
 
     init(city: SettingsData.City, manifest: PlanMapManifest?) {
         self.city = city
@@ -1053,54 +1140,96 @@ struct PlanMapCityView: View {
             ? card.titleHant : card.titleHans
     }
 
-    /// 更新： {date}  作者： {author} — each part omitted when
-    /// the manifest has no real value for it.
+    /// 更新： {date} — omitted when the manifest has no real
+    /// value for it. 作者/团队 live in the folded row below.
     private func cardSubtitle(_ card: PlanMapCard) -> String {
-        var parts: [String] = []
-        if !card.updated.isEmpty {
-            parts.append(store.t("map.planUpdated",
-                                 vars: ["d": card.updated]))
-        }
-        if !card.author.isEmpty {
-            parts.append(store.t("map.planAuthor",
-                                 vars: ["a": card.author]))
-        }
-        return parts.joined(separator: "  ")
+        card.updated.isEmpty ? ""
+            : store.t("map.planUpdated", vars: ["d": card.updated])
     }
 
-    /// "北京线路图.png" / "北京配线图.png" /
-    /// "北京建设图-远期规划2050+.png" in the UI language
-    /// (unchanged B18 export filenames).
+    /// 作者折叠 (user 2026-12-17): folded by default to a
+    /// single 作者 row with a chevron; tapping expands the
+    /// actual author and the team credit, tapping again
+    /// folds it back. Blank author (other cities) shows the
+    /// team only — no author is invented.
+    @ViewBuilder
+    private func authorRow(_ card: PlanMapCard) -> some View {
+        if !card.author.isEmpty || !card.team.isEmpty {
+            let expanded = authorExpanded.contains(card.id)
+            VStack(spacing: 4) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        if expanded {
+                            authorExpanded.remove(card.id)
+                        } else {
+                            authorExpanded.insert(card.id)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(store.t("map.planAuthorFold"))
+                        Image(systemName: expanded
+                              ? "chevron.up" : "chevron.down")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if expanded {
+                    if !card.author.isEmpty {
+                        Text(store.t("map.planAuthor",
+                                     vars: ["a": card.author]))
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                    if !card.team.isEmpty {
+                        Text(store.t("map.planTeam",
+                                     vars: ["t": card.team]))
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    /// "北京线路图.png" / "北京配线图.png" / "北京建设图.png" /
+    /// "北京远期规划建设图.png" in the UI language.
     private func filename(_ card: PlanMapCard) -> String {
         let kind = store.t(card.type == "track" ? "map.type.track"
                            : card.type == "plan" ? "map.type.plan"
-                           : "map.type.line")
-        let suffix = card.type == "plan"
-            ? "-" + store.t("map.planLongTerm") : ""
-        return cityName + kind + suffix + ".png"
+                           : card.type == "plan2050"
+                               ? "map.type.plan2050"
+                               : "map.type.line")
+        return cityName + kind + ".png"
     }
 
     private func cardView(_ card: PlanMapCard) -> some View {
         let busy = store.exportingMapFile == city.key + ":" + card.type
+        // 图和底板层次感 (user 2026-12-17): the card sits on
+        // a raised backing plate (grouped background, soft
+        // shadow), and the preview image is lifted off the
+        // plate with its own shadow + hairline edge — three
+        // readable layers instead of one flat stack. No
+        // download button on the preview's top-right corner
+        // any more (user 「去掉右上角下载按钮」); the single
+        // download button below is system Liquid Glass
+        // (user 「下载按钮液态玻璃」, single layer, follows
+        // the one-tap glass switch via adjustableGlass).
         return VStack(spacing: 10) {
             PlanMapPreview(card: card, city: city)
                 .aspectRatio(2.35, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
-                .overlay(alignment: .topTrailing) {
-                    Button {
-                        store.exportMapFile(city: city.key, type: card.type,
-                                            filename: filename(card))
-                    } label: {
-                        Image(systemName: "arrow.down.circle.fill")
-                            .font(.title2)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, Color.accentColor)
-                            .padding(8)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(store.exportingMapFile != nil)
-                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(
+                            Color(uiColor: .separator).opacity(0.5),
+                            lineWidth: 0.5))
+                .shadow(color: Color.black.opacity(0.18),
+                        radius: 10, y: 4)
             Text(cardTitle(card))
                 .font(.title3.weight(.bold))
                 .foregroundColor(.primary)
@@ -1111,21 +1240,38 @@ struct PlanMapCityView: View {
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
             }
-            Button(busy ? store.t("map.exportGenerating")
-                        : store.t("map.download")) {
+            authorRow(card)
+            Button {
                 store.exportMapFile(city: city.key, type: card.type,
                                     filename: filename(card))
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down.circle")
+                    Text(busy ? store.t("map.exportGenerating")
+                                : store.t("map.download"))
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.primary)
+                .padding(.horizontal, 22)
+                .frame(height: 40)
+                .adjustableGlass(in: Capsule(), interactive: true)
+                .contentShape(Capsule())
             }
-            .font(.subheadline.weight(.semibold))
-            .buttonStyle(.bordered)
+            .buttonStyle(.plain)
             .disabled(store.exportingMapFile != nil)
         }
+        .padding(14)
+        .background(
+            Color(uiColor: .secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 24))
+        .shadow(color: Color.black.opacity(0.10),
+                radius: 12, y: 4)
     }
 }
 
-/// Cropped card preview. Line/track maps are remote SVGs
-/// shown cover-cropped in a non-interactive web view; the
-/// Beijing construction map is the user-supplied PPT image
+/// Cropped card preview. Line/track/建设图 maps are remote
+/// SVGs shown cover-cropped in a non-interactive web view;
+/// the 远期规划建设图 card is the user-supplied PPT image
 /// (base64 JPEG in the repo), decoded natively. A failed
 /// preview leaves the city logo placeholder — the download
 /// button below the card still works through the web export.
@@ -1139,7 +1285,7 @@ struct PlanMapPreview: View {
             Color(uiColor: .secondarySystemBackground)
             CityLogoImage(imageName: city.logoImageName, size: 56,
                           label: city.nameHans, adaptiveCutout: true)
-            if card.type == "plan" {
+            if card.type == "plan2050" {
                 if let planImage {
                     Image(uiImage: planImage)
                         .resizable()
@@ -1153,7 +1299,7 @@ struct PlanMapPreview: View {
         }
         .clipped()
         .task {
-            if card.type == "plan", planImage == nil {
+            if card.type == "plan2050", planImage == nil {
                 planImage = await Self.loadPlanImage(card)
             }
         }
@@ -4057,6 +4203,7 @@ struct TeamView: View {
                     ("CRの瑞雪迎春", nil),
                     ("兔糖-栖燕影", nil),
                 ])
+                .listRowSeparator(.visible)
             }
         }
         .navigationTitle(store.t("more.team"))
@@ -4085,7 +4232,11 @@ struct TeamGroupView: View {
                                 .foregroundColor(.secondary)
                         }
                     }
-                    .listRowSeparator(.hidden)
+                    // Divider lines between members (user
+                    // 2026-12-17 「创作团队分隔线」).
+                    .listRowSeparator(.visible)
+                    .listRowSeparatorTint(
+                        Color(uiColor: .separator))
                 }
             }
         }
