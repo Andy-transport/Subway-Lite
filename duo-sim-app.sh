@@ -201,6 +201,31 @@ PY
 # run5 shots stuck on welcome page). Branch sources untouched.
 sed -i '' 's/reportWhatsNew() {/reportWhatsNew() { return; \/\/ simulator-screenshots/' web/template.html web/offline/index.html 2>/dev/null || true
 grep -c "simulator-screenshots" web/template.html web/offline/index.html >> "$SUMMARY" 2>/dev/null || log "WARN reportWhatsNew patch not applied"
+# Simulator-only patches (run7): no deep-link host starts a trip or
+# opens the city picker, so gate both on test defaults the script
+# sets before relaunch. Branch sources untouched.
+python3 - <<'PYEOF'
+src = open('app/TransferView.swift').read()
+a = "@Published var cityPickerOpen: Bool = false"
+b = '@Published var cityPickerOpen: Bool = UserDefaults.standard.bool(forKey: "metro-sim-city-picker")'
+print("sim patch city-picker x%d" % src.count(a)); src = src.replace(a, b)
+a2 = """        if e.resolveStation(from) != nil, e.resolveStation(to) != nil {
+            doSearch()
+        }"""
+b2 = a2 + """
+        if UserDefaults.standard.bool(forKey: "metro-sim-autostart-trip") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                guard let self = self else { return }
+                if let first = self.sortedRoutes.first { self.pickSortedRoute(first) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                    self?.startPageTrip()
+                    UserDefaults.standard.set(self?.tripActive ?? false, forKey: "metro-sim-trip-started")
+                }
+            }
+        }"""
+print("sim patch autostart-trip x%d" % src.count(a2)); src = src.replace(a2, b2)
+open('app/TransferView.swift', 'w').write(src)
+PYEOF
 echo "-- remaining iphoneos refs (comments ok) --"
 grep -n "iphoneos" build.sh | head -n 20 || true
 if run_to 1500 "build.sh" bash build.sh > "$ART/build.log" 2>&1; then
@@ -434,8 +459,11 @@ echo "== Live Activity / Dynamic Island (must-deliver, user 2026-12-17) =="
 # Plan 西直门->国贸 again and give the app time to start the trip /
 # Live Activity, then background it (launch Settings) so any island /
 # sidebar / lock-screen presentation is visible on the outer display.
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
 deeplink island-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
 shot island-route-foreground
+log "trip_started=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-trip-started 2>/dev/null || echo unread)"
+log "la_last_result=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" laLastResult 2>/dev/null || echo unread)"
 xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
 sleep 8; shot island-backgrounded
 # Top-region crop of the outer shot for the island close-up.
@@ -467,7 +495,9 @@ echo "== Posture sets: folded + unfolded, route/island/pages (user 2026-12-17) =
 # outer+inner. If hinge is unavailable the folded set still ships and
 # the gap is logged, never faked.
 command -v hinge >/dev/null 2>&1 || run_to 240 "brew install hinge" brew install artemnovichkov/tap/hinge > "$ART/hinge-install.log" 2>&1 || log "WARN hinge install failed/timeout"
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
 deeplink folded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
+log "folded_trip_started=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-trip-started 2>/dev/null || echo unread) la=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" laLastResult 2>/dev/null || echo unread)"
 xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
 sleep 8; shot folded-island-backgrounded
 if [ -f "$ART/folded-island-backgrounded-outer.png" ]; then
@@ -476,10 +506,27 @@ if [ -f "$ART/folded-island-backgrounded-outer.png" ]; then
 fi
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
 sleep 6
+echo "== City picker folded (user 2026-12-17) =="
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool NO || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool YES || true
+xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || log "WARN city-picker relaunch failed"
+sleep 10; shot folded-city-picker
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool NO || true
 if command -v hinge >/dev/null 2>&1 && run_to 60 "hinge open" hinge -d "$UDID" open >> "$ART/hinge.log" 2>&1; then
   sleep 6; shot unfolded-home
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
   deeplink unfolded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
+  log "unfolded_trip_started=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-trip-started 2>/dev/null || echo unread) la=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" laLastResult 2>/dev/null || echo unread)"
   deeplink unfolded-first-train "subwaymotion://first-train?station=$(urlenc 西直门)" 8
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool NO || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool YES || true
+  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || log "WARN unfolded city-picker relaunch failed"
+  sleep 10; shot unfolded-city-picker
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool NO || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
+  deeplink unfolded-trip-again "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
   xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
   sleep 8; shot unfolded-island-backgrounded
   if [ -f "$ART/unfolded-island-backgrounded-outer.png" ]; then
@@ -503,3 +550,5 @@ log "RESULT done home_after_sec=${HOME_AT:-unknown}"
 # retrigger 2026-12-17 09:06 CST: c8b6fde webhook did not create a Codemagic build (checked 08:36-09:05).
 
 # iter6 2026-12-17: pending-deeplink bypass + reportWhatsNew off (run5 dialog/welcome fix)
+
+# iter7 2026-12-17: autostart-trip + city-picker sim defaults (island/city shots)
