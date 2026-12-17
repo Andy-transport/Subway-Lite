@@ -226,6 +226,9 @@ patch('app/TransferView.swift',[
 patch('app/AppDelegate.swift',[
  (r'(currentTab\s*=\s*)"transfer"', r'\1(UserDefaults.standard.string(forKey: "sim-shot-tab") ?? "transfer")'),
 ])
+patch('app/AppDelegate.swift',[
+ (r'(case "open":)', r'case "siri-shot": pendingSettingsRoute = .siri; setWebTab(index: 4)\n        \1'),
+])
 patch('app/SettingsHosting.swift',[
  (r'(if let r = initialRoute \{ p\.append\(r\) \})', r'\1\n        if UserDefaults.standard.bool(forKey: "sim-shot-siri") { p.append(SettingsRoute.siri) }'),
 ])
@@ -420,11 +423,8 @@ xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --
 store_shot land-23-city-switch
 xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-city -bool false || true
-# Siri page: native Settings route via defaults flags.
-xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-tab "more" || true
-xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-siri -bool true || true
-xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
-sleep 40
+# Siri page: simulator-only deeplink host -> Settings tab + Siri route.
+deeplink siri "subwaymotion://siri-shot" 40
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
 store_shot land-22-siri
 
