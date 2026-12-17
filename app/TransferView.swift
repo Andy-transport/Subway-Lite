@@ -3465,14 +3465,14 @@ struct TransferCityPickerView: View {
 
     /// Per-city map button, identical to Settings → Switch City
     /// (web .more-city-dl states): ready -> 删除， loading ->
-    /// 下载中， error -> 重试， else 下载. Beijing only gets the
-    /// button once its map is ready (web slot rule). Tapping it
+    /// 下载中， error -> 重试， else 下载. B20: Beijing's line map
+    /// is bundled, so no download/delete button for it. Tapping
     /// downloads/deletes only — the row's switch action is a
     /// separate button and does not fire.
     @ViewBuilder
     private func downloadButton(for key: String) -> some View {
         let state = settings.mapState[key] ?? ""
-        if key != "bj" || state == "ready" {
+        if key != "bj" {
             if state == "ready" {
                 Button(settings.t("map.delete")) { settings.deleteCityMap(key) }
                     .font(.subheadline).foregroundColor(.red)

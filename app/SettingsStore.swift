@@ -121,7 +121,7 @@ protocol SettingsBridge: AnyObject {
     /// 建设图检索 toggled: shell drops 建设地图 overlay at once.
     func settingsPlanSearchChanged(_ on: Bool)
     func settingsOpenExternal(_ url: URL, fallback: URL?)
-    /// B18: export a map as a watermarked PNG file via the
+    /// B18: export a map as a PNG file via the
     /// system share sheet (Save to Files), not Photos and
     /// not the offline pack.
     func settingsExportMapFile(city: String, type: String, filename: String)
@@ -786,7 +786,7 @@ final class SettingsStore: ObservableObject {
     }
 
     /// B18 （线路图下载 = save as file): ask the shell to
-    /// render the watermarked map to a PNG file and present
+    /// render the map to a PNG file and present
     /// the system share sheet (存储到文件）. type is
     /// "line" / "track" （配线图） / "plan" （建设图
     /// 远期规划2050+). Completion comes back through
@@ -810,19 +810,21 @@ final class SettingsStore: ObservableObject {
     }
 
     func downloadCityMap(_ key: String) {
-        mapState[key] = "loading"
+        // B20: Beijing line map is bundled; never loading.
+        mapState[key] = key == "bj" ? "ready" : "loading"
         bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.downloadCityMap('\(key)')", completion: nil)
     }
 
     func deleteCityMap(_ key: String) {
         bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.deleteCityMap('\(key)')", completion: nil)
-        mapState[key] = ""
+        // B20: bundled Beijing seed survives delete.
+        mapState[key] = key == "bj" ? "ready" : ""
     }
 
     /// Beijing 建设图 manual download (Switch City row under
     /// Beijing, and the 线路图下载 page where it is open for
     /// download labelled 远期规划2050+, user 2026-12-17).
-    /// Downloads only (watermarked in the web layer); never
+    /// Downloads only; never
     /// switches map type. Viewing/search stay gated by
     /// planSearch elsewhere.
     func downloadPlanMap() {
@@ -837,10 +839,12 @@ final class SettingsStore: ObservableObject {
 
     /// Delete every downloaded line map (Switch City 删除所有
     /// 线路图， user 2026-12-13): web clears each city's cache,
-    /// rows flip back to 下载 and the count returns to zero.
+    /// rows flip back to 下载. B20: the bundled Beijing map
+    /// stays ready, so the count keeps 1.
     func deleteAllMaps() {
         bridge?.settingsEvaluateJS("window.metroApp && window.metroApp.deleteAllMaps()", completion: nil)
-        for key in mapState.keys where mapState[key] == "ready" { mapState[key] = "" }
+        for key in mapState.keys where key != "bj" && mapState[key] == "ready" { mapState[key] = "" }
+        mapState["bj"] = "ready"
     }
 
     func downloadAllMaps() {

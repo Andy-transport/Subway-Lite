@@ -561,12 +561,13 @@ struct CityView: View {
     }
 
     /// Per-city map button (web .more-city-dl states): ready -> 删除,
-    /// loading -> 下载中， error -> 重试， else 下载. Beijing only gets
-    /// the button once its map is ready (web slot rule).
+    /// loading -> 下载中， error -> 重试， else 下载. B20: Beijing's
+    /// line map is bundled in the app, so it gets no download/
+    /// delete button at all (web slot rule matches).
     @ViewBuilder
     private func downloadButton(for key: String) -> some View {
         let state = store.mapState[key] ?? ""
-        if key != "bj" || state == "ready" {
+        if key != "bj" {
             if state == "ready" {
                 Button(store.t("map.delete")) { store.deleteCityMap(key) }
                     .font(.subheadline).foregroundColor(.red)
