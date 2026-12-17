@@ -206,8 +206,27 @@ grep -c "simulator-screenshots" web/template.html web/offline/index.html >> "$SU
 # sets before relaunch. Branch sources untouched.
 python3 - <<'PYEOF'
 src = open('app/TransferView.swift').read()
-a = "@Published var cityPickerOpen: Bool = false"
-b = '@Published var cityPickerOpen: Bool = UserDefaults.standard.bool(forKey: "metro-sim-city-picker")'
+# iter11 fix: initial-value=true never survived launch (syncFromShell
+# -> cityDidChange resets cityPickerOpen=false, and the stale
+# metro-pending-deeplink re-ran route search -> resultsOpen won the
+# secondary pane; runs 7/8/12 city shots showed route results).
+# Open it delayed from init instead, clearing competing pages.
+a = """        if let p = UserDefaults.standard.string(forKey: "metro-payment"),
+           ["card", "cash", "applepay"].contains(p) {
+            payMethod = p
+        }
+    }"""
+b = a[:-5] + """        if UserDefaults.standard.bool(forKey: "metro-sim-city-picker") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+                guard let self = self else { return }
+                self.resultsOpen = false
+                self.detailOpen = false
+                self.meetingOpen = false
+                self.cityPickerOpen = true
+                UserDefaults.standard.set(true, forKey: "metro-sim-city-opened")
+            }
+        }
+    }"""
 print("sim patch city-picker x%d" % src.count(a)); src = src.replace(a, b)
 a2 = """        if e.resolveStation(from) != nil, e.resolveStation(to) != nil {
             doSearch()
@@ -531,6 +550,7 @@ sleep 6
 echo "== City picker folded (user 2026-12-17) =="
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool NO || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool YES || true
+xcrun simctl spawn "$UDID" defaults delete "$APP_ID" metro-pending-deeplink 2>/dev/null || true
 xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || log "WARN city-picker relaunch failed"
 sleep 10; shot folded-city-picker
@@ -549,6 +569,7 @@ sleep 8; shot portrait-folded-island-backgrounded
 sips -c 460 1398 --cropOffset 0 0 "$ART/portrait-folded-island-backgrounded-outer.png" --out "$ART/portrait-folded-island-top-outer.png" >/dev/null 2>&1 || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool NO || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool YES || true
+xcrun simctl spawn "$UDID" defaults delete "$APP_ID" metro-pending-deeplink 2>/dev/null || true
 xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
 sleep 10; shot portrait-folded-city-picker
@@ -562,6 +583,7 @@ if command -v hinge >/dev/null 2>&1 && run_to 60 "hinge open" hinge -d "$UDID" o
   deeplink unfolded-station-detail "subwaymotion://first-train?station=$(urlenc 西直门)" 8
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool NO || true
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool YES || true
+xcrun simctl spawn "$UDID" defaults delete "$APP_ID" metro-pending-deeplink 2>/dev/null || true
   xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
   xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || log "WARN unfolded city-picker relaunch failed"
   sleep 10; shot unfolded-city-picker
@@ -588,6 +610,7 @@ deeplink portrait-unfolded-route "subwaymotion://route?from=$(urlenc 西直门)&
   sips -c 460 1398 --cropOffset 0 0 "$ART/portrait-unfolded-island-backgrounded-outer.png" --out "$ART/portrait-unfolded-island-top-outer.png" >/dev/null 2>&1 || true
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool NO || true
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool YES || true
+xcrun simctl spawn "$UDID" defaults delete "$APP_ID" metro-pending-deeplink 2>/dev/null || true
   xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
   xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
   sleep 10; shot portrait-unfolded-city-picker
@@ -613,3 +636,4 @@ log "RESULT done home_after_sec=${HOME_AT:-unknown}"
 
 # iter7 2026-12-17: autostart-trip + city-picker sim defaults (island/city shots)
 # iter8 2026-12-17: notif prompt suppressed + portrait folded/unfolded sets
+# iter11 2026-12-17: 26B39 + city-picker delayed-open fix (init+4s, clear stale deeplink)
