@@ -39,7 +39,9 @@ final class NativeSplashView: UIView {
         guard let ctx = UIGraphicsGetCurrentContext() else { return }
         let w = bounds.width
         let h = bounds.height
-        guard w > 0, h > 0 else { return }
+        // B35: never draw into a non-finite / degenerate
+        // bounds (first layout pass can hand us one).
+        guard w.isFinite, h.isFinite, w > 0, h > 0 else { return }
         let cx = w / 2
         // One design unit for type and the mark: phone portrait
         // is the reference, wider/taller screens grow gently

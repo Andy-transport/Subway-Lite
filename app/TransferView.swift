@@ -3285,8 +3285,14 @@ struct TransferHomeView: View {
             // Divider lines between search-history rows
             // (user 2026-12-17 「搜索记录分隔线」): under the
             // header and between entries, inset to the text.
+            // B35: single root view per row and offset ids —
+            // duplicate history entries (same from/to/time)
+            // must not collide as ForEach identities, and a
+            // two-root iteration (Divider + row) gives
+            // SwiftUI ambiguous identity on the home page.
             ForEach(Array(store.historyForCity.enumerated()),
-                    id: \.element) { _, h in
+                    id: \.offset) { _, h in
+                VStack(spacing: 0) {
                 Divider().padding(.leading, 14)
                 HStack {
                     Button {
@@ -3316,6 +3322,7 @@ struct TransferHomeView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
+                }
             }
         }
         .modifier(TransferSolidCard())

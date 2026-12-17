@@ -2239,11 +2239,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // 2026-12-17 「后台染色玻璃消失修复」): iOS 26 glass
         // effects can come back from the background snapshot
         // with their tint dropped. Re-apply every glass
-        // surface on becoming active — posting the tint
-        // notification rebuilds UIKit glass effects
-        // (glassTintDidChange -> refreshGlassChrome),
+        // surface when returning from the background —
+        // posting the tint notification rebuilds UIKit glass
+        // effects (glassTintDidChange -> refreshGlassChrome),
         // GlassBackgroundViews and the SwiftUI glass model
-        // (tinted capsules/circles) in one pass.
+        // (tinted capsules/circles) in one pass. B35 launch-
+        // crash fix: B34 also fired this on the cold-launch
+        // didBecomeActive, rebuilding every glass surface
+        // (and publishing the SwiftUI glass model) in the
+        // middle of scene activation / splash setup, and the
+        // app crashed on open. Arm only on entering the
+        // background, so the first activation never runs it.
+        NotificationCenter.default.addObserver(self, selector: #selector(armGlassRefreshAfterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshGlassAfterBackground), name: UIApplication.didBecomeActiveNotification, object: nil)
         loadMap()
         // iPhone Duo sidebar (build 63): pick sidebar vs bottom tab
@@ -6275,9 +6282,28 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // __setGlass) from the single slider value. The tab bar
     // itself stays untinted system glass (see
     // applyGlassSettings).
+    /// Set only when the app actually enters the
+    /// background; the cold-launch didBecomeActive must
+    /// not rebuild glass (B35 launch-crash fix, see the
+    /// observer registration in viewDidLoad).
+    private var glassRefreshArmed = false
+
+    @objc private func armGlassRefreshAfterBackground() {
+        glassRefreshArmed = true
+    }
+
     @objc private func refreshGlassAfterBackground() {
-        NotificationCenter.default.post(
-            name: .glassTintChanged, object: nil)
+        guard glassRefreshArmed else { return }
+        glassRefreshArmed = false
+        // Next runloop, not synchronously inside the
+        // didBecomeActive notification: rebuilding every
+        // glass surface re-enters UIKit/SwiftUI layout,
+        // which must not run re-entrantly while the scene
+        // is still activating.
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(
+                name: .glassTintChanged, object: nil)
+        }
     }
 
     @objc private func glassTintDidChange() {

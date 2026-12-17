@@ -197,6 +197,15 @@ enum BjPlanData {
     /// display + map locate only — fares for plan lines are
     /// handled in TransferFare, never from mixed coords).
     static func augmented(_ base: TransferCityData) -> TransferCityData {
+        // B35: never trap on duplicate keys (renaming
+        // 通州北关 -> 运河商务区 can collide with an existing
+        // 运河商务区 entry in cached/updated data, and
+        // Dictionary(uniqueKeysWithValues:) crashes the
+        // whole app on a duplicate). First entry wins.
+        func dictFirstWins<K: Hashable, V>(
+            _ pairs: [(K, V)]) -> [K: V] {
+            Dictionary(pairs, uniquingKeysWith: { first, _ in first })
+        }
         let d = TransferCityData(city: base.city)
         d.stations = base.stations
         d.stationByName = base.stationByName
@@ -242,21 +251,29 @@ enum BjPlanData {
                 ini: "tzbg", en: "Tongzhou Beiguan")]
             return s
         }
-        d.stationByName = Dictionary(
-            uniqueKeysWithValues: d.stations.map { ($0.n, $0) })
+        // B35: if the rename collided with an existing
+        // station of the new name, keep one entry only —
+        // duplicate station names break dictionary builds
+        // and SwiftUI identities downstream.
+        var seenStationNames = Set<String>()
+        d.stations = d.stations.filter {
+            seenStationNames.insert($0.n).inserted
+        }
+        d.stationByName = dictFirstWins(
+            d.stations.map { ($0.n, $0) })
         for (key, var line) in d.lines {
             line.stations = line.stations.map(renamed)
             d.lines[key] = line
         }
         d.edges = d.edges.map { (renamed($0.0), renamed($0.1), $0.2) }
-        d.transfers = Dictionary(uniqueKeysWithValues: d.transfers.map { entry in
+        d.transfers = dictFirstWins(d.transfers.map { entry in
             var info = entry.value
             info.other = info.other.map(renamed)
             info.pairs = info.pairs?.map { $0.map(renamed) }
             return (renamed(entry.key), info)
         })
         d.transferOrder = d.transferOrder.map(renamed)
-        d.timetable = Dictionary(uniqueKeysWithValues: d.timetable.map {
+        d.timetable = dictFirstWins(d.timetable.map {
             (renamed($0.key), $0.value.mapValues { dirs in
                 dirs.map { dir in
                     var t = dir
@@ -266,11 +283,11 @@ enum BjPlanData {
                 }
             })
         })
-        d.fullTimetable = Dictionary(
-            uniqueKeysWithValues: d.fullTimetable.map { stationEntry in
+        d.fullTimetable = dictFirstWins(
+            d.fullTimetable.map { stationEntry in
                 (renamed(stationEntry.key),
                  stationEntry.value.mapValues { dirs in
-                    Dictionary(uniqueKeysWithValues: dirs.map { dirEntry in
+                    dictFirstWins(dirs.map { dirEntry in
                         var f = dirEntry.value
                         f.terminusWeekday = f.terminusWeekday
                             .mapValues(renamed)
@@ -285,16 +302,16 @@ enum BjPlanData {
                 })
             })
         d.bjTransferDist = d.bjTransferDist.map { table in
-            Dictionary(uniqueKeysWithValues: table.map {
-                (renamed($0.key), Dictionary(
-                    uniqueKeysWithValues: $0.value.map {
+            dictFirstWins(table.map {
+                (renamed($0.key), dictFirstWins(
+                    $0.value.map {
                         (renamed($0.key), $0.value)
                     }))
             })
         }
         d.bjDistances = d.bjDistances.map { table in
             table.mapValues { pairs in
-                Dictionary(uniqueKeysWithValues: pairs.map {
+                dictFirstWins(pairs.map {
                     ($0.key.split(separator: "|")
                         .map { renamed(String($0)) }
                         .joined(separator: "|"), $0.value)
@@ -327,7 +344,7 @@ enum BjPlanData {
         // plan deltas by the px/km ratio (operating 44 /
         // plan ~27.6, median over official-distance pairs).
         // Station x/y is only used for distance estimates.
-        let planByName = Dictionary(uniqueKeysWithValues: planStations().map { ($0.n, $0) })
+        let planByName = dictFirstWins(planStations().map { ($0.n, $0) })
         let planScale = 44.0 / 27.6
         func place(_ name: String, _ x: Double, _ y: Double) {
             guard var st = d.stationByName[name] else { return }
