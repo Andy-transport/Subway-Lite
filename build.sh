@@ -678,7 +678,7 @@ echo "PrivacyInfo.xcprivacy verified in app, both appex and Watch bundles"
 # Per-app language (iOS Settings > Subway tools > Language): the .lproj
 # folders make iOS offer the language choice; CFBundleLocalizations lists them.
 for _l in en zh-Hans zh-Hant es-MX ja de pt-BR; do cp -r "app/${_l}.lproj" "build/Payload/Subway Tools.app/"; done
-xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26B08.storyboardc" --sdk iphoneos app/LaunchScreen26B08.storyboard
+xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26B38.storyboardc" --sdk iphoneos app/LaunchScreen26B38.storyboard
 cp web/offline/index.html "build/Payload/Subway Tools.app/web/index.html"
 cp web/offline/vue.global.prod.js web/offline/hammer.min.js web/offline/svg-pan-zoom.js "build/Payload/Subway Tools.app/web/"
 # Full MIT/BSD licence texts for the three bundled JS libs
@@ -743,6 +743,14 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSTDark.jpg
 # (iPhone) pair above enlarged aspect-fill (2026-12-16).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPad.jpg','wb').write(base64.b64decode(open('app/splash-ipad.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPadDark.jpg','wb').write(base64.b64decode(open('app/splash-ipad-dark.b64').read()))"
+# iPhone Duo outer-screen launch posters (2026-12-17, user pair,
+# 1206x1755): folded Duo only, picked in refreshSplashImage by
+# window size (short side 445-600pt, squarish aspect — regular
+# iPhones stay <=440pt short side, unfolded Duo inner is 600pt+).
+# Unfolded Duo (inner screen) reuses the SplashIPad pair above
+# (user 2026-12-17: 内屏同iPad), no extra files.
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoOuter.jpg','wb').write(base64.b64decode(open('app/splash-duo-outer.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoOuterDark.jpg','wb').write(base64.b64decode(open('app/splash-duo-outer-dark.b64').read()))"
 # BUG04 dedup: the former SplashST.png/SplashSTDark.png copies held the
 # same JPEG bytes under .png names and are gone. UIImage(named:) missed
 # the .jpg pair on device (26D104), but both loaders (AppDelegate splash,
@@ -1226,7 +1234,7 @@ ls -l "$APP_DIR/Assets.car"
 # silently dropped icon appearances before — #225 shipped light-only
 # renditions). assetutil prints one {...} block per rendition; a dark
 # app-icon rendition is a block naming an AppIcon* file with
-# Appearance = UIAppearanceDark. (LaunchSplash26B08 also has a dark
+# Appearance = UIAppearanceDark. (LaunchSplash26B38 also has a dark
 # rendition in the same .car, so a bare UIAppearanceDark grep would
 # pass even with the icon variant missing.) If assetutil itself is
 # unavailable, warn loudly but do not fail the build on the check.
