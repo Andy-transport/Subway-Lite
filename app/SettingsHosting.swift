@@ -104,6 +104,7 @@ enum SettingsRoute: Hashable {
     case lastTrainAlert
     case cardFace
     case mapDownload
+    case stationArchive
 }
 
 struct SettingsRootView: View {
@@ -174,6 +175,7 @@ struct SettingsRootView: View {
                     case .lastTrainAlert: LastTrainAlertPickerView(engine: nil)
                     case .cardFace: CardFaceView()
                     case .mapDownload: MapDownloadView()
+                    case .stationArchive: StationArchiveListView()
                     }
                 }
         }

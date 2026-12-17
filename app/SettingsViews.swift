@@ -977,6 +977,19 @@ struct GeneralView: View {
                         Text(store.t("map.downloadTitle")).foregroundColor(.primary)
                     }
                 }
+                // 车站档案 (2026-12-17, user: 不应该在通用吗):
+                // archive entry also lives in General, beside
+                // 线路图下载; icon is the user's blue folder+gear
+                // tile, cut out by the assistant
+                // (web/seticon-archive.b64 -> SetIconArchive).
+                // Tapping opens the archive list (cloud docs,
+                // not bundled); the station-detail entry stays.
+                NavigationLink(value: SettingsRoute.stationArchive) {
+                    HStack(spacing: 12) {
+                        SetIcon(name: "SetIconArchive")
+                        Text(store.t("archive.title")).foregroundColor(.primary)
+                    }
+                }
                 // 预留检索 (2026-12-13, user: 把预留检索放到
                 // 通用里边): moved off the Settings home into
                 // General; original icon, same ReservedView.

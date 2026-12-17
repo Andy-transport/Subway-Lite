@@ -128,6 +128,8 @@ enum SettingsStrings {
         "archive.downloading": ["正在下载档案…", "正在下載檔案…", "Downloading archive…"],
         "archive.failed": ["档案下载失败，请检查网络后重试", "檔案下載失敗，請檢查網絡後重試", "Archive download failed — check the network and retry"],
         "archive.retry": ["重试", "重試", "Retry"],
+        "archive.empty": ["暂无档案", "暫無檔案", "No archives yet"],
+        "archive.listDesc": ["点「下载」获取 PDF 文件，在系统分享中选择「存储到文件」保存。档案不在安装包内，云端更新后会自动同步。", "點「下載」獲取 PDF 檔案，在系統分享中選擇「儲存到檔案」保存。檔案不在安裝包內，雲端更新後會自動同步。", "Tap Download to get the PDF file, then choose Save to Files in the system share sheet. Archives are not bundled; cloud updates sync automatically."],
         "map.builtin": ["已内置", "已內置", "Built in"],
         "map.planLongTerm": ["远期规划2050+", "遠期規劃2050+", "Long-term plan 2050+"],
         "map.cellularOff": ["已关闭蜂窝数据下载，请连接 Wi-Fi 或在设置中开启", "已關閉蜂窩數據下載，請連接 Wi-Fi 或在設定中開啟", "Cellular downloads are off — connect to Wi-Fi or turn them on in Settings"],

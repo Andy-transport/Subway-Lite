@@ -254,6 +254,164 @@ struct StationArchiveSection: View {
     }
 }
 
+// MARK: - Archive file list (Settings -> General)
+
+/// 「车站档案」 in 通用 (user 2026-12-17: 不应该在通用吗；
+/// then: 做成可下载文件列表，下载 PDF 存文件): every cloud
+/// doc as a downloadable FILE row — tap 下载, the PDF is
+/// fetched (jsDelivr parts, sha256-verified, cached) and
+/// offered through the system share sheet as a file URL
+/// named after the doc title, so 存储到文件 saves
+/// 「北京地铁3号线换乘站完整段施工图纸.pdf」. Tapping the
+/// title still opens the in-app viewer. The manifest is
+/// force-refreshed on appear （动态调整）, so cloud
+/// additions/removals land without an app update.
+struct StationArchiveListView: View {
+    @EnvironmentObject var store: SettingsStore
+    @State private var manifestTick = 0
+    @State private var downloadingID: String?
+    @State private var progressText = ""
+    @State private var shareURL: URL?
+    @State private var failed = false
+
+    var body: some View {
+        let docs = StationArchiveStore.currentManifest().docs
+        List {
+            Section {
+                if docs.isEmpty {
+                    Text(store.t("archive.empty"))
+                        .foregroundColor(.secondary)
+                }
+                ForEach(docs) { doc in
+                    HStack(spacing: 12) {
+                        if let img = UIImage(named: "SetIconArchive") {
+                            Image(uiImage: img).resizable().scaledToFit()
+                                .frame(width: 28, height: 28)
+                                .clipShape(RoundedRectangle(cornerRadius: 7))
+                        }
+                        NavigationLink {
+                            StationArchiveViewer(
+                                doc: doc, page: 1,
+                                translate: { key, _ in store.t(key) })
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(doc.title)
+                                    .foregroundColor(.primary)
+                                    .multilineTextAlignment(.leading)
+                                Text(SettingsData.cityName(
+                                        doc.city, lang: store.effectiveLanguage)
+                                     + " · PDF · "
+                                     + String(format: "%.1f MB",
+                                              Double(doc.size) / 1_000_000))
+                                    .font(.footnote)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        downloadButton(doc)
+                    }
+                }
+            } footer: {
+                Text(store.t("archive.listDesc"))
+            }
+        }
+        .navigationTitle(store.t("archive.title"))
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await StationArchiveStore.refreshManifest()
+            manifestTick += 1
+        }
+        .id(manifestTick)
+        .sheet(item: Binding(
+            get: { shareURL.map { ArchiveShareItem(url: $0) } },
+            set: { shareURL = $0?.url })) { item in
+            ArchiveActivityView(url: item.url)
+        }
+        .alert(store.t("archive.failed"), isPresented: $failed) {
+            Button(store.t("map.confirm"), role: .cancel) {}
+        }
+    }
+
+    @ViewBuilder
+    private func downloadButton(_ doc: StationArchiveDoc) -> some View {
+        let busy = downloadingID == doc.id
+        Button(busy
+               ? (progressText.isEmpty
+                  ? store.t("archive.downloading") : progressText)
+               : store.t("map.download")) {
+            Task { await download(doc) }
+        }
+        .font(.subheadline)
+        .buttonStyle(.borderless)
+        .disabled(downloadingID != nil)
+        .fixedSize()
+    }
+
+    private func download(_ doc: StationArchiveDoc) async {
+        downloadingID = doc.id
+        progressText = ""
+        defer { downloadingID = nil }
+        // Refresh first so a cloud update (new sha256)
+        // replaces the cache instead of saving the old copy.
+        await StationArchiveStore.refreshManifest()
+        let fresh = StationArchiveStore.currentManifest().docs
+            .first { $0.id == doc.id } ?? doc
+        guard let cached = await StationArchiveStore.pdf(fresh, progress: { p in
+            DispatchQueue.main.async { progressText = p.text }
+        }) else {
+            failed = true
+            return
+        }
+        // Share a copy named after the title (the cache file
+        // is named by doc id); file URL so 存储到文件
+        // appears and the filename is kept.
+        let safe = fresh.title.components(
+            separatedBy: CharacterSet(charactersIn: "/\\:"))
+            .joined(separator: "-")
+        let dest = FileManager.default.temporaryDirectory
+            .appendingPathComponent((safe.isEmpty ? fresh.id : safe) + ".pdf")
+        do {
+            if FileManager.default.fileExists(atPath: dest.path) {
+                try FileManager.default.removeItem(at: dest)
+            }
+            try FileManager.default.copyItem(at: cached, to: dest)
+            shareURL = dest
+        } catch {
+            failed = true
+        }
+    }
+}
+
+private struct ArchiveShareItem: Identifiable {
+    let url: URL
+    var id: String { url.path }
+}
+
+/// System share sheet with the PDF file URL （存储到文件）.
+private struct ArchiveActivityView: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let vc = UIActivityViewController(activityItems: [url],
+                                          applicationActivities: nil)
+        vc.setValue(url.lastPathComponent, forKey: "subject")
+        return vc
+    }
+
+    func updateUIViewController(_ vc: UIActivityViewController,
+                                context: Context) {
+        // iPad / Duo popover anchor.
+        if let pop = vc.popoverPresentationController,
+           pop.sourceView == nil {
+            pop.sourceView = vc.view
+            pop.sourceRect = CGRect(x: vc.view.bounds.midX,
+                                    y: vc.view.bounds.midY,
+                                    width: 0, height: 0)
+            pop.permittedArrowDirections = []
+        }
+    }
+}
+
 // MARK: - Viewer
 
 struct StationArchiveViewer: View {
