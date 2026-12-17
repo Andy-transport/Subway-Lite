@@ -1961,6 +1961,10 @@ struct StationsFullDayTimetableView: View {
     /// onto 切换方向 switches direction immediately,
     /// not only tapping it.
     @State private var dragSwitchFired = false
+    /// A slide ending on 切换方向 must not also fire
+    /// that segment's button on release (which would
+    /// switch straight back).
+    @State private var switchTapSuppressedUntil = Date.distantPast
 
     private var dir: String { pickedDir ?? dirName }
 
@@ -2117,21 +2121,96 @@ struct StationsFullDayTimetableView: View {
     /// below iOS 26: track falls back to material and the
     /// thumb to solid blue, sliding animation unchanged.
     private func dayTypeControl(dayType: DayType) -> some View {
-        HStack(spacing: 4) {
-            dayTypeSegment(type: .weekday,
-                           selected: !switchFlash
-                               && dayType == .weekday)
-            dayTypeSegment(type: .weekend,
-                           selected: !switchFlash
-                               && dayType == .weekend)
-            switchDirectionSegment()
+        GeometryReader { geo in
+            HStack(spacing: 4) {
+                dayTypeSegment(type: .weekday,
+                               selected: !switchFlash
+                                   && dayType == .weekday)
+                dayTypeSegment(type: .weekend,
+                               selected: !switchFlash
+                                   && dayType == .weekend)
+                switchDirectionSegment()
+            }
+            .padding(4)
+            .adjustableGlass(in: RoundedRectangle(cornerRadius: 16))
+            .animation(.spring(response: 0.35, dampingFraction: 0.85),
+                       value: dayType)
+            .animation(.spring(response: 0.35, dampingFraction: 0.85),
+                       value: switchFlash)
+            // Slide across the segments (user 2026-12-17):
+            // dragging onto 工作日/双休日 selects it, and
+            // sliding onto 切换方向 switches to the other
+            // direction right away (once per slide), not
+            // only on tap. Simultaneous so taps and the
+            // vertical page scroll keep working.
+            .simultaneousGesture(segmentSlide(width: geo.size.width))
         }
-        .padding(4)
-        .adjustableGlass(in: RoundedRectangle(cornerRadius: 16))
-        .animation(.spring(response: 0.35, dampingFraction: 0.85),
-                   value: dayType)
-        .animation(.spring(response: 0.35, dampingFraction: 0.85),
-                   value: switchFlash)
+        .frame(height: 50)
+    }
+
+    private func segmentSlide(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                guard width > 0,
+                      abs(value.translation.width)
+                        > abs(value.translation.height) else { return }
+                let idx = min(2, max(0, Int(value.location.x
+                                            / (width / 3))))
+                withAnimation(.spring(response: 0.35,
+                                      dampingFraction: 0.85)) {
+                    switch idx {
+                    case 0:
+                        switchFlash = false
+                        pickedDayType = .weekday
+                    case 1:
+                        switchFlash = false
+                        pickedDayType = .weekend
+                    default:
+                        if !dragSwitchFired {
+                            dragSwitchFired = true
+                            switchTapSuppressedUntil =
+                                Date().addingTimeInterval(0.6)
+                            performSwitchDirection(keepFlash: true)
+                        } else {
+                            switchFlash = true
+                        }
+                    }
+                }
+            }
+            .onEnded { _ in
+                if dragSwitchFired {
+                    switchTapSuppressedUntil =
+                        Date().addingTimeInterval(0.6)
+                }
+                dragSwitchFired = false
+                if switchFlash {
+                    scheduleSwitchFlashOff()
+                }
+            }
+    }
+
+    private func scheduleSwitchFlashOff() {
+        switchFlashToken += 1
+        let token = switchFlashToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+            guard token == switchFlashToken else { return }
+            withAnimation(.spring(response: 0.35,
+                                  dampingFraction: 0.85)) {
+                switchFlash = false
+            }
+        }
+    }
+
+    private func performSwitchDirection(keepFlash: Bool = false) {
+        guard let next = nextDirection else { return }
+        withAnimation(.spring(response: 0.35,
+                              dampingFraction: 0.85)) {
+            switchFlash = true
+            pickedDir = next
+        }
+        if !keepFlash {
+            scheduleSwitchFlashOff()
+        }
     }
 
     private func segmentLabel(_ title: String,
@@ -2175,22 +2254,8 @@ struct StationsFullDayTimetableView: View {
     private func switchDirectionSegment() -> some View {
         let next = nextDirection
         return Button {
-            guard let next = next else { return }
-            switchFlashToken += 1
-            let token = switchFlashToken
-            withAnimation(.spring(response: 0.35,
-                                  dampingFraction: 0.85)) {
-                switchFlash = true
-                pickedDir = next
-            }
-            DispatchQueue.main.asyncAfter(
-                deadline: .now() + 0.28) {
-                guard token == switchFlashToken else { return }
-                withAnimation(.spring(response: 0.35,
-                                      dampingFraction: 0.85)) {
-                    switchFlash = false
-                }
-            }
+            guard Date() >= switchTapSuppressedUntil else { return }
+            performSwitchDirection()
         } label: {
             segmentLabel(t("tt.switchDirAction"),
                          selected: switchFlash)
@@ -2468,9 +2533,13 @@ struct StationsFullDayTimetableView: View {
                              tints: [String: String],
                              nextClockMin: Int?) -> some View {
         HStack(alignment: .top, spacing: 10) {
+            // Hour column in the line's own colour
+            // (user 2026-12-17: 契合线路标识色).
             Text(String(format: "%02d", row.hour))
                 .font(.title3.weight(.semibold).monospacedDigit())
-                .foregroundColor(.primary)
+                .foregroundColor(engine.data.lines[lineKey]
+                    .map { transferColor(fromHex: $0.color) }
+                    ?? .primary)
                 .frame(width: 34, alignment: .leading)
                 .padding(.top, 4)
             Divider().frame(height: 30)
