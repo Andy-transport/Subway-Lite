@@ -7654,11 +7654,26 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // staleness across appearance flips caused the one-frame
         // wrong-variant flash on cold start.
         let dark = splashDarkResolved()
+        // Window size, not the (possibly sidebar-narrowed) view:
+        // Duo outer (folded) is ~466x678pt — short side past any
+        // regular iPhone (<=440pt) but under the unfolded inner
+        // screen's 600pt+ short side, with a squarish aspect.
+        // Unfolded Duo inner uses the iPad poster pair (user
+        // 2026-12-17: 内屏同iPad), either orientation, aspect-fill.
+        let winSize = view.window?.bounds.size ?? view.bounds.size
+        let shortSide = min(winSize.width, winSize.height)
+        let longSide = max(winSize.width, winSize.height)
+        let phone = traitCollection.userInterfaceIdiom == .phone
+        let duoInner = phone && shortSide >= 600
+        let duoOuter = phone && shortSide > 445 && shortSide < 600
+            && longSide > 0 && shortSide / longSide > 0.58
         let padLandscape = traitCollection.userInterfaceIdiom == .pad
             && view.bounds.width > view.bounds.height
-        let name = padLandscape
+        let name = (padLandscape || duoInner)
             ? (dark ? "SplashIPadDark" : "SplashIPad")
-            : (dark ? "SplashSTDark" : "SplashST")
+            : duoOuter
+                ? (dark ? "SplashDuoOuterDark" : "SplashDuoOuter")
+                : (dark ? "SplashSTDark" : "SplashST")
         // Loose .jpg in the bundle: UIImage(named:) can miss a
         // bare .jpg, so load by explicit path first.
         var image: UIImage?
@@ -7668,8 +7683,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if image == nil { image = UIImage(named: name) }
         iv.image = image
         iv.backgroundColor = dark
-            ? UIColor(red: 3/255, green: 18/255, blue: 52/255, alpha: 1)
-            : UIColor(red: 43/255, green: 122/255, blue: 246/255, alpha: 1)
+            ? UIColor(red: 10/255, green: 28/255, blue: 66/255, alpha: 1)
+            : UIColor(red: 48/255, green: 111/255, blue: 224/255, alpha: 1)
     }
 
     func splashFinished() {
