@@ -14425,7 +14425,7 @@ function titlePy(py) {
 					},
 					showTimePicker() {
 						var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timePicker;
-						if (h) { h.postMessage({ departTime: this.departTime }); return; }
+						if (h) { h.postMessage({ departTime: this.departTime, searchDate: this.searchDate }); return; }
 					},
 					// B10: all routes out of service — offer a way
 					// forward instead of a dead-end note: re-search
@@ -14501,6 +14501,7 @@ function titlePy(py) {
 						var okDate = function (s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s); };
 						var okTime = function (s) { return typeof s === 'string' && /^\d{2}:\d{2}$/.test(s); };
 						if (c.payment === 'card' || c.payment === 'cash' || c.payment === 'applepay') this.payMethod = c.payment;
+						if (typeof c.avoidOut === 'boolean') this.avoidOut = c.avoidOut;
 						if (okDate(c.date)) this.searchDate = c.date;
 						if (c.now === true) {
 							this.departTime = null; this.searchDate = null; this.arriveTarget = null; this.pendingCond = null;
