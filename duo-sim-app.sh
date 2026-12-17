@@ -517,6 +517,7 @@ echo "== Posture sets: folded + unfolded, route/island/pages (user 2026-12-17) =
 # the gap is logged, never faked.
 command -v hinge >/dev/null 2>&1 || run_to 240 "brew install hinge" brew install artemnovichkov/tap/hinge > "$ART/hinge-install.log" 2>&1 || log "WARN hinge install failed/timeout"
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
+deeplink folded-station-detail "subwaymotion://first-train?station=$(urlenc 西直门)" 10
 deeplink folded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
 log "folded_trip_started=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-trip-started 2>/dev/null || echo unread) la=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" laLastResult 2>/dev/null || echo unread)"
 xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
@@ -540,6 +541,7 @@ xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
 sleep 6; shot portrait-folded-home
 log "portrait_folded_outer_dims=$(dims "$ART/portrait-folded-home-outer.png") inner_dims=$(dims "$ART/portrait-folded-home-inner.png")"
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
+deeplink portrait-folded-station-detail "subwaymotion://first-train?station=$(urlenc 西直门)" 10
 deeplink portrait-folded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
 log "portrait_folded_trip_started=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-trip-started 2>/dev/null || echo unread) la=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" laLastResult 2>/dev/null || echo unread)"
 xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
@@ -557,7 +559,7 @@ if command -v hinge >/dev/null 2>&1 && run_to 60 "hinge open" hinge -d "$UDID" o
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
   deeplink unfolded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
   log "unfolded_trip_started=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-trip-started 2>/dev/null || echo unread) la=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" laLastResult 2>/dev/null || echo unread)"
-  deeplink unfolded-first-train "subwaymotion://first-train?station=$(urlenc 西直门)" 8
+  deeplink unfolded-station-detail "subwaymotion://first-train?station=$(urlenc 西直门)" 8
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool NO || true
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool YES || true
   xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
@@ -578,7 +580,8 @@ if command -v hinge >/dev/null 2>&1 && run_to 60 "hinge open" hinge -d "$UDID" o
   sleep 6; shot portrait-unfolded-home
   log "portrait_unfolded_outer_dims=$(dims "$ART/portrait-unfolded-home-outer.png") inner_dims=$(dims "$ART/portrait-unfolded-home-inner.png") (inner portrait iff height>width)"
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
-  deeplink portrait-unfolded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
+  deeplink portrait-unfolded-station-detail "subwaymotion://first-train?station=$(urlenc 西直门)" 10
+deeplink portrait-unfolded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
   log "portrait_unfolded_trip_started=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-trip-started 2>/dev/null || echo unread) la=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" laLastResult 2>/dev/null || echo unread)"
   xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
   sleep 8; shot portrait-unfolded-island-backgrounded
