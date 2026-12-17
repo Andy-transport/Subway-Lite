@@ -36,6 +36,24 @@ SUMMARY="$ART/summary.txt"
 log() { echo "[duo] $*"; echo "$*" >> "$SUMMARY"; }
 APP_ID="com.SubwayLite.Au"
 
+# --- anti-hang (run5 stuck 2.5h; user 2026-12-17 cancel + slim rerun) ---
+export TZ=Asia/Shanghai
+export SIMCTL_CHILD_TZ=Asia/Shanghai
+SCRIPT_START=$(date +%s)
+DEADLINE=$((SCRIPT_START + 3300))  # 55 min soft deadline
+run_to() { # run_to <sec> <label> <cmd...>: hard timeout, log+continue
+  local sec="$1" label="$2"; shift 2
+  "$@" & local pid=$!
+  ( sleep "$sec"; pkill -9 -P "$pid" 2>/dev/null; kill -9 "$pid" 2>/dev/null ) >/dev/null 2>&1 & local watcher=$!
+  wait "$pid" 2>/dev/null; local rc=$?
+  pkill -9 -P "$watcher" 2>/dev/null; kill -9 "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
+  if [ "$rc" -ge 128 ]; then log "WARN timeout/killed (${sec}s): $label"; return 124; fi
+  return "$rc"
+}
+# Every simctl call capped (default 60s; SIMCTL_TO overrides, e.g. install).
+xcrun() { run_to "${SIMCTL_TO:-60}" "xcrun $*" command xcrun "$@"; }
+past_deadline() { [ "$(date +%s)" -ge "$DEADLINE" ]; }
+
 shot() { # shot <name> : outer+inner screenshots
   xcrun simctl io "$UDID" screenshot --display=1 --mask=black "$ART/$1-outer.png" 2>/dev/null \
     && log "shot $1 outer ok" || log "WARN shot $1 outer failed"
@@ -117,7 +135,7 @@ if [ -z "$RUNTIME" ]; then
   # must cover it), then re-check. This is the GitHub route's biggest
   # unknown: the stock iOS runtime may still lack Duo support.
   log "no Duo-capable runtime preinstalled; trying xcodebuild -downloadPlatform iOS"
-  xcodebuild -downloadPlatform iOS > "$ART/runtime-download.log" 2>&1 \
+  run_to 900 "downloadPlatform" xcodebuild -downloadPlatform iOS > "$ART/runtime-download.log" 2>&1 \
     && log "runtime_download=ok" || log "WARN runtime download failed (see runtime-download.log)"
   tail -n 20 "$ART/runtime-download.log" || true
   RUNTIME=$(pick_runtime)
@@ -179,9 +197,13 @@ for i, line in enumerate(lines):
 print("simulator inline metadata checks downgraded x%d" % patched)
 open('build.sh', 'w').write("\n".join(lines))
 PY
+# Simulator-only: skip What's New / welcome pages (iPad-verified;
+# run5 shots stuck on welcome page). Branch sources untouched.
+sed -i '' 's/reportWhatsNew() {/reportWhatsNew() { return; \/\/ simulator-screenshots/' web/template.html web/offline/index.html 2>/dev/null || true
+grep -c "simulator-screenshots" web/template.html web/offline/index.html >> "$SUMMARY" 2>/dev/null || log "WARN reportWhatsNew patch not applied"
 echo "-- remaining iphoneos refs (comments ok) --"
 grep -n "iphoneos" build.sh | head -n 20 || true
-if bash build.sh > "$ART/build.log" 2>&1; then
+if run_to 1500 "build.sh" bash build.sh > "$ART/build.log" 2>&1; then
   log "simulator_build=ok"
 else
   log "FAIL simulator_build (see build.log tail)"
@@ -224,8 +246,8 @@ while :; do
     xcrun simctl boot "$UDID" >> "$ART/boot.log" 2>&1 || true
   fi
   SB_PID_PREV="$SB_PID"
-  if [ "$ELAPSED" -ge 1800 ]; then
-    log "FAIL home screen not reached after 1800s (still boot/black or SpringBoard unstable)"
+  if [ "$ELAPSED" -ge 1500 ]; then
+    log "FAIL home screen not reached after 1500s (still boot/black or SpringBoard unstable)"
     shot boot-timeout
     xcrun simctl list devices booted >> "$SUMMARY" 2>&1 || true
     exit 4
@@ -246,7 +268,7 @@ xcrun simctl boot "$UDID" >> "$ART/boot.log" 2>&1 || true
 ZH_START=$(date +%s)
 while :; do
   NOW=$(date +%s); ELAPSED=$((NOW - ZH_START))
-  if [ "$ELAPSED" -ge 120 ]; then
+  if [ "$ELAPSED" -ge 60 ]; then
     xcrun simctl io "$UDID" screenshot --display=1 --mask=black "$ART/boot-poll-outer.png" 2>/dev/null || true
     STATS=$(is_boot_or_black "$ART/boot-poll-outer.png" 2>/dev/null); IS_BOOT=$?
     SB_PID=$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i springboard | awk '{print $1}' | head -1)
@@ -256,8 +278,8 @@ while :; do
       break
     fi
   fi
-  if [ "$ELAPSED" -ge 1800 ]; then
-    log "FAIL home screen not reached after zh restart (1800s)"
+  if [ "$ELAPSED" -ge 900 ]; then
+    log "FAIL home screen not reached after zh restart (900s)"
     shot zh-boot-timeout; exit 4
   fi
   sleep 30
@@ -354,7 +376,7 @@ codesign --verify --deep "$APP" >> "$SUMMARY" 2>&1 \
 
 echo "== Install + first launch (welcome / privacy) =="
 xcrun simctl privacy "$UDID" grant all "$APP_ID" 2>/dev/null || true
-if xcrun simctl install "$UDID" "$APP" 2>&1 | tee "$ART/install.log"; then
+if SIMCTL_TO=300 xcrun simctl install "$UDID" "$APP" 2>&1 | tee "$ART/install.log"; then
   log "install=ok (all extensions incl. Watch)"
 else
   # Explicit, never silent: the embedded Watch app is a watchOS binary
@@ -363,20 +385,23 @@ else
   log "WARN install with Watch failed (see install.log); retrying without Watch, PlugIns kept"
   rm -rf "$APP/Watch"
   codesign -f -s - --entitlements "$ENT" "$APP" || true
-  if xcrun simctl install "$UDID" "$APP" 2>&1 | tee -a "$ART/install.log"; then
+  if SIMCTL_TO=300 xcrun simctl install "$UDID" "$APP" 2>&1 | tee -a "$ART/install.log"; then
     log "install=ok_without_watch (Watch rejected by simulator installd; appexes kept)"
   else
     log "FAIL install"; exit 8
   fi
 fi
 xcrun simctl privacy "$UDID" grant all "$APP_ID" || true
+# Pre-seed privacy consent BEFORE first launch so welcome/privacy
+# pages never block screenshots (test setup only).
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-privacyPolicyVersion "2026-12-08" \
+  && log "preseeded_privacy_consent=2026-12-08" || log "WARN preseed consent failed"
 if ! xcrun simctl launch "$UDID" "$APP_ID" 2>&1 | tee "$ART/launch.log"; then
   log "FAIL launch (see launch.log); aborting page matrix"
   shot launch-failed
   exit 9
 fi
-sleep 8;  shot first-launch-8s
-sleep 17; shot first-launch-25s
+sleep 10; shot first-launch
 
 echo "== Seed consent (test setup only) + relaunch =="
 # Privacy consent version as in B14 PrivacyGate.policyVersion; seeding
@@ -386,34 +411,30 @@ xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-privacyPolicyVersion "2026-12-08" \
   && log "seeded_privacy_consent=2026-12-08" || log "WARN seeding consent failed"
 xcrun simctl launch "$UDID" "$APP_ID" 2>&1 | tee -a "$ART/launch.log"
-sleep 15; shot main-home
+sleep 10; shot main-home
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found in launchctl list"
 
 deeplink() { # deeplink <name> <url> <wait-sec>
-  log "deeplink $1 $2"
-  xcrun simctl openurl "$UDID" "$2" >> "$ART/openurl.log" 2>&1 || log "WARN openurl $1 failed"
-  sleep "${3:-6}"
+  # iPad-verified: simctl openurl raises system "Open in 轻地铁?"
+  # dialog (ruined run5 shots). Use app's metro-pending-deeplink
+  # stash (consumed on didBecomeActive) + relaunch instead.
+  log "deeplink $1 $2 (pending-deeplink+relaunch, no openurl dialog)"
+  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-pending-deeplink "$2" \
+    || log "WARN pending-deeplink write failed for $1"
+  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 \
+    || log "WARN relaunch failed for $1"
+  sleep "${3:-10}"
   shot "$1"
 }
 urlenc() { python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))" "$1"; }
-
-echo "== Page matrix via deep links (closed posture, light, zh-Hans) =="
-xcrun simctl ui "$UDID" appearance light || true
-deeplink page-route-beijing "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 8
-deeplink page-search-station "subwaymotion://search?station=$(urlenc 西直门)" 8
-deeplink page-line-map "subwaymotion://line-map" 8
-deeplink page-timetable-line1 "subwaymotion://timetable?line=$(urlenc 1号线)" 8
-deeplink page-first-train "subwaymotion://first-train?station=$(urlenc 西直门)" 8
-deeplink page-route-shanghai "subwaymotion://route?city=sh&from=$(urlenc 人民广场)&to=$(urlenc 陆家嘴)" 8
-deeplink page-route-guangzhou "subwaymotion://route?city=gz&from=$(urlenc 广州南站)&to=$(urlenc 珠江新城)" 8
-deeplink page-open-home "subwaymotion://open?city=bj" 8
 
 echo "== Live Activity / Dynamic Island (must-deliver, user 2026-12-17) =="
 # Plan 西直门->国贸 again and give the app time to start the trip /
 # Live Activity, then background it (launch Settings) so any island /
 # sidebar / lock-screen presentation is visible on the outer display.
-deeplink island-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 12
+deeplink island-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
 shot island-route-foreground
 xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
 sleep 8; shot island-backgrounded
@@ -427,42 +448,7 @@ fi
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
 sleep 6; shot island-back-to-app
 
-echo "== Dark appearance =="
-xcrun simctl ui "$UDID" appearance dark || true
-sleep 3; shot dark-home
-deeplink dark-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 8
-deeplink dark-line-map "subwaymotion://line-map" 8
-xcrun simctl ui "$UDID" appearance light || true
-
-echo "== Hinge postures =="
-if brew install artemnovichkov/tap/hinge > "$ART/hinge-install.log" 2>&1; then
-  hinge -d "$UDID" posture >> "$ART/hinge.log" 2>&1 || true
-  if hinge -d "$UDID" open >> "$ART/hinge.log" 2>&1; then
-    sleep 6; shot posture-open-route
-    deeplink posture-open-line-map "subwaymotion://line-map" 8
-    deeplink posture-open-search "subwaymotion://search?station=$(urlenc 西直门)" 8
-    hinge -d "$UDID" orient landscape-left >> "$ART/hinge.log" 2>&1 || log "WARN hinge orient landscape failed"
-    sleep 6; shot posture-open-landscape
-    hinge -d "$UDID" orient portrait >> "$ART/hinge.log" 2>&1 || true
-    sleep 4
-  else
-    log "WARN hinge open failed (see hinge.log)"
-  fi
-  if hinge -d "$UDID" half >> "$ART/hinge.log" 2>&1; then
-    sleep 6; shot posture-half
-  else
-    log "WARN hinge half failed (see hinge.log)"
-  fi
-  if hinge -d "$UDID" close >> "$ART/hinge.log" 2>&1; then
-    sleep 6; shot posture-closed-again
-  else
-    log "WARN hinge close failed (see hinge.log)"
-  fi
-  hinge -d "$UDID" posture >> "$ART/hinge.log" 2>&1 || true
-else
-  log "WARN hinge install failed (see hinge-install.log)"
-fi
-
+if past_deadline; then log "WARN past 55min deadline; skipping shortcuts+posture sets"; ls -la "$ART"; cat "$SUMMARY"; log "RESULT done (deadline-skip) home_after_sec=${HOME_AT:-unknown}"; exit 0; fi
 echo "== Shortcuts / App Intent: ask first train (user 2026-12-17) =="
 # Real Siri AI voice cannot run in Simulator (needs physical Apple
 # Intelligence device, iOS 27.3); verify intent registration and try
@@ -480,7 +466,8 @@ echo "== Posture sets: folded + unfolded, route/island/pages (user 2026-12-17) =
 # Folded (closed) set first, then unfolded via hinge; every shot is
 # outer+inner. If hinge is unavailable the folded set still ships and
 # the gap is logged, never faked.
-deeplink folded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 10
+command -v hinge >/dev/null 2>&1 || run_to 240 "brew install hinge" brew install artemnovichkov/tap/hinge > "$ART/hinge-install.log" 2>&1 || log "WARN hinge install failed/timeout"
+deeplink folded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
 xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
 sleep 8; shot folded-island-backgrounded
 if [ -f "$ART/folded-island-backgrounded-outer.png" ]; then
@@ -489,11 +476,9 @@ if [ -f "$ART/folded-island-backgrounded-outer.png" ]; then
 fi
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
 sleep 6
-if command -v hinge >/dev/null 2>&1 && hinge -d "$UDID" open >> "$ART/hinge.log" 2>&1; then
+if command -v hinge >/dev/null 2>&1 && run_to 60 "hinge open" hinge -d "$UDID" open >> "$ART/hinge.log" 2>&1; then
   sleep 6; shot unfolded-home
-  deeplink unfolded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 10
-  deeplink unfolded-search "subwaymotion://search?station=$(urlenc 西直门)" 8
-  deeplink unfolded-line-map "subwaymotion://line-map" 8
+  deeplink unfolded-route "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
   deeplink unfolded-first-train "subwaymotion://first-train?station=$(urlenc 西直门)" 8
   xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
   sleep 8; shot unfolded-island-backgrounded
@@ -501,23 +486,11 @@ if command -v hinge >/dev/null 2>&1 && hinge -d "$UDID" open >> "$ART/hinge.log"
     sips -c 460 1398 --cropOffset 0 0 "$ART/unfolded-island-backgrounded-outer.png" \
       --out "$ART/unfolded-island-top-outer.png" >/dev/null 2>&1 || true
   fi
-  hinge -d "$UDID" close >> "$ART/hinge.log" 2>&1 || log "WARN hinge close after unfolded set failed"
+  run_to 60 "hinge close" hinge -d "$UDID" close >> "$ART/hinge.log" 2>&1 || log "WARN hinge close after unfolded set failed"
   sleep 6; shot folded-again-home
 else
   log "WARN hinge unavailable/open failed: unfolded set missing (see hinge.log)"
 fi
-
-echo "== Languages (system language + relaunch) =="
-for LANG in zh-Hant en; do
-  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
-  xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array "$LANG" || true
-  xcrun simctl spawn "$UDID" defaults write "$APP_ID" AppleLanguages -array "$LANG" || true
-  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
-  sleep 12; shot "lang-$LANG-home"
-  deeplink "lang-$LANG-search" "subwaymotion://search?station=$(urlenc 西直门)" 8
-done
-xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array "zh-Hans" || true
-xcrun simctl spawn "$UDID" defaults write "$APP_ID" AppleLanguages -array "zh-Hans" || true
 
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found at end (crash?)"
@@ -528,3 +501,5 @@ log "RESULT done home_after_sec=${HOME_AT:-unknown}"
 # rerun 2026-12-17 07:19 CST: previous Codemagic Duo build #3 (2c5f9f5) was canceled mid-step; user asked to run now.
 
 # retrigger 2026-12-17 09:06 CST: c8b6fde webhook did not create a Codemagic build (checked 08:36-09:05).
+
+# iter6 2026-12-17: pending-deeplink bypass + reportWhatsNew off (run5 dialog/welcome fix)
