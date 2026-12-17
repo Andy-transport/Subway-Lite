@@ -1228,7 +1228,7 @@ struct StationsStationDetailView: View {
     }
 
     /// The line's single 「时刻表」 pill, third button in
-    /// the top 出发/到达/时刻表 row: blue-grey (#263B5C)
+    /// the top 出发/到达/时刻表 row: deep grey-blue (#3A4858)
     /// tinted system Liquid Glass, pushes the timetable
     /// page starting at the first direction that actually
     /// has a full-day table (either day set), else the
@@ -1281,7 +1281,7 @@ struct StationsStationDetailView: View {
         }
     }
 
-    /// Tinted-glass 出发 (green) / 到达 (red) capsule in
+    /// Tinted-glass 出发 (#2D84B2) / 到达 (#E88A4A) capsule in
     /// the top three-button row; colours match the transfer page's
     /// endpoint dots, deepened so the white label stays
     /// clearly readable on the tinted glass in both
@@ -1290,8 +1290,8 @@ struct StationsStationDetailView: View {
     private func detailEndpointButton(which: String) -> some View {
         let isFrom = which == "from"
         let tint = isFrom
-            ? Color(red: 0x0E / 255, green: 0x7A / 255, blue: 0x4D / 255)
-            : Color(red: 0xC9 / 255, green: 0x2A / 255, blue: 0x30 / 255)
+            ? Color(red: 0x2D / 255, green: 0x84 / 255, blue: 0xB2 / 255)
+            : Color(red: 0xE8 / 255, green: 0x8A / 255, blue: 0x4A / 255)
         return Button {
             store.setEndpoint(name: station, which: which)
         } label: {
@@ -1853,7 +1853,7 @@ struct LineOperatingBadge: View {
     }
 }
 
-/// Blue-grey (#263B5C, user 2026-12-17) tinted system
+/// Deep grey-blue (#3A4858, user 2026-12-17) tinted system
 /// Liquid Glass capsule for the 「时刻表」 button:
 /// iOS 26+ `.regular.tint(blueGrey).interactive()`,
 /// single layer, no backing plate; glass off / below
@@ -1861,7 +1861,7 @@ struct LineOperatingBadge: View {
 private struct BlueGreyGlassCapsule: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     private var blueGrey: Color {
-        Color(red: 0x26 / 255, green: 0x3B / 255, blue: 0x5C / 255)
+        Color(red: 0x3A / 255, green: 0x48 / 255, blue: 0x58 / 255)
     }
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *), glass.enabled {
@@ -2026,8 +2026,7 @@ struct StationsFullDayTimetableView: View {
                 dayTypeControl(dayType: dayType)
                 if let table = table {
                     summaryCard(table: table, weekend: weekend)
-                    // Next-train bar + direction/date-type
-                    // cards: below the summary, above the
+                    // Next-train bar: below the summary, above the
                     // grid (user 2026-12-17), in the scroll
                     // flow — no longer pinned over the grid.
                     topControls(table: table, weekend: weekend, dayType: dayType)
@@ -2038,9 +2037,7 @@ struct StationsFullDayTimetableView: View {
                     // (user 2026-12-17): no empty
                     // first/last summary, no 暂无全天表
                     // note — just the terminus notice.
-                    // Direction switch (segments + card)
-                    // stays.
-                    topControls(table: nil, weekend: weekend, dayType: dayType)
+                    // Direction switch (top segments) stays.
                     Text(t("tt.atTerminus"))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
@@ -2057,7 +2054,6 @@ struct StationsFullDayTimetableView: View {
                     // 暂无全天时刻表 note — no minute grid
                     // is invented.
                     fallbackSummaryCard()
-                    topControls(table: nil, weekend: weekend, dayType: dayType)
                     fallbackNextCard()
                     Text(t("tt.noFullTable"))
                         .font(.footnote)
@@ -2066,7 +2062,6 @@ struct StationsFullDayTimetableView: View {
                 } else {
                     // Selected day set has no table for
                     // this direction: 暂无数据.
-                    topControls(table: nil, weekend: weekend, dayType: dayType)
                     Text(t("tt.nodata"))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
@@ -2088,8 +2083,8 @@ struct StationsFullDayTimetableView: View {
         // No top-right calendar button (user 2026-12-17).
         // Top segments: 工作日 / 双休日 (day-type state)
         // + 切换方向 (action, user 2026-12-17); the
-        // 日期类型 card menu below shares the same
-        // pickedDayType state.
+        // No direction/date-type card row below
+        // (removed user 2026-12-17).
     }
 
     // MARK: Header
@@ -2723,7 +2718,7 @@ struct StationsFullDayTimetableView: View {
         }
     }
 
-    // MARK: Next train + direction/date-type cards (below summary)
+    // MARK: Next train bar (below summary)
 
     /// Next actual departure in the selected direction,
     /// only for today's service-day set. Before the first
@@ -2739,40 +2734,15 @@ struct StationsFullDayTimetableView: View {
         return nil
     }
 
+    /// Next-train bar only. The direction-switch /
+    /// date-type card row was removed (user 2026-12-17):
+    /// the top three segments already cover both.
     private func topControls(table: TransferEngine.FullDayTable?,
                            weekend: Bool,
                            dayType: DayType) -> some View {
-        VStack(spacing: 10) {
+        Group {
             if let table = table {
                 nextBar(table: table, weekend: weekend)
-            }
-            HStack(spacing: 10) {
-                if let next = nextDirection {
-                    Button {
-                        pickedDir = next
-                    } label: {
-                        controlCard(icon: "arrow.left.arrow.right",
-                                   title: t("tt.switchDirection"),
-                                   subtitle: t("tt.toDirection",
-                                                     ["d": engine.stNameStr(next)]))
-                    }
-                    .buttonStyle(.plain)
-                }
-                Menu {
-                    ForEach(DayType.allCases, id: \.self) { type in
-                        Button(t(type.titleKey)) {
-                            withAnimation(.spring(response: 0.35,
-                                                  dampingFraction: 0.85)) {
-                                pickedDayType = type
-                            }
-                        }
-                    }
-                } label: {
-                    controlCard(icon: "calendar.badge.clock",
-                               title: t("tt.dateType"),
-                               subtitle: t(dayType.titleKey))
-                }
-                .buttonStyle(.plain)
             }
         }
         .frame(maxWidth: .infinity)
@@ -2824,37 +2794,6 @@ struct StationsFullDayTimetableView: View {
         return t("tt.nextTrainBar",
                  ["n": String(next.mins),
                   "d": engine.stNameStr(dir)])
-    }
-
-    private func controlCard(icon: String, title: String,
-                            subtitle: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundColor(.blue)
-                .frame(width: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.body.weight(.semibold))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .foregroundColor(.secondary)
-        }
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity)
-        .frame(height: 64)
-        .contentShape(RoundedRectangle(cornerRadius: 16))
-        .adjustableGlass(in: RoundedRectangle(cornerRadius: 16),
-                         interactive: true)
     }
 
 }
