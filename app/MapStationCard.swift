@@ -501,30 +501,23 @@ struct StationSummarySection: View {
     }
 }
 
-/// Bottom endpoint buttons (user 2026-12-17): two
-/// separate tinted Liquid Glass capsules — departure blue
-/// (#2D84B2), destination orange (#E88A4A), matching the
-/// station-detail endpoint buttons. The earlier top
-/// hairline and middle divider are removed (user
-/// 2026-12-17 「不要这个细线了，把这个细线换成不同
-/// 颜色的染色玻璃」「所有」); this shared component is
-/// used by every station card: line-map / 配线图 and the
+/// Bottom endpoint bar (user 2026-12-17 「改回之前的
+/// 样式」, reversing the B25 tinted-glass capsules):
+/// restored to the earlier fused-into-the-card bar —
+/// a hairline above, a vertical divider between the two
+/// equal halves, blue hollow circle for departure and
+/// green hollow square for destination, primary text,
+/// no capsule plates. This shared component is used by
+/// every station card: line-map / 配线图 and the
 /// real-map normal / construction cards.
 ///
-/// Each button is one system glass layer only: iOS 26+
-/// `.regular.tint(...).interactive()`, no hand-built
-/// backing, border or extra plate under it. With the
-/// one-tap glass switch off, or below iOS 26, the capsule
-/// falls back to the solid tint colour. The hollow
-/// circle / square endpoint marks stay, in white so they
-/// read on the tinted glass; no centre marks.
-///
-/// Pressed state (user 2026-12-17 「点击有阴影」): the
-/// tapped capsule casts a soft shadow and scales down a
-/// touch while pressed, then returns to rest.
+/// Pressed state (user 2026-12-17 「点击有阴影」):
+/// while pressed, that half shows a light-grey rounded
+/// plate with a soft shadow and scales down a touch;
+/// released, it melts back into the card.
 ///
 /// Hit-testing: plain Buttons whose labels carry
-/// .contentShape(Capsule()) over the full capsule, so
+/// .contentShape(Rectangle()) over the full half, so
 /// nothing intercepts the tap.
 struct StationEndpointButtons: View {
     let fromTitle: String
@@ -532,86 +525,74 @@ struct StationEndpointButtons: View {
     let onFrom: () -> Void
     let onTo: () -> Void
 
-    private static let fromTint = Color(
-        red: 0x2D / 255, green: 0x84 / 255, blue: 0xB2 / 255)
-    private static let toTint = Color(
-        red: 0xE8 / 255, green: 0x8A / 255, blue: 0x4A / 255)
-
     var body: some View {
-        HStack(spacing: 8) {
-            Button(action: onFrom) {
-                HStack(spacing: 8) {
-                    // Departure: hollow ring only.
-                    Circle()
-                        .stroke(Color.white, lineWidth: 3)
-                        .frame(width: 18, height: 18)
-                        .allowsHitTesting(false)
-                    Text(fromTitle)
-                        .font(.body.weight(.semibold))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 0) {
+                Button(action: onFrom) {
+                    HStack(spacing: 8) {
+                        // Departure: blue hollow ring only.
+                        Circle()
+                            .stroke(Color.blue, lineWidth: 3)
+                            .frame(width: 18, height: 18)
+                            .allowsHitTesting(false)
+                        Text(fromTitle)
+                            .font(.body.weight(.semibold))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .center)
-                .frame(height: 48)
-                .contentShape(Capsule())
-                .modifier(EndpointTintedGlass(tint: Self.fromTint))
-            }
-            // Frame the Button itself, not just its label, so
-            // the two capsules stay equal-width halves.
-            .frame(maxWidth: .infinity)
-            .buttonStyle(EndpointPressShadowStyle())
-            Button(action: onTo) {
-                HStack(spacing: 8) {
-                    // Destination: hollow square ring only.
-                    RoundedRectangle(cornerRadius: 3)
-                        .stroke(Color.white, lineWidth: 3)
-                        .frame(width: 17, height: 17)
-                        .allowsHitTesting(false)
-                    Text(toTitle)
-                        .font(.body.weight(.semibold))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
+                .buttonStyle(EndpointPressStyle())
+                Rectangle()
+                    .fill(Color(uiColor: .separator))
+                    .frame(width: 0.5, height: 28)
+                Button(action: onTo) {
+                    HStack(spacing: 8) {
+                        // Destination: green hollow square only.
+                        RoundedRectangle(cornerRadius: 3)
+                            .stroke(Color(red: 0x30 / 255,
+                                          green: 0xD1 / 255,
+                                          blue: 0x58 / 255),
+                                    lineWidth: 3)
+                            .frame(width: 17, height: 17)
+                            .allowsHitTesting(false)
+                        Text(toTitle)
+                            .font(.body.weight(.semibold))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .center)
-                .frame(height: 48)
-                .contentShape(Capsule())
-                .modifier(EndpointTintedGlass(tint: Self.toTint))
+                .frame(maxWidth: .infinity)
+                .buttonStyle(EndpointPressStyle())
             }
-            .frame(maxWidth: .infinity)
-            .buttonStyle(EndpointPressShadowStyle())
         }
     }
 }
 
-/// One layer of system tinted Liquid Glass for an endpoint
-/// capsule; follows the App's one-tap glass switch — off,
-/// or below iOS 26, the capsule is the solid tint colour.
-private struct EndpointTintedGlass: ViewModifier {
-    var tint: Color
-    @ObservedObject private var glass = GlassTintModel.shared
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
-            content.glassEffect(.regular.tint(tint).interactive(),
-                                in: Capsule())
-        } else {
-            content.background(tint, in: Capsule())
-        }
-    }
-}
-
-/// Pressed shadow for an endpoint capsule (user
-/// 2026-12-17 「点击有阴影」): while pressed the capsule
-/// casts a soft shadow and scales down a touch; released,
-/// it returns to rest. No plate is drawn behind it — the
-/// shadow falls from the tinted glass capsule itself.
-private struct EndpointPressShadowStyle: ButtonStyle {
+/// Pressed state for one half of the endpoint bar:
+/// light-grey rounded plate + soft shadow + slight
+/// scale while pressed, fused back into the card at
+/// rest (no plate, no shadow).
+private struct EndpointPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(uiColor: .tertiarySystemFill)
+                        .opacity(configuration.isPressed ? 1 : 0))
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 4))
             .shadow(color: .black.opacity(
-                        configuration.isPressed ? 0.28 : 0),
+                        configuration.isPressed ? 0.22 : 0),
                     radius: 8, x: 0, y: 3)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12),
