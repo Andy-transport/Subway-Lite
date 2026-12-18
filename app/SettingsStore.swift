@@ -463,6 +463,11 @@ final class SettingsStore: ObservableObject {
     /// user 2026-12-16). Mirrors GlassSettings.enabled, which
     /// every glass surface observes; tab bar untouched.
     @Published var liquidGlassEnabled: Bool = GlassSettings.enabled
+    /// Partial glass off (iOS 26 only, user 2026-12-17):
+    /// welcome-page button / this switch. Mirrors
+    /// GlassSettings.partialOff; never effective on
+    /// iOS 27 or below 26.
+    @Published var liquidGlassPartialOff: Bool = GlassSettings.partialOff
     /// China-mainland App Store storefront (CHN): Siri entry
     /// hidden and intents disabled outright (2026-12-11 user).
     /// Cached in UserDefaults so AppIntents can gate synchronously;
@@ -592,6 +597,7 @@ final class SettingsStore: ObservableObject {
             planSearch = v
         }
         liquidGlassEnabled = GlassSettings.enabled
+        liquidGlassPartialOff = GlassSettings.partialOff
         if let v = d.object(forKey: "metro-info-refresh") as? Bool {
             infoRefresh = v
         }
@@ -742,23 +748,42 @@ final class SettingsStore: ObservableObject {
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
             DispatchQueue.main.async {
                 guard let self else { return }
-                if let state = obj["state"] as? [String: String] { self.mapState = state }
-                if let plan = obj["plan"] as? String { self.planMapState = plan }
-                if let all = obj["all"] as? Bool { self.mapDownloadingAll = all }
+                // B52: assign only on change — this poll
+                // runs every 0.5s while a city page is up,
+                // and @Published re-renders the whole list
+                // even when the values are identical.
+                if let state = obj["state"] as? [String: String],
+                   state != self.mapState { self.mapState = state }
+                if let plan = obj["plan"] as? String,
+                   plan != self.planMapState { self.planMapState = plan }
+                if let all = obj["all"] as? Bool,
+                   all != self.mapDownloadingAll { self.mapDownloadingAll = all }
                 if let bytes = obj["bytes"] as? [String: [String: Any]] {
                     var parsed: [String: DownloadProgressState] = [:]
                     for (k, v) in bytes {
                         parsed[k] = DownloadProgressState(loaded: (v["loaded"] as? NSNumber)?.intValue ?? 0,
                                                           total: (v["total"] as? NSNumber)?.intValue ?? 0)
                     }
-                    self.mapBytesProgress = parsed
+                    if parsed != self.mapBytesProgress {
+                        self.mapBytesProgress = parsed
+                    }
                 }
                 if let prog = obj["prog"] as? [String: Any] {
-                    self.mapDownloadAllDone = (prog["done"] as? NSNumber)?.intValue ?? 0
-                    self.mapDownloadAllTotal = (prog["total"] as? NSNumber)?.intValue ?? 0
+                    let done = (prog["done"] as? NSNumber)?.intValue ?? 0
+                    let total = (prog["total"] as? NSNumber)?.intValue ?? 0
+                    if done != self.mapDownloadAllDone {
+                        self.mapDownloadAllDone = done
+                    }
+                    if total != self.mapDownloadAllTotal {
+                        self.mapDownloadAllTotal = total
+                    }
                 } else if !self.mapDownloadingAll {
-                    self.mapDownloadAllDone = 0
-                    self.mapDownloadAllTotal = 0
+                    if self.mapDownloadAllDone != 0 {
+                        self.mapDownloadAllDone = 0
+                    }
+                    if self.mapDownloadAllTotal != 0 {
+                        self.mapDownloadAllTotal = 0
+                    }
                 }
             }
         }
@@ -895,6 +920,11 @@ final class SettingsStore: ObservableObject {
         bridge?.settingsEvaluateJS(
             "window.__setGlassEnabled && window.__setGlassEnabled(\(on))",
             completion: nil)
+    }
+
+    func setLiquidGlassPartialOff(_ off: Bool) {
+        liquidGlassPartialOff = off
+        GlassSettings.partialOff = off // posts glass notifications -> circles refresh
     }
 
     func setPlanSearch(_ on: Bool) {

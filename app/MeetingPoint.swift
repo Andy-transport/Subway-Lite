@@ -338,6 +338,18 @@ enum MeetingSearchHistory {
 struct MeetingPointView: View {
     @EnvironmentObject var store: TransferStore
     @EnvironmentObject var settings: SettingsStore
+    // B48 (user 2026-12-17 iPad screenshot 「退不出来」):
+    // in the tiled layout this page sits in the right pane's
+    // own NavigationStack, but no navigation bar renders
+    // there (screenshot: no title, no close chevron, no
+    // history button — same for the city picker / results
+    // panes), so the toolbar close button in
+    // TransferView.secondaryPane is unreachable and the
+    // meeting page cannot be exited. Tiled pages therefore
+    // carry an in-content header row (back chevron + title
+    // + the toolbar's trailing action); push layout keeps
+    // the system bar and shows no extra row.
+    @Environment(\.tiledPane) private var tiledPane
     @FocusState private var focused: Int?
     // Up to 3 people × [from, to]; personCount 2 or 3.
     @State private var personCount = 2
@@ -348,10 +360,18 @@ struct MeetingPointView: View {
     @State private var result: MeetingResult?
     @State private var errorText = ""
     @State private var prefilled = false
-    @State private var showResult = false
+    // B47 (user 2026-12-17 iPad screenshot 「推不出来」,
+    // A 东四十条→永安里 / B 东直门→南楼梓庄): the engine
+    // finds 东四十条 for that pair (0 + 2 min, no detour),
+    // but the result page never appeared. This view carried
+    // TWO navigationDestination(isPresented:) modifiers
+    // (result + history) on the same view; SwiftUI honours
+    // only one of them, so flipping the result flag pushed
+    // nothing. One item-based destination for both pages.
+    private enum MeetRoute: Hashable { case result, history }
+    @State private var navRoute: MeetRoute?
     @State private var history: [MeetingSearchHistoryEntry] =
         MeetingSearchHistory.load()
-    @State private var showHistory = false
 
     private static let personColors: [Color] = [.blue, .orange, .purple]
     private static let personLetters = ["A", "B", "C"]
@@ -360,7 +380,55 @@ struct MeetingPointView: View {
         (0..<(personCount * 2)).filter { stations[$0] == nil }.count
     }
 
+    /// In-content header for the tiled pane (see tiledPane
+    /// note above): back chevron, centred title, optional
+    /// trailing action replicating the toolbar item that
+    /// the missing navigation bar would have shown.
+    private func tiledHeader(
+        _ title: String, back: @escaping () -> Void,
+        trailing: AnyView? = nil
+    ) -> some View {
+        ZStack {
+            Text(title)
+                .font(.headline)
+                .lineLimit(1)
+            HStack {
+                Button(action: back) {
+                    Image(systemName: "chevron.left")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 36, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(store.t("search.cancel"))
+                Spacer()
+                if let trailing { trailing } else {
+                    Color.clear.frame(width: 36, height: 36)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+    }
+
     var body: some View {
+        VStack(spacing: 0) {
+            if tiledPane {
+                tiledHeader(store.t("meet.title"), back: {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        store.meetingOpen = false
+                    }
+                }, trailing: AnyView(
+                    Button {
+                        history = MeetingSearchHistory.load()
+                        navRoute = .history
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .frame(width: 36, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(computing)
+                    .accessibilityLabel(store.t("tr.history"))))
+            }
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(store.t("meet.intro"))
@@ -400,11 +468,11 @@ struct MeetingPointView: View {
         .scrollDismissesKeyboard(.interactively)
         .padContentColumn(background: nil)
         .background(pageBackground)
-        .navigationDestination(isPresented: $showResult) {
-            resultPage
-        }
-        .navigationDestination(isPresented: $showHistory) {
-            historyPage
+        .navigationDestination(item: $navRoute) { route in
+            switch route {
+            case .result: resultPage
+            case .history: historyPage
+            }
         }
         .navigationTitle(store.t("meet.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -412,7 +480,7 @@ struct MeetingPointView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     history = MeetingSearchHistory.load()
-                    showHistory = true
+                    navRoute = .history
                 } label: {
                     Label(store.t("tr.history"),
                           systemImage: "clock.arrow.circlepath")
@@ -431,14 +499,15 @@ struct MeetingPointView: View {
         // queries from the old city must not resolve against
         // same-name stations in the new one. History itself
         // is stored per city and only shown for this city.
+        }
+        .background(pageBackground)
         .onChange(of: store.city) { _ in
             queries = Array(repeating: "", count: 6)
             stations = Array(repeating: nil, count: 6)
             result = nil
             errorText = ""
             prefilled = false
-            showResult = false
-            showHistory = false
+            navRoute = nil
             focused = nil
             history = MeetingSearchHistory.load()
         }
@@ -452,6 +521,12 @@ struct MeetingPointView: View {
     }
 
     private var resultPage: some View {
+        VStack(spacing: 0) {
+            if tiledPane {
+                tiledHeader(store.t("meet.title"), back: {
+                    navRoute = nil
+                })
+            }
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if let r = result, let e = store.engine {
@@ -480,6 +555,8 @@ struct MeetingPointView: View {
         .background(pageBackground)
         .navigationTitle(store.t("meet.title"))
         .navigationBarTitleDisplayMode(.inline)
+        }
+        .background(pageBackground)
     }
 
     private func prefill() {
@@ -512,6 +589,20 @@ struct MeetingPointView: View {
     }
 
     private var historyPage: some View {
+        VStack(spacing: 0) {
+            if tiledPane {
+                tiledHeader(store.t("tr.history"), back: {
+                    navRoute = nil
+                }, trailing: historyForCity.isEmpty ? nil : AnyView(
+                    Button {
+                        clearHistory()
+                    } label: {
+                        Image(systemName: "trash")
+                            .frame(width: 36, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(store.t("tr.history.clear"))))
+            }
         ScrollView {
             if historyForCity.isEmpty {
                 VStack(spacing: 12) {
@@ -559,6 +650,8 @@ struct MeetingPointView: View {
                 }
             }
         }
+        }
+        .background(pageBackground)
     }
 
     private func historyCard(_ entry: MeetingSearchHistoryEntry)
@@ -704,7 +797,7 @@ struct MeetingPointView: View {
         focused = nil
         result = nil
         errorText = ""
-        showHistory = false
+        navRoute = nil
         // Let the pop finish before compute pushes the result
         // page, so the two navigation transitions don't clash.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -1065,7 +1158,7 @@ struct MeetingPointView: View {
                     id: historyID, station: outcome.result?.station)
                 if let r = outcome.result {
                     result = r
-                    showResult = true
+                    navRoute = .result
                 } else {
                     switch outcome.fail {
                     case .detour(let m):
@@ -1077,7 +1170,7 @@ struct MeetingPointView: View {
                     default:
                         errorText = store.t("meet.noMatch")
                     }
-                    showResult = true
+                    navRoute = .result
                 }
             }
         }
