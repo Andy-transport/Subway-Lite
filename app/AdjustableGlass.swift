@@ -31,7 +31,6 @@ final class GlassTintModel: ObservableObject {
     private var bag = Set<AnyCancellable>()
 
     private init() {
-        GlassSettings.startObservingReduceTransparency()
         NotificationCenter.default.publisher(for: .glassTintChanged)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in

@@ -50,37 +50,10 @@ enum GlassSettings {
     /// ruling as the slider). Stored separately from the tint
     /// slider so turning it back on restores the exact prior
     /// glass look.
-    /// Stored user choice only (Settings switch reads this,
-    /// so Reduce Transparency never flips the switch UI).
-    static var userEnabled: Bool {
-        (UserDefaults.standard.object(forKey: "metro-liquid-glass-enabled") as? Bool) ?? true
-    }
-
-    /// Reduce Transparency (user 2026-12-19): one central
-    /// source — every glass surface already gates on
-    /// `enabled`, so folding the system setting in here
-    /// makes SwiftUI (GlassTintModel), UIKit helpers and
-    /// the web bridge all fall back at once, no per-surface
-    /// edits. Fallbacks are solid / thick material
-    /// (>=92% opaque where a colour is drawn).
-    static var reduceTransparency: Bool {
-        UIAccessibility.isReduceTransparencyEnabled
-    }
-
-    private static var observingReduceTransparency = false
-    static func startObservingReduceTransparency() {
-        guard !observingReduceTransparency else { return }
-        observingReduceTransparency = true
-        NotificationCenter.default.addObserver(
-            forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
-            object: nil, queue: .main) { _ in
-            NotificationCenter.default.post(name: .glassTintChanged, object: nil)
-            NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
-        }
-    }
-
     static var enabled: Bool {
-        get { userEnabled && !reduceTransparency }
+        get {
+            (UserDefaults.standard.object(forKey: "metro-liquid-glass-enabled") as? Bool) ?? true
+        }
         set {
             UserDefaults.standard.set(newValue, forKey: "metro-liquid-glass-enabled")
             NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
@@ -179,7 +152,7 @@ func metroGlassEffect(clear: Bool = false) -> UIVisualEffect {
     if #available(iOS 26.0, *), GlassSettings.enabled {
         return UIGlassEffect(style: clear ? .clear : .regular)
     }
-    return UIBlurEffect(style: .systemThickMaterial)
+    return UIBlurEffect(style: clear ? .systemThinMaterial : .systemMaterial)
 }
 
 // MARK: - 可复用的玻璃背景（全 App 通用，自动跟随滑块）
@@ -230,12 +203,9 @@ final class GlassBackgroundView: UIVisualEffectView {
 
     private func apply(animated: Bool) {
         if !GlassSettings.enabled {
-            // Glass off / Reduce Transparency: thick
-            // material over a >=92% opaque solid, no
-            // see-through glass.
-            effect = UIBlurEffect(style: .systemThickMaterial)
-            contentView.backgroundColor =
-                UIColor.secondarySystemBackground.withAlphaComponent(0.95)
+            // Glass off: ordinary material, no tint layer.
+            effect = UIBlurEffect(style: .systemMaterial)
+            contentView.backgroundColor = nil
             return
         }
         if !followsSlider {

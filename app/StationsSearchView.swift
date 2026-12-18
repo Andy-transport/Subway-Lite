@@ -2032,14 +2032,8 @@ struct StationsStationDetailView: View {
 private struct OpStatusGlass: ViewModifier {
     var tint: Color
     @ObservedObject private var glass = GlassTintModel.shared
-    @Environment(\.accessibilityReduceTransparency)
-    private var reduceTransparency
     func body(content: Content) -> some View {
-        if reduceTransparency {
-            content
-                .foregroundColor(.white)
-                .background(tint.opacity(0.92), in: Capsule())
-        } else if #available(iOS 26.0, *), glass.enabled {
+        if #available(iOS 26.0, *), glass.enabled {
             content.glassEffect(.regular.tint(tint), in: Capsule())
         } else {
             content.background(tint.opacity(0.18), in: Capsule())
@@ -2264,11 +2258,19 @@ struct TintedGlassCircle: View {
     var body: some View {
         let dark = colorScheme == .dark
         if !glass.enabled {
-            // Glass off: former solid disc (hollow = ring only).
+            // Glass off (user 2026-12-19): solid tinted disc
+            // in the same palette/alpha as the tinted glass,
+            // NOT a hollow ring. Only the origin annotation
+            // (hollow) keeps its ring, over a whisper fill
+            // so it still reads as the poster mark.
+            let tint = color.opacity(
+                Self.tintAlpha(dark: dark, hollow: hollow))
             if hollow {
-                Circle().strokeBorder(color, lineWidth: 1.5)
+                Circle().fill(tint)
+                    .overlay(Circle().strokeBorder(
+                        color.opacity(0.85), lineWidth: 1.5))
             } else {
-                Circle().fill(color)
+                Circle().fill(tint)
             }
         } else if #available(iOS 26.0, *), glass.partialOff {
             // B53 (user 2026-12-17): iOS 26 only, and only
@@ -2287,7 +2289,9 @@ struct TintedGlassCircle: View {
             let tint = color.opacity(
                 Self.tintAlpha(dark: dark, hollow: hollow))
             if hollow {
-                Circle().strokeBorder(tint, lineWidth: 1.5)
+                Circle().fill(tint)
+                    .overlay(Circle().strokeBorder(
+                        color.opacity(0.85), lineWidth: 1.5))
             } else {
                 Circle().fill(tint)
             }
@@ -2337,7 +2341,9 @@ struct TintedGlassSquare: View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius,
                                      style: .continuous)
         if !glass.enabled {
-            shape.fill(color)
+            shape.fill(color.opacity(
+                TintedGlassCircle.tintAlpha(dark: dark,
+                                            hollow: false)))
         } else if #available(iOS 26.0, *), glass.partialOff {
             shape.fill(color.opacity(
                 TintedGlassCircle.tintAlpha(dark: dark,
@@ -3403,7 +3409,7 @@ struct StationsFullDayTimetableView: View {
             circled
                 .foregroundColor(StationsDirRow.glassTextColor(
                     hex, dark: colorScheme == .dark,
-                    glassEnabled: glass.enabled))
+                    glassEnabled: true))
                 .background(TintedGlassCircle(color: StationsDirRow.hexColor(hex)))
         } else if table.short.contains(key) {
             circled
