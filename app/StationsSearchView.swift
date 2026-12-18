@@ -2964,7 +2964,10 @@ struct StationsFullDayTimetableView: View {
                     ?? .primary)
                 .frame(width: 34, alignment: .leading)
                 .padding(.top, 4)
-            Divider().frame(height: 30)
+            // B88 (user 2026-12-18 21时圈图): vertical
+            // divider spans the full hour-row height, not
+            // a fixed 30pt stub beside the hour label.
+            Divider().frame(maxHeight: .infinity)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 34), spacing: 6)],
                       alignment: .leading, spacing: 6) {
                 ForEach(row.minutes, id: \.self) { m in
@@ -2976,6 +2979,7 @@ struct StationsFullDayTimetableView: View {
             }
             .padding(.vertical, 4)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, 6)
     }
 
