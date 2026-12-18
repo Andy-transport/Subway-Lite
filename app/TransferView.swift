@@ -2587,6 +2587,25 @@ struct TransferHomeView: View {
         Group {
             if tiledLayout && secondaryOpen {
                 HStack(spacing: 0) {
+                    // B89 iPad adjacent-level navigation
+                    // (user 2026-12-18): after searching a
+                    // route the left pane shows the
+                    // current page and the right pane the
+                    // next level; entering the detail
+                    // shifts left=results, right=detail,
+                    // so the two panes are always
+                    // neighbouring levels. iPad only —
+                    // Duo keeps home+secondary tiling.
+                    if DuoLayout.isWideColumnLayout(
+                        contentWidth: pageWidth)
+                        && store.detailOpen && store.resultsOpen {
+                        NavigationStack {
+                            RouteResultsView(tiled: true)
+                                .toolbar(.hidden,
+                                         for: .navigationBar)
+                        }
+                        .frame(width: max(340, min(460, pageWidth * 0.40)))
+                    } else {
                     homeColumn
                         // Duo tiled left safe area (user
                         // 2026-12-18 「左侧没留安全区」 on
@@ -2605,6 +2624,7 @@ struct TransferHomeView: View {
                         // keeps its existing margins.
                         .padding(.leading, duoTiledSecondary ? 4 : 0)
                         .frame(width: max(340, min(460, pageWidth * 0.40)))
+                    }
                     Divider()
                     secondaryPane
                         .frame(maxWidth: .infinity)
@@ -3814,78 +3834,23 @@ struct RouteResultsView: View {
     // the mockup's 换乘最少. Dragging across the capsules
     // selects the one under the finger; taps and the
     // vertical page scroll keep working.
+    // B89 (user 2026-12-18 screenshot): route-sort
+    // filter is the system native segmented control
+    // with its own sliding thumb animation, replacing
+    // the four separate glass capsules. Same four
+    // sorts / labels; narrow layout already used the
+    // segmented picker, so both widths now match.
     private var wideRouteTabs: some View {
-        GeometryReader { geo in
-            HStack(spacing: 6) {
-                ForEach([("rec", "tr.tab.rec"),
-                         ("early", "tr.tab.early"),
-                         ("fewest", "tr.tab.fewest"),
-                         ("cheap", "tr.tab.cheap")],
-                        id: \.0) { tab, key in
-                    Button {
-                        withAnimation(.spring(response: 0.35,
-                                              dampingFraction: 0.85)) {
-                            store.routeTab = tab
-                        }
-                    } label: {
-                        Text(store.t(key))
-                            .font(.subheadline.weight(
-                                store.routeTab == tab
-                                    ? .semibold : .regular))
-                            .foregroundColor(store.routeTab == tab
-                                             ? .white : .primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 34)
-                            .background {
-                                if store.routeTab == tab {
-                                    Capsule()
-                                        .fill(Color.clear)
-                                        .modifier(SortThumbGlass())
-                                        .matchedGeometryEffect(
-                                            id: "sortThumb",
-                                            in: sortThumb)
-                                } else {
-                                    Capsule()
-                                        .fill(Color.clear)
-                                        .adjustableGlass(
-                                            in: Capsule(),
-                                            interactive: true)
-                                }
-                            }
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(store.routeTab == tab
-                                            ? .isSelected : [])
-                }
-            }
-            .animation(.spring(response: 0.35,
-                               dampingFraction: 0.85),
-                       value: store.routeTab)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 6)
-                    .onChanged { value in
-                        let width = geo.size.width
-                        guard width > 0,
-                              abs(value.translation.width)
-                                > abs(value.translation.height)
-                        else { return }
-                        let tabs = ["rec", "early",
-                                    "fewest", "cheap"]
-                        let idx = min(3, max(0, Int(
-                            value.location.x / (width / 4))))
-                        if store.routeTab != tabs[idx] {
-                            withAnimation(.spring(
-                                response: 0.35,
-                                dampingFraction: 0.85)) {
-                                store.routeTab = tabs[idx]
-                            }
-                        }
-                    })
+        Picker("", selection: $store.routeTab) {
+            Text(store.t("tr.tab.rec")).tag("rec")
+            Text(store.t("tr.tab.early")).tag("early")
+            Text(store.t("tr.tab.fewest")).tag("fewest")
+            Text(store.t("tr.tab.cheap")).tag("cheap")
         }
-        .frame(height: 34)
+        .pickerStyle(.segmented)
+        .animation(.spring(response: 0.35,
+                           dampingFraction: 0.85),
+                   value: store.routeTab)
     }
 
     private var summaryHeader: some View {

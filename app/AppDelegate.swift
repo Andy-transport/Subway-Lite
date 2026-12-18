@@ -1421,6 +1421,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // where the bar is not a bottom bar (iPad top bar / Duo).
     var mapCardBottomAligned: NSLayoutConstraint?
     var mapCardBottomFallback: NSLayoutConstraint?
+    var mapCardCenterWidth: NSLayoutConstraint?
     // iPad top anchors to the system tab bar's bottom edge
     // (padBarBottomAnchor): UITabBarController puts its tab bar
     // into the view hierarchy only during its first layout, so
@@ -2405,6 +2406,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         sync(web: flowRefreshWebTrailing, fallback: flowRefreshFallbackTrailing)
         sync(web: mapToolsWebTrailing, fallback: mapToolsFallbackTrailing)
         sync(web: mapCardWebTrailing, fallback: mapCardFallbackTrailing)
+        // B89: iPad-only centred 560pt station card.
+        let padCard = DuoLayout.usesTopBarChrome(traitCollection)
+        if mapCardCenterWidth?.isActive != padCard {
+            mapCardCenterWidth?.isActive = padCard
+        }
     }
 
     // Swap the iPad chrome's top anchors between the safe-area
@@ -5954,14 +5960,31 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // the card sat 16pt in, 4pt inside the capsules' edges,
         // and its leading anchor ignored the safe area while the
         // trailing one followed it, so landscape/Duo shifted it).
-        mapCardWebTrailing = mapCardView.trailingAnchor.constraint(equalTo: webView.trailingAnchor, constant: -12)
-        mapCardFallbackTrailing = mapCardView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12)
+        // B89 (user 2026-12-18 iPad screenshot): on iPad
+        // the station card was full-width along the
+        // bottom; centre it capped at ~560pt as a
+        // floating card, height following content
+        // (host intrinsic size, unchanged). iPhone keeps
+        // the full-width card: the 560 width constraint
+        // only activates in regular/regular (iPad)
+        // traits via syncWebAnchoredChrome, and the
+        // lower-priority full-width constraint below
+        // drives every other layout. Leading/trailing
+        // become inequalities so centring can win.
+        mapCardWebTrailing = mapCardView.trailingAnchor.constraint(lessThanOrEqualTo: webView.trailingAnchor, constant: -12)
+        mapCardFallbackTrailing = mapCardView.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12)
+        mapCardCenterWidth = mapCardView.widthAnchor.constraint(equalToConstant: 560)
+        mapCardCenterWidth?.priority = UILayoutPriority(760)
+        let mapCardFullWidth = mapCardView.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, constant: -24)
+        mapCardFullWidth.priority = UILayoutPriority(740)
         NSLayoutConstraint.activate([
             hostVC.view.leadingAnchor.constraint(equalTo: mapCardView.leadingAnchor),
             hostVC.view.trailingAnchor.constraint(equalTo: mapCardView.trailingAnchor),
             hostVC.view.topAnchor.constraint(equalTo: mapCardView.topAnchor),
             hostVC.view.bottomAnchor.constraint(equalTo: mapCardView.bottomAnchor),
-            mapCardView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+            mapCardView.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+            mapCardView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            mapCardFullWidth,
             mapCardFallbackTrailing!,
             mapCardBottomFallback!,
         ])
