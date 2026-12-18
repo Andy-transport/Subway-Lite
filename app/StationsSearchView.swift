@@ -1164,12 +1164,25 @@ struct StationsSearchHomeView: View {
                     // deferred stations are labelled 暂缓开通
                     // above (user 2026-12-12).
                     if let lineKey = lineKey {
-                        let summary = firstLastSummary(engine: e, station: st.n, lineKey: lineKey)
-                        if !summary.isEmpty {
-                            Text(summary)
-                                .font(.footnote)
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
+                        let parts = firstLastParts(engine: e, station: st.n, lineKey: lineKey)
+                        if !parts.isEmpty {
+                            // 首/末缩写后一行放得下就一行，放不下
+                            // 两方向分两行，不要截断 (user
+                            // 2026-12-19).
+                            ViewThatFits(in: .horizontal) {
+                                Text(parts.joined(separator: " · "))
+                                    .font(.footnote)
+                                    .foregroundColor(.secondary)
+                                    .lineLimit(1)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    ForEach(parts, id: \.self) { part in
+                                        Text(part)
+                                            .font(.footnote)
+                                            .foregroundColor(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1203,12 +1216,12 @@ struct StationsSearchHomeView: View {
 
     /// Compact "往X 首05:35 末23:25 · 往Y 首.. 末.." for one line
     /// at one station (bundled timetable, same data as detail).
-    private func firstLastSummary(engine e: TransferEngine, station: String, lineKey: String) -> String {
+    private func firstLastParts(engine e: TransferEngine, station: String, lineKey: String) -> [String] {
         // Closed / deferred: row keeps only the red
         // label, no first/last summary.
         if e.timetableHiddenReason(station: station,
                                    lineKey: lineKey) != nil {
-            return ""
+            return []
         }
         let dirs = e.dirsFor(station: station, line: lineKey)
         let parts = dirs.compactMap { d0 -> String? in
@@ -1216,9 +1229,9 @@ struct StationsSearchHomeView: View {
             // (Shanghai lastExt), same as the detail page.
             let d = e.effectiveDir(d0, line: lineKey, station: station, now: Date())
             guard d.first != nil || d.last != nil else { return nil }
-            return "\(store.t("tt.to", ["d": e.dirStationStr(d.dir, lineKey: lineKey, station: station)])) \(store.t("tt.first")) \(d.first ?? "—") \(store.t("tt.last")) \(d.last ?? "—")\(d.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": e.dirStationStr(d.shortDir ?? "")])) \($0)）" } ?? "")\(d.estimated ? "（\(store.t("tt.est"))）" : "")"
+            return "\(store.t("tt.to", ["d": e.dirStationStr(d.dir, lineKey: lineKey, station: station)])) \(store.t("tt.firstShort")) \(d.first ?? "—") \(store.t("tt.lastShort")) \(d.last ?? "—")\(d.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": e.dirStationStr(d.shortDir ?? "")])) \($0)）" } ?? "")\(d.estimated ? "（\(store.t("tt.est"))）" : "")"
         }
-        return parts.joined(separator: " · ")
+        return parts
     }
 }
 
