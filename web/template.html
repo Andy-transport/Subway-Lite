@@ -10546,7 +10546,7 @@ function titlePy(py) {
 							if (to) {
 								var sq = function(stroke, w, opacity) {
 									var r = document.createElementNS(NS, 'rect');
-									var half = 11.5 * v;
+									var half = 6 * v;
 									r.setAttribute('x', to.x - half); r.setAttribute('y', to.y - half);
 									r.setAttribute('width', half * 2); r.setAttribute('height', half * 2);
 									r.setAttribute('rx', 3 * v);
@@ -10556,22 +10556,22 @@ function titlePy(py) {
 									if (opacity) r.setAttribute('stroke-opacity', opacity);
 									g.appendChild(r);
 								};
-								sq(halo, 5.5 * v, '0.85');
-								sq('#30d158', 3 * v, null);
+								sq(halo, 3.5 * v, '0.85');
+								sq('#30d158', 2 * v, null);
 							}
 							if (from) {
 								var ci = function(stroke, w, opacity) {
 									var c = document.createElementNS(NS, 'circle');
 									c.setAttribute('cx', from.x); c.setAttribute('cy', from.y);
-									c.setAttribute('r', 11 * v);
+									c.setAttribute('r', 5.5 * v);
 									c.setAttribute('fill', 'none');
 									c.setAttribute('stroke', stroke);
 									c.setAttribute('stroke-width', w);
 									if (opacity) c.setAttribute('stroke-opacity', opacity);
 									g.appendChild(c);
 								};
-								ci(halo, 5.5 * v, '0.85');
-								ci('#0a84ff', 3 * v, null);
+								ci(halo, 3.5 * v, '0.85');
+								ci('#0a84ff', 2 * v, null);
 							}
 							var vp = svg.querySelector('.svg-pan-zoom_viewport') || svg;
 							vp.appendChild(g);
