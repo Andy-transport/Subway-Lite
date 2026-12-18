@@ -297,7 +297,7 @@ extension TransferEngine {
         while t <= Double(last) && steps < 4000 {
             let m = Int(t.rounded())
             byMin[m] = DepCandidate(min: m, estimated: true)
-            t += max(0.5, hwAt?(t) ?? 6.0)
+            t += max(0.5, hwAt(t))
             steps += 1
         }
         byMin[last] = DepCandidate(min: last, estimated: true)
