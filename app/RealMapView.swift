@@ -1377,7 +1377,99 @@ final class RealMapStore: ObservableObject {
             }
             flushRun()
         }
-        return out
+        return clipToCityBounds(out)
+    }
+
+    /// B91 (user 2026-12-18): the real map shows only
+    /// the current city's rail — self-drawn lines are
+    /// clipped to the current city's station bounds
+    /// (cross-city track tails beyond the outermost
+    /// stations of this city's data no longer draw),
+    /// and the basemap uses muted emphasis so its own
+    /// neighbouring-city transit lines recede behind
+    /// this city's self-drawn network.
+    private func clipToCityBounds(
+        _ paths: [LinePath]
+    ) -> [LinePath] {
+        guard let e = engine else { return paths }
+        var minLat = Double.greatestFiniteMagnitude
+        var maxLat = -Double.greatestFiniteMagnitude
+        var minLng = Double.greatestFiniteMagnitude
+        var maxLng = -Double.greatestFiniteMagnitude
+        for name in e.data.stations.keys {
+            guard let c = stationDisplayCoord(name) else { continue }
+            minLat = min(minLat, c.latitude)
+            maxLat = max(maxLat, c.latitude)
+            minLng = min(minLng, c.longitude)
+            maxLng = max(maxLng, c.longitude)
+        }
+        guard minLat <= maxLat else { return paths }
+        let pad = 0.01
+        minLat -= pad; maxLat += pad
+        minLng -= pad; maxLng += pad
+        func clipSegment(
+            _ a: CLLocationCoordinate2D,
+            _ b: CLLocationCoordinate2D
+        ) -> (CLLocationCoordinate2D, CLLocationCoordinate2D)? {
+            var t0 = 0.0, t1 = 1.0
+            let dx = b.longitude - a.longitude
+            let dy = b.latitude - a.latitude
+            for (p, q) in [(-dx, a.longitude - minLng),
+                           (dx, maxLng - a.longitude),
+                           (-dy, a.latitude - minLat),
+                           (dy, maxLat - a.latitude)] {
+                if abs(p) < 1e-12 {
+                    if q < 0 { return nil }
+                } else {
+                    let r = q / p
+                    if p < 0 {
+                        if r > t1 { return nil }
+                        if r > t0 { t0 = r }
+                    } else {
+                        if r < t0 { return nil }
+                        if r < t1 { t1 = r }
+                    }
+                }
+            }
+            func at(_ t: Double) -> CLLocationCoordinate2D {
+                CLLocationCoordinate2D(
+                    latitude: a.latitude + dy * t,
+                    longitude: a.longitude + dx * t)
+            }
+            return (at(t0), at(t1))
+        }
+        var result: [LinePath] = []
+        for path in paths {
+            var run: [CLLocationCoordinate2D] = []
+            var runIndex = 0
+            func flush() {
+                if run.count >= 2 {
+                    result.append(LinePath(
+                        id: runIndex == 0 ? path.id
+                            : "\(path.id)-clip\(runIndex)",
+                        colorHex: path.colorHex,
+                        coords: run, plan: path.plan))
+                    runIndex += 1
+                }
+                run = []
+            }
+            for (a, b) in zip(path.coords, path.coords.dropFirst()) {
+                guard let (ca, cb) = clipSegment(a, b) else {
+                    flush()
+                    continue
+                }
+                if let last = run.last,
+                   abs(last.latitude - ca.latitude) < 1e-9,
+                   abs(last.longitude - ca.longitude) < 1e-9 {
+                    run.append(cb)
+                } else {
+                    flush()
+                    run = [ca, cb]
+                }
+            }
+            flush()
+        }
+        return result
     }
 
     func stationPins() -> [StationPin] {
@@ -1928,7 +2020,7 @@ struct RealMap17View: View {
         // reads as an offset between the two labels. Other POI
         // categories (shops etc.) stay; road names are basemap
         // rendering and unaffected by the POI filter.
-        .mapStyle(.standard(pointsOfInterest: .excluding([.publicTransport])))
+        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excluding([.publicTransport])))
         .id(mapIdentity)
         .onAppear {
             if !didInitialFit {
@@ -2111,6 +2203,13 @@ struct RealMap16View: UIViewRepresentable {
         // Same as the iOS 17 path: hide Apple's transit POIs so
         // they don't duplicate our station dots/labels.
         map.pointOfInterestFilter = MKPointOfInterestFilter(excluding: [.publicTransport])
+        if #available(iOS 16.0, *) {
+            let config = MKStandardMapConfiguration(
+                elevationStyle: .flat, emphasisStyle: .muted)
+            config.pointOfInterestFilter =
+                MKPointOfInterestFilter(excluding: [.publicTransport])
+            map.preferredConfiguration = config
+        }
         // Tap-to-select (user 2026-12-06: 「配线图和地图也要
         // 显示这个卡片」): pins are zoom-gated (hidden at
         // full-city view, and hidden annotation views can't be
