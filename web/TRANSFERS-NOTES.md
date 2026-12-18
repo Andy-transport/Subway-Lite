@@ -23,10 +23,23 @@ Wiring: `web/build_offline.py` section L2 inlines each per-city file as
 lines/pairs include both the previous and current segment lines.
 Verification harness: `/tmp/vt-test.js` (node).
 
-## Beijing (existing, untouched)
-4 entries: 木樨地 1/16 约700米； 大钟寺 12/13 约300米；
-复兴门 1/2 ↔ 太平桥 19 约500米 (routable:false);
-广安门内 7 ↔ 牛街 19 约400米 (routable:false).
+## Beijing (updated 2026-12-16, user docx integration)
+6 entries: 木樨地 1/16 约590米； 大钟寺 12/13 约620米；
+复兴门 1/2 ↔ 太平桥 19 约1100米 (routable, walkMin 15);
+广安门内 7 ↔ 牛街 19 约730米 (routable, walkMin 15);
+巴沟 10↔西郊线 约250米 (added 2026-12-16 — out-of-station);
+荣昌东街 亦庄线↔亦庄T1 约380米 (added 2026-12-16 — footbridge,
+out-of-station). 巴沟/荣昌东街 distances are the existing
+directional transfer-dist values （约230–250 / 约340–380米） shown
+as 约数； no walkMin (default 5-min transfer penalty, tram fare
+already priced separately). 北新桥 5↔首都机场线 is documented
+出站+通道/需刷卡出站 in transfer-form-bj.json notes but is NOT
+in this registry (only 巴沟/荣昌东街 were directed to be added).
+Transfer form/note data: web/transfer-form-bj.json (107 stations /
+245 directed pairs; sec 0 = form known, time not in data, display
+omits it). Tidal 4 stations （慈寿寺/首经贸/珠市口/蓟门桥）,
+hubs （国贸/望京西/丰台站） and the 5 virtual pairs carry 换乘说明
+notes; no source is shown in-app.
 
 ## Shanghai — 5 verified virtual-transfer stations (official list)
 Sources: Shanghai Metro fare guide (上海轨道交通虚拟换乘车站）,
@@ -38,23 +51,20 @@ at the same station name are in-station). "lines" lists all lines at the
 station (documentation); "pairs" governs the badge.
 
 - 上海火车站: pairs 1↔3, 1↔4 (L3/L4 share one ground island platform,
-  in-station; L1 separate). dist 约500米 — ESTIMATE, no published number:
-  en Wikipedia 8-min walk × ~60 m/min effective speed (incl. stairs);
-  南广场↔北广场 straight line is only ~176m (Moovit) but the real route
-  uses the underground passage between the squares.
+  in-station; L1 separate). dist 约320米 — user docx measured value (2026-12-16), replacing
+  the former 约500米 estimate.
 - 南京西路: pairs 2↔12, 2↔13, 12↔13 (ALL three pairs virtual — CORRECTION
   to the first assumption: Wikipedia 南京西路站: "2号线-12号线-13号线均为
   出站换乘"; the ⊥-shaped underground passage was never built because of
   the 张园 redevelopment, three separate station bodies with independent
-  entrances). dist 约400米 — ESTIMATE: 上海本地宝 2015 "12、13号线站换
-  2号线步行需5分钟左右"; per-pair ~300m (2↔13), ~350m (12↔13), ~450m (2↔12).
+  entrances). dist 约624米 — user docx measured value (2026-12-16), replacing
+  the former 约400米 estimate.
 - 曹杨路: pairs 3↔14, 4↔14, 11↔14 (L3/L4 same platform; L3/L4↔L11 in-station
-  passage; L14 separate). dist 约700米 — SOURCED (Sina/新民晚报 2021-12-30
-  field test): ground distance between exits ~500m, ~700m including the
-  walk from exits to ticket gates; 11号线 5号口↔14号线 12号口 500m.
-- 长清路: pairs 7↔13. dist 约200米 — ESTIMATE: the unbuilt transfer
-  passage is 90.85m long (Sina 2021-03-02, citing 申通建设）; the current
-  route (13号线 6号口 exit → cross the street → 7号线 2号口) is ~2× that.
+  passage; L14 separate). dist 约500米 — user docx measured value (2026-12-16): 11号线
+  5号口↔14号线 12号口 约500米, full walk 约13分20秒. Replaces 约700米.
+- 长清路: pairs 7↔13. dist 约200–300米 — user docx interval (2026-12-16), replacing
+  the former 约200米 estimate. Registry kept (out-of-station)
+  although the docx lists the 主导方式 as 通道换乘.
 - 虹桥2号航站楼: pairs 2↔10. dist 约200米 — ESTIMATE: no published
   inter-hall figure; comparable in-hub walk (虹桥火车站 exit → T2 metro
   entrance) is "步行约200米" (上观/新浪 2026-09-30 guide). DIRECTION RULE:
@@ -68,6 +78,15 @@ station (documentation); "pairs" governs the badge.
 General rule (for help text, not in the data): 交通卡 / Metro大都会,
 30分钟内出站再进站连续计费；单程票不支持虚拟换乘，需重新购票.
 File: `web/shanghai/transfers.json` (5 entries).
+Shanghai form/dist tables (2026-12-16 user docx, 97 rows / 95 unique
+stations — 长清路/沈杜公路 duplicated in the doc): transfer-form-sh.json
+95 stations / 300 directed pairs, distText/timeText carry 约 for
+measured values and 估算 for interval estimates (est:1, midpoint in
+transfer-dist-sh.json). 景洪路/中春路/浦东1号2号航站楼/浦东机场 added
+but unreachable until 市域机场线/磁浮线 exist in routes.json (pair keys
+use those line names). 国家会展中心 2↔17 out-of-station is in the form
+table + note only, NOT this registry (fare does not carry over there;
+registering it would need a fare-split rule).
 
 ## Shenyang — ZERO verified
 All 15 multi-line stations confirmed in-station (Wikipedia 沈阳地铁

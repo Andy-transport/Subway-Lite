@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04",
+ "updated": "2026-12-17",
  "cities": [
   {
    "key": "bj",
@@ -9,77 +9,70 @@
     {
      "model": "DKZ4(G)",
      "maker": "中车长春轨道客车股份有限公司",
-     "line": "1号线(含八通线)",
+     "line": "一号线-八通线",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 31组 · 1998-2001造",
      "color": "#C23A30"
     },
     {
-     "model": "SFM01",
+     "model": "SFM01(B)",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
-     "line": "1号线(含八通线)",
+     "line": "一号线-八通线",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 27组 · 2003造",
      "color": "#C23A30"
     },
     {
-     "model": "SFM02",
+     "model": "SFM02(B)",
      "maker": "中车青岛四方机车车辆股份有限公司",
-     "line": "1号线(含八通线)",
+     "line": "一号线-八通线",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 5组 · 2003造",
      "color": "#C23A30"
     },
     {
-     "model": "SFM04",
+     "model": "SFM04(B)",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
-     "line": "1号线(含八通线)",
+     "line": "一号线-八通线",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 20组 · 2006造",
      "color": "#C23A30"
     },
     {
-     "model": "SFM04A",
+     "model": "SFM04A(B)",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
-     "line": "1号线(含八通线)",
+     "line": "一号线-八通线",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 19组 · 2011造",
      "color": "#C23A30"
     },
     {
-     "model": "SFM07",
+     "model": "SFM07(B)",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
-     "line": "1号线(含八通线)",
+     "line": "一号线-八通线",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 6组 · 2014造",
      "color": "#C23A30"
     },
     {
      "model": "BDK06",
      "maker": "北京地铁车辆装备有限公司",
-     "line": "1号线(含八通线)",
+     "line": "一号线-八通线",
      "spec": "90 km/h · 6准B · 3M3T · GoA2 · 7组 · 2019造",
      "color": "#C23A30"
     },
     {
      "model": "BDK06",
      "maker": "北京地铁车辆装备有限公司",
-     "line": "1号线(含八通线)",
+     "line": "一号线-八通线",
      "spec": "90 km/h · 6准B · 3M3T · GoA2 · 5组 · 2021造",
      "color": "#C23A30"
     },
     {
-     "model": "BDK09",
-     "maker": "北京地铁车辆装备有限公司",
-     "line": "1号线(含八通线)",
+     "model": "BDK09（CCD5102）",
+     "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司",
+     "line": "一号线-八通线",
      "spec": "90 km/h · 6准B · 3M3T · GoA2 · 28组 · 2025-2026造",
-     "color": "#C23A30"
-    },
-    {
-     "model": "CCD5102",
-     "maker": "中车长春轨道客车股份有限公司",
-     "line": "1号线(含八通线)",
-     "spec": "90 km/h · 6准B · 3M3T · GoA2 · 2025-2026造",
      "color": "#C23A30"
     },
     {
      "model": "CCD5116",
      "maker": "中车长春轨道客车股份有限公司",
-     "line": "1号线(含八通线)",
+     "line": "一号线-八通线",
      "spec": "90 km/h · 6准B · 3M3T · GoA2 · 6组 · 2026-2027造",
      "color": "#C23A30"
     },
@@ -91,7 +84,7 @@
      "color": "#006098"
     },
     {
-     "model": "DKZ16",
+     "model": "DKZ16(B)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "2号线",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 30组 · 2007-2008造",
@@ -119,14 +112,14 @@
      "color": "#008E9C"
     },
     {
-     "model": "DKZ13",
+     "model": "DKZ13(B)",
      "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司",
      "line": "5号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 61组 · 2006-2011造",
      "color": "#A6217F"
     },
     {
-     "model": "DKZ47",
+     "model": "DKZ47(B)",
      "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司",
      "line": "6号线",
      "spec": "110 km/h · 8B · 6M2T · GoA2 · 64组 · 2011-2014造",
@@ -161,7 +154,7 @@
      "color": "#F6C582"
     },
     {
-     "model": "SFM12",
+     "model": "SFM12(B)",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
      "line": "8号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 39组 · 2010-2012造",
@@ -175,7 +168,7 @@
      "color": "#009B6B"
     },
     {
-     "model": "DKZ33",
+     "model": "DKZ33(B)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "9号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 24组 · 2011-2012造",
@@ -189,24 +182,17 @@
      "color": "#8FC31F"
     },
     {
-     "model": "DKZ15",
+     "model": "DKZ15(B)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "10号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 43组 · 2007造",
      "color": "#009BC0"
     },
     {
-     "model": "DKZ34",
+     "model": "DKZ34(B)",
      "maker": "中车长春轨道客车股份有限公司/中车大连机车车辆有限公司",
      "line": "10号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 41组 · 2011-2012造",
-     "color": "#009BC0"
-    },
-    {
-     "model": "DKZ34",
-     "maker": "中车长春轨道客车股份有限公司/中车大连机车车辆有限公司",
-     "line": "10号线",
-     "spec": "90 km/h · 6B · 3M3T · GoA2 · 32组 · 2013-2014造",
      "color": "#009BC0"
     },
     {
@@ -231,14 +217,14 @@
      "color": "#9C4F01"
     },
     {
-     "model": "DKZ6",
+     "model": "DKZ6(B)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "13号线",
      "spec": "80 km/h · 6B · 3M3T · GoA1 · 1组 · 2002造",
      "color": "#F9E700"
     },
     {
-     "model": "DKZ5(G)",
+     "model": "DKZ5（B）",
      "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司",
      "line": "13号线",
      "spec": "80 km/h · 6B · 3M3T · GoA1 · 55组 · 2002-2004造",
@@ -357,7 +343,7 @@
      "color": "#F4C1CA"
     },
     {
-     "model": "DKZ32",
+     "model": "DKZ32(B)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "亦庄线(24号线)",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 23组 · 2010造",
@@ -406,7 +392,7 @@
      "color": "#B35A20"
     },
     {
-     "model": "SFM13",
+     "model": "SFM13(B)",
      "maker": "中车青岛四方机车车辆股份有限公司",
      "line": "昌平线(27号线)",
      "spec": "135 km/h · 6B · 4M2T · GoA2 · 15组 · 2010-2011造",
@@ -448,7 +434,7 @@
      "color": "#E50619"
     },
     {
-     "model": "QKZ5",
+     "model": "QKZ5(B)",
      "maker": "长春长客-庞巴迪轨道车辆有限公司",
      "line": "首都机场线",
      "spec": "110 km/h · 4LA · 4M · GoA3 · 10组 · 2007-2008造",
@@ -1340,14 +1326,14 @@
      "color": "#DB0E2D"
     },
     {
-     "model": "QKZ2/CCD3007B",
+     "model": "QKZ2/CCD3007(B)",
      "maker": "重庆中车长客轨道车辆有限公司",
      "line": "2号线",
      "spec": "80 km/h · 8x · 6M2T · GoA0 · 6组 · 2006-2008造",
      "color": "#01743B"
     },
     {
-     "model": "QKZ9/CCD3007C",
+     "model": "QKZ9/CCD3007(C)",
      "maker": "重庆中车长客轨道车辆有限公司",
      "line": "2号线",
      "spec": "80 km/h · 6x · 5M1T · GoA2 · 22组 · 2010-2013造",
@@ -1483,7 +1469,7 @@
      "model": "CCD5089",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "15号线",
-     "spec": "160 km/h · 6D · 4M2T · GoA4 · 17组 · 2025-2028造",
+     "spec": "140 km/h · 6D · 4M2T · GoA4 · 17组 · 2025-2028造",
      "color": "#0056B6"
     },
     {
@@ -2576,7 +2562,7 @@
      "color": "#E50012"
     },
     {
-     "model": "WXL1B",
+     "model": "WXL1(B)",
      "maker": "中车株洲电力机车有限公司",
      "line": "1号线",
      "spec": "90 km/h · 6B · 4M2T · GoA2 · 5组 · 2019造",
@@ -3217,7 +3203,7 @@
      "color": "#00AFAA"
     },
     {
-     "model": "PMA9A",
+     "model": "PMA9(A)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "S2号线(宁马城际)",
      "spec": "-- · 4B · -- · GoA2",
@@ -3546,7 +3532,7 @@
    "name_en": "Hangzhou",
    "trains": [
     {
-     "model": "PM0G",
+     "model": "PM0(G)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "1号线",
      "spec": "90 km/h · 6B · 4M2T · GoA2 · 48组 · 2010造",
@@ -3911,14 +3897,14 @@
      "color": "#3F8CCF"
     },
     {
-     "model": "XAM01B",
+     "model": "XAM01(B)",
      "maker": "中车大连机车车辆有限公司",
      "line": "1号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 29组 · 2013-2016造",
      "color": "#3F8CCF"
     },
     {
-     "model": "XAM01C",
+     "model": "XAM01(C)",
      "maker": "中车大连机车车辆有限公司",
      "line": "1号线",
      "spec": "90 km/h · 6B · 3M3T · GoA2 · 15组 · 2022-2023造",
@@ -4093,7 +4079,7 @@
    "name_en": "Suzhou",
    "trains": [
     {
-     "model": "PM0K",
+     "model": "PM0(K)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "1号线",
      "spec": "90 km/h · 4B · 2M2T · GoA2 · 25组 · 2011造",
@@ -4317,21 +4303,21 @@
      "color": "#B5E51D"
     },
     {
-     "model": "PMA8S",
+     "model": "PMA8(S)",
      "maker": "合肥中车轨道交通车辆有限公司",
      "line": "6号线",
      "spec": "-- · 6B · --",
      "color": "#C99FCD"
     },
     {
-     "model": "PMA8T",
+     "model": "PMA8(T)",
      "maker": "合肥中车轨道交通车辆有限公司",
      "line": "7号线",
      "spec": "-- · 6B · -- · 19组 · 2024-2025造",
      "color": "#F1CC40"
     },
     {
-     "model": "PMA8U",
+     "model": "PMA8(U)",
      "maker": "合肥中车轨道交通车辆有限公司",
      "line": "8号线",
      "spec": "-- · 6B · 4M2T",

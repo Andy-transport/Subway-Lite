@@ -597,7 +597,7 @@
   "ini": "dzs",
   "x": -165,
   "y": -180,
-  "en": "Dazhong Si ()"
+  "en": "Dazhong Si"
  },
  {
   "n": "德茂",
@@ -1544,6 +1544,14 @@
   "en": "Jiulongshan"
  },
  {
+  "n": "九号村",
+  "py": "jiuhaocun",
+  "ini": "jhc",
+  "x": 165,
+  "y": 370,
+  "en": "Jiuhao Cun"
+ },
+ {
   "n": "军事博物馆",
   "py": "junshibowuguan",
   "ini": "jsbwg",
@@ -1853,7 +1861,7 @@
   "ini": "mxd",
   "x": -205,
   "y": 0,
-  "en": "Muxidi ()"
+  "en": "Muxidi"
  },
  {
   "n": "木樨园",

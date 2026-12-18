@@ -17,6 +17,9 @@ Outputs (this repo):
                                      "lg": [{"c": "#RRGGBB",
                                              "t": terminus}]}}}}
       w/e = weekday/weekend departures as minutes since 00:00
+      (AP exception: 首都机场线 posters are 周五 vs
+      周一至周四+双休日, stored w=周五 / e=周一至周四+双休日;
+      B63 NOTES-bj.md)
       (0..1439; after-midnight trains keep their small minute and
       the app's service-day logic rolls them past 1440),
       sw/se = the subset flagged shortRoute （区间车）,
@@ -45,6 +48,19 @@ Outputs (this repo):
 
 App first/last data (web/timetable/bj.json) is NOT modified:
 the full table only feeds next-train / full-day displays.
+
+WARNING (B63, 防覆盖): bj-full.json on disk carries many
+hand-fixed fields this generator does not produce
+(lgw/lge/olw/ole, ow/oe/ol, xw/xe/xl, dw/dl, plus hand
+minute/legend corrections from B60/B62/B63 audits).
+Re-running this script would silently drop all of them,
+so main() refuses to overwrite an existing bj-full.json
+that contains such fields. Only pass
+--force-overwrite-bj-full after a full audit plan that
+re-applies every hand fix; merging fields back was
+rejected as unsafe (it would also resurrect deliberately
+deleted slots, e.g. T1/XJ estimates, and still lose hand
+minute corrections).
 """
 import json
 import os
@@ -135,11 +151,19 @@ def pair_direction(station, line_key, full_dir, app_dirs, line):
         return None
     i = sts.index(station)
     if line.get("loop"):
+        # Ring direction depends on station-list order: routes.json
+        # lists Line 2 counter-clockwise (next station = outer ring)
+        # and Line 10 clockwise (next = inner ring). Mirrors the
+        # app's TransferLabels.ringForwardIsInner (bj 2=false, 10=true).
+        # Assuming next=inner for both swapped Line 2 in bj-full
+        # (found 2026-12-17 audit).
         n = len(sts)
+        fwd = "外环" if line_key == "2" else "内环"
+        back = "内环" if line_key == "2" else "外环"
         if full_dir == sts[(i + 1) % n]:
-            return "内环"
+            return fwd
         if full_dir == sts[(i - 1 + n) % n]:
-            return "外环"
+            return back
         return None
     # Non-loop: try each 、-separated part as a station on the line.
     for part in full_dir.replace("站、", "、").split("、"):
@@ -178,7 +202,7 @@ def pair_direction(station, line_key, full_dir, app_dirs, line):
     return None
 
 
-def derived_direction(station, full_dir, line):
+def derived_direction(station, full_dir, line, line_key=None):
     """App-style direction name when the app has no timetable
     entry for this station+line at all (full-only data)."""
     sts = line.get("stations") or []
@@ -187,17 +211,46 @@ def derived_direction(station, full_dir, line):
     i = sts.index(station)
     if line.get("loop"):
         n = len(sts)
+        fwd = "外环" if line_key == "2" else "内环"
+        back = "内环" if line_key == "2" else "外环"
         if full_dir == sts[(i + 1) % n]:
-            return "内环"
+            return fwd
         if full_dir == sts[(i - 1 + n) % n]:
-            return "外环"
+            return back
         return None
     if full_dir in sts and full_dir != station:
         return sts[-1] if sts.index(full_dir) > i else sts[0]
     return full_dir
 
 
+HAND_FIXED_FIELDS = {"lgw", "lge", "olw", "ole", "ow", "oe", "ol",
+                     "xw", "xe", "xl", "dw", "dl"}
+
+
+def guard_no_overwrite():
+    dst = os.path.join(REPO, "web/timetable/bj-full.json")
+    if "--force-overwrite-bj-full" in sys.argv or not os.path.exists(dst):
+        return
+    try:
+        existing = load(dst)
+    except Exception:
+        return
+    found = sorted({k for lines in existing.values()
+                    for dirs in lines.values()
+                    for entry in dirs.values()
+                    for k in entry if k in HAND_FIXED_FIELDS})
+    if found:
+        print("REFUSING to overwrite %s: it contains hand-fixed "
+              "fields %s that this generator does not produce "
+              "(B60/B62/B63 audits). Re-running would drop them. "
+              "Pass --force-overwrite-bj-full only with a plan "
+              "to re-apply every hand fix." % (dst, ",".join(found)),
+              file=sys.stderr)
+        sys.exit(2)
+
+
 def main():
+    guard_no_overwrite()
     full = load(os.path.join(HARVEST, "bj-full-timetable.json"))["stations"]
     app = load(os.path.join(REPO, "web/timetable/bj.json"))
     routes = load(os.path.join(REPO, "web/routes.json"))["lines"]
@@ -220,7 +273,7 @@ def main():
                 if not ad and len(app_names) == 1:
                     ad = app_names[0]
                 if not ad and not app_names:
-                    ad = derived_direction(station, fd, line)
+                    ad = derived_direction(station, fd, line, key)
                     if ad:
                         full_only.append((station, raw_key, fd, ad))
                 if not ad:
