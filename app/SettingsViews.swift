@@ -159,9 +159,9 @@ struct SetIcon: View {
 struct TrainsSettingsIcon: View {
     @ObservedObject private var favorites = FavoriteLinesStore.shared
     var body: some View {
-        // B99 (user 2026-12-18 列车样式被改了，恢复原
-        // 样式): original glyph at its original full
-        // 28pt tile size, shape untouched; only the tile
+        // C01 (user 2026-12-18 supplied the white train
+        // glyph image; cut out as an alpha template):
+        // user glyph at full 28pt tile size; only the tile
         // colour (deep blue #0A2E52 from the user's
         // chart) and the line colour (most recent
         // favourite, white when none) change.
