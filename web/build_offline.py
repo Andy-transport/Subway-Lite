@@ -389,6 +389,16 @@ ipad_splash_b64 = (BASE.parent / "app" / "splash-ipad.b64").read_text(encoding="
 ipad_splash_dark_b64 = (BASE.parent / "app" / "splash-ipad-dark.b64").read_text(encoding="utf-8").strip()
 html = sub_once(r'/\*__IPAD_SPLASH__\*/', lambda _: ipad_splash_b64, html, "ipad splash")
 html = sub_once(r'/\*__IPAD_SPLASH_DARK__\*/', lambda _: ipad_splash_dark_b64, html, "ipad splash dark")
+# iPad portrait posters (2026-12-18 user pair).
+ipad_portrait_splash_b64 = (BASE.parent / "app" / "splash-ipad-portrait.b64").read_text(encoding="utf-8").strip()
+ipad_portrait_splash_dark_b64 = (BASE.parent / "app" / "splash-ipad-portrait-dark.b64").read_text(encoding="utf-8").strip()
+html = sub_once(r'/\*__IPAD_PORTRAIT_SPLASH__\*/', lambda _: ipad_portrait_splash_b64, html, "ipad portrait splash")
+html = sub_once(r'/\*__IPAD_PORTRAIT_SPLASH_DARK__\*/', lambda _: ipad_portrait_splash_dark_b64, html, "ipad portrait splash dark")
+# iPhone Duo inner-screen portrait posters (2026-12-18 user pair).
+duo_inner_portrait_splash_b64 = (BASE.parent / "app" / "splash-duo-inner-portrait.b64").read_text(encoding="utf-8").strip()
+duo_inner_portrait_splash_dark_b64 = (BASE.parent / "app" / "splash-duo-inner-portrait-dark.b64").read_text(encoding="utf-8").strip()
+html = sub_once(r'/\*__DUO_INNER_PORTRAIT_SPLASH__\*/', lambda _: duo_inner_portrait_splash_b64, html, "duo inner portrait splash")
+html = sub_once(r'/\*__DUO_INNER_PORTRAIT_SPLASH_DARK__\*/', lambda _: duo_inner_portrait_splash_dark_b64, html, "duo inner portrait splash dark")
 # iPhone Duo outer-screen posters (2026-12-17 user pair); the
 # unfolded inner screen reuses the iPad pair above.
 duo_outer_splash_b64 = (BASE.parent / "app" / "splash-duo-outer.b64").read_text(encoding="utf-8").strip()
