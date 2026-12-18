@@ -1027,6 +1027,7 @@ find "$APP_ROOT/transfer" -name "*.json" | wc -l
 # City logos decode from the same web/*.b64 sources the web inlines
 # (transparent redraws), so native and web never diverge.
 python3 -c "import base64; open('build/Payload/Subway Tools.app/BeijingLogo.png','wb').write(base64.b64decode(open('web/beijing-logo.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/XionganLogo.png','wb').write(base64.b64decode(open('web/upcoming-logos/xiongan.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/ShenyangLogo.png','wb').write(base64.b64decode(open('web/shenyang/logo.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/ShanghaiLogo.png','wb').write(base64.b64decode(open('web/shanghai/logo.b64').read()))"
 # 26H08: traveler icon before the route-detail destination label

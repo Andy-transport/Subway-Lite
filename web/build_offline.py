@@ -159,6 +159,8 @@ for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "b
 assert "</script" not in stations, "stations json must not contain </script"
 html = sub_once(r'/\*__METRO_STATIONS__\*/\[\]', lambda _: stations, html, "stations json")
 html = sub_once(r'/\*__BJ_LOGO__\*/', lambda _: logo_b64, html, "bj logo")
+xiongan_logo_b64 = (BASE / "upcoming-logos" / "xiongan.b64").read_text(encoding="utf-8").strip()
+html = sub_once(r'/\*__XIONGAN_LOGO__\*/', lambda _: xiongan_logo_b64, html, "xiongan logo")
 # Card faces: not inlined and not bundled. Template downloads
 # web/cardface-*.b64 on demand from native-26h (jsDelivr
 # primary, GitHub raw backup, IndexedDB cache; native mirrors

@@ -579,7 +579,7 @@ struct CityView: View {
                         }
                     }) {
                         HStack(spacing: 12) {
-                            CityLogoImage(imageName: "", size: 26, label: city.name, forceTextBadge: true)
+                            CityLogoImage(imageName: city.logoStem == "xiongan" ? "XionganLogo" : "", size: 26, label: city.name, forceTextBadge: city.logoStem != "xiongan")
                             Text(city.name).foregroundColor(.secondary)
                         }
                     }
