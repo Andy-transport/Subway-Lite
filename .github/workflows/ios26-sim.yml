@@ -1,0 +1,50 @@
+# iOS 26 / iPhone 16 Pro Max simulator test (ios26-sim-test only).
+# Create via GitHub web editor as: .github/workflows/ios26-sim.yml
+# on branch ios26-sim-test (connector cannot push workflow files, 403).
+# Creating the file is itself a push to ios26-sim-test, which
+# triggers the first run automatically -- that is intended.
+name: iOS 26 iPhone 16 Pro Max simulator (ios26-sim-test)
+
+on:
+  push:
+    branches:
+      - ios26-sim-test
+  workflow_dispatch:
+
+concurrency:
+  group: ios26-sim-test
+  cancel-in-progress: false
+
+jobs:
+  ios26-sim-test:
+    name: Boot iPhone 16 Pro Max on iOS 26, build 26C07, install, screenshot
+    # xcode-27 image: same label the iPad simulator runs used
+    # successfully (Xcode 27.3 toolchain). The script probes all
+    # Xcodes/runtimes and FAILs if no iOS 26.x runtime is obtainable;
+    # it never substitutes iOS 27.
+    runs-on: xcode-27
+    # iOS 26 runtime may need downloading (~8 GB) before build/boot.
+    timeout-minutes: 90
+    steps:
+      - name: Checkout ios26-sim-test
+        uses: actions/checkout@v4
+        with:
+          ref: ios26-sim-test
+
+      - name: Show Xcode versions available
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          xcodebuild -version || true
+          df -h / | tail -1
+
+      - name: Run iOS 26 simulator test
+        run: bash ios26-sim-app.sh
+
+      - name: Upload iOS 26 artifacts (screenshots + logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios26-artifacts
+          path: ios26-artifacts/
+          if-no-files-found: warn
+          retention-days: 7
