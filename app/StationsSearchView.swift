@@ -1327,12 +1327,13 @@ struct StationsStationDetailView: View {
                                 }
                                 .modifier(NativeGlassCircleButtonStyle())
                                 .foregroundColor(.primary)
+                                .offset(x: DuoLayout.tiledExitTrailingShift)
                                 .accessibilityLabel(store.t("search.cancel"))
                             }
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 16)
-                        .padding(.top, 14)
+                        .padding(.top, 14 + DuoLayout.tiledHeaderTopInset)
                         if let en = engine.stationEnglishName(station),
                            en != engine.stNameStr(station) {
                             StationEnglishSubtitle(engine: engine, station: station,
@@ -1340,15 +1341,13 @@ struct StationsStationDetailView: View {
                                 .padding(.horizontal, 16)
                                 .padding(.top, 2)
                         }
-                    } else if let en = engine.stationEnglishName(station),
-                       en != engine.stNameStr(station) {
-                        // Centred under the nav-bar Chinese
-                        // title (user 2026-12-17), not left.
-                        StationEnglishSubtitle(engine: engine, station: station,
-                                               alignment: .center)
-                            .padding(.horizontal, 16)
-                            .padding(.top, 4)
                     }
+                    // Non-tiled (Duo folded / iPhone): the
+                    // English name sits beside the Chinese
+                    // name in the nav-bar title row (user
+                    // 2026-12-18 「把这个英文也放到侧面」),
+                    // no longer a centred line under it —
+                    // see the principal toolbar item below.
                     actionButton
                     widgetStationButton
                     elevationSection
@@ -1396,6 +1395,36 @@ struct StationsStationDetailView: View {
         .background(colorScheme == .dark ? Color.black : Color.white)
         .navigationTitle(engine.stNameStr(station))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !tiledPane {
+                // Chinese name + English name on one
+                // baseline in the title row (user
+                // 2026-12-18): English grey and smaller,
+                // right after the Chinese. Long names:
+                // Chinese keeps priority, English shrinks
+                // then truncates, so the row never runs
+                // under the back button / status column.
+                // Tiled panes keep their in-page centred
+                // title + subtitle above, unchanged.
+                ToolbarItem(placement: .principal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(engine.stNameStr(station))
+                            .font(.headline.weight(.semibold))
+                            .lineLimit(1)
+                            .layoutPriority(1)
+                        if let en = engine.stationEnglishName(station),
+                           en != engine.stNameStr(station) {
+                            Text(en)
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .truncationMode(.tail)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// The original row-tap behaviour, kept as an explicit
@@ -2101,10 +2130,15 @@ struct TintedGlassSquare: View {
     @ObservedObject private var glass = GlassTintModel.shared
     @Environment(\.colorScheme) private var colorScheme
     let color: Color
+    /// Legend swatches are 11pt: the minute chip's radius 5
+    /// would round them into circles (user 2026-12-18
+    /// 图例停靠图标仍是圆形）, so the legend passes a small
+    /// radius and the swatch reads square like the minute.
+    var cornerRadius: CGFloat = 5
 
     var body: some View {
         let dark = colorScheme == .dark
-        let shape = RoundedRectangle(cornerRadius: 5,
+        let shape = RoundedRectangle(cornerRadius: cornerRadius,
                                      style: .continuous)
         if !glass.enabled {
             shape.fill(color)
@@ -2692,9 +2726,12 @@ struct StationsFullDayTimetableView: View {
                     }
                     .modifier(NativeGlassCircleButtonStyle())
                     .foregroundColor(.primary)
+                    .offset(x: DuoLayout.tiledExitTrailingShift)
                     .accessibilityLabel(t("search.cancel"))
                 }
             }
+            .padding(.top, tiledPane
+                ? DuoLayout.tiledHeaderTopInset : 0)
             Text("\(engine.lineName(engine.lineNameByKey(lineKey), lineKey)) · \(t("tt.toDirection", ["d": engine.dirStationStr(dir, lineKey: lineKey, station: station)]))")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
@@ -3270,8 +3307,9 @@ struct StationsFullDayTimetableView: View {
                 ForEach(table.dwellLegend, id: \.terminus) { lg in
                     HStack(spacing: 5) {
                         TintedGlassSquare(
-                            color: StationsDirRow.hexColor(lg.color))
-                            .frame(width: 11, height: 11)
+                            color: StationsDirRow.hexColor(lg.color),
+                            cornerRadius: 2.5)
+                            .frame(width: 12, height: 12)
                         Text(t("tt.officialMark", ["s": lg.terminus]))
                             .font(.caption2)
                             .foregroundColor(.secondary)

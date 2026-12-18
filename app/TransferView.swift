@@ -3796,6 +3796,7 @@ struct RouteResultsView: View {
                     }
                     .modifier(NativeGlassCircleButtonStyle())
                     .foregroundColor(.primary)
+                    .offset(x: DuoLayout.tiledExitTrailingShift)
                     .accessibilityLabel(store.t("search.cancel"))
                 }
             }
@@ -3818,7 +3819,8 @@ struct RouteResultsView: View {
             }
         }
         .padding(.horizontal, wide ? 0 : 12)
-        .padding(.top, wide ? 14 : 8)
+        .padding(.top, (wide ? 14 : 8)
+            + (tiled ? DuoLayout.tiledHeaderTopInset : 0))
         .padding(.bottom, 24)
     }
 
@@ -3964,11 +3966,12 @@ struct TransferCityPickerView: View {
                         }
                         .modifier(NativeGlassCircleButtonStyle())
                         .foregroundColor(.primary)
+                        .offset(x: DuoLayout.tiledExitTrailingShift)
                         .accessibilityLabel(settings.t("search.cancel"))
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 10)
+                .padding(.top, 10 + DuoLayout.tiledHeaderTopInset)
                 .padding(.bottom, 6)
                 .background(Color(uiColor: .systemGroupedBackground))
             }
@@ -4741,11 +4744,12 @@ struct RouteDetailView: View {
                         }
                         .modifier(NativeGlassCircleButtonStyle())
                         .foregroundColor(.primary)
+                        .offset(x: DuoLayout.tiledExitTrailingShift)
                         .accessibilityLabel(store.t("search.cancel"))
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 10)
+                .padding(.top, 10 + DuoLayout.tiledHeaderTopInset)
                 .padding(.bottom, 2)
             }
         ScrollView {
@@ -5112,8 +5116,6 @@ struct RouteDetailView: View {
         .frame(height: 36)
     }
 
-    // Trip start / trip bar (web .trd-trip-start / .trd-tripbar).
-    @ViewBuilder
     // B97 (user 2026-12-18): 预估耗时单独成卡, the minute
     // figure itself big and prominent — not squeezed under
     // the summary time.
@@ -5145,6 +5147,8 @@ struct RouteDetailView: View {
         }
     }
 
+    // Trip start / trip bar (web .trd-trip-start / .trd-tripbar).
+    @ViewBuilder
     private func tripBar(_ r: RouteOption, _ e: TransferEngine) -> some View {
         // Walk-only same-station transfer: nothing to ride,
         // no 开始行程.
