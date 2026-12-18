@@ -267,15 +267,25 @@ else
 fi
 cd "$BUILD_DIR"
 # Simulator patch: SDK, target triples, Info.plist platform specs.
+# Compile target raised to iOS 16.4 in the simulator copy ONLY:
+# app/TransferView.swift:2847 uses scrollBounceBehavior(_:axes:),
+# available iOS 16.4+, and run #1 (2026-12-19) failed compiling the
+# simulator copy at the shipped iOS 16.0 target with exactly that
+# availability error. The shipped/device target on native-26h is
+# untouched; this only lets the simulator copy compile so it can
+# run on the iOS 26.x runtime.
 log "build_sh_iphoneos_refs_before=$(grep -c iphoneos build.sh || true)"
 sed -i '' \
   -e 's/-sdk iphoneos/-sdk iphonesimulator/g' \
   -e 's/--sdk iphoneos/--sdk iphonesimulator/g' \
-  -e 's/arm64-apple-ios16\.0/arm64-apple-ios16.0-simulator/g' \
-  -e 's/arm64-apple-ios16\.1/arm64-apple-ios16.1-simulator/g' \
+  -e 's/arm64-apple-ios16\.0/arm64-apple-ios16.4-simulator/g' \
+  -e 's/arm64-apple-ios16\.1/arm64-apple-ios16.4-simulator/g' \
+  -e 's/IPHONEOS_DEPLOYMENT_TARGET=16\.[01]/IPHONEOS_DEPLOYMENT_TARGET=16.4/g' \
+  -e 's/IPHONEOS_DEPLOYMENT_TARGET = 16\.[01]/IPHONEOS_DEPLOYMENT_TARGET = 16.4/g' \
   -e 's/"iphoneos", \["iPhoneOS"\]/"iphonesimulator", ["iPhoneSimulator"]/g' \
   -e 's/--platform iphoneos/--platform iphonesimulator/g' \
   build.sh
+log "simulator_compile_target=arm64-apple-ios16.4-simulator (raised from 16.0/16.1, simulator copy only; scrollBounceBehavior needs 16.4, run #1)"
 log "build_sh_iphoneos_refs_after=$(grep -c iphoneos build.sh || true) (comments ok)"
 # App Intents metadata strict checks -> warnings (simulator copy only).
 python3 - <<'PY' >> "$SUMMARY" 2>&1
@@ -443,6 +453,17 @@ path = sys.argv[1]
 d = plistlib.load(open(path, 'rb'))
 d['CFBundleSupportedPlatforms'] = ['iPhoneSimulator']
 d['DTPlatformName'] = 'iphonesimulator'
+# Match the simulator copy's raised 16.4 compile target (see the
+# build.sh patch above; scrollBounceBehavior needs iOS 16.4, run #1).
+# Simulator bundle only; the shipped Info.plist is untouched.
+_min = str(d.get('MinimumOSVersion', '0'))
+try:
+    _parts = tuple(int(p) for p in _min.split('.'))
+except ValueError:
+    _parts = (0,)
+if _parts < (16, 4):
+    d['MinimumOSVersion'] = '16.4'
+    print('minimum_os raised in simulator bundle:', _min, '-> 16.4')
 plistlib.dump(d, open(path, 'wb'))
 d2 = plistlib.load(open(path, 'rb'))
 assert d2['CFBundleIdentifier'] == 'com.SubwayLite.Au', d2.get('CFBundleIdentifier')
