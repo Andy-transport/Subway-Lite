@@ -331,6 +331,15 @@ b5=a5+'''
             }
         }'''
 print("sim patch station-picker x%d" % tv.count(a5)); tv=tv.replace(a5,b5,1)
+# iter16: pin operating-hours clock. Script sets metro-sim-clock
+# (e.g. 10:00); departTime then judges routes at that time even
+# when the runner clock is after last train (run19 23:37 waste).
+a7="""        if let p = UserDefaults.standard.string(forKey: "metro-payment"),"""
+b7="""        if let simClock = UserDefaults.standard.string(forKey: "metro-sim-clock"), !simClock.isEmpty {
+            departTime = simClock
+        }
+""" + a7
+print("sim patch sim-clock x%d" % tv.count(a7)); tv=tv.replace(a7,b7,1)
 a6='''        if UserDefaults.standard.bool(forKey: "metro-sim-autostart-trip") {'''
 b6='''        if UserDefaults.standard.bool(forKey: "metro-sim-route-detail") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
@@ -596,8 +605,29 @@ xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|Subwa
 # landscape picture. Forms below use the swapped mapping and each
 # form first re-shoots ride home + pixel dims before its matrix.
 echo "== Core batch: 26B98, 6 forms x core items =="
-command -v hinge >/dev/null 2>&1 || run_to 240 "brew install hinge" brew install artemnovichkov/tap/hinge > "$ART/hinge-install.log" 2>&1 || log "WARN hinge install failed/timeout"
+# iter16: run19 brew install hinge hit 240s timeout, hinge never
+# installed, all six forms silently stayed folded-portrait.
+# Retry with longer timeout; if hinge is still missing, FAIL the
+# batch instead of filling the matrix with same-posture shots.
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+HINGE_OK=0
+for try in 1 2 3; do
+  if command -v hinge >/dev/null 2>&1; then HINGE_OK=1; break; fi
+  log "hinge install attempt $try"
+  run_to 600 "brew install hinge try$try" brew install artemnovichkov/tap/hinge >> "$ART/hinge-install.log" 2>&1 || log "WARN hinge install try$try failed/timeout"
+done
+command -v hinge >/dev/null 2>&1 && HINGE_OK=1
+if [ "$HINGE_OK" != 1 ]; then
+  log "FAIL hinge unavailable after 3 install attempts; aborting core matrix (no same-posture filling)"
+  tail -n 40 "$ART/hinge-install.log" || true
+  ls -la "$ART"; cat "$SUMMARY"; exit 10
+fi
 hinge --version >> "$ART/hinge.log" 2>&1 || true
+log "hinge_ok=1"
+# Pin operating-hours clock for route/detail/island cells: sim copy
+# reads metro-sim-clock and sets departTime (see sim patch iter16).
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-clock -string "10:00" || log "WARN metro-sim-clock write failed"
+log "sim_clock=10:00 (departTime pinned in sim copy; TZ=Asia/Shanghai)"
 gate_dims() { sips -g pixelWidth -g pixelHeight "$1" 2>/dev/null | awk '/pixel/{printf "%s ", $2}'; }
 urlenc() { python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))" "$1"; }
 deeplink() { # deeplink <name> <url> <wait-sec>
@@ -674,7 +704,24 @@ run_form() { # run_form <name> <orient> <angle-cmd> <target-pt>
   xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || log "WARN form $1 relaunch failed"
   sleep 9
   shot "core-$1-home-verify"
-  log "form_${1}_verify_outer_dims=$(gate_dims "$ART/core-$1-home-verify-outer.png") inner_dims=$(gate_dims "$ART/core-$1-home-verify-inner.png")"
+  OD=$(gate_dims "$ART/core-$1-home-verify-outer.png"); ID=$(gate_dims "$ART/core-$1-home-verify-inner.png")
+  log "form_${1}_verify_outer_dims=$OD inner_dims=$ID"
+  # iter16: verify active-screen pixels match the form; mismatch =
+  # posture did not switch, mark form unverified and skip its cells.
+  case "$1" in
+    folded-portrait)       EXP="1398 2034"; GOT="$OD" ;;
+    folded-left-landscape) EXP="2034 1398"; GOT="$OD" ;;
+    full-landscape|half-landscape) EXP="2853 2007"; GOT="$ID" ;;
+    full-portrait|half-portrait)   EXP="2007 2853"; GOT="$ID" ;;
+    *) EXP=""; GOT="" ;;
+  esac
+  GOT=$(echo "$GOT" | sed 's/ *$//')
+  if [ "$GOT" != "$EXP" ]; then
+    log "form_${1}_unverified=home-verify dims got [$GOT] want [$EXP]; skipping cells"
+    log "form_${1}_done=unverified"
+    return 0
+  fi
+  log "form_${1}_verify=ok dims=$GOT"
   core_items
   log "form_${1}_done=1"
 }
