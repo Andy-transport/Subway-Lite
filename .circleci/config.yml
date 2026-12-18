@@ -26,4 +26,4 @@ workflows:
     jobs:
       - build
 
-# trigger 26C01 Dalian Line 3 Dalian Station
+# trigger 26C01 Dalian station + user train icon
