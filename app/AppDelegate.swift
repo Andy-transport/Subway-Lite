@@ -2388,11 +2388,25 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         guard mapToolsPill != nil,
               !mapToolsVerticalConstraints.isEmpty else { return }
         let vertical = DuoLayout.isDuoWindow
+        // 26C04 (user 2026-12-19 北京按钮和功能按钮放
+        // 状态栏下): on a Duo the top safe area is 0
+        // (status lives in the side column), so the
+        // safe-area + 10 fallback put the city pill level
+        // with the time. Drop both pills below the status
+        // stack (homeSideStackTop) whenever the top safe
+        // area does not already clear it. iPad keeps the
+        // pad-bar anchor; iPhone unchanged. Runs before
+        // the early return so fold/unfold re-picks it.
+        let pillTop: CGFloat = (vertical
+            && view.safeAreaInsets.top < 20)
+            ? DuoLayout.homeSideStackTop : 10
+        cityPillFallbackTop?.constant = pillTop
+        mapExitFallbackTop?.constant = pillTop
+        mapToolsFallbackTop?.constant = vertical ? pillTop : 10
         if !force && mapToolsIsVertical == vertical { return }
         mapToolsIsVertical = vertical
         NSLayoutConstraint.deactivate(vertical ? mapToolsHorizontalConstraints : mapToolsVerticalConstraints)
         NSLayoutConstraint.activate(vertical ? mapToolsVerticalConstraints : mapToolsHorizontalConstraints)
-        mapToolsFallbackTop?.constant = vertical ? 56 : 10
         mapToolsPadTop?.constant = vertical ? 56 : 10
         mapToolsGlassContainer?.layer.cornerRadius = vertical ? 22 : 18
         // Duo: single ellipsis menu button; else three tools.

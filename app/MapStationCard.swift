@@ -541,11 +541,11 @@ struct StationEndpointButtons: View {
     let onFrom: () -> Void
     let onTo: () -> Void
 
-    // 26C04 (user 2026-12-19 平时应该就在玻璃上 /
-    // 阴影按钮方形 / 按钮上面加线): whole card is glass
-    // and the two endpoint buttons are square-ish glass
-    // at rest too (not solid capsules, shadow not only
-    // on press), with a divider line above them.
+    // 26C04 定案更正 (user 2026-12-19 按钮不要玻璃，
+    // 就放玻璃卡片上): whole card is glass, the two
+    // endpoint buttons are solid square-ish plates
+    // sitting on the glass card (not glass themselves),
+    // shadow only while pressed, divider line above.
     var body: some View {
         VStack(spacing: 8) {
             Divider()
@@ -587,50 +587,38 @@ struct StationEndpointButtons: View {
             .frame(height: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(EndpointSquareGlassButtonStyle())
+        .buttonStyle(EndpointSquareSolidButtonStyle())
         .frame(maxWidth: .infinity)
     }
 }
 
-/// Square glass endpoint button sitting on the glass
-/// card at rest: system single-layer Liquid Glass in a
-/// rounded-rectangle (square) shape, always visible;
-/// shadow only while pressed, which also scales a
-/// touch. Glass off / below iOS 26: regularMaterial
-/// in the same square shape.
-private struct EndpointSquareGlassButtonStyle: ButtonStyle {
-    @ObservedObject private var glass = GlassTintModel.shared
-    @Environment(\.colorScheme) private var colorScheme
-
+/// Solid square endpoint button on the glass card
+/// (user 2026-12-19 定案更正 按钮不要玻璃): solid
+/// rounded-rectangle plate, shadow only while pressed.
+private struct EndpointSquareSolidButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 12,
-                                     style: .continuous)
-        Group {
-            if #available(iOS 26.0, *), glass.enabled {
-                configuration.label
-                    .glassEffect(
-                        .regular.tint(colorScheme == .dark
-                                      ? Color.white.opacity(0.08)
-                                      : Color.black.opacity(0.04))
-                            .interactive(),
-                        in: shape)
-            } else {
-                configuration.label
-                    .background(.regularMaterial, in: shape)
-            }
-        }
-        // Shadow only while pressed (user 2026-12-19
-        // 阴影平时不显示，按下去才显示); the square
-        // glass itself is always visible.
-        .shadow(color: .black.opacity(
-                    configuration.isPressed ? 0.35 : 0),
-                radius: configuration.isPressed ? 10 : 0,
-                x: 0,
-                y: configuration.isPressed ? 4 : 0)
-        .scaleEffect(configuration.isPressed ? 0.98 : 1)
-        .opacity(configuration.isPressed ? 0.92 : 1)
-        .animation(.easeOut(duration: 0.15),
-                   value: configuration.isPressed)
+        configuration.label
+            .background(
+                RoundedRectangle(cornerRadius: 12,
+                                 style: .continuous)
+                    .fill(Color(uiColor: UIColor {
+                        $0.userInterfaceStyle == .dark
+                            ? UIColor(red: 44 / 255, green: 44 / 255,
+                                      blue: 46 / 255, alpha: 1)
+                            : UIColor(red: 233 / 255, green: 233 / 255,
+                                      blue: 234 / 255, alpha: 1)
+                    })))
+            // Shadow only while pressed (user 2026-12-19
+            // 阴影平时不显示，按下去才显示).
+            .shadow(color: .black.opacity(
+                        configuration.isPressed ? 0.35 : 0),
+                    radius: configuration.isPressed ? 10 : 0,
+                    x: 0,
+                    y: configuration.isPressed ? 4 : 0)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.92 : 1)
+            .animation(.easeOut(duration: 0.15),
+                       value: configuration.isPressed)
     }
 }
 
