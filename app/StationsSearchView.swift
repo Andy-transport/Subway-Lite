@@ -1912,6 +1912,22 @@ struct StationsStationDetailView: View {
 /// the App's one-tap glass switch — off, or below iOS 26,
 /// the capsule is the solid tint colour, white label
 /// unchanged.
+/// Operating-status pill glass (user 2026-12-19): system
+/// single-layer tinted Liquid Glass — green while running,
+/// red once ended — no solid backing. Below iOS 26 or
+/// glass off, a light tint wash keeps the colour readable.
+private struct OpStatusGlass: ViewModifier {
+    var tint: Color
+    @ObservedObject private var glass = GlassTintModel.shared
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), glass.enabled {
+            content.glassEffect(.regular.tint(tint), in: Capsule())
+        } else {
+            content.background(tint.opacity(0.18), in: Capsule())
+        }
+    }
+}
+
 private struct DetailEndpointGlass: ViewModifier {
     var tint: Color
     @ObservedObject private var glass = GlassTintModel.shared
@@ -3002,7 +3018,7 @@ struct StationsFullDayTimetableView: View {
         .foregroundColor(color)
         .padding(.horizontal, 10)
         .frame(height: 30)
-        .background(color.opacity(0.18), in: Capsule())
+        .modifier(OpStatusGlass(tint: color))
     }
 
     // MARK: No-full-table fallback (first/last + estimates)
@@ -3048,8 +3064,7 @@ struct StationsFullDayTimetableView: View {
                         .foregroundColor(color)
                         .padding(.horizontal, 10)
                         .frame(height: 30)
-                        .background(color.opacity(0.18),
-                                    in: Capsule())
+                        .modifier(OpStatusGlass(tint: color))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
