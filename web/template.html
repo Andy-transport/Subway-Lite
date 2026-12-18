@@ -2936,7 +2936,7 @@
 						<span class="tr-sug-lines"><span class="ln-badge" v-for="ln in opt.lines" :key="ln.key" :class="{ named: badgeParts(ln).named, locked: sugLineLocked(opt, ln) }" :style="{ background: '#' + ln.color, color: ln.text }" @click.stop="pickSuggestLine(opt, ln)"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></span>
 						<span class="tr-sug-py">{{ stSub(opt.st) }}</span>
 					</div>
-					<div class="tr-sug-hint" v-if="suggestList.length === 0 && (!nativeApp || (suggestFor === 'from' ? (fromQueryLive || fromQuery) : (toQueryLive || toQuery)))">{{ (suggestFor === 'from' ? (fromQueryLive || fromQuery) : (toQueryLive || toQuery)) ? t('tr.noStation') : t('tr.typeHint') }}</div>
+					<div class="tr-sug-hint" v-if="suggestList.length === 0 && (suggestFor === 'from' ? (fromQueryLive || fromQuery) : (toQueryLive || toQuery))">{{ t('tr.noStation') }}</div>
 				</div>
 				<div class="tr-tabs" v-if="routeList.length && !noOperableRoute">
 					<button :class="{ on: routeTab === 'rec' }" @click="setRouteTab('rec')">{{ t('tr.tab.rec') }}</button>
