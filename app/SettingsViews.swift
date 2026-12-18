@@ -178,11 +178,29 @@ struct BetaBadge: View {
 struct SettingsNavLink<Label: View>: View {
     let value: SettingsRoute
     var onSelect: ((SettingsRoute) -> Void)? = nil
+    var selected: Bool = false
     @ViewBuilder var label: Label
     var body: some View {
         if let onSelect {
-            Button { onSelect(value) } label: { label }
-                .foregroundColor(.primary)
+            // B91 iPad system-Settings style: sidebar
+            // rows sit on the grey sidebar, the
+            // selected category gets a grey pill
+            // highlight like 通用 in the screenshot.
+            Button { onSelect(value) } label: {
+                HStack(spacing: 0) {
+                    label
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .foregroundColor(.primary)
+            .listRowBackground(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(selected
+                          ? Color(uiColor: .tertiarySystemFill)
+                          : Color.clear)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2))
         } else {
             NavigationLink(value: value) { label }
         }
@@ -192,24 +210,25 @@ struct SettingsNavLink<Label: View>: View {
 struct SettingsHomeView: View {
     @EnvironmentObject var store: SettingsStore
     var onSelect: ((SettingsRoute) -> Void)? = nil
+    var selectedRoute: SettingsRoute? = nil
 
     var body: some View {
         List {
             // Fused card — row order identical to web 26H06.
             Section {
-                SettingsNavLink(value: SettingsRoute.city, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.city, onSelect: onSelect, selected: selectedRoute == .city) {
                     HStack(spacing: 12) {
                         CityLogoImage(imageName: SettingsData.cities.first(where: { $0.key == store.city })?.logoImageName ?? "BeijingLogo", label: SettingsData.cityName(store.city, lang: store.effectiveLanguage))
                         Text(SettingsData.cityName(store.city, lang: store.effectiveLanguage))
                     }
                 }
-                SettingsNavLink(value: SettingsRoute.general, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.general, onSelect: onSelect, selected: selectedRoute == .general) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconGeneral", fallbackGlyph: "SettingsIconGeneral")
                         Text(store.t("more.general"))
                     }
                 }
-                SettingsNavLink(value: SettingsRoute.location, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.location, onSelect: onSelect, selected: selectedRoute == .location) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconLocation")
                         Text(store.t("more.loc")).foregroundColor(.primary)
@@ -217,13 +236,13 @@ struct SettingsHomeView: View {
                         Text(store.locationStatusText()).foregroundColor(.secondary)
                     }
                 }
-                SettingsNavLink(value: SettingsRoute.privacy, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.privacy, onSelect: onSelect, selected: selectedRoute == .privacy) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconPrivacy")
                         Text(store.t("more.privacy"))
                     }
                 }
-                SettingsNavLink(value: SettingsRoute.whatsNew, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.whatsNew, onSelect: onSelect, selected: selectedRoute == .whatsNew) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconFeatures", fallbackGlyph: "SettingsIconWhatsNew")
                         Text(store.t("more.whatsnew.title")).foregroundColor(.primary)
@@ -231,7 +250,7 @@ struct SettingsHomeView: View {
                         Text(store.shortVersion).foregroundColor(.secondary)
                     }
                 }
-                SettingsNavLink(value: SettingsRoute.upcoming, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.upcoming, onSelect: onSelect, selected: selectedRoute == .upcoming) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconUpcoming", fallbackGlyph: "SettingsIconUpcoming")
                         Text(store.t("more.upcoming")).foregroundColor(.primary)
@@ -240,13 +259,13 @@ struct SettingsHomeView: View {
                             .foregroundColor(.secondary)
                     }
                 }
-                SettingsNavLink(value: SettingsRoute.ranking, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.ranking, onSelect: onSelect, selected: selectedRoute == .ranking) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconMileage", fallbackGlyph: "SettingsIconRanking")
                         Text(store.t("more.ranking"))
                     }
                 }
-                SettingsNavLink(value: SettingsRoute.flow, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.flow, onSelect: onSelect, selected: selectedRoute == .flow) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconFlow")
                         Text(store.t("more.flow"))
@@ -258,13 +277,13 @@ struct SettingsHomeView: View {
                 // 2026-12-16 (user): this row takes 轨道视野's
                 // former Settings-home slot, 轨道视野 takes this
                 // row's former 通用 slot; rows unchanged.
-                SettingsNavLink(value: SettingsRoute.notice, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.notice, onSelect: onSelect, selected: selectedRoute == .notice) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconNotice")
                         Text(store.t("more.notice")).foregroundColor(.primary)
                     }
                 }
-                SettingsNavLink(value: SettingsRoute.trains, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.trains, onSelect: onSelect, selected: selectedRoute == .trains) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconTrains", fallbackGlyph: "SettingsIconTrains")
                         Text(store.t("more.trains"))
@@ -273,7 +292,7 @@ struct SettingsHomeView: View {
                 // 2026-12-06 (user): 联系我们 right above 关于; all
                 // contact channels live on its page (moved out of
                 // About's second group the same day).
-                SettingsNavLink(value: SettingsRoute.contact, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.contact, onSelect: onSelect, selected: selectedRoute == .contact) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconContact")
                         Text(store.t("more.contact"))
@@ -284,13 +303,13 @@ struct SettingsHomeView: View {
                 // (cut out, not redrawn). Sits where 预留检索
                 // used to be in row count, so the home still
                 // fits one screen.
-                SettingsNavLink(value: SettingsRoute.team, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.team, onSelect: onSelect, selected: selectedRoute == .team) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconTeam")
                         Text(store.t("more.team")).foregroundColor(.primary)
                     }
                 }
-                SettingsNavLink(value: SettingsRoute.about, onSelect: onSelect) {
+                SettingsNavLink(value: SettingsRoute.about, onSelect: onSelect, selected: selectedRoute == .about) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconAbout", fallbackGlyph: "SettingsIconAbout")
                         Text(store.t("more.about"))
@@ -309,6 +328,9 @@ struct SettingsHomeView: View {
             .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
         }
         .navigationTitle(store.t("app.name"))
+        .scrollContentBackground(onSelect == nil ? .automatic : .hidden)
+        .background(onSelect == nil ? Color.clear
+                    : Color(uiColor: .secondarySystemGroupedBackground))
         .onAppear {
             store.refreshFromWeb()
         }

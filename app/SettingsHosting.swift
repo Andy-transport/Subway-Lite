@@ -166,7 +166,7 @@ struct SettingsRootView: View {
                     SettingsHomeView(onSelect: { route in
                         selectedRoute = route
                         detailPath = []
-                    })
+                    }, selectedRoute: selectedRoute ?? .general)
                         .navigationSplitViewColumnWidth(
                             min: 320, ideal: 380, max: 460)
                 } detail: {
@@ -176,10 +176,25 @@ struct SettingsRootView: View {
                     // 2026-12-18 切到设置自动进入通用）;
                     // nested value links push here.
                     NavigationStack(path: $detailPath) {
-                        routeView(selectedRoute ?? .general)
-                            .navigationDestination(for: SettingsRoute.self) { route in
-                                routeView(route)
+                        VStack(spacing: 0) {
+                            // B91 iPad system-Settings
+                            // style: big title card at
+                            // the top of the detail
+                            // column (icon + category
+                            // title on a white grouped
+                            // card), detail lists below
+                            // keep their grouped cards.
+                            if DuoLayout.isWideColumnLayout(
+                                contentWidth: pageWidth) {
+                                detailHeaderCard(
+                                    selectedRoute ?? .general)
                             }
+                            routeView(selectedRoute ?? .general)
+                        }
+                        .background(Color(uiColor: .systemGroupedBackground))
+                        .navigationDestination(for: SettingsRoute.self) { route in
+                            routeView(route)
+                        }
                     }
                     .id(selectedRoute)
                 }
@@ -222,6 +237,64 @@ struct SettingsRootView: View {
                 detailPath = []
             }
         }
+    }
+
+    private func detailHeaderCard(
+        _ route: SettingsRoute
+    ) -> some View {
+        let title: String
+        let icon: String
+        switch route {
+        case .city:
+            title = SettingsData.cityName(
+                store.city, lang: store.effectiveLanguage)
+            icon = "SetIconGeneral"
+        case .general:
+            title = store.t("more.general"); icon = "SetIconGeneral"
+        case .location:
+            title = store.t("more.loc"); icon = "SetIconLocation"
+        case .privacy:
+            title = store.t("more.privacy"); icon = "SetIconPrivacy"
+        case .whatsNew:
+            title = store.t("more.whatsnew.title"); icon = "SetIconFeatures"
+        case .upcoming:
+            title = store.t("more.upcoming"); icon = "SetIconUpcoming"
+        case .ranking:
+            title = store.t("more.ranking"); icon = "SetIconMileage"
+        case .flow:
+            title = store.t("more.flow"); icon = "SetIconFlow"
+        case .notice:
+            title = store.t("more.notice"); icon = "SetIconNotice"
+        case .trains:
+            title = store.t("more.trains"); icon = "SetIconTrains"
+        case .contact:
+            title = store.t("more.contact"); icon = "SetIconContact"
+        case .team:
+            title = store.t("more.team"); icon = "SetIconTeam"
+        case .about:
+            title = store.t("more.about"); icon = "SetIconAbout"
+        default:
+            title = store.t("app.name"); icon = "SetIconGeneral"
+        }
+        return HStack(spacing: 16) {
+            SetIcon(name: icon, size: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.title2.weight(.bold))
+                    .foregroundColor(.primary)
+                Text(store.t("app.name") + " · "
+                     + store.shortVersion)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(20)
+        .background(Color(uiColor: .secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 24))
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 4)
     }
 
     private func routeView(_ route: SettingsRoute) -> some View {
