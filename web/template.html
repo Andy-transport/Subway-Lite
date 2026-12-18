@@ -1147,19 +1147,6 @@
 		   bar untouched). Native toggle drives html.glass-off
 		   via __setGlassEnabled; persisted for relaunch. */
 		html.glass-off *:not(#tabBar) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-		/* Reduce Transparency (user 2026-12-19): no backdrop
-		   blur, glass surfaces go near-opaque solid. */
-		@media (prefers-reduced-transparency: reduce) {
-			*:not(#tabBar) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-			.glass, #brandChip, #searchPill, .fast-note-card, .tr-action-btn {
-				background: rgba(242, 242, 247, 0.95) !important;
-			}
-			html.dark .glass, html.dark #brandChip,
-			html.dark #searchPill, html.dark .fast-note-card,
-			html.dark .tr-action-btn {
-				background: rgba(44, 44, 46, 0.95) !important;
-			}
-		}
 		html.glass-off .glass, html.glass-off #brandChip, html.glass-off #searchPill,
 		html.glass-off .fast-note-card, html.glass-off .tr-action-btn {
 			background: #f2f2f7; border-color: rgba(0,0,0,0.08);
