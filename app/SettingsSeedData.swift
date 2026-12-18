@@ -239,7 +239,7 @@ enum SettingsSeedData {
      "color": "#F9E700"
     },
     {
-     "model": "DKZ5B(G)",
+     "model": "DKZ5（B）",
      "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司",
      "line": "13号线",
      "spec": "80 km/h · 6B · 3M3T · GoA1 · 55组 · 2002-2004造",

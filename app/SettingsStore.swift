@@ -1491,10 +1491,13 @@ final class TrainsStore: ObservableObject {
             } else {
                 // Paren-insensitive so SFM01B still finds SFM01(B).
                 let qp = q.replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
+                    .replacingOccurrences(of: "（", with: "").replacingOccurrences(of: "）", with: "")
                 trains = c.trains.filter {
-                    (($0.model + " " + $0.maker + " " + $0.line).lowercased()
+                    var hay = ($0.model + " " + $0.maker + " " + $0.line).lowercased()
                         .replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
-                        .contains(qp))
+                        .replacingOccurrences(of: "（", with: "").replacingOccurrences(of: "）", with: "")
+                    if $0.model == "DKZ5（B）" { hay += " dkz5bg" } // 旧名可搜
+                    return hay.contains(qp)
                 }
             }
             if !trains.isEmpty { out.append((c, trains)) }
