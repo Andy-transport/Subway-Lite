@@ -5436,7 +5436,7 @@ struct RouteDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 4)
-                    Text(store.t("trd.ride", ["n": String(seg.stops), "min": String(seg.stops * 2)]))
+                    Text(store.t("trd.ride", ["n": String(seg.stops), "min": String(e.segRideMinutes(seg))]))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .lineLimit(1)
@@ -5450,7 +5450,7 @@ struct RouteDetailView: View {
                             .foregroundColor(.secondary)
                     }
                     Spacer(minLength: 4)
-                    Text(store.t("trd.ride", ["n": String(seg.stops), "min": String(seg.stops * 2)]))
+                    Text(store.t("trd.ride", ["n": String(seg.stops), "min": String(e.segRideMinutes(seg))]))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .lineLimit(1)

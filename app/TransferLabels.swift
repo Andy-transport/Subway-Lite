@@ -1129,7 +1129,7 @@ extension TransferEngine {
             }
             if k > 0, !r.segments[k - 1].virtual { elapsed += 5 }
             if !segOperatingAt(seg, (dep + elapsed) % 1440) { return false }
-            elapsed += seg.stops * 2
+            elapsed += segRideMinutes(seg)
         }
         return true
     }
@@ -1209,7 +1209,7 @@ extension TransferEngine {
             case .afterLast: v = 3
             }
             rank = max(rank, v)
-            elapsed += seg.stops * 2
+            elapsed += segRideMinutes(seg)
         }
         // Walk-only (same-station out-of-gate): no train to
         // wait for — rideable now, never 时刻待确认.
@@ -1445,7 +1445,7 @@ extension TransferEngine {
             if !firstUnit { total += 5 }
             // Virtual walk(s) before this ride segment.
             for v in i..<ride { total += walkMinutesAt(r, v) }
-            for u in tripUnitSegs(r, ride) { total += r.segments[u].stops * 2 }
+            for u in tripUnitSegs(r, ride) { total += segRideMinutes(r.segments[u]) }
             i = (tripUnitSegs(r, ride).last ?? ride) + 1
             firstUnit = false
         }
@@ -1812,7 +1812,7 @@ extension TransferEngine {
             if k > 0, !r.segments[k - 1].virtual { elapsed += 5 }
             boardAt[k] = base.addingTimeInterval(Double(elapsed) * 60)
             boardStIdx[k] = stIdx
-            elapsed += seg.stops * 2
+            elapsed += segRideMinutes(seg)
             stIdx += seg.stops
         }
         guard let firstK = boardAt.keys.min(), let lastK = boardAt.keys.max() else {

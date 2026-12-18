@@ -144,7 +144,7 @@ extension TransferEngine {
             if segs.count == 1, segs[0].virtual { nTransfers = 1 }
             if segs.isEmpty { nTransfers = 0 }   // the origin itself
             return RouteOption(stops: cur.stops, transfers: nTransfers, segments: segs,
-                               minutes: cur.stops * 2 + nTransfers * 5 + cur.extra,
+                               minutes: segs.reduce(0) { $0 + segRideMinutes($1) } + nTransfers * 5 + cur.extra,
                                stations: cur.path.map { $0.0 })
         }
         var out: [String: RouteOption] = [:]

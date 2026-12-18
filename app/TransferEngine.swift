@@ -86,6 +86,7 @@ final class TransferEngine {
     var avoidOutTransfers: Bool = false
 
     private var odFareCache: (key: String, fare: Int?)?
+    private var rideMinCache: [String: Int] = [:]
     var lineRankCache: (rank: [String: Int], pos: [String: Int])?
 
     init(data: TransferCityData, lang: SettingsLanguage) {
@@ -839,7 +840,7 @@ final class TransferEngine {
                 }
                 if segs.count == 1, segs[0].virtual { nTransfers = 1 }
                 return RouteOption(stops: cur.stops, transfers: nTransfers, segments: segs,
-                                   minutes: cur.stops * 2 + nTransfers * 5 + cur.extra,
+                                   minutes: segs.reduce(0) { $0 + segRideMinutes($1) } + nTransfers * 5 + cur.extra,
                                    stations: cur.path.map { $0.0 })
             }
             if cur.st == toName, !passThrough { continue }
@@ -1456,6 +1457,112 @@ final class TransferEngine {
 
     /// Map-pixel distance in km. nil = missing station; -1 = zero
     /// coordinates (web sentinel, callers treat <0 as failure).
+    /// B96 ride minutes for one segment (user 2026-12-18:
+    /// 宋家庄→同济南路 showed 18 min, official/Gaode 24 —
+    /// the old flat stops*2 model underestimates every
+    /// long-spacing line). Beijing: sum of per-edge median
+    /// timetable differences (official bj-full, sequence-
+    /// paired where both stations list the same trains).
+    /// Fallback: distance-based (official bj distances /
+    /// schematic km elsewhere) at a calibrated min/km,
+    /// bounded per stop; last resort 2.5 min/stop.
+    func segRideMinutes(_ seg: RouteSegment) -> Int {
+        if seg.virtual || seg.stops == 0 { return 0 }
+        let cacheKey = seg.line + "|" + seg.from + "|" + seg.to
+        if let hit = rideMinCache[cacheKey] { return hit }
+        var result: Int? = nil
+        if city == "bj", let line = data.lines[seg.line],
+           let a = line.stations.firstIndex(of: seg.from),
+           let b = line.stations.firstIndex(of: seg.to), a != b {
+            // Station sequence in travel direction; loops
+            // take the shorter arc.
+            var seq: [String] = []
+            if isLoopLine(seg.line) {
+                let n = line.stations.count
+                var fwd: [String] = [seg.from]
+                var j = a
+                while j != b { j = (j + 1) % n; fwd.append(line.stations[j]) }
+                var rev: [String] = [seg.from]
+                j = a
+                while j != b { j = (j - 1 + n) % n; rev.append(line.stations[j]) }
+                seq = fwd.count <= rev.count ? fwd : rev
+            } else if a < b {
+                seq = Array(line.stations[a...b])
+            } else {
+                seq = Array(line.stations[b...a].reversed())
+            }
+            if seq.count - 1 == seg.stops {
+                // Per-edge: timetable median (either
+                // direction — running time is symmetric),
+                // else that edge's official distance at
+                // the calibrated rate. One unresolved edge
+                // must not discard the whole segment to
+                // the distance model (17号线/机场线 are
+                // far faster than 1.55 min/km).
+                var total = 0.0
+                var ok = true
+                for i in 0..<(seq.count - 1) {
+                    if let m = bjEdgeMinutes(seq[i], seq[i + 1],
+                                             line: seg.line)
+                        ?? bjEdgeMinutes(seq[i + 1], seq[i],
+                                         line: seg.line) {
+                        total += m
+                    } else if let km = edgeKm(seq[i], seq[i + 1],
+                                              seg.line), km > 0 {
+                        total += km * ((seg.line == "DAX" || seg.line == "AP") ? 0.55 : 1.55)
+                    } else {
+                        ok = false; break
+                    }
+                }
+                if ok, total > 0 {
+                    result = Int(total.rounded())
+                }
+            }
+        }
+        if result == nil, let km = segKm(seg), km > 0 {
+            let perKm = (seg.line == "DAX" || seg.line == "AP")
+                ? 0.55 : (city == "bj" ? 1.55 : 1.7)
+            let est = Int((km * perKm).rounded())
+            result = min(max(est, Int((Double(seg.stops) * 1.5).rounded())),
+                         seg.stops * 5)
+        }
+        let value = result ?? Int((Double(seg.stops) * 2.5).rounded())
+        rideMinCache[cacheKey] = value
+        return value
+    }
+
+    /// Median timetable minutes for one Beijing edge
+    /// (adjacent stations, same direction, sequence-paired
+    /// departures). Nil when the two stations do not list
+    /// the same trains (short workings) — caller falls back
+    /// to the distance model rather than guessing.
+    private func bjEdgeMinutes(_ from: String, _ to: String,
+                               line: String) -> Double? {
+        guard let fromDirs = data.fullTimetable[from]?[line],
+              let toDirs = data.fullTimetable[to]?[line] else {
+            return nil
+        }
+        for (dir, ft) in fromDirs {
+            guard let tt = toDirs[dir] else { continue }
+            for (a, b) in [(ft.weekday, tt.weekday),
+                           (ft.weekend, tt.weekend)] {
+                guard a.count == b.count, a.count > 10 else { continue }
+                var diffs: [Int] = []
+                for i in a.indices {
+                    let d = b[i] - a[i]
+                    if d >= 1, d <= 20 { diffs.append(d) }
+                }
+                guard diffs.count > a.count / 2 else { continue }
+                // Mean, not median: poster minutes are
+                // rounded, and per-edge medians bias a
+                // long segment up by ~0.5 min per edge.
+                return Double(diffs.reduce(0, +))
+                    / Double(diffs.count)
+            }
+        }
+        return nil
+    }
+
     func segKm(_ seg: RouteSegment) -> Double? {
         if seg.virtual {
             guard let p1 = data.stationByName[seg.from], let p2 = data.stationByName[seg.to] else { return 0 }

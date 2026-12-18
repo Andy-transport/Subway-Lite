@@ -447,7 +447,7 @@ extension TransferEngine {
         func makeTrain(_ seg: RouteSegment, _ c: DepCandidate,
                        direction: String, first: Int?, last: Int?) -> AnchoredTrain {
             AnchoredTrain(departMin: c.min,
-                          arriveMin: c.min + seg.stops * 2,
+                          arriveMin: c.min + segRideMinutes(seg),
                           direction: direction,
                           terminus: c.terminus,
                           isShort: c.isShort,
@@ -525,7 +525,7 @@ extension TransferEngine {
                     legs[k] = leg
                     prevRide = k
                     pendingThroughDep = nil
-                    ready += Double(seg.stops * 2)
+                    ready += Double(segRideMinutes(seg))
                     continue
                 }
                 let deps = got.deps
@@ -597,7 +597,7 @@ extension TransferEngine {
                     leg.nextTrainMin = svc.nextMin
                     if leg.lastTrainMin == nil { leg.lastTrainMin = svc.lastMin }
                     leg.alternatives = alternatives(seg, got, around: deps.last?.min ?? 0)
-                    ready += Double(seg.stops * 2)
+                    ready += Double(segRideMinutes(seg))
                     pendingThroughDep = nil
                 }
                 legs[k] = leg
@@ -625,7 +625,7 @@ extension TransferEngine {
                 let deps = got.deps
                 leg.lastTrainMin = deps.last(where: { trainCovers(seg, terminus: $0.terminus) })?.min
                 let chosen = deps.last(where: {
-                    Double($0.min + seg.stops * 2) <= ready && trainCovers(seg, terminus: $0.terminus)
+                    Double($0.min + segRideMinutes(seg)) <= ready && trainCovers(seg, terminus: $0.terminus)
                 })
                 if let c = chosen {
                     leg.train = makeTrain(seg, c, direction: got.direction,
@@ -638,7 +638,7 @@ extension TransferEngine {
                     leg.state = .afterLast
                     leg.nextTrainMin = deps.first?.min
                     leg.alternatives = alternatives(seg, got, around: deps.first?.min ?? 0)
-                    ready -= Double(seg.stops * 2)
+                    ready -= Double(segRideMinutes(seg))
                 }
                 legs[k] = leg
                 // Step back over the boundary walk (and mark
