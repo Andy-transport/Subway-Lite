@@ -2013,11 +2013,35 @@ struct TransferBadgeRows: View {
                     }
                 }
                 .frame(height: 36)
+                // No fade on insert/remove (2026-12-18
+                // user screenshot: tapping 取消 left the
+                // 2/3/4/12 badges semi-transparent over
+                // the fields card and the Search/Cancel
+                // row): the default opacity removal
+                // transition kept the cleared badges
+                // painted at their old positions while
+                // the card and buttons had already moved
+                // up. Identity transition removes them
+                // in the same frame as the clear.
+                .transition(.identity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: totalHeight, alignment: .topLeading)
-        .animation(.easeInOut(duration: 0.25), value: rowCount)
+        // Clip to the (animating) badge area so badges
+        // can never paint below it over Search/Cancel
+        // while the card height settles.
+        .clipped()
+        // Animate expansion only: collapsing to no
+        // badges (取消 / clear / typing the station
+        // away) is instant, matching the Cancel
+        // button's no-animation transaction — an
+        // animated shrink is what left the residual
+        // badges behind. 2 rows -> 1 still animates;
+        // the removed row itself is identity above.
+        .animation(rowCount == 0 ? nil
+                   : .easeInOut(duration: 0.25),
+                   value: rowCount)
         .background(GeometryReader { g in
             Color.clear
                 .onAppear {
@@ -2717,7 +2741,17 @@ struct TransferHomeView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Button {
-                withAnimation(.easeInOut(duration: 0.25)) {
+                // Animate only in tiled layout, where the
+                // right pane slides in; in push layout
+                // the navigation push has its own
+                // animation and wrapping the flag in
+                // withAnimation also animated the home
+                // layout behind it (2026-12-18 优化动画）.
+                if tiledLayout {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        store.openCityPicker()
+                    }
+                } else {
                     store.openCityPicker()
                 }
             } label: {
@@ -2730,13 +2764,14 @@ struct TransferHomeView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.secondary)
                 }
-                // B48 切换城市动画: logo + name crossfade
-                // (slight scale) when the city changes, and
-                // the capsule width animates with the name.
-                .id(store.city)
-                .transition(.opacity.combined(
-                    with: .scale(scale: 0.92)))
-                .animation(.easeInOut(duration: 0.3),
+                // B48 切换城市动画，2026-12-18 优化：
+                // no .id swap / crossfade — that kept the
+                // old logo+name painted over the new one
+                // while the capsule resized (same residue
+                // family as the 取消 badge bug). Logo and
+                // name swap in place; only the capsule
+                // width animates with the name length.
+                .animation(.easeInOut(duration: 0.25),
                            value: store.city)
                 // Native .glass style brings its own insets;
                 // label padding trimmed so the capsule keeps
@@ -2783,6 +2818,14 @@ struct TransferHomeView: View {
             }
             .padding(.vertical, 8)
             .modifier(TransferFieldsGlassCard(cornerRadius: 26))
+            // Nothing inside the card may paint outside
+            // its rounded rect (2026-12-18 取消 badge
+            // residue over Search/Cancel). The swap
+            // button is a ZStack sibling, unaffected;
+            // the suggestion overlay hangs off
+            // fieldsCardWithSuggest, also unaffected.
+            .clipShape(RoundedRectangle(cornerRadius: 26,
+                                        style: .continuous))
             Button {
                 store.swapStations()
             } label: {
