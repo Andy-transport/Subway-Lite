@@ -415,7 +415,7 @@ final class TransferEngine {
         // names merge their through-running sections — display
         // only, data keys unchanged (web lineName).
         if city == "bj", name == "1号线" {
-            return lang.usesLatinNames ? "Line 1-Batong Line" : (lang == .zhHant ? transferToHant("1号线-八通线") : "1号线-八通线")
+            return lang.usesLatinNames ? "Line 1-Batong Line" : (lang == .zhHant ? transferToHant("一号线-八通线") : "一号线-八通线")
         }
         if city == "bj", name == "4号线" {
             return lang.usesLatinNames ? "Line 4-Daxing Line" : (lang == .zhHant ? transferToHant("4号线-大兴线") : "4号线-大兴线")
