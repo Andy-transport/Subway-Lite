@@ -5382,8 +5382,7 @@ struct RouteDetailView: View {
                                        line: seg.line,
                                        dir: tr.direction,
                                        weekend: bucket)
-            var usable: Set<Int>? = nil
-            if let table = table {
+            let usable: Set<Int>? = table.map { table in
                 var s: Set<Int> = []
                 for row in table.byHour {
                     for m in row.minutes {
@@ -5394,7 +5393,7 @@ struct RouteDetailView: View {
                         }
                     }
                 }
-                usable = s
+                return s
             }
             let legs = store.anchoredLegsFor(r)
             let leg = legs.first(where: { $0.segIndex == i })
