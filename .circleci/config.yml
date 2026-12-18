@@ -26,4 +26,4 @@ workflows:
     jobs:
       - build
 
-# trigger 26B93 xiongan icon
+# trigger 26B94 line1 numeric
