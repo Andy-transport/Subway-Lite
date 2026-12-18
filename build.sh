@@ -1426,4 +1426,37 @@ cd build
 # test-branch workflow path) — keep this name in sync with it.
 zip -r -y "Subway Tools.ipa" Payload
 ls -l "Subway Tools.ipa"
+# FINAL PACKAGE GATE (Duo test 2026-12-18: island/lock-screen
+# UI missing, PlugIns reported empty). The appex builds above
+# already fail if a binary is missing, but nothing verified
+# the SHIPPED zip actually contains them — a signing/export
+# step downstream that strips PlugIns would otherwise pass
+# silently. Fail the build if the IPA lacks either appex
+# (binary + Info.plist) or the Watch companion. Bundle IDs
+# must stay com.SubwayLite.Au.LiveActivityWidget /
+# .WidgetIntents / .watchkitapp, matching the Developer
+# App IDs + profiles created 2026-12-14; if a future export
+# strips them for a missing profile, this gate names it
+# instead of shipping a widget-less package.
+python3 - <<'PYEOF'
+import sys, zipfile
+names = set(zipfile.ZipFile("Subway Tools.ipa").namelist())
+app = "Payload/Subway Tools.app/"
+required = [
+    app + "PlugIns/LiveActivityWidget.appex/LiveActivityWidget",
+    app + "PlugIns/LiveActivityWidget.appex/Info.plist",
+    app + "PlugIns/WidgetIntents.appex/WidgetIntents",
+    app + "PlugIns/WidgetIntents.appex/Info.plist",
+    app + "Watch/Subway Lite Watch.app/Subway Lite Watch",
+    app + "Watch/Subway Lite Watch.app/Info.plist",
+]
+missing = [r for r in required if r not in names]
+if missing:
+    print("ERROR: IPA is missing embedded extensions:", file=sys.stderr)
+    for m in missing:
+        print("  " + m, file=sys.stderr)
+    sys.exit(1)
+print("IPA embedded extensions verified: LiveActivityWidget.appex, "
+      "WidgetIntents.appex, Watch companion")
+PYEOF
 unzip -l "Subway Tools.ipa"

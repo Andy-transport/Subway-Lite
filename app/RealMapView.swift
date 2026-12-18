@@ -181,6 +181,14 @@ final class RealMapStore: ObservableObject {
 
     private(set) var engine: TransferEngine?
     @Published var dataReady = false
+    /// City data load failed (Duo test 2026-12-18: real map
+    /// opened white, then switched itself back to the line
+    /// map). A failed load must NOT bounce the user out of
+    /// 地图 mode: stay on the map page with a retry, keep
+    /// any pending station focus for the retry. Only a
+    /// loaded city whose station truly has no coordinate
+    /// falls back to the line map (applyPendingFocus).
+    @Published var loadFailed = false
     @Published var dataVersion = 0
     /// Geometry-model version, separate from dataVersion:
     /// dataVersion also bumps for language changes, which do
@@ -626,9 +634,15 @@ final class RealMapStore: ObservableObject {
         return out
     }
 
+    func retryLoad() {
+        loadFailed = false
+        loadCity(city)
+    }
+
     private func loadCity(_ c: String) {
         loadTrackData(c)
         dataReady = false
+        loadFailed = false
         loadGeneration += 1
         let gen = loadGeneration
         NativeCityDataCache.shared.load(c) { [weak self] data in
@@ -672,11 +686,13 @@ final class RealMapStore: ObservableObject {
                 // has no coordinate.
                 self.applyPendingFocus(notifyFailure: true)
             } else {
+                // Stay in 地图 mode with a retry (see
+                // loadFailed): bouncing to the line map here
+                // read as the map white-screening and then
+                // switching itself back. Pending focus is
+                // kept and applied after a successful retry.
                 self.dataReady = false
-                if let name = self.pendingFocusStation {
-                    self.pendingFocusStation = nil
-                    self.bridge?.realMapFocusFailed(stationName: name)
-                }
+                self.loadFailed = true
             }
         }
     }
@@ -1655,6 +1671,21 @@ struct RealMapHomeView: View {
                 } else {
                     RealMap16View()
                 }
+            } else if store.loadFailed {
+                Color(uiColor: .systemBackground)
+                VStack(spacing: 14) {
+                    Text(store.t("native.mapLoadFailed"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button(store.t("native.retry")) {
+                        store.retryLoad()
+                    }
+                    .modifier(NativeGlassCapsuleButtonStyle())
+                    .controlSize(.regular)
+                }
+                .padding(.horizontal, 32)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Color(uiColor: .systemBackground)
                 ProgressView()

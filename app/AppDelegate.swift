@@ -9462,10 +9462,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                 recordLAResult("error:\(e.domain)/\(e.code):\(error.localizedDescription)")
             }
         }
-        // Notifications replace the Live Activity UI (the widget
-        // extension is removed, so the activity above has no Dynamic
-        // Island / lock-screen UI): ask once, then alert at arrival
-        // even when the activity request just failed.
+        // Arrival notification alongside the Live Activity
+        // (LiveActivityWidget.appex is embedded in PlugIns):
+        // ask once, then alert at arrival even when the
+        // activity request just failed.
         requestTripNotificationPermission()
         if !awaiting {
             scheduleTripArrivalNotification(from: from, to: to, next: next, arrival: arrival)
@@ -9474,8 +9474,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func updateTripActivity(_ dict: [String: Any]) {
         guard #available(iOS 16.2, *) else { return }
-        // Keep the arrival alert in step with the trip, even when there
-        // is no Live Activity (extension removed, so tripActivity is nil).
+        // Keep the arrival alert in step with the trip, even when
+        // there is no running Live Activity (tripActivity nil).
         let awaiting = dict["awaitingBoarding"] as? Bool ?? false
         if awaiting {
             // B03: paused awaiting boarding — cancel any
