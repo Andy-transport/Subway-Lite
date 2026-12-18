@@ -271,6 +271,33 @@ enum SubwayTimetable {
         }
         return "以\(name)为终点的下一班列车"
     }
+
+    /// Closed / deferred timetable gate (user 2026-12-18,
+    /// mirror of TransferEngine.timetableHiddenReason;
+    /// this file compiles alone): Beijing only, per line.
+    /// Returns the spoken prompt, nil when times may show.
+    /// Construction lines keep estimated first/last for
+    /// non-deferred stations; only deferred stations on
+    /// them are gated.
+    static func timetableHiddenPrompt(city: String,
+                                      station: String,
+                                      lineKey: String) -> String? {
+        guard city == "bj" else { return nil }
+        if station == "八角游乐园" && lineKey == "1" {
+            return "施工封闭，暂无时刻表"
+        }
+        let deferred: [String: [String]] = [
+            "陶然桥": ["14"], "八角游乐园": ["1"],
+            "老观里": ["T1"], "台湖西": ["YZ"],
+            "昝岗": ["JXB", "DAX"],
+            "雄州": ["DAX"], "大学": ["DAX"],
+            "金融岛": ["DAX"], "丽泽商务区": ["DAX"],
+        ]
+        if deferred[station]?.contains(lineKey) == true {
+            return "暂缓开通，暂无时刻表"
+        }
+        return nil
+    }
     // AppIntents entry points (entities(for:) / entities(matching:) /
     // suggestedEntities() / perform()) can be invoked concurrently
     // by the system — e.g. tapping a Shortcuts tile resolves the
@@ -803,6 +830,11 @@ enum SubwayTimetable {
             for cand in candidates(name) {
                 guard let lines = stations[cand] else { continue }
                 for (lineKey, dirs) in lines {
+                    if timetableHiddenPrompt(city: city,
+                                             station: cand,
+                                             lineKey: lineKey) != nil {
+                        continue
+                    }
                     for d in dirs {
                         // Fri/Sat extended last where one
                         // applies (Shanghai lastExt).
@@ -858,6 +890,11 @@ enum SubwayTimetable {
             for cand in candidates(name) {
                 guard let lines = stations[cand] else { continue }
                 for (lineKey, dirs) in lines {
+                    if timetableHiddenPrompt(city: city,
+                                             station: cand,
+                                             lineKey: lineKey) != nil {
+                        continue
+                    }
                     for d in dirs {
                         // Fri/Sat extended last where one
                         // applies (Shanghai lastExt).
@@ -899,6 +936,10 @@ enum SubwayTimetable {
                                      to: cal.startOfDay(for: now)) ?? now
         var out: [(dir: String, time: String, date: Date)] = []
         for cand in candidates(name) {
+            if timetableHiddenPrompt(city: city, station: cand,
+                                     lineKey: lineKey) != nil {
+                return []
+            }
             guard let dirs = stations[cand]?[lineKey] else { continue }
             for d in dirs {
                 // Fri/Sat extended last where one applies
@@ -943,6 +984,12 @@ enum SubwayTimetable {
         var matchedStation = name
         for cand in candidates(name) {
             if let rows = stations[cand]?[lineKey] { dirs = rows; matchedStation = cand; break }
+        }
+        for cand in candidates(name) {
+            if let prompt = timetableHiddenPrompt(
+                city: city, station: cand, lineKey: lineKey) {
+                return "\(line)\(cand)站：\(prompt)。"
+            }
         }
         guard !dirs.isEmpty else {
             return "「\(name)」在\(line)上查不到时刻表数据。"
@@ -1384,6 +1431,11 @@ enum SubwayTimetable {
         let serviceStart = serviceDayStart(Date())
         var parts: [String] = []
         for key in sortedLineKeys(Array(lines.keys)) {
+            if let prompt = timetableHiddenPrompt(
+                city: city, station: station, lineKey: key) {
+                parts.append("\(lineName(city: city, key: key))\(prompt)")
+                continue
+            }
             for d in lines[key] ?? [] {
                 // Fri/Sat extended last where one applies
                 // (Shanghai lastExt).

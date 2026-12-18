@@ -48,7 +48,8 @@ protocol TransferBridge: AnyObject {
     func transferEvaluateJS(_ js: String, completion: ((Any?) -> Void)?)
     func transferSetDetailOpenNative(_ open: Bool)
     func transferPushEndpoints(fromName: String?, fromLineKey: String?,
-                               toName: String?, toLineKey: String?)
+                               toName: String?, toLineKey: String?,
+                               clearMissing: Bool)
 }
 
 final class TransferHostingController: UIViewController {
@@ -340,10 +341,16 @@ extension MapViewController: TransferBridge {
     }
 
     func transferPushEndpoints(fromName: String?, fromLineKey: String?,
-                               toName: String?, toLineKey: String?) {
+                               toName: String?, toLineKey: String?,
+                               clearMissing: Bool) {
         func endpointJS(_ which: String, _ name: String?, _ lineKey: String?) -> String {
             guard let name = name else {
-                return "a.\(which)Station=null;a.\(which)Query='';a.\(which)Line=null;"
+                // B78: map-entry sync must not wipe a web-only
+                // endpoint (set from the map card, not yet
+                // adopted natively) with a native nil.
+                return clearMissing
+                    ? "a.\(which)Station=null;a.\(which)Query='';a.\(which)Line=null;"
+                    : ""
             }
             var js = "a.\(which)Station=a.resolveStation(\(jsString(name)));a.\(which)Query=a.\(which)Station?a.stName(a.\(which)Station):'';"
             if let key = lineKey {
@@ -356,7 +363,7 @@ extension MapViewController: TransferBridge {
         let js = "(function(){var a=window.metroApp;if(!a)return;"
             + endpointJS("from", fromName, fromLineKey)
             + endpointJS("to", toName, toLineKey)
-            + "})()"
+            + "try{a.drawEndpointMarkers();a.drawSelectedStationMarker();}catch(e){}})()"
         webView.evaluateJavaScript(js, completionHandler: nil)
     }
 

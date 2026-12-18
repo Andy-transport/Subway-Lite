@@ -184,6 +184,12 @@ extension TransferEngine {
     /// incl. corrupt tables it rejects) keep the summary rule.
     func opStatus(station: String, line: String, dir d: TimetableDir,
                   now: Date = Date()) -> OpStatus {
+        // Closed / deferred station: no operating badge
+        // (the red 施工封闭 / 暂缓开通 label carries it).
+        if timetableHiddenReason(station: station,
+                                 lineKey: line) != nil {
+            return OpStatus(running: nil, label: "")
+        }
         guard let fn = fullNext(station: station, line: line,
                                 dir: d.dir, now: now) else {
             return opStatus(d, now: now)
@@ -633,6 +639,10 @@ extension TransferEngine {
     /// keeps the grid estimate above.
     func nextTrains(station: String, line: String, dir d0: TimetableDir,
                     now: Date = Date()) -> NextTrainsResult? {
+        if timetableHiddenReason(station: station,
+                                 lineKey: line) != nil {
+            return nil
+        }
         let d = effectiveDir(d0, line: line, station: station, now: now)
         if let fn = fullNext(station: station, line: line, dir: d.dir, now: now) {
             switch fn.kind {
@@ -1157,6 +1167,15 @@ extension TransferEngine {
 
     func fullDayTable(station: String, line: String, dir: String,
                       weekend: Bool) -> FullDayTable? {
+        // Closed / deferred: no minute grid (poster data
+        // stays in bj-full.json, display hides it); the
+        // timetable page shows the prompt instead. This
+        // also closes route-detail 其他班次 picking at
+        // such a boarding station.
+        if timetableHiddenReason(station: station,
+                                 lineKey: line) != nil {
+            return nil
+        }
         guard let ft = fullTimes(station: station, line: line, dir: dir) else {
             return estimatedDayTable(station: station, line: line,
                                      dir: dir, weekend: weekend)
@@ -1241,7 +1260,9 @@ extension TransferEngine {
     func nextLast(station: String, now: Date = Date()) -> NextLastInfo? {
         let cal = Calendar.current
         var best: (dir: String, lineKey: String, diff: Int)?
-        for ln in stationLines(station) {
+        for ln in stationLines(station)
+        where timetableHiddenReason(station: station,
+                                    lineKey: ln.key) == nil {
             for d0 in data.timetable[station]?[ln.key] ?? [] {
                 // Fri/Sat extended last where one applies
                 // (Shanghai lastExt).

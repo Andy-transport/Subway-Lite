@@ -495,6 +495,22 @@ struct StationSummarySection: View {
                 .listStyle(.insetGrouped)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    // Exit button (user 2026-12-18 「补齐
+                    // 所有的退出按钮」): this summary
+                    // sheet only had swipe-to-dismiss.
+                    // Native toolbar xmark (system glass
+                    // circle in the sheet's nav bar).
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button(role: .cancel) {
+                            showDetail = false
+                        } label: {
+                            Label(title, systemImage: "xmark")
+                                .labelStyle(.iconOnly)
+                                .font(.body.weight(.semibold))
+                        }
+                    }
+                }
             }
             .presentationDetents([.medium, .large])
         }

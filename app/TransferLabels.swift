@@ -955,6 +955,14 @@ extension TransferEngine {
     /// resolves for this direction (unknown state).
     func segDirCandidates(_ seg: RouteSegment, nextStation: String?) -> [TimetableDir] {
         guard !seg.virtual, let line = data.lines[seg.line] else { return [] }
+        // Boarding at a closed / deferred station gets no
+        // timetable entry (routes there are already
+        // dropped; custom routes must not resurrect one).
+        // Passing through mid-segment is unaffected.
+        if timetableHiddenReason(station: seg.from,
+                                 lineKey: seg.line) != nil {
+            return []
+        }
         let sts = line.stations
         if let branch = branchTimetable(seg.line) {
             // Orientation inside the branch station list; the
@@ -1351,6 +1359,10 @@ extension TransferEngine {
     /// the shared resolver. No entry resolves → "" — the
     /// old first-row fallback （环线反向也取首行） is gone.
     func firstLastAt(from: String, line: String, to: String, mode: String) -> String {
+        if timetableHiddenReason(station: from,
+                                 lineKey: line) != nil {
+            return ""
+        }
         let seg = RouteSegment(line: line, name: "", color: "", text: "",
                                from: from, to: to, stops: 0, virtual: false)
         guard let entry = segDirEntry(seg, nextStation: nil) else { return "" }
@@ -1593,6 +1605,10 @@ extension TransferEngine {
     func nextTrainEstimate(station: String, seg: RouteSegment,
                            nextStation: String?, now: Date = Date()) -> NextTrainEstimate? {
         guard !seg.virtual else { return nil }
+        if timetableHiddenReason(station: station,
+                                 lineKey: seg.line) != nil {
+            return nil
+        }
         var boardSeg = seg
         boardSeg.from = station
         guard let entry0 = segDirEntry(boardSeg, nextStation: nextStation)

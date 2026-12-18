@@ -2879,6 +2879,9 @@ struct RealMapStationCard: View {
                     + store.t(engine.isConstructionClosed(
                         station: name, lineKey: line.key)
                         ? "tt.constructionClosed" : "tt.deferred"))
+                // Closed / deferred: prompt only, no
+                // first/last items for this line.
+                continue
             }
             for dir0 in engine.data.timetable[name]?[line.key] ?? [] {
                 let dir = engine.effectiveDir(dir0, line: line.key,

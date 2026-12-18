@@ -518,8 +518,10 @@ struct TimetableStationView: View {
                     // Unopened / no-data lines at this station
                     // (e.g. 龙泽西 13号线) are not shown at all.
                     ForEach(engine.stationLines(station).filter { ln in
-                        engine.dirsFor(station: station, line: ln.key)
-                            .contains { $0.first != nil || $0.last != nil }
+                        engine.timetableHiddenReason(
+                            station: station, lineKey: ln.key) != nil
+                            || engine.dirsFor(station: station, line: ln.key)
+                                .contains { $0.first != nil || $0.last != nil }
                     }, id: \.key) { ln in
                         stationLineBlock(line: ln, now: context.date)
                     }
@@ -559,7 +561,12 @@ struct TimetableStationView: View {
         let dirs = engine.dirsFor(station: station, line: ln.key)
         return VStack(alignment: .leading, spacing: 6) {
             LineBadgeView(parts: engine.badgeParts(ln), colorHex: ln.color, textHex: ln.text)
-            if dirs.isEmpty {
+            if let hidden = engine.timetableHiddenReason(
+                station: station, lineKey: ln.key) {
+                Text(store.t(hidden.labelKey))
+                    .font(.subheadline)
+                    .foregroundColor(.red)
+            } else if dirs.isEmpty {
                 Text(store.t("tt.nodata"))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
@@ -706,7 +713,12 @@ struct TimetableLineView: View {
                                 Text(engine.stNameStr(st.n))
                                     .font(.body.weight(.semibold))
                                 let dirs = engine.data.timetable[st.n]?[lineKey] ?? []
-                                if dirs.isEmpty {
+                                if let hidden = engine.timetableHiddenReason(
+                                    station: st.n, lineKey: lineKey) {
+                                    Text(store.t(hidden.labelKey))
+                                        .font(.subheadline)
+                                        .foregroundColor(.red)
+                                } else if dirs.isEmpty {
                                     Text(store.t("tt.nodata"))
                                         .font(.subheadline)
                                         .foregroundColor(.secondary)
@@ -786,7 +798,12 @@ struct TimetableDirRow: View {
             HStack(spacing: 8) {
                 Text(store.t("tt.to", ["d": engine.dirStationStr(dir.dir, lineKey: lineKey, station: station)]))
                     .font(.subheadline.weight(.semibold))
-                if effDir.first != nil || effDir.last != nil {
+                if let hidden = engine.timetableHiddenReason(
+                    station: station, lineKey: lineKey) {
+                    Text(store.t(hidden.labelKey))
+                        .font(.subheadline)
+                        .foregroundColor(.red)
+                } else if effDir.first != nil || effDir.last != nil {
                     Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.dirStationStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
                         .font(.subheadline)
                         .foregroundColor(.secondary)

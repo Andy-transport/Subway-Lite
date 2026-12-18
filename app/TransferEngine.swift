@@ -210,7 +210,6 @@ final class TransferEngine {
     /// 写暂缓开通 + 虚线圆形；supersedes the same-day
     /// 不要显示暂缓开通 reversal): trains pass through but
     /// the station is not open on that line. Beijing list:
-    /// operating-line deferred （龙泽西18号线） plus
     /// construction-inserted stations on operating lines
     /// （陶然桥14号线、八角游乐园1号线、老观里亦庄T1、
     /// 台湖西亦庄线）. B63: 九号村 is an operating T1
@@ -234,7 +233,6 @@ final class TransferEngine {
         "bj": [
             "陶然桥": ["14"], "八角游乐园": ["1"],
             "老观里": ["T1"], "台湖西": ["YZ"],
-            "龙泽西": ["18"],
             "昝岗": ["JXB", "DAX"], "雄州": ["DAX"],
             "大学": ["DAX"], "金融岛": ["DAX"],
             "丽泽商务区": ["DAX"],
@@ -263,6 +261,45 @@ final class TransferEngine {
               let keys = byStation[station] else { return false }
         if let lineKey = lineKey { return keys.contains(lineKey) }
         return true
+    }
+
+    /// Timetable display gate (user 2026-12-18 「封闭的
+    /// 车站应该没有时刻表」「暂缓开通的车站应该也没有
+    /// 时刻表」): a construction-closed or deferred-opening
+    /// station on that line shows no minutes / first-last /
+    /// next trains anywhere — only the red bilingual
+    /// 施工封闭 / 暂缓开通 prompt. Display layer only: the
+    /// harvested poster minutes stay in the data files
+    /// and internal derivation (passing
+    /// trains, anchors) is untouched. Construction lines
+    /// as a whole keep their estimated first/last
+    /// (22号线 / 京雄快线 non-deferred stations return
+    /// nil here); only the deferred stations on them
+    /// （昝岗 / 雄州 / 大学 / 金融岛 / 丽泽商务区 on
+    /// DAX·JXB) are gated, per line — 丽泽商务区
+    /// 14/16号线 stay normal.
+    enum TimetableHiddenReason {
+        case constructionClosed
+        case deferred
+        var labelKey: String {
+            switch self {
+            case .constructionClosed: return "tt.constructionClosed"
+            case .deferred: return "tt.deferred"
+            }
+        }
+    }
+
+    func timetableHiddenReason(station: String,
+                               lineKey: String?)
+        -> TimetableHiddenReason? {
+        if isConstructionClosed(station: station,
+                                lineKey: lineKey) {
+            return .constructionClosed
+        }
+        if isDeferred(station: station, lineKey: lineKey) {
+            return .deferred
+        }
+        return nil
     }
 
     /// Route boards/alights/transfers at a deferred-opening

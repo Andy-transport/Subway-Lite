@@ -112,6 +112,10 @@ struct SettingsRootView: View {
     @EnvironmentObject var store: SettingsStore
     @State private var path: [SettingsRoute]
     @State private var pageWidth: CGFloat = DuoLayout.windowWidth
+    /// Bumped by the tiled detail page's exit button to
+    /// rebuild the split view back to its placeholder
+    /// detail (see SettingsTiledExitModifier).
+    @State private var detailResetToken = 0
 
     init(onSubPageChanged: @escaping (Bool) -> Void, initialRoute: SettingsRoute? = nil) {
         self.onSubPageChanged = onSubPageChanged
@@ -176,6 +180,7 @@ struct SettingsRootView: View {
                 }
                 .navigationSplitViewStyle(.balanced)
                 .environment(\.tiledPane, true)
+                .id(detailResetToken)
             } else {
                 NavigationStack(path: pathBinding) {
                     SettingsHomeView()
@@ -205,8 +210,8 @@ struct SettingsRootView: View {
         .onAppear { onSubPageChanged(!tiledLayout && path.count > 0) }
     }
 
-    @ViewBuilder
     private func routeView(_ route: SettingsRoute) -> some View {
+        Group {
             switch route {
             case .city: CityView()
             case .general: GeneralView()
@@ -253,6 +258,52 @@ struct SettingsRootView: View {
             case .stationArchive: StationArchiveListView()
 
             }
+        }
+        .modifier(SettingsTiledExitModifier(
+            label: store.t("search.cancel"),
+            close: {
+                path = []
+                detailResetToken += 1
+            }))
+    }
+}
+
+/// Exit button for a Settings secondary page in the
+/// tiled (unfolded Duo / iPad) split view (user
+/// 2026-12-18 「补齐所有的退出按钮」): the detail
+/// column's root page gets no system back button, and
+/// sidebar taps are system-managed (no selection
+/// binding), so the page had no way out short of
+/// picking another row. A native toolbar xmark (the
+/// system renders it as a glass circle in the detail
+/// nav bar, clear of the status strip / right
+/// sidebar) clears the seeded path and rebuilds the
+/// split view, which returns the detail column to
+/// its placeholder. Narrow push layout is untouched:
+/// tiledPane is false there and the system back
+/// button already shows, so no duplicate is added.
+/// Nested destination pushes inside the detail column
+/// keep their own system back button (this toolbar
+/// item belongs to the root page only).
+private struct SettingsTiledExitModifier: ViewModifier {
+    @Environment(\.tiledPane) private var tiledPane
+    let label: String
+    let close: () -> Void
+
+    func body(content: Content) -> some View {
+        if tiledPane {
+            content.toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(role: .cancel, action: close) {
+                        Label(label, systemImage: "xmark")
+                            .labelStyle(.iconOnly)
+                            .font(.body.weight(.semibold))
+                    }
+                }
+            }
+        } else {
+            content
+        }
     }
 }
 

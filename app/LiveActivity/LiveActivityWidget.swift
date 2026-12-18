@@ -4,7 +4,10 @@ import ActivityKit
 import UIKit
 
 // Live Activity widget (build 65): renders the active trip on the Lock
-// Screen and in the Dynamic Island. All labels and station names arrive
+// Screen and in the Dynamic Island. Duo has no Dynamic Island (user
+// 2026-12-18): there the lock-screen view below is the trip surface
+// and the dynamicIsland closure has no hardware to render on — keep
+// both, iPhone still uses the island. All labels and station names arrive
 // pre-localized from the app (in TripAttributes / ContentState), so this
 // view does no localization itself.
 

@@ -480,7 +480,14 @@ final class PrivacyGate: NSObject {
 
         let subtitleLabel = UILabel()
         subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
-        subtitleLabel.text = t("privacy.perm.subtitle")
+        // Duo has no Dynamic Island (user 2026-12-18): the
+        // permission copy must not promise one there — the
+        // trip surface is the lock-screen Live Activity plus
+        // the in-app route-detail trip bar.
+        let duoNoIsland = DuoLayout.isDuoWindow
+        subtitleLabel.text = t(duoNoIsland
+            ? "privacy.perm.subtitle.duo"
+            : "privacy.perm.subtitle")
         subtitleLabel.font = .preferredFont(forTextStyle: .body)
         subtitleLabel.adjustsFontForContentSizeCategory = true
         subtitleLabel.textColor = secondary
@@ -593,13 +600,18 @@ final class PrivacyGate: NSObject {
             icon: "bell.badge.fill", color: .systemOrange,
             titleKey: "privacy.perm.notif", descKey: "privacy.perm.notifDesc",
             action: #selector(enableNotifTapped))
-        // Live Activity （灵动岛）: no system prompt exists —
-        // the row reads ActivityAuthorizationInfo live and
-        // its button opens this app's system Settings page
-        // (where the 实时活动 toggle lives).
+        // Live Activity: no system prompt exists — the row
+        // reads ActivityAuthorizationInfo live and its button
+        // opens this app's system Settings page (where the
+        // 实时活动 toggle lives). Duo has no Dynamic Island
+        // (user 2026-12-18), so its title/desc name only the
+        // lock-screen trip surface, never the island.
         let (liveRow, liveStatus, liveEnable) = makeRow(
             icon: "dot.radiowaves.left.and.right", color: .systemPurple,
-            titleKey: "privacy.perm.live", descKey: "privacy.perm.liveDesc",
+            titleKey: duoNoIsland
+                ? "privacy.perm.live.duo" : "privacy.perm.live",
+            descKey: duoNoIsland
+                ? "privacy.perm.liveDesc.duo" : "privacy.perm.liveDesc",
             action: #selector(enableLiveTapped))
         let (photoRow, photoStatus, photoEnable) = makeRow(
             icon: "photo.on.rectangle.angled", color: .systemPink,

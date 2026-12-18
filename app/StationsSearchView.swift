@@ -420,11 +420,18 @@ struct StationsSearchHomeView: View {
     // 2026-12-17); other pushed pages keep full width.
     private var padColumnWidth: CGFloat {
         // Tiled secondary pane fills its pane (B30).
-        if tiled { return .infinity }
-        // 展开铺满 (2026-12-18): unfolded Duo fills
-        // the page; only iPad keeps the 65% column.
-        guard DuoLayout.isWideColumnLayout(
-                contentWidth: pageWidth)
+        if tiled && secondaryOpen { return .infinity }
+        // Search page centred column (user 2026-12-18
+        // Duo landscape screenshot 「居中显示」): wide
+        // windows (iPad and unfolded Duo landscape)
+        // centre the search content in a 65% column
+        // instead of hugging the left edge; narrow
+        // iPhone windows stay full width. Only this
+        // search home page — other pages keep their
+        // settled full-bleed layout.
+        let win = DuoLayout.windowSize
+        guard pageWidth >= 700,
+              min(win.width, win.height) >= 600
         else { return .infinity }
         return pageWidth * 0.65
     }
@@ -577,6 +584,27 @@ struct StationsSearchHomeView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .modifier(NativeGlassSearchFieldBackground())
+            // Exit button (user 2026-12-18 「退出按钮呢」):
+            // native glass xmark circle at the header's
+            // right, inside the centred column on wide
+            // screens (clear of the status bar and the
+            // right sidebar), present on narrow screens
+            // too. Clears the query/keyboard and leaves
+            // search via web closeStations (pick mode
+            // back to transfer, plain mode to map tab).
+            Button {
+                searchFocused = false
+                store.query = ""
+                store.lineKey = nil
+                store.station = nil
+                store.bridge?.stationsClose()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.body.weight(.semibold))
+            }
+            .modifier(NativeGlassCircleButtonStyle())
+            .foregroundColor(.primary)
+            .accessibilityLabel(store.t("search.cancel"))
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
@@ -703,6 +731,7 @@ struct StationsSearchHomeView: View {
                 // navigation bar (user 2026-12-06: 搜索框放到
                 // 最上面）. In-flow (user 2026-12-12: 不悬浮
                 // 了） — it scrolls with the menu block.
+                HStack(spacing: 10) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .foregroundColor(.secondary)
@@ -725,6 +754,31 @@ struct StationsSearchHomeView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .modifier(NativeGlassSearchFieldBackground())
+                if tiled {
+                    // Exit button (user 2026-12-18 「补齐
+                    // 所有的退出按钮」): the tiled right
+                    // pane has no visible navigation bar
+                    // (see the station-detail tiled
+                    // header), so this line page had no
+                    // way out. Native-glass xmark at the
+                    // search row's right, same spot as
+                    // the search home header, clear of
+                    // the status strip / right sidebar.
+                    // Push layout keeps the system back
+                    // button and shows no extra button.
+                    Button {
+                        lineSearchFocused = false
+                        lineQuery = ""
+                        store.lineKey = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.body.weight(.semibold))
+                    }
+                    .modifier(NativeGlassCircleButtonStyle())
+                    .foregroundColor(.primary)
+                    .accessibilityLabel(store.t("search.cancel"))
+                }
+                }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 HStack(spacing: 8) {
@@ -1102,6 +1156,12 @@ struct StationsSearchHomeView: View {
     /// Compact "往X 首05:35 末23:25 · 往Y 首.. 末.." for one line
     /// at one station (bundled timetable, same data as detail).
     private func firstLastSummary(engine e: TransferEngine, station: String, lineKey: String) -> String {
+        // Closed / deferred: row keeps only the red
+        // label, no first/last summary.
+        if e.timetableHiddenReason(station: station,
+                                   lineKey: lineKey) != nil {
+            return ""
+        }
         let dirs = e.dirsFor(station: station, line: lineKey)
         let parts = dirs.compactMap { d0 -> String? in
             // Fri/Sat extended last where one applies
@@ -1399,8 +1459,13 @@ struct StationsStationDetailView: View {
         // B34: lines whose first/last are derived
         // (estimated, labelled) show too.
         engine.stationLines(station).filter { ln in
-            engine.dirsFor(station: station, line: ln.key)
-                .contains { $0.first != nil || $0.last != nil }
+            // Closed / deferred lines stay listed so the
+            // block can show the prompt instead of times,
+            // even with no first/last rows （昝岗 JXB).
+            engine.timetableHiddenReason(station: station,
+                                         lineKey: ln.key) != nil
+                || engine.dirsFor(station: station, line: ln.key)
+                    .contains { $0.first != nil || $0.last != nil }
         }
     }
 
@@ -1447,7 +1512,14 @@ struct StationsStationDetailView: View {
                     lineTimetableButton(line: ln, dirs: dirs, now: now)
                 }
             }
-            if dirs.isEmpty {
+            if let hidden = engine.timetableHiddenReason(
+                station: station, lineKey: ln.key) {
+                // No minutes / first-last / next trains:
+                // red bilingual prompt only.
+                Text(store.t(hidden.labelKey))
+                    .font(.subheadline)
+                    .foregroundColor(.red)
+            } else if dirs.isEmpty {
                 Text(store.t("tt.nodata"))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
@@ -1982,7 +2054,11 @@ struct StationsDirRow: View {
                         .font(.subheadline)
                         .foregroundColor(.red)
                 }
-                if effDir.first != nil || effDir.last != nil {
+                if engine.timetableHiddenReason(station: station,
+                                                lineKey: lineKey) != nil {
+                    // Label above carries it; no times.
+                    EmptyView()
+                } else if effDir.first != nil || effDir.last != nil {
                     Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.dirStationStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
@@ -2279,6 +2355,7 @@ struct StationsFullDayTimetableView: View {
     var pickUsableSvcMins: Set<Int>? = nil
     var onPickSvcMin: ((Int) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.tiledPane) private var tiledPane
 
     private func t(_ key: String,
                    _ vars: [String: String] = [:]) -> String {
@@ -2371,15 +2448,33 @@ struct StationsFullDayTimetableView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
-                dayTypeControl(dayType: dayType)
-                if pickEnabled(weekend: weekend) {
+                if engine.timetableHiddenReason(
+                    station: station, lineKey: lineKey) == nil {
+                    dayTypeControl(dayType: dayType)
+                }
+                if pickEnabled(weekend: weekend),
+                   engine.timetableHiddenReason(
+                    station: station, lineKey: lineKey) == nil {
                     Text(t("trd.pickTrainHint"))
                         .font(.footnote)
                         .foregroundColor(.secondary)
                         .frame(maxWidth: .infinity,
                                alignment: .leading)
                 }
-                if let table = table {
+                if let hidden = engine.timetableHiddenReason(
+                    station: station, lineKey: lineKey) {
+                    // Closed / deferred station: no minute
+                    // grid, no first/last summary, no next
+                    // train — red bilingual prompt only
+                    // (poster minutes stay in the data).
+                    Text(t(hidden.labelKey))
+                        .font(.headline)
+                        .foregroundColor(.red)
+                        .frame(maxWidth: .infinity,
+                               alignment: .leading)
+                        .padding(16)
+                        .adjustableGlass(in: RoundedRectangle(cornerRadius: 18))
+                } else if let table = table {
                     summaryCard(table: table, weekend: weekend)
                     // Next-train bar: below the summary, above the
                     // grid (user 2026-12-17), in the scroll
@@ -2455,10 +2550,32 @@ struct StationsFullDayTimetableView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
                 Text(engine.stNameStr(station))
                     .font(.system(size: 34, weight: .bold))
                     .lineLimit(2)
+                if tiledPane {
+                    // Exit button (user 2026-12-18 「补齐
+                    // 所有的退出按钮」): pushed inside a
+                    // tiled right pane (station detail /
+                    // route detail 其他班次）, the pane
+                    // has no visible navigation bar, so
+                    // there was no back button here.
+                    // Native-glass xmark at the header's
+                    // right pops back to the page under
+                    // it. Push layout keeps the system
+                    // back button, no extra button.
+                    Spacer()
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.body.weight(.semibold))
+                    }
+                    .modifier(NativeGlassCircleButtonStyle())
+                    .foregroundColor(.primary)
+                    .accessibilityLabel(t("search.cancel"))
+                }
             }
             Text("\(engine.lineName(engine.lineNameByKey(lineKey), lineKey)) · \(t("tt.toDirection", ["d": engine.dirStationStr(dir, lineKey: lineKey, station: station)]))")
                 .font(.subheadline)
