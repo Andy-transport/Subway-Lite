@@ -2653,8 +2653,12 @@ struct TransferHomeView: View {
                         // right reserve is 84pt (AppDelegate
                         // duoExcessRightInset).
                         // UI/content unchanged, iPad tiling
-                        // keeps its existing margins.
-                        .padding(.leading, duoTiledSecondary ? 4 : 0)
+                        // keeps its existing margins. The
+                        // +4 itself lives in homeColumn
+                        // (Duo, tiled or not — user
+                        // 2026-12-19 button-placement spec:
+                        // left safe distance 20pt total),
+                        // so it is not added again here.
                         .frame(width: max(340, min(460, pageWidth * 0.40)))
                     }
                     Divider()
@@ -2832,6 +2836,12 @@ struct TransferHomeView: View {
                         .padding(.bottom, compactHeight ? 12 : 24)
                         .id("transferTop")
                 }
+                // Search-history card must not be draggable
+                // (user 2026-12-19 「能动」): no bounce/drag
+                // while the content fits the page; a long
+                // history still scrolls normally. Row taps
+                // and clear/delete are untouched.
+                .scrollBounceBehavior(.basedOnSize)
                 .onChange(of: store.detailOpen) { open in
                     // 26G140: the results list returns to the top when
                     // the detail closes.
@@ -2841,6 +2851,16 @@ struct TransferHomeView: View {
                 }
             }
         }
+        // Duo left safe distance (user 2026-12-19
+        // button-placement spec): content cards pad
+        // 16pt, so Duo adds 4pt leading for a 20pt
+        // total from the window's left edge — tiled
+        // left column and full-page home alike, so
+        // opening a secondary pane does not shift
+        // the column. Right side stays 16pt inside
+        // the hosting's 84pt reserve. Non-Duo
+        // (iPhone / iPad) unchanged.
+        .padding(.leading, DuoLayout.homeSideStack != nil ? 4 : 0)
     }
 
     private var transferPageBackground: Color {
@@ -2900,17 +2920,38 @@ struct TransferHomeView: View {
         }
     }
 
-    private var duoCityButton: some View {
-        Button {
-            if tiledLayout {
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    store.openCityPicker()
-                }
-            } else {
+    private func openCityPickerFromSideStack() {
+        if tiledLayout {
+            withAnimation(.easeInOut(duration: 0.25)) {
                 store.openCityPicker()
             }
+        } else {
+            store.openCityPicker()
+        }
+    }
+
+    private var duoCityButton: some View {
+        // Wide logos (e.g. Chengdu's letterboxed mark)
+        // must not be circle-clipped to a half-disc:
+        // square logos keep the 30pt circular cut-out
+        // (Beijing included); wide ones use the
+        // unclipped adaptive cut-out at the same 30pt
+        // slot (26pt image, matching the walk glyph).
+        // A missing logo asset falls through to
+        // CityLogoImage's first-character circle badge
+        // either way (label = current city name).
+        // Same 44pt round glass button / same column
+        // as the walk button below it.
+        let logoName = SettingsData.cities
+            .first(where: { $0.key == store.city })?
+            .logoImageName ?? "BeijingLogo"
+        let wideLogo = UIImage(named: logoName).map {
+            $0.size.width > $0.size.height * 1.2
+        } ?? false
+        return Button {
+            openCityPickerFromSideStack()
         } label: {
-            CityLogoImage(imageName: SettingsData.cities.first(where: { $0.key == store.city })?.logoImageName ?? "BeijingLogo", size: 30, label: settings.t("city." + store.city), circularAdaptive: true)
+            CityLogoImage(imageName: logoName, size: 30, label: settings.t("city." + store.city), circularAdaptive: !wideLogo, adaptiveCutout: wideLogo)
                 .frame(width: 30, height: 30)
         }
         .modifier(TransferActionButtonStyle(nativeGlass: true, nativeCircle: true))
@@ -2918,6 +2959,30 @@ struct TransferHomeView: View {
         .frame(width: 44, height: 44)
         .contentShape(Rectangle())
         .accessibilityLabel(settings.t("city." + store.city))
+        // Long-press detail (user 2026-12-19): system
+        // context menu previewing the full city name
+        // + switch hint; only tapping the menu item
+        // opens the city picker — the long press
+        // itself never switches, and a plain tap
+        // still opens it directly as before.
+        .contextMenu {
+            Button {
+                openCityPickerFromSideStack()
+            } label: {
+                Label(settings.t("more.switchCity"),
+                      systemImage: "arrow.left.arrow.right")
+            }
+        } preview: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(settings.t("city." + store.city))
+                    .font(.headline)
+                Text(settings.t("more.switchCity"))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+            .padding(16)
+            .frame(minWidth: 180, alignment: .leading)
+        }
     }
 
     private var duoWalkButton: some View {
@@ -2933,6 +2998,30 @@ struct TransferHomeView: View {
         .frame(width: 44, height: 44)
         .contentShape(Rectangle())
         .accessibilityLabel(store.t("tr.departNow"))
+        // Long-press detail (user 2026-12-19): system
+        // context menu previewing the current
+        // departure condition (departLabel, or
+        // depart-now when none is set) + change-time
+        // hint; only tapping the menu item opens the
+        // time picker, plain tap unchanged.
+        .contextMenu {
+            Button {
+                store.bridge?.transferPresentSearchConditions(current: store.departTime, date: store.searchDate)
+            } label: {
+                Label(store.t("tr.op.changeTime"),
+                      systemImage: "clock")
+            }
+        } preview: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(store.departLabel ?? store.t("tr.departNow"))
+                    .font(.headline)
+                Text(store.t("tr.op.changeTime"))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+            .padding(16)
+            .frame(minWidth: 180, alignment: .leading)
+        }
     }
 
     // Header: city selector + depart button (web .tr-head).
@@ -3853,7 +3942,19 @@ struct RouteResultsView: View {
                             // sidebar capsule.
                             .frame(maxWidth: 1240)
                             .padding(.leading, 20)
-                            .padding(.trailing, duo ? 88 : 20)
+                            // Tiled: 16pt trailing inside
+                            // the 84pt reserve so the exit
+                            // button's +80 shift lands its
+                            // trailing edge 20pt from the
+                            // window edge, centred in the
+                            // reserve column (user
+                            // 2026-12-19 spec; was 20, which
+                            // left it 4pt off-axis). Non-
+                            // tiled wide keeps 20; full-page
+                            // Duo keeps its 88 sidebar
+                            // clearance.
+                            .padding(.trailing, duo ? 88
+                                     : tiled ? 16 : 20)
                             .frame(maxWidth: .infinity, alignment: .center)
                     }
                 } else {
@@ -3932,7 +4033,15 @@ struct RouteResultsView: View {
                     .foregroundColor(.red)
             }
         }
-        .padding(.horizontal, wide ? 0 : 12)
+        // Tiled non-wide (narrow right pane): left
+        // 20 / right 16 inside the reserve, same
+        // exit-button axis math as the wide branch
+        // and the detail / city-picker headers
+        // (was 12/12, exit 4pt off-axis, title and
+        // cards 12pt from the pane edge). Phone
+        // push layout keeps 12/12.
+        .padding(.leading, wide ? 0 : tiled ? 20 : 12)
+        .padding(.trailing, wide ? 0 : tiled ? 16 : 12)
         .padding(.top, (wide ? 14 : 8)
             + (tiled ? DuoLayout.tiledHeaderTopInset : 0))
         .padding(.bottom, 24)
@@ -4879,7 +4988,16 @@ struct RouteDetailView: View {
                         .foregroundColor(.secondary)
                         .padding(.top, 4)
                 }
-                .padding(.horizontal, 16)
+                // Content buttons (summary actions,
+                // trip bar, timeline entries) stay in
+                // the content area: right 16 inside
+                // the hosting's 84pt reserve, left 20
+                // on Duo / tiled pane (user
+                // 2026-12-19 spec), 16 on phone.
+                .padding(.leading, tiledPane
+                         || DuoLayout.homeSideStack != nil
+                         ? 20 : 16)
+                .padding(.trailing, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 28)
             }
