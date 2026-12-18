@@ -2383,30 +2383,11 @@ struct RealMap16View: UIViewRepresentable {
                                selected: Bool) {
             let tap: CGFloat = pin.interchange ? 13 : 8
             let d: CGFloat = pin.interchange ? 10 : 6
-            let ring = (view.subviews.first { $0.tag == 80 }) ?? {
-                let r = UIView()
-                r.tag = 80
-                r.isUserInteractionEnabled = false
-                r.backgroundColor = .clear
-                r.layer.borderColor = UIColor(
-                    red: 0.04, green: 0.52, blue: 1.0, alpha: 1).cgColor
-                r.layer.borderWidth = 2.5
-                view.addSubview(r)
-                return r
-            }()
-            let rd = d + 14
-            ring.frame = CGRect(x: (tap - rd) / 2, y: (tap - rd) / 2,
-                                width: rd, height: rd)
-            // Next-end role (user 2026-12-17): green
-            // square when this selection will set the
-            // destination, blue circle otherwise.
-            let asDestination = selected
-                && store.selectedAsDestination(pin.name)
-            ring.layer.cornerRadius = asDestination ? 4 : rd / 2
-            ring.layer.borderColor = (asDestination
-                ? UIColor(red: 0.19, green: 0.82, blue: 0.35, alpha: 1)
-                : UIColor(red: 0.04, green: 0.52, blue: 1.0, alpha: 1)).cgColor
-            ring.isHidden = !selected
+            // Selected ring cancelled (user 2026-12-19):
+            // no blue circle / green square for the
+            // selected station; label chip + endpoint
+            // markers below stay.
+            if let old = view.subviews.first(where: { $0.tag == 80 }) { old.removeFromSuperview() }
             // Endpoint markers (user 2026-12-17), iOS 16
             // mirror of RealMapPinView: departure blue
             // hollow circle (tag 81, d+7), destination
@@ -2848,28 +2829,9 @@ struct RealMapPinView: View {
                         .opacity(isFrom ? 1 : 0),
                     lineWidth: 3)
                     .frame(width: d + 7, height: d + 7))
-                // Selected station circled (user 2026-12-17
-                // 选中站圈出）: accent ring well outside the
-                // dot, over a white halo so it reads on any
-                // basemap / line colour.
-                .overlay(Circle().stroke(
-                    Color.white.opacity(selected && !selectedAsDestination ? 0.9 : 0),
-                    lineWidth: 5)
-                    .frame(width: d + 14, height: d + 14))
-                .overlay(Circle().stroke(
-                    Color(red: 0.04, green: 0.52, blue: 1.0)
-                        .opacity(selected && !selectedAsDestination ? 1 : 0),
-                    lineWidth: 2.5)
-                    .frame(width: d + 14, height: d + 14))
-                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(
-                    Color.white.opacity(selected && selectedAsDestination ? 0.9 : 0),
-                    lineWidth: 5)
-                    .frame(width: d + 14, height: d + 14))
-                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(
-                    Color(red: 0.19, green: 0.82, blue: 0.35)
-                        .opacity(selected && selectedAsDestination ? 1 : 0),
-                    lineWidth: 2.5)
-                    .frame(width: d + 14, height: d + 14))
+                // Selected ring cancelled (user 2026-12-19):
+                // no selected circle/square; endpoint
+                // markers above and label below stay.
             if showLabel {
                 // Station name floats on a small liquid-glass
                 // chip (NativeGlassCardBackground: glassEffect
