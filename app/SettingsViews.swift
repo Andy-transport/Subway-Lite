@@ -168,26 +168,48 @@ struct BetaBadge: View {
 
 // MARK: - Home
 
+/// B90: settings-home row link. In the tiled split
+/// layout the row sets the detail selection (right
+/// pane) instead of pushing inside the sidebar
+/// column — value links in the sidebar never reached
+/// the detail column, so rows looked dead on iPad
+/// (user 2026-12-18 通用里一堆行点不进去）. Push
+/// layout (onSelect nil) keeps the value link.
+struct SettingsNavLink<Label: View>: View {
+    let value: SettingsRoute
+    var onSelect: ((SettingsRoute) -> Void)? = nil
+    @ViewBuilder var label: Label
+    var body: some View {
+        if let onSelect {
+            Button { onSelect(value) } label: { label }
+                .foregroundColor(.primary)
+        } else {
+            NavigationLink(value: value) { label }
+        }
+    }
+}
+
 struct SettingsHomeView: View {
     @EnvironmentObject var store: SettingsStore
+    var onSelect: ((SettingsRoute) -> Void)? = nil
 
     var body: some View {
         List {
             // Fused card — row order identical to web 26H06.
             Section {
-                NavigationLink(value: SettingsRoute.city) {
+                SettingsNavLink(value: SettingsRoute.city, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         CityLogoImage(imageName: SettingsData.cities.first(where: { $0.key == store.city })?.logoImageName ?? "BeijingLogo", label: SettingsData.cityName(store.city, lang: store.effectiveLanguage))
                         Text(SettingsData.cityName(store.city, lang: store.effectiveLanguage))
                     }
                 }
-                NavigationLink(value: SettingsRoute.general) {
+                SettingsNavLink(value: SettingsRoute.general, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconGeneral", fallbackGlyph: "SettingsIconGeneral")
                         Text(store.t("more.general"))
                     }
                 }
-                NavigationLink(value: SettingsRoute.location) {
+                SettingsNavLink(value: SettingsRoute.location, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconLocation")
                         Text(store.t("more.loc")).foregroundColor(.primary)
@@ -195,13 +217,13 @@ struct SettingsHomeView: View {
                         Text(store.locationStatusText()).foregroundColor(.secondary)
                     }
                 }
-                NavigationLink(value: SettingsRoute.privacy) {
+                SettingsNavLink(value: SettingsRoute.privacy, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconPrivacy")
                         Text(store.t("more.privacy"))
                     }
                 }
-                NavigationLink(value: SettingsRoute.whatsNew) {
+                SettingsNavLink(value: SettingsRoute.whatsNew, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconFeatures", fallbackGlyph: "SettingsIconWhatsNew")
                         Text(store.t("more.whatsnew.title")).foregroundColor(.primary)
@@ -209,7 +231,7 @@ struct SettingsHomeView: View {
                         Text(store.shortVersion).foregroundColor(.secondary)
                     }
                 }
-                NavigationLink(value: SettingsRoute.upcoming) {
+                SettingsNavLink(value: SettingsRoute.upcoming, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconUpcoming", fallbackGlyph: "SettingsIconUpcoming")
                         Text(store.t("more.upcoming")).foregroundColor(.primary)
@@ -218,13 +240,13 @@ struct SettingsHomeView: View {
                             .foregroundColor(.secondary)
                     }
                 }
-                NavigationLink(value: SettingsRoute.ranking) {
+                SettingsNavLink(value: SettingsRoute.ranking, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconMileage", fallbackGlyph: "SettingsIconRanking")
                         Text(store.t("more.ranking"))
                     }
                 }
-                NavigationLink(value: SettingsRoute.flow) {
+                SettingsNavLink(value: SettingsRoute.flow, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconFlow")
                         Text(store.t("more.flow"))
@@ -236,13 +258,13 @@ struct SettingsHomeView: View {
                 // 2026-12-16 (user): this row takes 轨道视野's
                 // former Settings-home slot, 轨道视野 takes this
                 // row's former 通用 slot; rows unchanged.
-                NavigationLink(value: SettingsRoute.notice) {
+                SettingsNavLink(value: SettingsRoute.notice, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconNotice")
                         Text(store.t("more.notice")).foregroundColor(.primary)
                     }
                 }
-                NavigationLink(value: SettingsRoute.trains) {
+                SettingsNavLink(value: SettingsRoute.trains, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconTrains", fallbackGlyph: "SettingsIconTrains")
                         Text(store.t("more.trains"))
@@ -251,7 +273,7 @@ struct SettingsHomeView: View {
                 // 2026-12-06 (user): 联系我们 right above 关于; all
                 // contact channels live on its page (moved out of
                 // About's second group the same day).
-                NavigationLink(value: SettingsRoute.contact) {
+                SettingsNavLink(value: SettingsRoute.contact, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconContact")
                         Text(store.t("more.contact"))
@@ -262,13 +284,13 @@ struct SettingsHomeView: View {
                 // (cut out, not redrawn). Sits where 预留检索
                 // used to be in row count, so the home still
                 // fits one screen.
-                NavigationLink(value: SettingsRoute.team) {
+                SettingsNavLink(value: SettingsRoute.team, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconTeam")
                         Text(store.t("more.team")).foregroundColor(.primary)
                     }
                 }
-                NavigationLink(value: SettingsRoute.about) {
+                SettingsNavLink(value: SettingsRoute.about, onSelect: onSelect) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconAbout", fallbackGlyph: "SettingsIconAbout")
                         Text(store.t("more.about"))

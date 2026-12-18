@@ -116,10 +116,22 @@ struct SettingsRootView: View {
     /// rebuild the split view back to its placeholder
     /// detail (see SettingsTiledExitModifier).
     @State private var detailResetToken = 0
+    /// B90 tiled detail selection + nested stack: the
+    /// sidebar row sets selectedRoute (right pane
+    /// root), value links inside the detail page
+    /// （通用 rows etc.) push onto detailPath through
+    /// the destination registered in the detail
+    /// NavigationStack. Before, the detail column had
+    /// no stack/destination, so nested rows were dead.
+    @State private var selectedRoute: SettingsRoute? = nil
+    @State private var detailPath: [SettingsRoute] = []
+    private let seededRoute: Bool
 
     init(onSubPageChanged: @escaping (Bool) -> Void, initialRoute: SettingsRoute? = nil) {
         self.onSubPageChanged = onSubPageChanged
         _path = State(initialValue: initialRoute.map { [$0] } ?? [])
+        seededRoute = initialRoute != nil
+        _selectedRoute = State(initialValue: initialRoute)
     }
 
     // B30 tiled layout (user 2026-12-17 「主页面和次页面
@@ -151,32 +163,25 @@ struct SettingsRootView: View {
                 NavigationSplitView(
                     columnVisibility: .constant(.doubleColumn)
                 ) {
-                    SettingsHomeView()
-                        .navigationDestination(for: SettingsRoute.self) { route in
-                            routeView(route)
-                        }
+                    SettingsHomeView(onSelect: { route in
+                        selectedRoute = route
+                        detailPath = []
+                    })
                         .navigationSplitViewColumnWidth(
                             min: 320, ideal: 380, max: 460)
                 } detail: {
-                    // A route seeded before unfolding (or
-                    // the initial route) shows as the
-                    // detail root; sidebar taps replace it
-                    // through the destination above.
-                    if let route = path.last {
-                        routeView(route)
-                    } else {
-                        VStack(spacing: 12) {
-                            Image(systemName: "gearshape")
-                                .font(.system(size: 44))
-                                .foregroundColor(.secondary)
-                            Text(store.t("app.name"))
-                                .font(.headline)
-                                .foregroundColor(.secondary)
-                        }
-                        .frame(maxWidth: .infinity,
-                               maxHeight: .infinity)
-                        .background(Color(uiColor: .systemGroupedBackground))
+                    // B90: detail column is its own stack
+                    // rooted at the selected route
+                    // (default 通用 on iPad, user
+                    // 2026-12-18 切到设置自动进入通用）;
+                    // nested value links push here.
+                    NavigationStack(path: $detailPath) {
+                        routeView(selectedRoute ?? .general)
+                            .navigationDestination(for: SettingsRoute.self) { route in
+                                routeView(route)
+                            }
                     }
+                    .id(selectedRoute)
                 }
                 .navigationSplitViewStyle(.balanced)
                 .environment(\.tiledPane, true)
@@ -207,7 +212,16 @@ struct SettingsRootView: View {
         // setter / onChange — report the starting depth once so
         // the floating bar starts hidden on a seeded sub-page
         // (push layout only; tiled keeps the bar).
-        .onAppear { onSubPageChanged(!tiledLayout && path.count > 0) }
+        .onAppear {
+            onSubPageChanged(!tiledLayout && path.count > 0)
+            // B90: entering Settings on iPad lands on
+            // 通用 in the right pane (seeded routes,
+            // e.g. the city prompt, keep theirs).
+            if tiledLayout && !seededRoute {
+                selectedRoute = .general
+                detailPath = []
+            }
+        }
     }
 
     private func routeView(_ route: SettingsRoute) -> some View {
@@ -263,6 +277,8 @@ struct SettingsRootView: View {
             label: store.t("search.cancel"),
             close: {
                 path = []
+                detailPath = []
+                selectedRoute = .general
                 detailResetToken += 1
             }))
     }
