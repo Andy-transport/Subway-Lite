@@ -276,7 +276,7 @@ for fn in glob.glob('app/*.swift'):
 PYEOF
 echo "-- remaining iphoneos refs (comments ok) --"
 grep -n "iphoneos" build.sh | head -n 20 || true
-if run_to 1500 "build.sh" bash build.sh > "$ART/build.log" 2>&1; then
+if run_to 2700 "build.sh" bash build.sh > "$ART/build.log" 2>&1; then
   log "simulator_build=ok"
 else
   log "FAIL simulator_build (see build.log tail)"
