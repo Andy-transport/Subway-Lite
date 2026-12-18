@@ -2441,6 +2441,18 @@ struct TransferSolidButtonStyle: ViewModifier {
     }
 }
 
+/// No scroll bounce/drag while content fits (iOS 16.4+;
+/// below that the page keeps its old bounce).
+private struct NoBounceWhenFits: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 16.4, *) {
+            content.scrollBounceBehavior(.basedOnSize)
+        } else {
+            content
+        }
+    }
+}
+
 // MARK: - Transfer home
 
 struct TransferHomeView: View {
@@ -2841,7 +2853,7 @@ struct TransferHomeView: View {
                 // while the content fits the page; a long
                 // history still scrolls normally. Row taps
                 // and clear/delete are untouched.
-                .scrollBounceBehavior(.basedOnSize)
+                .modifier(NoBounceWhenFits())
                 .onChange(of: store.detailOpen) { open in
                     // 26G140: the results list returns to the top when
                     // the detail closes.
