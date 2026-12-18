@@ -1,5 +1,52 @@
 import SwiftUI
 
+/// navigationDestination(item:) is iOS 17+; deployment
+/// target is iOS 16.0. iOS 17+ uses the item form as-is.
+/// iOS 16 falls back to ONE isPresented destination driven
+/// by the same optional route (not two isPresented
+/// modifiers — B47: SwiftUI honours only one of those on a
+/// view, which is why result/history share one route).
+/// `lastRoute` keeps the destination content alive while
+/// popping, after the binding has already cleared.
+private struct ItemNavigationDestinationCompat<Item: Hashable,
+    Destination: View>: ViewModifier {
+    @Binding var item: Item?
+    @ViewBuilder let destination: (Item) -> Destination
+    @State private var lastRoute: Item?
+
+    func body(content: Content) -> some View {
+        Group {
+            if #available(iOS 17.0, *) {
+                content.navigationDestination(item: $item) {
+                    destination($0)
+                }
+            } else {
+                content.navigationDestination(isPresented: Binding(
+                    get: { item != nil },
+                    set: { if !$0 { item = nil } })) {
+                    if let route = item ?? lastRoute {
+                        destination(route)
+                    }
+                }
+            }
+        }
+        .onChange(of: item) { newValue in
+            if let newValue { lastRoute = newValue }
+        }
+    }
+}
+
+private extension View {
+    func navigationDestinationCompat<Item: Hashable,
+        Destination: View>(
+        item: Binding<Item?>,
+        @ViewBuilder destination: @escaping (Item) -> Destination
+    ) -> some View {
+        modifier(ItemNavigationDestinationCompat(
+            item: item, destination: destination))
+    }
+}
+
 // MARK: - 集结点 (meeting point, user 2026-12-06)
 //
 // Two people start from their own stations. Among the stations
@@ -468,7 +515,7 @@ struct MeetingPointView: View {
         .scrollDismissesKeyboard(.interactively)
         .padContentColumn(background: nil)
         .background(pageBackground)
-        .navigationDestination(item: $navRoute) { route in
+        .navigationDestinationCompat(item: $navRoute) { route in
             switch route {
             case .result: resultPage
             case .history: historyPage
