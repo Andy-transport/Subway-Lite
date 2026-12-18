@@ -1396,7 +1396,7 @@ final class RealMapStore: ObservableObject {
         var maxLat = -Double.greatestFiniteMagnitude
         var minLng = Double.greatestFiniteMagnitude
         var maxLng = -Double.greatestFiniteMagnitude
-        for name in e.data.stations.keys {
+        for name in e.data.stations.map(\.n) {
             guard let c = stationDisplayCoord(name) else { continue }
             minLat = min(minLat, c.latitude)
             maxLat = max(maxLat, c.latitude)
