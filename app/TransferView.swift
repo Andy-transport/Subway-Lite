@@ -2115,17 +2115,9 @@ struct TransferFieldsGlassCard: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        Group {
-            if #available(iOS 26.0, *), glass.enabled {
-                // 系统原生一层（2026-12-17 玻璃审计）：去掉
-                // secondarySystemGroupedBackground 衬底，
-                // 不再玻璃套实色。
-                content.glassEffect(.regular, in: shape)
-            } else {
-                content.background(Color(uiColor: .secondarySystemGroupedBackground),
-                                   in: shape)
-            }
-        }
+        // 2026-12-18：大卡去玻璃改实色，按钮/分钟圈保留。
+        content.background(Color(uiColor: .secondarySystemGroupedBackground),
+                           in: shape)
     }
 }
 

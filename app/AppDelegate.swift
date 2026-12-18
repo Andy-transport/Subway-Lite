@@ -5839,7 +5839,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             base.translatesAutoresizingMaskIntoConstraints = false
             mapCardView.addSubview(base)
             mapCardBaseView = base
-            let glass = UIVisualEffectView(effect: metroGlassEffect())
+            let glass = UIVisualEffectView(effect: nil) // 2026-12-18 大卡去玻璃，base 实色
             glass.translatesAutoresizingMaskIntoConstraints = false
             mapCardView.addSubview(glass)
             NSLayoutConstraint.activate([
@@ -8236,7 +8236,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         overlay.backgroundColor = UIColor.black.withAlphaComponent(0.35)
         overlay.alpha = 0
         overlay.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dismissServiceNoticeCard)))
-        let card = UIVisualEffectView(effect: whatsNewGlassEffect())
+        let card = UIVisualEffectView(effect: nil)
+        card.backgroundColor = .secondarySystemGroupedBackground
         card.translatesAutoresizingMaskIntoConstraints = false
         card.layer.cornerRadius = 20
         card.clipsToBounds = true
