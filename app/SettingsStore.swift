@@ -1440,6 +1440,90 @@ final class BriefingStore: ObservableObject {
     }
 }
 
+
+/// Favourite lines (B98, user 2026-12-18): star on the line
+/// page, favourites pinned at the top of the line list with
+/// a quick entry, and the Settings 车型检索 tile takes the
+/// most recently favourited line's colour (white train
+/// lines stay). Stored locally only, newest first.
+struct FavoriteLine: Codable, Identifiable {
+    let city: String
+    let lineKey: String
+    let name: String
+    let colorHex: String
+    var id: String { city + "|" + lineKey }
+}
+
+@MainActor
+final class FavoriteLinesStore: ObservableObject {
+    static let shared = FavoriteLinesStore()
+    @Published private(set) var items: [FavoriteLine] = []
+    private let key = "metro-favorite-lines"
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: key),
+           let decoded = try? JSONDecoder().decode(
+               [FavoriteLine].self, from: data) {
+            items = decoded
+        }
+    }
+    func isFavorite(city: String, lineKey: String) -> Bool {
+        items.contains { $0.city == city && $0.lineKey == lineKey }
+    }
+    func toggle(_ item: FavoriteLine) {
+        if isFavorite(city: item.city, lineKey: item.lineKey) {
+            items.removeAll { $0.id == item.id }
+        } else {
+            items.insert(item, at: 0)
+        }
+        if let data = try? JSONEncoder().encode(items) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+    func items(forCity city: String) -> [FavoriteLine] {
+        items.filter { $0.city == city }
+    }
+}
+
+/// Train search history (B98, user 2026-12-18): recently
+/// viewed train models, newest first, capped at 20,
+/// stored locally only; clearable from the history sheet.
+struct TrainHistoryItem: Codable, Identifiable {
+    let cityKey: String
+    let cityName: String?
+    let model: String
+    let line: String
+    var id: String { cityKey + "|" + model + "|" + line }
+}
+
+@MainActor
+final class TrainHistoryStore: ObservableObject {
+    static let shared = TrainHistoryStore()
+    @Published private(set) var items: [TrainHistoryItem] = []
+    private let key = "metro-train-history"
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: key),
+           let decoded = try? JSONDecoder().decode(
+               [TrainHistoryItem].self, from: data) {
+            items = decoded
+        }
+    }
+    func record(_ item: TrainHistoryItem) {
+        items.removeAll { $0.id == item.id }
+        items.insert(item, at: 0)
+        if items.count > 20 { items = Array(items.prefix(20)) }
+        save()
+    }
+    func clear() {
+        items = []
+        save()
+    }
+    private func save() {
+        if let data = try? JSONEncoder().encode(items) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+}
+
 struct TrainEntry: Decodable, Hashable {
     let model: String; let maker: String; let line: String; let spec: String?; let img: String?; let color: String?; let note: String?
 }

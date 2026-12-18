@@ -392,6 +392,7 @@ struct StationsSearchHomeView: View {
     var tiled: Bool = false
     @EnvironmentObject var store: StationsSearchStore
     @EnvironmentObject var lineDiagramStore: LineDiagramStore
+    @ObservedObject private var favorites = FavoriteLinesStore.shared
     @Environment(\.colorScheme) private var colorScheme
     @FocusState private var searchFocused: Bool
     /// Line-page station search (user 2026-12-06): filters
@@ -638,8 +639,26 @@ struct StationsSearchHomeView: View {
 
     private func lineList(engine e: TransferEngine) -> some View {
         let lines = e.ttLineList()
+        let favs = favorites.items(forCity: store.city)
+            .compactMap { fav in lines.first { $0.key == fav.lineKey } }
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
+                if !favs.isEmpty {
+                    HStack(spacing: 5) {
+                        Image(systemName: "star.fill")
+                            .foregroundColor(.yellow)
+                        Text(store.t("fav.lines"))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                    .padding(.bottom, 2)
+                    ForEach(favs, id: \.key) { ln in
+                        lineRow(engine: e, ln: ln)
+                    }
+                    Divider().padding(.leading, 16)
+                }
                 Text(store.t("tt.totalLines", ["n": String(lines.count)]))
                     .font(.footnote)
                     .foregroundColor(.secondary)
@@ -647,40 +666,51 @@ struct StationsSearchHomeView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                 ForEach(lines, id: \.key) { ln in
-                    Button {
-                        store.pickLine(ln.key)
-                    } label: {
-                        HStack(spacing: 10) {
-                            LineBadgeView(parts: e.badgeParts(lineKey: ln.key, lineName: ln.name),
-                                          colorHex: ln.color, textHex: ln.text)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(e.lineName(ln.name, ln.key))
-                                    .font(.body)
-                                    .foregroundColor(.primary)
-                                    .lineLimit(1)
-                                Text(store.t("tt.stations", ["n": String(ln.stations.count)]))
-                                    .font(.footnote)
-                                    .foregroundColor(.secondary)
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    Divider().padding(.leading, 16)
+                    lineRow(engine: e, ln: ln)
                 }
             }
             .padding(.bottom, 24)
         }
-        // Dragging the list dismisses the keyboard (one of
-        // the search exit paths).
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func lineRow(engine e: TransferEngine,
+                         ln: TransferEngine.TtLineInfo) -> some View {
+        VStack(spacing: 0) {
+            Button {
+                store.pickLine(ln.key)
+            } label: {
+                HStack(spacing: 10) {
+                    LineBadgeView(parts: e.badgeParts(lineKey: ln.key, lineName: ln.name),
+                                  colorHex: ln.color, textHex: ln.text)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(e.lineName(ln.name, ln.key))
+                            .font(.body)
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                        Text(store.t("tt.stations", ["n": String(ln.stations.count)]))
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    if favorites.isFavorite(city: store.city,
+                                            lineKey: ln.key) {
+                        Image(systemName: "star.fill")
+                            .font(.footnote)
+                            .foregroundColor(.yellow)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(.secondary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Divider().padding(.leading, 16)
+        }
     }
 
     // MARK: One line's stations (station order + first/last summary,
@@ -886,6 +916,24 @@ struct StationsSearchHomeView: View {
         // from the system interactive pop gesture.
         .navigationTitle(lineNavTitle(engine: e, info: info, diagramLine: diagramLine))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                if let info = info {
+                    let isFav = favorites.isFavorite(
+                        city: store.city, lineKey: lineKey)
+                    Button {
+                        favorites.toggle(FavoriteLine(
+                            city: store.city, lineKey: lineKey,
+                            name: info.name, colorHex: info.color))
+                    } label: {
+                        Image(systemName: isFav ? "star.fill" : "star")
+                            .foregroundColor(isFav ? .yellow : .primary)
+                    }
+                    .accessibilityLabel(store.t(
+                        isFav ? "fav.remove" : "fav.add"))
+                }
+            }
+        }
     }
 
     /// Navigation-bar title for the line page, Settings

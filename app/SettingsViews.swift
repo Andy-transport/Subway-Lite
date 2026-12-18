@@ -152,6 +152,30 @@ struct SetIcon: View {
     }
 }
 
+
+/// 车型检索 settings tile (B98): white train lines; when a
+/// line is favourited the tile takes that line's colour
+/// (most recent favourite), otherwise the bundled tile.
+struct TrainsSettingsIcon: View {
+    @ObservedObject private var favorites = FavoriteLinesStore.shared
+    var body: some View {
+        if let fav = favorites.items.first,
+           let img = UIImage(named: "SettingsIconTrains") {
+            Image(uiImage: img).renderingMode(.template)
+                .resizable().scaledToFit()
+                .frame(width: 20, height: 20)
+                .foregroundColor(.white)
+                .frame(width: 28, height: 28)
+                .background(Color(hex: fav.colorHex),
+                            in: RoundedRectangle(cornerRadius: 7,
+                                                 style: .continuous))
+        } else {
+            SetIcon(name: "SetIconTrains",
+                    fallbackGlyph: "SettingsIconTrains")
+        }
+    }
+}
+
 /// BETA pill (web .beta-badge). Orange by default; `grey`
 /// matches the web badge (#8e8e93) for 预留检索 (2026-12-13).
 struct BetaBadge: View {
@@ -285,7 +309,7 @@ struct SettingsHomeView: View {
                 }
                 SettingsNavLink(value: SettingsRoute.trains, onSelect: onSelect, selected: selectedRoute == .trains) {
                     HStack(spacing: 12) {
-                        SetIcon(name: "SetIconTrains", fallbackGlyph: "SettingsIconTrains")
+                        TrainsSettingsIcon()
                         Text(store.t("more.trains"))
                     }
                 }
@@ -3609,7 +3633,9 @@ private struct SearchCancelButtonStyle: ButtonStyle {
 struct TrainsView: View {
     @EnvironmentObject var store: SettingsStore
     @StateObject private var trains = TrainsStore()
+    @StateObject private var history = TrainHistoryStore.shared
     @State private var query = ""
+    @State private var showHistory = false
 
     private var isSearching: Bool {
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -3669,6 +3695,52 @@ struct TrainsView: View {
         }
         .navigationTitle(store.t("more.trains"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showHistory = true
+                } label: {
+                    Image(systemName: "clock.arrow.circlepath")
+                }
+                .accessibilityLabel(store.t("more.trains.history"))
+            }
+        }
+        .sheet(isPresented: $showHistory) {
+            NavigationStack {
+                List {
+                    if history.items.isEmpty {
+                        Text(store.t("more.trains.history.empty"))
+                            .foregroundColor(.secondary)
+                    }
+                    ForEach(history.items) { item in
+                        if let entry = trains.trains(forCity: item.cityKey)
+                            .first(where: {
+                                $0.model == item.model
+                                    && $0.line == item.line
+                            }) {
+                            trainRow(entry, cityName: item.cityName,
+                                     cityKey: item.cityKey)
+                        }
+                    }
+                }
+                .navigationTitle(store.t("more.trains.history"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(store.t("search.cancel")) {
+                            showHistory = false
+                        }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(store.t("more.trains.history.clear"),
+                               role: .destructive) {
+                            history.clear()
+                        }
+                        .disabled(history.items.isEmpty)
+                    }
+                }
+            }
+        }
         // City switch clears the query (user 2026-12-17
         // 搜索只搜当前城市）: results already filter to the
         // current city; the typed text must not carry over.
@@ -3853,6 +3925,11 @@ struct TrainDetailView: View {
         .navigationTitle(train.model)
         .navigationBarTitleDisplayMode(.inline)
         .padContentColumn()
+        .onAppear {
+            TrainHistoryStore.shared.record(TrainHistoryItem(
+                cityKey: cityKey, cityName: cityName,
+                model: train.model, line: train.line))
+        }
     }
 }
 
