@@ -2764,6 +2764,11 @@ struct TransferHomeView: View {
             VStack(alignment: .leading, spacing: tightHeight ? 8 : 16) {
                 if !foldChrome || store.cityPickerOpen {
                 header
+                    // B97 (user 2026-12-18 主页拥挤）: on Duo
+                    // the city capsule + walk/time button sit
+                    // one row below the status/time bar, not
+                    // jammed against the very top.
+                    .padding(.top, DuoLayout.isDuoWindow ? 44 : 0)
                     // City-picker destination on its own entry
                     // view (see the note at detailOpen below:
                     // one isPresented destination per source
