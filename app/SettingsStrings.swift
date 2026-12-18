@@ -1031,6 +1031,7 @@ enum SettingsStrings {
         "tt.opStatus": ["运营状态", "營運狀態", "Status"],
         "tt.normalRunning": ["正常运营", "正常營運", "Normal service"],
         "tt.serviceEnded": ["已结束运营", "已結束營運", "Service ended"],
+        "tt.ended": ["结束运营", "結束營運", "Service ended"],
         "tt.switchDirection": ["方向切换", "方向切換", "Switch direction"],
         "tt.switchDirAction": ["切换方向", "切換方向", "Switch direction"],
         "tt.toDirection": ["{d}方向", "{d}方向", "Toward {d}"],

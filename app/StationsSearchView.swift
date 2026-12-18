@@ -2963,46 +2963,46 @@ struct StationsFullDayTimetableView: View {
     /// only when the selected set is today's service-day
     /// type; otherwise the pill just names the set viewed.
     private func statusInfo(table: TransferEngine.FullDayTable,
-                            weekend: Bool) -> (label: String, running: Bool) {
+                            weekend: Bool) -> (label: String, running: Bool, ended: Bool) {
         let isToday = weekend == engine.fullIsWeekend(now: now, line: lineKey)
         let deps = departures(table).map(svc)
         if !isToday {
-            return (t(dayTypeLabelKey(weekend: weekend)), false)
+            return (t(dayTypeLabelKey(weekend: weekend)), false, false)
         }
         guard let first = deps.first, let last = deps.last else {
-            return (t("tt.nodata"), false)
+            return (t("tt.nodata"), false, false)
         }
         if nowSvc < Double(first) {
-            return (t("tr.op.notyet", ["t": fmt(first % 1440)]), false)
+            return (t("tr.op.notyet", ["t": fmt(first % 1440)]), false, false)
         }
         if nowSvc > Double(last) {
-            return (t("tr.op.over"), false)
+            return (t("tt.ended"), false, true)
         }
         if Double(last) - nowSvc <= 30 {
-            return (t("tr.op.last"), true)
+            return (t("tr.op.last"), true, false)
         }
-        return (t("tt.normalRunning"), true)
+        return (t("tt.normalRunning"), true, false)
     }
 
     private func statusPill(table: TransferEngine.FullDayTable,
                             weekend: Bool) -> some View {
         let info = statusInfo(table: table, weekend: weekend)
         let label = info.label
-        let running = info.running
+        let color: Color = info.running ? .green
+            : (info.ended ? .red : .secondary)
         return HStack(spacing: 6) {
             Circle()
-                .fill(running ? Color.green : Color.secondary)
+                .fill(color)
                 .frame(width: 8, height: 8)
             Text(label)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .foregroundColor(running ? .green : .secondary)
+        .foregroundColor(color)
         .padding(.horizontal, 10)
         .frame(height: 30)
-        .background((running ? Color.green : Color.secondary).opacity(0.18),
-                    in: Capsule())
+        .background(color.opacity(0.18), in: Capsule())
     }
 
     // MARK: No-full-table fallback (first/last + estimates)
@@ -3031,22 +3031,24 @@ struct StationsFullDayTimetableView: View {
                         .foregroundColor(.secondary)
                     if !status.label.isEmpty {
                         let running = status.running == true
+                        let ended = !running
+                            && status.label == t("tr.op.over")
+                        let color: Color = running ? .green
+                            : (ended ? .red : .secondary)
                         HStack(spacing: 6) {
                             Circle()
-                                .fill(running ? Color.green
-                                              : Color.secondary)
+                                .fill(color)
                                 .frame(width: 8, height: 8)
-                            Text(status.label)
+                            Text(ended ? t("tt.ended")
+                                       : status.label)
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                         }
-                        .foregroundColor(running ? .green : .secondary)
+                        .foregroundColor(color)
                         .padding(.horizontal, 10)
                         .frame(height: 30)
-                        .background((running ? Color.green
-                                             : Color.secondary)
-                                        .opacity(0.18),
+                        .background(color.opacity(0.18),
                                     in: Capsule())
                     }
                 }
