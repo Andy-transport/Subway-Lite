@@ -3,7 +3,7 @@
  "updated": "2026-12-18",
  "cities": {
   "bj": {
-   "version": "2026-12:1473435|2026-07-14:4592704|:8770902|2026-12-17:1489656",
+   "version": "2026-12:1473622|2026-07-14:4592704|:8761082|2026-12-17:1489656",
    "cards": [
     {
      "id": "bj-line",
@@ -16,7 +16,7 @@
      "team": "RMP Gallery",
      "lines": 27,
      "stations": 417,
-     "size": 1473435,
+     "size": 1473622,
      "path": "web/beijing/map-line.svg",
      "ref": "test/structure"
     },
@@ -46,7 +46,7 @@
      "team": "轻地铁创作团队",
      "lines": 0,
      "stations": 0,
-     "size": 8770902,
+     "size": 8761082,
      "path": "web/beijing/map-plan.svg",
      "ref": "test/structure"
     },
@@ -648,7 +648,7 @@
    ]
   },
   "jn": {
-   "version": "2026-11:643244",
+   "version": "2026-11:599636",
    "cards": [
     {
      "id": "jn-line",
@@ -660,7 +660,7 @@
      "author": "",
      "lines": 6,
      "stations": 102,
-     "size": 643244,
+     "size": 599636,
      "path": "web/jinan/map.svg",
      "ref": "test/structure",
      "team": "RMP Gallery"
