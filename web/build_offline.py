@@ -65,6 +65,7 @@ for name, url in URLS.items():
     print(" ->", name, dest.stat().st_size)
 
 html = (BASE / "template.html").read_text(encoding="utf-8")
+assert "var I18N_EXTRA = " in html, "I18N_EXTRA definition missing from template.html (B84 raw mustache bug)"
 svg = (VENDOR / "MTR2.8.0.svg").read_text(encoding="utf-8")
 assert "</script" not in svg, "SVG must not contain </script"
 assert "id=\"svg8\"" in svg

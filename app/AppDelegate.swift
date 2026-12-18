@@ -629,6 +629,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     /// solid capsule + dividers stay.
     var mapToolsGlassContainer: UIVisualEffectView?
     var mapToolsDividers: [UIView] = []
+    // B85 (user 2026-12-18 「只有iPhone duo改」): vertical
+    // side capsule ONLY on iPhone Duo; regular iPhone/iPad
+    // keep the top-right horizontal capsule. Two constraint
+    // sets, toggled by DuoLayout.isDuoWindow in layout.
+    var mapToolsVerticalConstraints: [NSLayoutConstraint] = []
+    var mapToolsHorizontalConstraints: [NSLayoutConstraint] = []
+    var mapToolsIsVertical: Bool? = nil
     var locateButton: UIButton!
     var resetZoomButton: UIButton!
     var searchPill: UIButton!
@@ -2353,6 +2360,23 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // tab bar joins/leaves this hierarchy (26A18 iPad launch
         // crash fix). Idempotent.
         syncPadBarAnchoredChrome()
+        syncMapToolsLayout()
+    }
+
+    // B85: Duo = vertical side capsule below the top row;
+    // regular iPhone/iPad = horizontal capsule on the
+    // city-pill row at top-right. Idempotent.
+    func syncMapToolsLayout(force: Bool = false) {
+        guard mapToolsPill != nil,
+              !mapToolsVerticalConstraints.isEmpty else { return }
+        let vertical = DuoLayout.isDuoWindow
+        if !force && mapToolsIsVertical == vertical { return }
+        mapToolsIsVertical = vertical
+        NSLayoutConstraint.deactivate(vertical ? mapToolsHorizontalConstraints : mapToolsVerticalConstraints)
+        NSLayoutConstraint.activate(vertical ? mapToolsVerticalConstraints : mapToolsHorizontalConstraints)
+        mapToolsFallbackTop?.constant = vertical ? 56 : 10
+        mapToolsPadTop?.constant = vertical ? 56 : 10
+        mapToolsGlassContainer?.layer.cornerRadius = vertical ? 22 : 18
     }
 
     // Swap the shell chrome's trailing anchors between the
@@ -3586,8 +3610,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             tripCancelButton.heightAnchor.constraint(equalToConstant: 36),
             mapToolsFallbackTrailing!, // The content's right edge: with the Duo sidebar active this sits just left of the sidebar; otherwise it is the screen edge (the safe area inset left it floating mid-screen on the Duo).
             mapToolsFallbackTop!,
-            // B80 vertical side capsule: 44 wide, three 44pt
-            // buttons stacked with 1pt dividers (4pt end padding).
+        ])
+        // B85: vertical (Duo only) vs horizontal (iPhone/iPad)
+        // constraint sets for the same three buttons.
+        mapToolsVerticalConstraints = [
             mapToolsPill.widthAnchor.constraint(equalToConstant: 44),
             mapToolsPill.heightAnchor.constraint(equalToConstant: 142),
             locateButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor, constant: 4),
@@ -3610,7 +3636,32 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             searchPill.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
             searchPill.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
             searchPill.heightAnchor.constraint(equalToConstant: 44),
-        ])
+        ]
+        mapToolsHorizontalConstraints = [
+            mapToolsPill.widthAnchor.constraint(equalToConstant: 142),
+            mapToolsPill.heightAnchor.constraint(equalToConstant: 36),
+            locateButton.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor, constant: 4),
+            locateButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
+            locateButton.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
+            locateButton.widthAnchor.constraint(equalToConstant: 44),
+            divider.leadingAnchor.constraint(equalTo: locateButton.trailingAnchor),
+            divider.centerYAnchor.constraint(equalTo: mapToolsPill.centerYAnchor),
+            divider.widthAnchor.constraint(equalToConstant: 1),
+            divider.heightAnchor.constraint(equalToConstant: 20),
+            resetZoomButton.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
+            resetZoomButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
+            resetZoomButton.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
+            resetZoomButton.widthAnchor.constraint(equalToConstant: 44),
+            divider2.leadingAnchor.constraint(equalTo: resetZoomButton.trailingAnchor),
+            divider2.centerYAnchor.constraint(equalTo: mapToolsPill.centerYAnchor),
+            divider2.widthAnchor.constraint(equalToConstant: 1),
+            divider2.heightAnchor.constraint(equalToConstant: 20),
+            searchPill.leadingAnchor.constraint(equalTo: divider2.trailingAnchor),
+            searchPill.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
+            searchPill.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
+            searchPill.widthAnchor.constraint(equalToConstant: 44),
+        ]
+        syncMapToolsLayout(force: true)
         updateCityPill()
         updateSearchPill()
         // 26G136: style the exit button too — this call was
@@ -3982,7 +4033,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
         } else {
             mapToolsPill.backgroundColor = solidCardColor()
-            mapToolsPill.applyAppleCorner(radius: 22)
+            mapToolsPill.applyAppleCorner(radius: mapToolsIsVertical == true ? 22 : 18)
             mapToolsPill.clipsToBounds = true
             for d in mapToolsDividers { d.isHidden = false }
             for (btn, img) in [(locateButton, locateImg),
