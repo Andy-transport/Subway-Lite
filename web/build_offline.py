@@ -16,6 +16,11 @@ URLS = {
     "MTR2.8.0.svg": "https://metro-1252278458.cos.ap-beijing.myqcloud.com/svg/MTR2.8.0.svg",
     "MTR2.8.0.pdf": "https://metro-1252278458.cos.ap-beijing.myqcloud.com/MTR/MTR2.8.0.pdf",
     "vue.global.prod.js": "https://unpkg.com/vue@3.2.29/dist/vue.global.prod.js",
+    # Bundled hammer.min.js header reads "Hammer.JS - v2.0.7"
+    # (2026-12-13, 26A71 report): the third-party list names
+    # 2.0.7, the file actually shipped; do not "correct" the
+    # list back to the package version without re-checking
+    # the header of the file that lands in the bundle.
     "hammer.min.js": "https://unpkg.com/hammerjs@2.0.8/hammer.min.js",
     "svg-pan-zoom.js": "https://unpkg.com/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.js",
 }
@@ -60,6 +65,7 @@ for name, url in URLS.items():
     print(" ->", name, dest.stat().st_size)
 
 html = (BASE / "template.html").read_text(encoding="utf-8")
+assert "var I18N_EXTRA = " in html, "I18N_EXTRA definition missing from template.html (B84 raw mustache bug)"
 svg = (VENDOR / "MTR2.8.0.svg").read_text(encoding="utf-8")
 assert "</script" not in svg, "SVG must not contain </script"
 assert "id=\"svg8\"" in svg
@@ -151,12 +157,19 @@ stations = (BASE / "stations.json").read_text(encoding="utf-8")
 logo_b64 = (BASE / "beijing-logo.b64").read_text(encoding="utf-8").strip()
 # Settings row icons (user-supplied colored tiles, cut out
 # 2026-11-29): web/seticon-<name>.b64 -> /*__SETICON_<NAME>__*/
-for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "briefing", "trains", "about", "appearance", "language", "lasttrain", "clearcache", "cellular", "wifi", "test", "rmp", "moretools", "reserved", "reserved-dark", "siri", "siri-dark", "privacy", "planmap", "notice", "faretip"]:
+for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "briefing", "trains", "about", "appearance", "language", "lasttrain", "clearcache", "cellular", "wifi", "test", "rmp", "moretools", "reserved", "reserved-dark", "siri", "siri-dark", "privacy", "planmap", "notice", "faretip", "cardface", "team", "team-tech", "team-test", "team-ops"]:
     _sb = (BASE / ("seticon-" + _sn + ".b64")).read_text(encoding="utf-8").strip()
     html = html.replace('/*__SETICON_' + _sn.upper() + '__*/', _sb)
+    assert '/*__SETICON_' + _sn.upper() + '__*/' not in html, "seticon placeholder left: " + _sn
 assert "</script" not in stations, "stations json must not contain </script"
 html = sub_once(r'/\*__METRO_STATIONS__\*/\[\]', lambda _: stations, html, "stations json")
 html = sub_once(r'/\*__BJ_LOGO__\*/', lambda _: logo_b64, html, "bj logo")
+# Card faces: not inlined and not bundled. Template downloads
+# web/cardface-*.b64 on demand from native-26h (jsDelivr
+# primary, GitHub raw backup, IndexedDB cache; native mirrors
+# this via CardFaceRemote + Caches/CardFaces).
+assert '/*__CARDFACE_' not in html, 'cardface placeholder left'
+assert '../CardFace' not in html, 'bundled cardface reference left'
 
 # I3. inline the glass design-system CSS (web/styles/*.css) at the
 # /*__GLASS_CSS__*/ marker inside template.html's <style> block.
@@ -189,7 +202,16 @@ html = sub_once(r'/\*__METRO_ROUTES__\*/null', lambda _: routes, html, "routes j
 import json as _json
 bj_line_stations = (BASE / "beijing" / "stations-line.json").read_text(encoding="utf-8")
 assert "</script" not in bj_line_stations, "bj line stations json must not contain </script"
-html = sub_once(r'/\*__BJ_LINE_MAP__\*/""', lambda _: '""', html, "bj line map svg (26E126 J: on-demand, no longer bundled)")
+# B20 (user 2026-12-17 bug: Beijing 线路图下载失败 on device):
+# the Beijing line map is bundled again. It is the default city's
+# schematic and only ~61 KB gzipped in the IPA, so viewing/export
+# must never depend on jsDelivr/GitHub reachability from China.
+# Other cities stay on-demand. JSON-encode so quotes/newlines in
+# the SVG cannot break the inline script.
+bj_line_map = (BASE / "beijing" / "map-line.svg").read_text(encoding="utf-8")
+assert "</script" not in bj_line_map, "bj line map must not contain </script"
+assert 'id="svg8"' in bj_line_map, "bj line map root id"
+html = sub_once(r'/\*__BJ_LINE_MAP__\*/""', lambda _: _json.dumps(bj_line_map, ensure_ascii=False), html, "bj line map svg (B20: bundled seed)")
 html = sub_once(r'/\*__BJ_LINE_STATIONS__\*/\[\]', lambda _: bj_line_stations, html, "bj line stations json")
 bj_plan_stations = (BASE / "beijing" / "stations-plan.json").read_text(encoding="utf-8")
 assert "</script" not in bj_plan_stations
@@ -385,6 +407,34 @@ st_splash_b64 = (BASE.parent / "app" / "splash-st.b64").read_text(encoding="utf-
 st_splash_dark_b64 = (BASE.parent / "app" / "splash-st-dark.b64").read_text(encoding="utf-8").strip()
 html = sub_once(r'/\*__ST_SPLASH__\*/', lambda _: st_splash_b64, html, "st splash")
 html = sub_once(r'/\*__ST_SPLASH_DARK__\*/', lambda _: st_splash_dark_b64, html, "st splash dark")
+_p = BASE.parent / "app" / "splash-ipad.b64"
+ipad_splash_b64 = _p.read_text(encoding="utf-8").strip() if _p.exists() else ""  # Android: no iPad/Duo splash asset, degrade to empty
+_p = BASE.parent / "app" / "splash-ipad-dark.b64"
+ipad_splash_dark_b64 = _p.read_text(encoding="utf-8").strip() if _p.exists() else ""  # Android: no iPad/Duo splash asset, degrade to empty
+html = sub_once(r'/\*__IPAD_SPLASH__\*/', lambda _: ipad_splash_b64, html, "ipad splash")
+html = sub_once(r'/\*__IPAD_SPLASH_DARK__\*/', lambda _: ipad_splash_dark_b64, html, "ipad splash dark")
+# iPad portrait posters (2026-12-18 user pair).
+_p = BASE.parent / "app" / "splash-ipad-portrait.b64"
+ipad_portrait_splash_b64 = _p.read_text(encoding="utf-8").strip() if _p.exists() else ""  # Android: no iPad/Duo splash asset, degrade to empty
+_p = BASE.parent / "app" / "splash-ipad-portrait-dark.b64"
+ipad_portrait_splash_dark_b64 = _p.read_text(encoding="utf-8").strip() if _p.exists() else ""  # Android: no iPad/Duo splash asset, degrade to empty
+html = sub_once(r'/\*__IPAD_PORTRAIT_SPLASH__\*/', lambda _: ipad_portrait_splash_b64, html, "ipad portrait splash")
+html = sub_once(r'/\*__IPAD_PORTRAIT_SPLASH_DARK__\*/', lambda _: ipad_portrait_splash_dark_b64, html, "ipad portrait splash dark")
+# iPhone Duo inner-screen portrait posters (2026-12-18 user pair).
+_p = BASE.parent / "app" / "splash-duo-inner-portrait.b64"
+duo_inner_portrait_splash_b64 = _p.read_text(encoding="utf-8").strip() if _p.exists() else ""  # Android: no iPad/Duo splash asset, degrade to empty
+_p = BASE.parent / "app" / "splash-duo-inner-portrait-dark.b64"
+duo_inner_portrait_splash_dark_b64 = _p.read_text(encoding="utf-8").strip() if _p.exists() else ""  # Android: no iPad/Duo splash asset, degrade to empty
+html = sub_once(r'/\*__DUO_INNER_PORTRAIT_SPLASH__\*/', lambda _: duo_inner_portrait_splash_b64, html, "duo inner portrait splash")
+html = sub_once(r'/\*__DUO_INNER_PORTRAIT_SPLASH_DARK__\*/', lambda _: duo_inner_portrait_splash_dark_b64, html, "duo inner portrait splash dark")
+# iPhone Duo outer-screen posters (2026-12-17 user pair); the
+# unfolded inner screen reuses the iPad pair above.
+_p = BASE.parent / "app" / "splash-duo-outer.b64"
+duo_outer_splash_b64 = _p.read_text(encoding="utf-8").strip() if _p.exists() else ""  # Android: no iPad/Duo splash asset, degrade to empty
+_p = BASE.parent / "app" / "splash-duo-outer-dark.b64"
+duo_outer_splash_dark_b64 = _p.read_text(encoding="utf-8").strip() if _p.exists() else ""  # Android: no iPad/Duo splash asset, degrade to empty
+html = sub_once(r'/\*__DUO_OUTER_SPLASH__\*/', lambda _: duo_outer_splash_b64, html, "duo outer splash")
+html = sub_once(r'/\*__DUO_OUTER_SPLASH_DARK__\*/', lambda _: duo_outer_splash_dark_b64, html, "duo outer splash dark")
 
 # 26F128: the Siri settings-row icon inline is gone with the Siri
 # Shortcuts feature (the placeholders left the template too).
@@ -762,13 +812,13 @@ if tj_splash_dark_path.exists():
 else:
     print("WARNING: web/tianjin/splash-dark.b64 missing; Tianjin dark splash will be empty")
 
-# S11. inline the Wuxi Metro data (5 operating lines, 89 stations,
+# S11. inline the Wuxi Metro data (5 operating lines, 94 stations,
 # 26E116). Same pattern: precomputed stations/routes from the RMP
 # Gallery map v26, station order triple-cross-checked (the RMP
 # drawing's S1 order at 江阴中医院/江阴高铁站 is WRONG — the package
 # follows Wikipedia + Wikidata latitude order). NOT in the data
 # files: 安镇 (Line 2, unopened), 霞客湾科学城 (S1, built but
-# unopened) and Line 4 Phase 2 (not open). S1 is its own line key
+# unopened). Line 4 Phase 2 (博览中心-锡士路) opened 2026-12-14 and is included. S1 is its own line key
 # sharing 堰桥 with Line 1 (through-running in reality), coloured
 # with Line 1 red per the official palette.
 wx_stations = (BASE / "wuxi" / "stations.json").read_text(encoding="utf-8")
@@ -790,12 +840,12 @@ else:
 # shrank to illegibility in the 23-26px circular slots and its black
 # text vanished on dark backgrounds; the symbol alone reads clearly
 # at any size in both appearances.
-wx_mark_path = BASE / "wuxi" / "logo-mark.b64"
-if wx_mark_path.exists():
-    wx_mark_b64 = wx_mark_path.read_text(encoding="utf-8").strip()
-    html = sub_once(r"/\*__WX_MARK__\*/''", lambda _: "'data:image/png;base64," + wx_mark_b64 + "'", html, "wx mark")
-else:
-    print("WARNING: web/wuxi/logo-mark.b64 missing; Wuxi small-slot logo falls back to the lockup")
+# Dedup: web/wuxi/logo-mark.b64 was byte-identical to logo.b64
+# (256x256, same SHA-256), so inlining it again only duplicated
+# ~85 KB in index.html. Leave WX_MARK empty; template falls back
+# to wxLogo (wxMark || wxLogo) with identical artwork. If a truly
+# cropped mark is supplied later, restore a separate file here.
+html = sub_once(r"/\*__WX_MARK__\*/''", lambda _: "''", html, "wx mark (dedup: falls back to wx logo)")
 wx_splash_path = BASE / "wuxi" / "splash.b64"
 if wx_splash_path.exists():
     wx_splash_b64 = wx_splash_path.read_text(encoding="utf-8").strip()
@@ -2063,6 +2113,15 @@ flow = (BASE / "flow.json").read_text(encoding="utf-8")
 assert "</script" not in flow, "flow json must not contain </script"
 html = sub_once(r'/\*__FLOW_SEED__\*/\{\}', lambda _: flow, html, "flow seed json")
 
+# T4. inline station elevation types （地上站/高架站，
+# web/station-elevation.json, OSM-derived by
+# gen_station_elevation.py): the station detail tag reads this;
+# the native side bundles the same file (build.sh). Missing
+# station = unknown, no tag — never invented.
+station_elevation = (BASE / "station-elevation.json").read_text(encoding="utf-8")
+assert "</script" not in station_elevation, "station elevation json must not contain </script"
+html = sub_once(r'/\*__STATION_ELEVATION__\*/\{\}', lambda _: station_elevation, html, "station elevation json")
+
 
 # Guard (2026-12-12, user: 线路图/配线图/建设图都打不开): a
 # backslash-escaped quote inside the Vue template markup
@@ -2079,7 +2138,7 @@ assert "\\'" not in html[_tpl_start:_tpl_end], "escaped quote in Vue template ma
 out = OUT / "index.html"
 out.write_text(html, encoding="utf-8")
 
-for name in ["vue.global.prod.js", "hammer.min.js", "svg-pan-zoom.js", "MTR2.8.0.pdf"]:
+for name in ["vue.global.prod.js", "hammer.min.js", "svg-pan-zoom.js", "MTR2.8.0.pdf", "THIRD-PARTY-LICENSES.txt"]:
     shutil.copy2(VENDOR / name, OUT / name)
 
 print("wrote", out, out.stat().st_size, "bytes")
