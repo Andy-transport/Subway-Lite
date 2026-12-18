@@ -1792,7 +1792,15 @@ struct LineBadgeView: View {
     var body: some View {
         let bg = transferColor(fromHex: colorHex)
         let fg = transferColor(fromHex: textHex)
-        let numSize: CGFloat = large ? 25 : 22
+        // B91 Duo folded (user 2026-12-18): long
+        // letter badges (TML 屯馬綫 / TWL 荃灣綫)
+        // shrink type + padding so the whole plate
+        // fits the folded width without clipping;
+        // numbered plates unchanged.
+        let longLetter = parts.left.count >= 3
+            && parts.left.allSatisfy { $0.isLetter }
+        let numSize: CGFloat = longLetter
+            ? (large ? 17 : 15) : (large ? 25 : 22)
         // Official plate corner: one radius for every badge size
         // (web .ln-badge = 2px), never a capsule (2026-12-11
         // user: candidate badges showed mixed square/pill corners).
@@ -1855,7 +1863,7 @@ struct LineBadgeView: View {
                 }
             }
         }
-        .padding(.horizontal, large ? 8 : 7)
+        .padding(.horizontal, longLetter ? 5 : (large ? 8 : 7))
         // Fixed badge height (2026-12-16 user 宋家庄站卡:
         // 5/10号线 vs 亦庄线 badges rendered different
         // heights). Numbered and named plates share one
