@@ -3021,7 +3021,7 @@ struct TransferHomeView: View {
         guard let which = store.suggestFor, store.suggestVisible(for: which),
               store.suggestions(for: which).isEmpty else { return nil }
         let query = which == .from ? store.fromQuery : store.toQuery
-        return query.isEmpty ? store.t("tr.typeHint") : store.t("tr.noStation")
+        return query.isEmpty ? nil : store.t("tr.noStation") // B86: no 输入车站/首字母 hint capsule
     }
 
     private func suggestionName(_ sug: TransferEngine.Suggestion,

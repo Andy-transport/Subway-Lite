@@ -2536,8 +2536,9 @@ struct StationsFullDayTimetableView: View {
             .padding(.bottom, 16)
         }
         .padContentColumn(background: nil)
-        // B85: timetable base white in light, black in dark.
-        .background(colorScheme == .dark ? Color.black : Color.white)
+        // B86: grouped grey page so the pure-white timetable
+        // cards read as white cards (B85 all-white page hid them).
+        .background(colorScheme == .dark ? Color.black : Color(uiColor: .systemGroupedBackground))
         .navigationTitle(t("tt.timetable"))
         .navigationBarTitleDisplayMode(.inline)
         // No top-right calendar button (user 2026-12-17).
