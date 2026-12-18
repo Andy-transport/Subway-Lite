@@ -26,4 +26,4 @@ workflows:
     jobs:
       - build
 
-# trigger 26B96 dwell square glass ride minutes
+# trigger 26B96 duration range
