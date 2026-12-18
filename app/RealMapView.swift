@@ -2447,7 +2447,7 @@ struct RealMap16View: UIViewRepresentable {
             if #available(iOS 26.0, *) {
                 let isGlass = chip.effect is UIGlassEffect
                 if isGlass != GlassSettings.enabled {
-                    chip.effect = metroGlassEffect()
+                    chip.effect = metroLabelGlassEffect()
                 }
             }
             chip.layer.cornerRadius = selected ? 8 : 6
@@ -2602,7 +2602,7 @@ struct RealMap16View: UIViewRepresentable {
             // the iOS 17 path's glassEffect chip), shown only
             // when zoomed in (regionDidChange toggles it).
             let chip = (view.subviews.first { $0.tag == 77 } as? UIVisualEffectView) ?? {
-                let c = UIVisualEffectView(effect: metroGlassEffect())
+                let c = UIVisualEffectView(effect: metroLabelGlassEffect())
                 c.tag = 77
                 c.layer.cornerRadius = 6
                 c.clipsToBounds = true
@@ -2891,7 +2891,7 @@ struct RealMapPinView: View {
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .modifier(NativeGlassCardBackground(cornerRadius: 8))
+                    .modifier(NativeGlassCardBackground(cornerRadius: 8, liquidGlass: true))
                 } else {
                     Text(pin.name)
                         .font(.system(size: 10, weight: .medium))
@@ -2901,7 +2901,7 @@ struct RealMapPinView: View {
                         .frame(height: 13)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
-                        .modifier(NativeGlassCardBackground(cornerRadius: 6))
+                        .modifier(NativeGlassCardBackground(cornerRadius: 6, liquidGlass: true))
                 }
             }
         }
@@ -2951,9 +2951,15 @@ struct NativeGlassCardBackground: ViewModifier {
                                      style: .continuous)
         if liquidGlass, #available(iOS 26.0, *), glass.enabled {
             content.glassEffect(
+                // B99 (user 2026-12-18 卡片玻璃还是没有):
+                // 0.55 black tint over the dark map read as
+                // a solid black plate, no glass visible.
+                // Light tint only, same level as the B97
+                // station label chip; map/lines faintly
+                // show through, text stays readable.
                 .regular.tint(colorScheme == .dark
-                              ? Color.black.opacity(0.55)
-                              : Color.white.opacity(0.62)),
+                              ? Color.black.opacity(0.25)
+                              : Color.white.opacity(0.35)),
                 in: shape)
         } else if liquidGlass {
             content.background(.regularMaterial, in: shape)

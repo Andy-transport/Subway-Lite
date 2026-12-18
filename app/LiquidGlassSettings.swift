@@ -132,6 +132,22 @@ func metroGlassButtonConfiguration() -> UIButton.Configuration {
 
 /// Glass visual effect, or ordinary material when Liquid
 /// Glass is switched off.
+/// Station label chip glass: single-layer system glass
+/// with a light tint (B97/B99 — untinted/heavy tint both
+/// read as a solid plate over the dark map).
+func metroLabelGlassEffect() -> UIVisualEffect {
+    if #available(iOS 26.0, *), GlassSettings.enabled {
+        let glass = UIGlassEffect(style: .regular)
+        glass.tintColor = UIColor {
+            $0.userInterfaceStyle == .dark
+                ? UIColor(white: 0, alpha: 0.22)
+                : UIColor(white: 1, alpha: 0.30)
+        }
+        return glass
+    }
+    return UIBlurEffect(style: .systemThickMaterial)
+}
+
 func metroGlassEffect(clear: Bool = false) -> UIVisualEffect {
     if #available(iOS 26.0, *), GlassSettings.enabled {
         return UIGlassEffect(style: clear ? .clear : .regular)

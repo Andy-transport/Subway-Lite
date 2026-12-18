@@ -583,16 +583,45 @@ struct StationEndpointButtons: View {
         .frame(height: 44)
         .contentShape(Rectangle())
         if #available(iOS 26.0, *) {
+            // B99 定案 (user 2026-12-18 不要玻璃按钮，
+            // 按钮放卡片上，点击有阴影): whole card is
+            // glass, the two buttons are solid capsules
+            // sitting on the card; pressed shows a shadow
+            // as tap feedback, released it is gone.
             Button(action: action) { label }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
+                .buttonStyle(EndpointSolidButtonStyle())
                 .frame(maxWidth: .infinity)
         } else {
             Button(action: action) { label }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
+                .buttonStyle(EndpointSolidButtonStyle())
                 .frame(maxWidth: .infinity)
         }
+    }
+}
+
+/// Endpoint capsule: solid fill on the glass card (not a
+/// glass button), pressed shadow feedback only while
+/// pressed (user 2026-12-18 定案).
+private struct EndpointSolidButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(
+                Capsule().fill(Color(uiColor: UIColor {
+                    $0.userInterfaceStyle == .dark
+                        ? UIColor(red: 44 / 255, green: 44 / 255,
+                                  blue: 46 / 255, alpha: 1)
+                        : UIColor(red: 233 / 255, green: 233 / 255,
+                                  blue: 234 / 255, alpha: 1)
+                })))
+            .shadow(color: .black.opacity(
+                        configuration.isPressed ? 0.35 : 0),
+                    radius: configuration.isPressed ? 10 : 0,
+                    x: 0,
+                    y: configuration.isPressed ? 4 : 0)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.92 : 1)
+            .animation(.easeOut(duration: 0.15),
+                       value: configuration.isPressed)
     }
 }
 

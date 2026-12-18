@@ -6111,10 +6111,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func mapCardGlassEffect() -> UIVisualEffect {
         if #available(iOS 26.0, *), GlassSettings.enabled {
             let glass = UIGlassEffect(style: .regular)
+            // B99: light tint only — 0.55/0.62 read as a
+            // solid plate with no glass visible (same fix
+            // as the real-map card).
             glass.tintColor = UIColor {
                 $0.userInterfaceStyle == .dark
-                    ? UIColor(white: 0, alpha: 0.55)
-                    : UIColor(white: 1, alpha: 0.62)
+                    ? UIColor(white: 0, alpha: 0.25)
+                    : UIColor(white: 1, alpha: 0.35)
             }
             return glass
         }
