@@ -2966,7 +2966,7 @@
 						<span class="tr-sug-lines"><span class="ln-badge" v-for="ln in opt.lines" :key="ln.key" :class="{ named: badgeParts(ln).named, locked: sugLineLocked(opt, ln) }" :style="{ background: '#' + ln.color, color: ln.text }" @click.stop="pickSuggestLine(opt, ln)"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></span>
 						<span class="tr-sug-py">{{ stSub(opt.st) }}</span>
 					</div>
-					<div class="tr-sug-hint" v-if="suggestList.length === 0 && (!nativeApp || (suggestFor === 'from' ? (fromQueryLive || fromQuery) : (toQueryLive || toQuery)))">{{ (suggestFor === 'from' ? (fromQueryLive || fromQuery) : (toQueryLive || toQuery)) ? t('tr.noStation') : t('tr.typeHint') }}</div>
+					<div class="tr-sug-hint" v-if="suggestList.length === 0 && (suggestFor === 'from' ? (fromQueryLive || fromQuery) : (toQueryLive || toQuery))">{{ t('tr.noStation') }}</div>
 				</div>
 				<div class="tr-tabs" v-if="routeList.length && !noOperableRoute">
 					<button :class="{ on: routeTab === 'rec' }" @click="setRouteTab('rec')">{{ t('tr.tab.rec') }}</button>
@@ -3285,8 +3285,8 @@
 							<button class="more-switch" :class="{ on: liquidGlass }" @click="toggleLiquidGlass" role="switch" :aria-checked="liquidGlass ? 'true' : 'false'"><span class="more-switch-knob"></span></button>
 						</div>
 					</div>
-					<!-- 2026-12-18: native map rendering switch (default ON,
-					     Android stage-0 pilot). The Android shell reads
+					<!-- 2026-12-18: native map rendering switch (default OFF;
+					     Android stage-0 pilot opt-in). The Android shell reads
 					     localStorage 'metro-native-map' on page load / tab
 					     change (same pattern as liquid glass) and shows the
 					     native raster overlay; off = web vector map. -->
@@ -6211,11 +6211,13 @@ function titlePy(py) {
 					// 2026-12-02: Liquid Glass master switch, default OFF
 					// (localStorage 'metro-liquid-glass' = '1'/'0').
 					liquidGlass: (function() { try { return window.localStorage.getItem('metro-liquid-glass') === '1'; } catch (e) { return false; } })(),
-				// 2026-12-18: native map rendering switch, default ON
-				// (localStorage 'metro-native-map'; only '0' disables).
+				// 2026-12-18: native map rendering switch, default OFF
+				// (localStorage 'metro-native-map'; only an explicit
+				// '1' enables it, so installs that never toggled the
+				// stage-0 pilot default-on build come up vector).
 				// The Android shell mirrors this value; see the
 				// settings row comment.
-				nativeMap: (function() { try { return window.localStorage.getItem('metro-native-map') !== '0'; } catch (e) { return true; } })(),
+				nativeMap: (function() { try { return window.localStorage.getItem('metro-native-map') === '1'; } catch (e) { return false; } })(),
 						darkNow: (typeof window._metroInitDark === 'boolean') ? window._metroInitDark : false,
 					showCitySub: false,
 					cityQuery: '',
@@ -6686,8 +6688,9 @@ function titlePy(py) {
 							// #36: a map whose download landed while the
 							// user was elsewhere was kept out of the pane
 							// (see switchCity / downloadCityMap) — put it
-							// in now, from the cache.
-							this.fillMapPane();
+							// in now, from the cache. Native-active maps
+							// skip the web SVG entirely (no double render).
+							if (!this.nativeMapActive()) this.fillMapPane();
 						}
 						// Tell the native tab bar which tab is showing.
 						// 26F132: any tab switch leaves the detail→map
@@ -6710,7 +6713,7 @@ function titlePy(py) {
 						// map when missing and shows it when done. This is
 						// not a launch download: launch and city switches
 						// land on transfer and never call setTab('map').
-						if (t === 'map') this.autoDownloadCurrentMap();
+						if (t === 'map' && !this.nativeMapActive()) this.autoDownloadCurrentMap();
 						if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tabChanged) {
 							window.webkit.messageHandlers.tabChanged.postMessage(this.tab);
 						}
@@ -7128,6 +7131,7 @@ function titlePy(py) {
 					// only from Settings); a miss leaves the pane empty
 					// and the map tab shows the go-to-Settings prompt.
 					fillMapPane() {
+						if (this.nativeMapActive()) { this.mapLoading = false; return; }
 						if (this.tab !== 'map' || !this.curr || this.curr.svgDom) return;
 						if (this.city === 'bj' && this.bjMapType !== 'line') {
 							// The track map install was deferred from switchCity
@@ -7762,6 +7766,7 @@ function titlePy(py) {
 					// line map behind it unless force marks a route jump
 					// whose target is specifically the web line map.
 					autoDownloadCurrentMap(force) {
+						if (this.nativeMapActive()) return Promise.resolve(false);
 						if (this.tab !== 'map' || !this.curr) return Promise.resolve(false);
 						if (this.curr.svgDom && metroSvgValid(this.curr.svgDom)) return Promise.resolve(false);
 						if (this.curr.svgDom) this.curr.svgDom = '';
@@ -8282,7 +8287,7 @@ function titlePy(py) {
 							// nothing is lost: fillMapPane() puts it in when
 							// the map tab opens. Drop the switch cover too —
 							// there is no parse to cover any more.
-								if (_mc.tab !== 'map') { _mc.mapLoading = false; return; }
+								if (_mc.tab !== 'map' || _mc.nativeMapActive()) { _mc.mapLoading = false; return; }
 								if (_mc.curr) _mc.curr.svgDom = svg;
 								// 26E127 fix 10: the map landing is a state change, but re-assert the transfer frame explicitly — the native card must come back the moment the new city is in, not whenever the next update happens to fire.
 								_mc.reportTransferFrame();
@@ -10430,8 +10435,28 @@ function titlePy(py) {
 					// empty index and taps fall back to dots only.
 					_nameBoxIndex() {
 						var svg = document.getElementById('svg8');
-						if (!svg) return [];
-						if (this._nbCache && this._nbCache.svg === svg && this._nbCache.st === this.stations) return this._nbCache.boxes;
+						var holder = null, cacheKey = null;
+						if (!svg || !svg.querySelector('text')) {
+							// Native-active mode: the web SVG is never
+							// installed (no double render), so parse it
+							// once into an offscreen holder, measure the
+							// name boxes, and remove it again. The index
+							// is cached, so this cost lands on the first
+							// tap only, never on map entry or gestures.
+							if (!this.nativeMapActive()) return [];
+							var src = this._nativeMapSvgSource();
+							if (!src) return [];
+							cacheKey = src.key;
+							if (this._nbCache && this._nbCache.key === cacheKey && this._nbCache.st === this.stations) return this._nbCache.boxes;
+							holder = document.createElement('div');
+							holder.setAttribute('style', 'position:fixed;left:-10000px;top:0;width:1664px;height:1664px;overflow:hidden;visibility:hidden;pointer-events:none;');
+							holder.innerHTML = src.svg;
+							document.body.appendChild(holder);
+							svg = holder.querySelector('svg');
+							if (!svg) { holder.remove(); return []; }
+							svg.setAttribute('style', 'width:1664px;height:1664px;');
+						}
+						if (this._nbCache && this._nbCache.svg === svg && this._nbCache.st === this.stations) { if (holder) holder.remove(); return this._nbCache.boxes; }
 						var byName = {};
 						for (var i = 0; i < this.stations.length; i++) {
 							var st0 = this.stations[i];
@@ -10516,7 +10541,10 @@ function titlePy(py) {
 							if (dead) { rect.name = name; deadBoxes.push(rect); }
 							else { rect.st = stn; boxes.push(rect); }
 						}
-						this._nbCache = { svg: svg, st: this.stations, boxes: boxes, dead: deadBoxes };
+						var _vbW = 0;
+						try { var _vb = svg.viewBox && svg.viewBox.baseVal; if (_vb && _vb.width) _vbW = _vb.width; } catch (e) {}
+						this._nbCache = { svg: holder ? null : svg, key: cacheKey, vbW: _vbW, st: this.stations, boxes: boxes, dead: deadBoxes };
+						if (holder) holder.remove();
 						return boxes;
 					},
 					// SVG has no tappable per-station elements, so
@@ -10554,6 +10582,7 @@ function titlePy(py) {
 						// route-marking vbW read).
 						var vbW = 1664;
 						try { var _sv = document.getElementById('svg8'); var _vb = _sv && _sv.viewBox && _sv.viewBox.baseVal; if (_vb && _vb.width) vbW = _vb.width; } catch (e) {}
+						if (vbW === 1664 && this._nbCache && this._nbCache.vbW) vbW = this._nbCache.vbW;
 						if (vbW === 1664 && this.city === 'bj' && this.bjMapType !== 'line') vbW = 5000;
 						var vScale = vbW / 1664;
 						var pad = 4 * vScale, hit = null, hitD = Infinity;
@@ -11143,13 +11172,80 @@ function titlePy(py) {
 						try { window.localStorage.setItem('metro-liquid-glass', this.liquidGlass ? '1' : '0'); } catch (e) {}
 						try { document.documentElement.classList.toggle('liquid-glass', !!this.liquidGlass); } catch (e) {}
 					},
-					// 2026-12-18: native map switch (default ON). Only
-				// persists the choice; the Android shell reads it on
-				// page load / tab change and swaps the map overlay.
-				toggleNativeMap() {
-					this.nativeMap = !this.nativeMap;
-					try { window.localStorage.setItem('metro-native-map', this.nativeMap ? '1' : '0'); } catch (e) {}
-				},
+					// 2026-12-18: native map switch (default OFF). Only
+					// persists the choice; the Android shell reads it on
+					// page load / tab change and swaps the map overlay.
+					toggleNativeMap() {
+						this.nativeMap = !this.nativeMap;
+						try { window.localStorage.setItem('metro-native-map', this.nativeMap ? '1' : '0'); } catch (e) {}
+						this.nativeMapShellChanged();
+					},
+					// Native raster coverage key for the current city /
+					// Beijing map type ('' = no native raster: Beijing
+					// plan map and the 19 cities without packaged tiles
+					// keep the web vector map even with the switch on).
+					nativeMapKey() {
+						if (this.city === 'bj') return this.bjMapType === 'line' ? 'bj-line' : (this.bjMapType === 'track' ? 'bj-track' : '');
+						return this.city;
+					},
+					// True only while the Android shell's native overlay
+					// is actually covering this map: switch on AND a
+					// packaged raster exists. The shell injects the
+					// authoritative key set from its maps.json manifest
+					// (window._metroNativeMapKeys) once it has read the
+					// switch; until then the baked list below (the
+					// stage-0 packaged set) lets the page skip the web
+					// SVG without waiting for the shell round-trip.
+					nativeMapActive() {
+						if (!this.nativeMap) return false;
+						var key = this.nativeMapKey();
+						if (!key) return false;
+						var keys = window._metroNativeMapKeys;
+						if (keys) return keys[key] === true;
+						return ['bj-line','bj-track','cc','cd','cq','cs','cz','dl','fz','gz','hb','hf','hz','jh','jn','km','ly','nc','nj','qd','sh','sjz','su','sy','sz','tj','wh','wx','xa','zz'].indexOf(key) >= 0;
+					},
+					// Shell -> page: the native overlay state may have
+					// changed (switch read, manifest loaded/failed).
+					// Active: drop any web SVG already installed so it
+					// stops rendering under the overlay (env.prod itself
+					// is never mutated). Inactive on the map tab: put
+					// the vector map back.
+					nativeMapShellChanged() {
+						if (this.nativeMapActive()) {
+							this.mapLoading = false;
+							if (this._mapLoadingTimer) { clearTimeout(this._mapLoadingTimer); this._mapLoadingTimer = null; }
+							if (this.curr) {
+								if (this.curr === env.prod) this.curr = Object.assign({}, env.prod, { svgDom: '' });
+								else if (this.curr.svgDom) this.curr.svgDom = '';
+							}
+						} else if (this.tab === 'map') {
+							this.fillMapPane();
+							this.autoDownloadCurrentMap();
+						}
+					},
+					// SVG string for the native-mode station-name hit
+					// index: the same source fillMapPane would install,
+					// without installing it. A cache miss kicks the
+					// cache-only load so the next tap can index; this
+					// tap falls back to station dots.
+					_nativeMapSvgSource() {
+						var key = this.nativeMapKey();
+						if (!key) return null;
+						var svg = '';
+						if (key === 'bj-track') svg = (env.prod && env.prod.svgDom) || '';
+						else {
+							var field = this.mapFieldFor(this.city);
+							svg = (field && this[field]) || (this._mapMem && this._mapMem[this.city]) || '';
+							if (!svg && key === 'bj-line') svg = metroBundledBjLineMap();
+						}
+						if (svg && metroSvgValid(svg)) return { key: key, svg: svg };
+						if (key !== 'bj-track' && this._nativeHitLoad !== key) {
+							this._nativeHitLoad = key;
+							var self = this;
+							this.loadCachedMap(this.city).then(function() { if (self._nativeHitLoad === key) self._nativeHitLoad = ''; });
+						}
+						return null;
+					},
 				// Native picker -> web sync (no post back).
 					setGlassFromNative(tab, general, query) {
 						this.glass.tab = Math.round((+tab || 0) * 100);
@@ -17266,6 +17362,7 @@ function titlePy(py) {
 						return false;
 					},
 					mapDownloadLoading() {
+						if (this.nativeMapActive()) return false;
 						if (this.tab !== 'map' || !this.curr || this.curr.svgDom) return false;
 						if (window._metroMapGeoMode) return false;
 						if (this.city === 'bj' && this.bjMapType === 'track') return !(this.curr.verInfo && !this.curr.success);
@@ -17278,6 +17375,7 @@ function titlePy(py) {
 						return this.mapState[this.city] !== 'error';
 					},
 					mapDownloadError() {
+						if (this.nativeMapActive()) return false;
 						if (this.tab !== 'map' || !this.curr || this.curr.svgDom) return false;
 						if (this.city === 'bj' && this.bjMapType === 'track') return !!(this.curr.verInfo && !this.curr.success);
 						if (this.city === 'bj' && this.bjMapType === 'plan') return this.mapPlanState === 'error';
@@ -17920,7 +18018,7 @@ function titlePy(py) {
 					// user taps 重试； geo/track gates live in
 					// autoDownloadCurrentMap itself.
 					try {
-						if (this.tab === 'map' && this.curr && !this.curr.svgDom && !window._metroMapGeoMode &&
+						if (this.tab === 'map' && this.curr && !this.curr.svgDom && !this.nativeMapActive() && !window._metroMapGeoMode &&
 						    !(this.city === 'bj' && this.bjMapType === 'track') &&
 						    ((this.city === 'bj' && this.bjMapType === 'plan')
 						      ? (this.mapPlanState !== 'loading' && this.mapPlanState !== 'error')
