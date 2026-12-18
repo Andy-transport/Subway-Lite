@@ -161,11 +161,21 @@ rm -rf "$BUILD_DIR"; mkdir -p "$BUILD_DIR"
 # duo-sim-test (snapshot pushes made the branches conflict). Fetch
 # native-26h and archive it into the build copy; fall back to the
 # duo-sim-test tree only if the fetch fails (logged, version noted).
-if git fetch --depth 1 origin native-26h >> "$ART/fetch-native.log" 2>&1 \
+PIN_SHA=b7d4ef408a88efddbdf1ef5f10082b5a04d6d1ad
+if git fetch --depth 1 origin "$PIN_SHA" >> "$ART/fetch-native.log" 2>&1 \
    && git archive FETCH_HEAD | tar -x -C "$BUILD_DIR"; then
-  log "code_source=native-26h $(git rev-parse --short FETCH_HEAD)"
+  log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26B98"
   grep -A1 MetroTrainBuild "$BUILD_DIR/app/Info.plist" | tail -1 >> "$SUMMARY" || true
+  if ! grep -q "26B98" "$BUILD_DIR/app/Info.plist"; then
+    log "FAIL pinned code is not 26B98; stopping, not testing another build as B98"
+    exit 10
+  fi
+  log "version_pinned=26B98 verified in Info.plist"
 else
+  log "FAIL fetch pinned B98 commit failed; stopping (no fallback build)"
+  exit 10
+fi
+if false; then
   log "WARN fetch native-26h failed; falling back to duo-sim-test tree"
   rsync -a --exclude .git --exclude build --exclude duo-artifacts \
     --exclude duo-sim-build-copy ./ "$BUILD_DIR/"
@@ -273,6 +283,82 @@ for fn in glob.glob('app/*.swift'):
     t=t.replace('center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, _ in',
                 'DispatchQueue.main.async { [weak self] in let granted = true; _ = granted;')
     if t!=o: print('sim patch notif-prompt', fn); open(fn,'w').write(t)
+# Core batch sim patches (iter15): tab/time deep-link hosts,
+# station-picker + route-detail defaults, timetable route.
+ad=open('app/AppDelegate.swift').read()
+a4='''        default:
+            break
+        }
+    }
+
+    override func observeValue'''
+b4='''        case "tab":
+            setWebTab(index: Int(q("index") ?? "0") ?? 0)
+        case "sim-time":
+            setWebTab(index: 0)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                self?.presentSearchConditions(current: nil)
+            }
+        default:
+            break
+        }
+    }
+
+    override func observeValue'''
+print("sim patch tab/time hosts x%d" % ad.count(a4)); ad=ad.replace(a4,b4,1)
+open('app/AppDelegate.swift','w').write(ad)
+tv=open('app/TransferView.swift').read()
+a5='''                UserDefaults.standard.set(true, forKey: "metro-sim-city-opened")
+            }
+        }'''
+b5=a5+'''
+        if let page = UserDefaults.standard.string(forKey: "metro-sim-page"),
+           page == "from-picker" || page == "to-picker" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+                guard let self = self else { return }
+                self.resultsOpen = false
+                self.detailOpen = false
+                self.meetingOpen = false
+                self.cityPickerOpen = false
+                if page == "from-picker" {
+                    self.fromQuery = "西"
+                    self.suggestFor = .from
+                } else {
+                    self.toQuery = "国"
+                    self.suggestFor = .to
+                }
+                UserDefaults.standard.set(page, forKey: "metro-sim-page-opened")
+            }
+        }'''
+print("sim patch station-picker x%d" % tv.count(a5)); tv=tv.replace(a5,b5,1)
+a6='''        if UserDefaults.standard.bool(forKey: "metro-sim-autostart-trip") {'''
+b6='''        if UserDefaults.standard.bool(forKey: "metro-sim-route-detail") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                guard let self = self else { return }
+                if let first = self.sortedRoutes.first { self.pickSortedRoute(first) }
+                UserDefaults.standard.set(true, forKey: "metro-sim-route-detail-opened")
+            }
+        }
+'''+a6
+print("sim patch route-detail x%d" % tv.count(a6)); tv=tv.replace(a6,b6,1)
+open('app/TransferView.swift','w').write(tv)
+ss=open('app/StationsSearchView.swift').read()
+subs=[
+ ("    case station(String)\n}", "    case station(String)\n    case timetable\n}"),
+ ("                if let s = store.station { p.append(.station(s)) }",
+  "                if let s = store.station { p.append(.station(s)) }\n                if UserDefaults.standard.bool(forKey: \"metro-sim-timetable\"), store.station != nil { p.append(.timetable) }"),
+ ("                    case .station(let s): newStation = s",
+  "                    case .station(let s): newStation = s\n                    case .timetable: break"),
+ ("""                case .station(let name):
+                    StationsStationDetailView(engine: e, station: name)""",
+  """                case .station(let name):
+                    StationsStationDetailView(engine: e, station: name)
+                case .timetable:
+                    StationsFullDayTimetableView(translate: { store.t($0, $1) }, engine: e, station: "西直门", lineKey: "2", dirName: e.dirsFor(station: "西直门", line: "2").first?.dir ?? "", now: Date())"""),
+]
+for a,b in subs:
+    print("sim patch timetable x%d: %s" % (ss.count(a), a[:40])); ss=ss.replace(a,b,1)
+open('app/StationsSearchView.swift','w').write(ss)
 PYEOF
 echo "-- remaining iphoneos refs (comments ok) --"
 grep -n "iphoneos" build.sh | head -n 20 || true
@@ -502,35 +588,107 @@ sleep 10; shot main-home
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found in launchctl list"
 
-# == Posture gate batch (iter13, user 2026-12-18): seven forms ==
-# Verify the simulator can truly reach each form; one ride-home shot
-# per form + hinge posture JSON + pixel dims. No full matrix here.
-echo "== Posture gate: seven forms =="
+# == Core batch matrix (iter15, user 2026-12-18): 26B98 pinned ==
+# 6 reachable forms x core items. half-landscape-split NOT reached
+# in gate batch: that column is unverified, no shots faked.
+# Inner-screen orient mapping is SWAPPED vs hinge names (gate
+# evidence): landscape-left -> portrait picture, portrait ->
+# landscape picture. Forms below use the swapped mapping and each
+# form first re-shoots ride home + pixel dims before its matrix.
+echo "== Core batch: 26B98, 6 forms x core items =="
 command -v hinge >/dev/null 2>&1 || run_to 240 "brew install hinge" brew install artemnovichkov/tap/hinge > "$ART/hinge-install.log" 2>&1 || log "WARN hinge install failed/timeout"
-hinge --version >> "$ART/hinge.log" 2>&1 || hinge --help >> "$ART/hinge.log" 2>&1 || true
+hinge --version >> "$ART/hinge.log" 2>&1 || true
 gate_dims() { sips -g pixelWidth -g pixelHeight "$1" 2>/dev/null | awk '/pixel/{printf "%s ", $2}'; }
-gate_form() { # gate_form <name> <orient> <angle-cmd> <target-pt>
-  local name="$1" ori="$2" ang="$3" target="$4"
-  log "gate_form=$name orient=$ori angle=$ang target_pt=$target"
-  hinge -d "$UDID" orient "$ori" >> "$ART/hinge.log" 2>&1 && log "gate_${name}_orient=ok" || log "WARN gate $name orient failed"
-  run_to 90 "hinge $ang" hinge -d "$UDID" $ang >> "$ART/hinge.log" 2>&1 && log "gate_${name}_angle=ok" || log "WARN gate $name angle failed"
-  sleep 4
-  log "gate_${name}_posture=$(hinge -d "$UDID" posture --json 2>>"$ART/hinge.log" || hinge -d "$UDID" posture 2>>"$ART/hinge.log" || echo unread)"
+urlenc() { python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))" "$1"; }
+deeplink() { # deeplink <name> <url> <wait-sec>
   xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
-  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || log "WARN gate $name relaunch failed"
-  sleep 9
-  shot "gate-$name"
-  log "gate_${name}_outer_dims=$(gate_dims "$ART/gate-$name-outer.png") inner_dims=$(gate_dims "$ART/gate-$name-inner.png")"
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-pending-deeplink "$2" \
+    || log "WARN pending-deeplink write failed for $1"
+  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 \
+    || log "WARN relaunch failed for $1"
+  sleep "${3:-9}"
+  shot "$1"
 }
-gate_form folded-portrait portrait close "466x678"
-gate_form folded-left-landscape landscape-left close "678x466"
-gate_form full-landscape landscape-left open "951x669"
-gate_form full-portrait portrait open "669x951"
-gate_form half-portrait portrait half "669x951"
-gate_form half-landscape landscape-left half "951x669"
-gate_form half-landscape-split landscape-right half "951x669-split"
-log "gate_batch_done=1"
-ls -la "$ART"; cat "$SUMMARY"; log "RESULT posture-gate done home_after_sec=${HOME_AT:-unknown}"; exit 0
+setdef() { xcrun simctl spawn "$UDID" defaults write "$APP_ID" "$1" $2 2>/dev/null || log "WARN setdef $1 failed"; }
+deldef() { xcrun simctl spawn "$UDID" defaults delete "$APP_ID" "$1" 2>/dev/null || true; }
+reset_sim_defs() {
+  setdef metro-sim-autostart-trip "-bool NO"
+  setdef metro-sim-route-detail "-bool NO"
+  setdef metro-sim-city-picker "-bool NO"
+  setdef metro-sim-real-map "-bool NO"
+  setdef metro-sim-timetable "-bool NO"
+  setdef metro-map-geo "-bool NO"
+  deldef metro-sim-page
+  deldef metro-pending-deeplink
+}
+FORM=""
+cell() { log "cell form=$FORM item=$1"; }
+core_items() {
+  reset_sim_defs
+  cell tab-ride;        deeplink "core-$FORM-tab-ride" "subwaymotion://tab?index=0" 9
+  cell tab-map;         deeplink "core-$FORM-tab-map" "subwaymotion://line-map" 11
+  cell tab-stations;    deeplink "core-$FORM-tab-stations" "subwaymotion://tab?index=2" 9
+  cell tab-notes;       deeplink "core-$FORM-tab-notes" "subwaymotion://tab?index=3" 9
+  cell tab-settings;    deeplink "core-$FORM-tab-settings" "subwaymotion://tab?index=4" 9
+  reset_sim_defs; setdef metro-sim-page "-string from-picker"
+  cell from-picker;     deeplink "core-$FORM-from-picker" "subwaymotion://tab?index=0" 11
+  reset_sim_defs; setdef metro-sim-page "-string to-picker"
+  cell to-picker;       deeplink "core-$FORM-to-picker" "subwaymotion://tab?index=0" 11
+  reset_sim_defs
+  cell query-time;      deeplink "core-$FORM-query-time" "subwaymotion://sim-time" 10
+  cell route-options;   deeplink "core-$FORM-route-options" "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 16
+  reset_sim_defs; setdef metro-sim-route-detail "-bool YES"
+  cell route-detail;    deeplink "core-$FORM-route-detail" "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 16
+  log "core_${FORM}_route_detail_opened=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-route-detail-opened 2>/dev/null || echo unread)"
+  reset_sim_defs; setdef metro-sim-city-picker "-bool YES"
+  cell city-picker;     deeplink "core-$FORM-city-picker" "subwaymotion://tab?index=0" 11
+  reset_sim_defs
+  cell station-detail;  deeplink "core-$FORM-station-detail" "subwaymotion://first-train?station=$(urlenc 西直门)" 11
+  reset_sim_defs; setdef metro-map-geo "-bool YES"; setdef metro-sim-real-map "-bool YES"
+  cell real-map;        deeplink "core-$FORM-real-map" "subwaymotion://line-map" 14
+  reset_sim_defs
+  cell line-map;        deeplink "core-$FORM-line-map" "subwaymotion://line-map" 12
+  setdef metro-line-view-mode "-string diagram"
+  cell tongchang;       deeplink "core-$FORM-tongchang" "subwaymotion://timetable?line=$(urlenc 2号线)" 12
+  setdef metro-line-view-mode "-string list"
+  reset_sim_defs; setdef metro-sim-timetable "-bool YES"
+  cell timetable;       deeplink "core-$FORM-timetable" "subwaymotion://first-train?station=$(urlenc 西直门)" 12
+  reset_sim_defs
+  cell memo;            deeplink "core-$FORM-memo" "subwaymotion://tab?index=3" 10
+  reset_sim_defs; setdef metro-sim-autostart-trip "-bool YES"
+  cell island;          deeplink "core-$FORM-island-route" "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
+  log "core_${FORM}_trip_started=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-trip-started 2>/dev/null || echo unread) la=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" laLastResult 2>/dev/null || echo unread)"
+  xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
+  sleep 8; shot "core-$FORM-island-backgrounded"
+  reset_sim_defs
+}
+run_form() { # run_form <name> <orient> <angle-cmd> <target-pt>
+  FORM="$1"
+  log "form=$1 orient=$2 angle=$3 target_pt=$4"
+  hinge -d "$UDID" orient "$2" >> "$ART/hinge.log" 2>&1 && log "form_${1}_orient=ok" || log "WARN form $1 orient failed"
+  run_to 90 "hinge $3" hinge -d "$UDID" $3 >> "$ART/hinge.log" 2>&1 && log "form_${1}_angle=ok" || log "WARN form $1 angle failed"
+  sleep 4
+  log "form_${1}_posture=$(hinge -d "$UDID" posture --json 2>>"$ART/hinge.log" || echo unread)"
+  reset_sim_defs
+  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || log "WARN form $1 relaunch failed"
+  sleep 9
+  shot "core-$1-home-verify"
+  log "form_${1}_verify_outer_dims=$(gate_dims "$ART/core-$1-home-verify-outer.png") inner_dims=$(gate_dims "$ART/core-$1-home-verify-inner.png")"
+  core_items
+  log "form_${1}_done=1"
+}
+# Folded forms: orient names as-is (gate-verified).
+run_form folded-portrait portrait close "466x678"
+run_form folded-left-landscape landscape-left close "678x466"
+# Inner forms: orient SWAPPED (gate evidence).
+run_form full-landscape portrait open "951x669"
+run_form full-portrait landscape-left open "669x951"
+run_form half-landscape portrait half "951x669"
+run_form half-portrait landscape-left half "669x951"
+log "half_landscape_split=unverified (gate batch: no split picture; column not faked)"
+log "core_batch_done=1"
+ls -la "$ART"; cat "$SUMMARY"; log "RESULT core-batch done home_after_sec=${HOME_AT:-unknown}"; exit 0
 
 deeplink() { # deeplink <name> <url> <wait-sec>
   # iPad-verified: simctl openurl raises system "Open in 轻地铁?"
