@@ -3285,6 +3285,18 @@
 							<button class="more-switch" :class="{ on: liquidGlass }" @click="toggleLiquidGlass" role="switch" :aria-checked="liquidGlass ? 'true' : 'false'"><span class="more-switch-knob"></span></button>
 						</div>
 					</div>
+					<!-- 2026-12-18: native map rendering switch (default ON,
+					     Android stage-0 pilot). The Android shell reads
+					     localStorage 'metro-native-map' on page load / tab
+					     change (same pattern as liquid glass) and shows the
+					     native raster overlay; off = web vector map. -->
+					<div class="more-section">{{ t('more.map') }}</div>
+					<div class="more-card">
+						<div class="more-row more-row-switch">
+							<span>{{ t('more.map.native') }}</span>
+							<button class="more-switch" :class="{ on: nativeMap }" @click="toggleNativeMap" role="switch" :aria-checked="nativeMap ? 'true' : 'false'"><span class="more-switch-knob"></span></button>
+						</div>
+					</div>
 				</div>
 				</transition>
 				<transition name="more-sub" :duration="{ enter: 300, leave: 280 }">
@@ -4243,6 +4255,9 @@ var I18N = {
   'more.glass.hint': ['数值越大越不透明；「总」同时调整下面三项', '數值越大越不透明；「總」同時調整下面三項', 'Higher means more opaque; All adjusts the three below together'],
   'more.glass.liquid': ['液态玻璃效果', '液態玻璃效果', 'Liquid glass effect'],
   'more.glass.liquid.desc': ['打开后卡片与底栏使用磨砂玻璃效果，关闭则为普通不透明样式', '打開後卡片與底欄使用磨砂玻璃效果，關閉則為普通不透明樣式', 'When on, cards and the tab bar use frosted glass; when off, plain opaque styles'],
+  'more.map': ['地图', '地圖', 'Map'],
+  'more.map.native': ['原生地图渲染', '原生地圖渲染', 'Native map rendering'],
+  'more.map.native.desc': ['打开后线路图由原生渲染，缩放拖动更流畅；关闭则使用网页矢量图', '打開後線路圖由原生渲染，縮放拖動更流暢；關閉則使用網頁矢量圖', 'When on, the line map renders natively for smoother zoom and pan; when off, the web vector map is used'],
   'more.theme.options': ['选项', '選項', 'Options'],
   'more.theme.schedule': ['自定义时间', '自定義時間', 'Custom Schedule'],
   'more.theme.lightAt': ['浅色开始', '淺色開始', 'Light Starts'],
@@ -6196,6 +6211,11 @@ function titlePy(py) {
 					// 2026-12-02: Liquid Glass master switch, default OFF
 					// (localStorage 'metro-liquid-glass' = '1'/'0').
 					liquidGlass: (function() { try { return window.localStorage.getItem('metro-liquid-glass') === '1'; } catch (e) { return false; } })(),
+				// 2026-12-18: native map rendering switch, default ON
+				// (localStorage 'metro-native-map'; only '0' disables).
+				// The Android shell mirrors this value; see the
+				// settings row comment.
+				nativeMap: (function() { try { return window.localStorage.getItem('metro-native-map') !== '0'; } catch (e) { return true; } })(),
 						darkNow: (typeof window._metroInitDark === 'boolean') ? window._metroInitDark : false,
 					showCitySub: false,
 					cityQuery: '',
@@ -11123,7 +11143,14 @@ function titlePy(py) {
 						try { window.localStorage.setItem('metro-liquid-glass', this.liquidGlass ? '1' : '0'); } catch (e) {}
 						try { document.documentElement.classList.toggle('liquid-glass', !!this.liquidGlass); } catch (e) {}
 					},
-					// Native picker -> web sync (no post back).
+					// 2026-12-18: native map switch (default ON). Only
+				// persists the choice; the Android shell reads it on
+				// page load / tab change and swaps the map overlay.
+				toggleNativeMap() {
+					this.nativeMap = !this.nativeMap;
+					try { window.localStorage.setItem('metro-native-map', this.nativeMap ? '1' : '0'); } catch (e) {}
+				},
+				// Native picker -> web sync (no post back).
 					setGlassFromNative(tab, general, query) {
 						this.glass.tab = Math.round((+tab || 0) * 100);
 						this.glass.general = Math.round((+general || 0) * 100);
@@ -15872,7 +15899,20 @@ function titlePy(py) {
 				ensureAppTimers() {
 					var self = this;
 					if (!this.themeTimer) this.themeTimer = setInterval(function() { if (self.theme === 'schedule') self.applyTheme(); }, 60000);
-					if (!this.nowTimer) this.nowTimer = setInterval(function() { self.nowTs = Date.now(); }, 1000);
+					// 2026-12-18: throttle the reactive clock. Writing
+				// nowTs every second re-ran every nextTrains/opStatus
+				// computed app-wide. Now: 1 s writes only while a
+				// station timetable (second-level last-train
+				// countdown) is open; otherwise write on 30 s
+				// boundaries (minute displays still flip on time);
+				// hidden pages skip writes entirely (the next
+				// visible tick refreshes immediately, and
+				// visibilitychange forces one too).
+				if (!this.nowTimer) this.nowTimer = setInterval(function() {
+					if (document.hidden) return;
+					var now = Date.now();
+					if (self.ttStation || Math.floor(now / 30000) !== Math.floor(self.nowTs / 30000)) self.nowTs = now;
+				}, 1000);
 				},
 				stopAppTimers() {
 					if (this.themeTimer) { clearInterval(this.themeTimer); this.themeTimer = null; }
@@ -18838,6 +18878,7 @@ function titlePy(py) {
 					document.addEventListener('touchcancel', function() { self.clearPressing(); }, { passive: true });
 					document.addEventListener('visibilitychange', function() {
 						if (document.hidden) { self.clearPressing(); return; }
+					self.nowTs = Date.now();
 						// 26F133: returning to the foreground after a
 						// background interruption — clear any stale
 						// native edge-pan flag and settle any
