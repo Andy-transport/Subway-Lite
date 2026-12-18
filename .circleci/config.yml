@@ -26,4 +26,4 @@ workflows:
     jobs:
       - build
 
-# trigger 26B96 palettes final
+# trigger 26B97
