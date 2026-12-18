@@ -502,6 +502,36 @@ sleep 10; shot main-home
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found in launchctl list"
 
+# == Posture gate batch (iter13, user 2026-12-18): seven forms ==
+# Verify the simulator can truly reach each form; one ride-home shot
+# per form + hinge posture JSON + pixel dims. No full matrix here.
+echo "== Posture gate: seven forms =="
+command -v hinge >/dev/null 2>&1 || run_to 240 "brew install hinge" brew install artemnovichkov/tap/hinge > "$ART/hinge-install.log" 2>&1 || log "WARN hinge install failed/timeout"
+hinge --version >> "$ART/hinge.log" 2>&1 || hinge --help >> "$ART/hinge.log" 2>&1 || true
+gate_dims() { sips -g pixelWidth -g pixelHeight "$1" 2>/dev/null | awk '/pixel/{printf "%s ", $2}'; }
+gate_form() { # gate_form <name> <orient> <angle-cmd> <target-pt>
+  local name="$1" ori="$2" ang="$3" target="$4"
+  log "gate_form=$name orient=$ori angle=$ang target_pt=$target"
+  hinge -d "$UDID" orient "$ori" >> "$ART/hinge.log" 2>&1 && log "gate_${name}_orient=ok" || log "WARN gate $name orient failed"
+  run_to 90 "hinge $ang" hinge -d "$UDID" $ang >> "$ART/hinge.log" 2>&1 && log "gate_${name}_angle=ok" || log "WARN gate $name angle failed"
+  sleep 4
+  log "gate_${name}_posture=$(hinge -d "$UDID" posture --json 2>>"$ART/hinge.log" || hinge -d "$UDID" posture 2>>"$ART/hinge.log" || echo unread)"
+  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || log "WARN gate $name relaunch failed"
+  sleep 9
+  shot "gate-$name"
+  log "gate_${name}_outer_dims=$(gate_dims "$ART/gate-$name-outer.png") inner_dims=$(gate_dims "$ART/gate-$name-inner.png")"
+}
+gate_form folded-portrait portrait close "466x678"
+gate_form folded-left-landscape landscape-left close "678x466"
+gate_form full-landscape landscape-left open "951x669"
+gate_form full-portrait portrait open "669x951"
+gate_form half-portrait portrait half "669x951"
+gate_form half-landscape landscape-left half "951x669"
+gate_form half-landscape-split landscape-right half "951x669-split"
+log "gate_batch_done=1"
+ls -la "$ART"; cat "$SUMMARY"; log "RESULT posture-gate done home_after_sec=${HOME_AT:-unknown}"; exit 0
+
 deeplink() { # deeplink <name> <url> <wait-sec>
   # iPad-verified: simctl openurl raises system "Open in 轻地铁?"
   # dialog (ruined run5 shots). Use app's metro-pending-deeplink
@@ -516,11 +546,19 @@ deeplink() { # deeplink <name> <url> <wait-sec>
   shot "$1"
 }
 urlenc() { python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))" "$1"; }
-orient() { # orient portrait|landscape : best-effort, verify by dims
-  log "orient_try=$1"
-  hinge -d "$UDID" rotate "$1" >> "$ART/hinge.log" 2>&1 && log "orient_hinge_rotate=ok" || true
-  hinge -d "$UDID" orientation "$1" >> "$ART/hinge.log" 2>&1 && log "orient_hinge_orientation=ok" || true
-  run_to 30 "devicectl orient" xcrun devicectl device orientation set --device "$UDID" --orientation "$1" >> "$ART/hinge.log" 2>&1 && log "orient_devicectl=ok" || true
+orient() { # orient portrait|landscape[-left|-right] : hinge orient is
+  # the Device Hub event; rotate only takes left|right and
+  # `hinge orientation` only READS. devicectl takes a positional
+  # portrait|landscapeLeft|landscapeRight and is a no-op on Duo.
+  local h="$1" d="$1"
+  case "$1" in
+    landscape) h="landscape-left"; d="landscapeLeft" ;;
+    landscape-left) d="landscapeLeft" ;;
+    landscape-right) d="landscapeRight" ;;
+  esac
+  log "orient_try=$h"
+  hinge -d "$UDID" orient "$h" >> "$ART/hinge.log" 2>&1 && log "orient_hinge=ok" || log "WARN orient_hinge failed $h"
+  run_to 30 "devicectl orient" xcrun devicectl device orientation set --device "$UDID" "$d" >> "$ART/hinge.log" 2>&1 && log "orient_devicectl=ok" || true
   sleep 5
 }
 dims() { sips -g pixelWidth -g pixelHeight "$1" 2>/dev/null | awk '/pixel/{printf "%s ", $2}'; }
