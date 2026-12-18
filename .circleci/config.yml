@@ -26,4 +26,4 @@ workflows:
     jobs:
       - build
 
-# trigger 26B98 icon
+# trigger 26B99 map card glass
