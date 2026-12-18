@@ -26,4 +26,4 @@ workflows:
     jobs:
       - build
 
-# trigger 26B91 duo
+# trigger 26B91 final
