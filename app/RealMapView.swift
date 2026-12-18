@@ -2840,15 +2840,30 @@ struct RealMapRouteDotView: View {
 /// reads as a floating surface in both colour schemes.
 struct NativeGlassCardBackground: ViewModifier {
     var cornerRadius: CGFloat = 20
+    /// B87: only the station card opts into Liquid Glass
+    /// (less transparent, readability tint); notes cards
+    /// and chips sharing this modifier stay solid.
+    var liquidGlass: Bool = false
     @ObservedObject private var glass = GlassTintModel.shared
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius,
                                      style: .continuous)
-        // 2026-12-18 用户定案：按钮与时刻表分钟保留玻璃，
-        // 其余大卡去掉玻璃改系统实色（站卡/备忘卡/标签）。
-        content.background(Color(uiColor: .secondarySystemGroupedBackground),
-                           in: shape)
+        if liquidGlass, #available(iOS 26.0, *), glass.enabled {
+            content.glassEffect(
+                .regular.tint(colorScheme == .dark
+                              ? Color.black.opacity(0.55)
+                              : Color.white.opacity(0.62)),
+                in: shape)
+        } else if liquidGlass {
+            content.background(.regularMaterial, in: shape)
+        } else {
+            // 2026-12-18 用户定案：按钮与时刻表分钟保留玻璃，
+            // 其余大卡去掉玻璃改系统实色（备忘卡/标签）。
+            content.background(Color(uiColor: .secondarySystemGroupedBackground),
+                               in: shape)
+        }
     }
 }
 
@@ -2967,7 +2982,7 @@ struct RealMapStationCard: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .modifier(NativeGlassCardBackground(cornerRadius: 20))
+        .modifier(NativeGlassCardBackground(cornerRadius: 20, liquidGlass: true))
     }
 }
 

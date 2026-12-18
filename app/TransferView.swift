@@ -2111,13 +2111,27 @@ struct StationEnglishSubtitle: View {
 
 struct TransferFieldsGlassCard: ViewModifier {
     var cornerRadius: CGFloat = 16
+    /// B87 (user 2026-12-18 圈图「改成液态玻璃」): only the
+    /// from/to fields card and the four-entry actions card
+    /// opt in; the suggestion panel (same modifier) and
+    /// every other big card stay solid.
+    var liquidGlass: Bool = false
     @ObservedObject private var glass = GlassTintModel.shared
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        // 2026-12-18：大卡去玻璃改实色，按钮/分钟圈保留。
-        content.background(Color(uiColor: .secondarySystemGroupedBackground),
-                           in: shape)
+        if liquidGlass, #available(iOS 26.0, *), glass.enabled {
+            // System native single-layer Liquid Glass, no
+            // backing fill / border / shadow under it.
+            content.glassEffect(.regular, in: shape)
+        } else if liquidGlass {
+            // Glass off / below iOS 26: system material.
+            content.background(.regularMaterial, in: shape)
+        } else {
+            // 2026-12-18：大卡去玻璃改实色，按钮/分钟圈保留。
+            content.background(Color(uiColor: .secondarySystemGroupedBackground),
+                               in: shape)
+        }
     }
 }
 
@@ -2854,7 +2868,7 @@ struct TransferHomeView: View {
                 fieldRow(.to)
             }
             .padding(.vertical, 8)
-            .modifier(TransferFieldsGlassCard(cornerRadius: 26))
+            .modifier(TransferFieldsGlassCard(cornerRadius: 26, liquidGlass: true))
             // Nothing inside the card may paint outside
             // its rounded rect (2026-12-18 取消 badge
             // residue over Search/Cancel). The swap
@@ -3394,7 +3408,7 @@ struct TransferHomeView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 84)
-        .modifier(TransferFieldsGlassCard(cornerRadius: 26))
+        .modifier(TransferFieldsGlassCard(cornerRadius: 26, liquidGlass: true))
     }
 
     // Scroll content (web .tr-scroll).

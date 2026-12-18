@@ -760,6 +760,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // glass (iOS 26+ only) so the map stops showing through the
     // card text in dark mode. Nil on the pre-26 solid path.
     var mapCardBaseView: UIView?
+    var mapCardGlassView: UIVisualEffectView?
     var profileSaveRow: UIView!
     var profileSaveLabel: UILabel!
     var profileRedeemRow: UIView!
@@ -5885,19 +5886,20 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // refresh still recolours mapCardBaseView. Below
         // iOS 26 it keeps solidCardColor().
         if #available(iOS 26.0, *) {
-            let base = UIView()
-            base.backgroundColor = mapCardBaseColor()
-            base.translatesAutoresizingMaskIntoConstraints = false
-            mapCardView.addSubview(base)
-            mapCardBaseView = base
-            let glass = UIVisualEffectView(effect: nil) // 2026-12-18 大卡去玻璃，base 实色
+            // B87 (user 2026-12-18 前门截图站卡全透明看不清，
+            // 更正定案：站卡也要系统原生单层液态玻璃，不要
+            // 那么透明): ONE system .regular UIGlassEffect,
+            // tinted toward white/black so the line map only
+            // faintly shows through and text stays readable.
+            // No backing plate under the glass. The previous
+            // nil-effect view over a 0.72-alpha plate was the
+            // transparency bug.
+            let glass = UIVisualEffectView(effect: mapCardGlassEffect())
             glass.translatesAutoresizingMaskIntoConstraints = false
             mapCardView.addSubview(glass)
+            mapCardGlassView = glass
+            generalGlassViews.append(glass)
             NSLayoutConstraint.activate([
-                base.leadingAnchor.constraint(equalTo: mapCardView.leadingAnchor),
-                base.trailingAnchor.constraint(equalTo: mapCardView.trailingAnchor),
-                base.topAnchor.constraint(equalTo: mapCardView.topAnchor),
-                base.bottomAnchor.constraint(equalTo: mapCardView.bottomAnchor),
                 glass.leadingAnchor.constraint(equalTo: mapCardView.leadingAnchor),
                 glass.trailingAnchor.constraint(equalTo: mapCardView.trailingAnchor),
                 glass.topAnchor.constraint(equalTo: mapCardView.topAnchor),
@@ -6020,6 +6022,22 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // in dark) so it reads more solid over dense line maps
     // and the station name stays clear. Glass off / below
     // iOS 26 falls back to the thicker system material.
+    // Station-card glass (B87): system .regular glass with
+    // a readability tint — background lines only faintly
+    // visible. Glass off / below iOS 26 = thick material.
+    func mapCardGlassEffect() -> UIVisualEffect {
+        if #available(iOS 26.0, *), GlassSettings.enabled {
+            let glass = UIGlassEffect(style: .regular)
+            glass.tintColor = UIColor {
+                $0.userInterfaceStyle == .dark
+                    ? UIColor(white: 0, alpha: 0.55)
+                    : UIColor(white: 1, alpha: 0.62)
+            }
+            return glass
+        }
+        return UIBlurEffect(style: .systemThickMaterial)
+    }
+
     func mapLabelGlassEffect() -> UIVisualEffect {
         if #available(iOS 26.0, *), GlassSettings.enabled {
             let glass = UIGlassEffect(style: .regular)
@@ -6374,7 +6392,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // tinted glass (mapLabelGlassEffect), not plain.
             v.effect = v === mapLabelGlass
                 ? mapLabelGlassEffect()
-                : tintedGlassEffect(clear: false, opacity: glassGeneral)
+                : v === mapCardGlassView
+                    ? mapCardGlassEffect()
+                    : tintedGlassEffect(clear: false, opacity: glassGeneral)
         }
         for v in queryGlassViews { v.effect = tintedGlassEffect(clear: true, opacity: glassQuery) }
         if let g = subHeaderGlass { subHeaderEffect = g.effect }
@@ -9229,7 +9249,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // 1.1.1 (26A01): the plate under the station card's
         // glass is a plain colour, so it does need the refresh.
         if #available(iOS 26.0, *) {
-            mapCardBaseView?.backgroundColor = mapCardBaseColor()
+            mapCardGlassView?.effect = mapCardGlassEffect()
         } else {
             mapToolsPill?.backgroundColor = solidCardColor()
             mapCardView?.backgroundColor = solidCardColor()
