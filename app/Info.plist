@@ -60,15 +60,15 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>26.2.76</string>
+	<string>26.2.77</string>
 	<!-- Train build for in-app display/whatsnew/version.json compare.
 	     CFBundleVersion must be digits and dots only, so it carries the
-	     numeric form of the train string: 26B76 -> 26.2.76
+	     numeric form of the train string: 26B77 -> 26.2.77
 	     (year.train-letter-index.number; A=1, future B=2, C=3, ...,
-	     e.g. 26B76 -> 26.2.76). Bump both keys together, and keep the
+	     e.g. 26B77 -> 26.2.77). Bump both keys together, and keep the
 	     Watch/extension CFBundleVersion values equal to this one. -->
 	<key>MetroTrainBuild</key>
-	<string>26B76</string>
+	<string>26B77</string>
 	<key>DTPlatformName</key>
 	<string>iphoneos</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
