@@ -2863,6 +2863,7 @@ struct UpcomingView: View {
     /// English, English names from the localized titles).
     private func badgeParts(for line: SettingsData.UpcomingLine) -> BadgeParts {
         let b = line.badge
+        if line.key == "bj1z" { var top = "支线"; if store.effectiveLanguage == .zhHant { top = transferToHant(top) }; return BadgeParts(left: "1", top: top, bottom: "Branch", named: false) }
         if !b.isEmpty, b.allSatisfy({ $0.isNumber }) {
             var top = "号线"
             if store.effectiveLanguage == .zhHant { top = transferToHant(top) }

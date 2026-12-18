@@ -9452,15 +9452,45 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         guard tabBar != nil, let tbc = rootTabBarController,
               let navs = tbc.viewControllers else { return }
         let padTextOnly = DuoLayout.usesTopBarChrome(traitCollection)
+        let titles = tabTitles()
         let images = tabImages()
+        // B98 (run #18): re-assigning .image alone did
+        // not bring the glyphs back — the inner-landscape
+        // side capsule stayed blank. Rebuild each item
+        // wholesale (fresh UITabBarItem, image AND
+        // selectedImage in sync) so the system bar
+        // cannot keep a stale glyph-less item view.
         for (i, vc) in navs.enumerated() where i < images.count {
-            vc.tabBarItem.image = padTextOnly ? nil : tabBarItemImage(images[i])
+            let glyph = padTextOnly ? nil : tabBarItemImage(images[i])
+            let item = UITabBarItem(title: i < titles.count ? titles[i] : nil,
+                                    image: glyph, tag: i)
+            item.selectedImage = glyph
+            vc.tabBarItem = item
         }
-        if let ap = tabAppearance {
-            tabBar.standardAppearance = ap
-            tabBar.scrollEdgeAppearance = ap
-        }
+        // tabAppearance was declared but never assigned,
+        // so the old appearance re-assign was a no-op.
+        // Hand the bar a fresh appearance instance
+        // (backgroundColor nil keeps the stock Liquid
+        // Glass material, 26A05) to force a full redraw.
+        let ap = UITabBarAppearance()
+        ap.backgroundColor = nil
+        tabAppearance = ap
+        tabBar.standardAppearance = ap
+        tabBar.scrollEdgeAppearance = ap
         tabBar.setNeedsLayout()
+        tabBar.layoutIfNeeded()
+        // This runs inside viewDidLayoutSubviews, mid
+        // posture transition; the system may discard
+        // the redraw before the bar settles into its
+        // new edge. Repeat once on the next runloop,
+        // after the transition, if the size held.
+        let settled = view.bounds.size
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.view.bounds.size == settled,
+                  self.tabBar != nil else { return }
+            self.tabBar.setNeedsLayout()
+            self.tabBar.layoutIfNeeded()
+        }
     }
 
     func updateSideBarLayout() {

@@ -155,6 +155,42 @@ enum DuoLayout {
         isDuoWindow ? 62 : 0
     }
 
+    /// Ride-home city + depart-time buttons on Duo
+    /// (user 2026-12-18 23:07 「不是下移动」 +
+    /// 「放侧栏上面」): NOT a content header row
+    /// pushed down — the two buttons live in the
+    /// side reserve column, below the status stack
+    /// and directly above the floating sidebar
+    /// capsule, same column as back / exit buttons.
+    /// Folded portrait: right column under the
+    /// 174pt occlusion stack. Unfolded / half
+    /// landscape: right column under the 124pt
+    /// stack. Folded left-landscape: status column
+    /// and sidebar are on the LEFT, buttons go
+    /// above the left sidebar. Inner portrait:
+    /// status bar is on top, buttons sit at the
+    /// top-right below it. Non-Duo: no side stack,
+    /// the in-content header row stays.
+    enum HomeSideStack { case trailing, leading, topTrailing }
+    static var homeSideStack: HomeSideStack? {
+        guard isDuoWindow else { return nil }
+        let win = windowSize
+        if win.height > win.width {
+            return win.width < 550 ? .trailing : .topTrailing
+        }
+        return win.width >= 900 ? .trailing : .leading
+    }
+    /// Absolute top offset of the side stack from
+    /// the window top (overlay ignores safe area):
+    /// just below each posture's status stack.
+    static var homeSideStackTop: CGFloat {
+        let win = windowSize
+        if win.height > win.width {
+            return win.width < 550 ? 186 : 94
+        }
+        return win.width >= 900 ? 136 : 94
+    }
+
     /// Current key-window size (26B31, Duo rule 01: never
     /// screen bounds — the window is the container
     /// the layout actually lives in, split view included).
@@ -222,6 +258,21 @@ enum DuoLayout {
         guard win.width > 0,
               min(win.width, win.height) > 445
         else { return false }
+        // Inner-display portrait (669x951, run #18 B98):
+        // no division region surfaced, verticalBarEdge
+        // unspecified (bottom bar), side safe areas ~0 —
+        // every signal above missed, usesTopBarChrome
+        // misread it as iPad and the tab items went
+        // text-only. Duo windows top out at 951pt on
+        // the long side; a full iPad window's long side
+        // is >= 1133pt, so Duo-sized geometry alone
+        // identifies it. (A narrow iPad split window
+        // mimicking these bounds would also match —
+        // accepted: it then gets Duo chrome, icons
+        // included, instead of text-only items.)
+        if max(win.width, win.height) <= 1000 {
+            return true
+        }
         if #available(iOS 27.1, *),
            let traits = keyWindow?.traitCollection,
            traits.verticalBarEdge != .unspecified {

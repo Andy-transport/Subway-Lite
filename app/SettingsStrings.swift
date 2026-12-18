@@ -1089,6 +1089,8 @@ enum SettingsStrings {
         "upcoming.cq27": ["重庆27号线一期", "重慶27號線一期", "Chongqing Line 27 Phase 1"],
         "upcoming.date.2026": ["预计2026年底", "預計2026年底", "Expected end of 2026"],
         "upcoming.date.2026y": ["预计2026年", "預計2026年", "Expected 2026"],
+        "upcoming.date.2027y": ["预计2027年", "預計2027年", "Expected 2027"],
+        "upcoming.bj1z": ["北京1号线支线（张郭庄—青龙湖）", "北京1號線支線（張郭莊—青龍湖）", "Beijing Line 1 Branch (Zhangguozhuang–Qinglonghu)"],
         "upcoming.date.2027": ["预计2027", "預計2027", "Expected 2027"],
         "upcoming.gz12": ["广州12号线中段", "廣州12號線中段", "Guangzhou Line 12 (middle section)"],
         "upcoming.gz13": ["广州13号线二期西段", "廣州13號線二期西段", "Guangzhou Line 13 Phase 2 (west section)"],

@@ -2693,6 +2693,7 @@ struct TransferHomeView: View {
                 .onChange(of: g.size.width) { pageWidth = $0 }
         })
         .background(transferPageBackground)
+        .overlay(alignment: .top) { duoHomeSideStack }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
         // Detail pushes from whichever page is on top:
@@ -2762,20 +2763,15 @@ struct TransferHomeView: View {
         // keyboard show/hide can never move them.
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: tightHeight ? 8 : 16) {
-                if !foldChrome || store.cityPickerOpen {
+                // Duo: no in-content header row — city +
+                // depart-time buttons live in the side
+                // column above the sidebar (duoHomeSideStack
+                // overlay, user 2026-12-18 「放侧栏上面」),
+                // fields card moves up. Non-Duo header
+                // row unchanged.
+                if DuoLayout.homeSideStack == nil,
+                   !foldChrome || store.cityPickerOpen {
                 header
-                    // B97 (user 2026-12-18 主页拥挤）: on Duo
-                    // the city capsule + walk/time button sit
-                    // one row below the status/time bar, not
-                    // jammed against the very top.
-                    .padding(.top, DuoLayout.isDuoWindow ? 44 : 0)
-                    // City-picker destination on its own entry
-                    // view (see the note at detailOpen below:
-                    // one isPresented destination per source
-                    // view, or only the first one pushes).
-                    .navigationDestination(isPresented: gated(\.cityPickerOpen)) {
-                        TransferCityPickerView()
-                    }
                 }
                 // zIndex: the suggestion panel overlays BELOW the
                 // fields card, over the search/actions/meeting
@@ -2787,6 +2783,15 @@ struct TransferHomeView: View {
                 // above the rows below; layout is unaffected.
                 fieldsCardWithSuggest
                     .zIndex(1)
+                    // City-picker destination on its own entry
+                    // view (see the note at detailOpen below:
+                    // one isPresented destination per source
+                    // view, or only the first one pushes).
+                    // On the fields card so it stays live on
+                    // Duo, where the header row is gone.
+                    .navigationDestination(isPresented: gated(\.cityPickerOpen)) {
+                        TransferCityPickerView()
+                    }
                 // Empty-state hint (user 2026-12-08: 提示气泡
                 // 盖住搜索/取消按钮 + 改成液态玻璃): in-flow
                 // glass capsule between the card and the
@@ -2843,6 +2848,91 @@ struct TransferHomeView: View {
         // grouped page background under white
         // secondarySystemGroupedBackground cards.
         Color(uiColor: .systemGroupedBackground)
+    }
+
+    // Duo side-column city + depart-time buttons
+    // (user 2026-12-18 「不是下移动」「放侧栏上面」):
+    // vertical native-glass round buttons in the
+    // 84pt reserve column, below the status stack
+    // and above the floating sidebar capsule — the
+    // same column as back / exit buttons. Folded
+    // left-landscape mirrors to the left column;
+    // inner portrait puts them top-right below the
+    // top status bar. Hidden while a secondary
+    // pane is open (its exit button owns that spot).
+    @ViewBuilder
+    private var duoHomeSideStack: some View {
+        if let side = DuoLayout.homeSideStack,
+           !secondaryOpen {
+            Group {
+                if side == .topTrailing {
+                    HStack(spacing: 10) {
+                        if let dt = store.departLabel {
+                            Text(dt)
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        }
+                        duoCityButton
+                        duoWalkButton
+                    }
+                } else {
+                    VStack(spacing: 12) {
+                        duoCityButton
+                        duoWalkButton
+                        if let dt = store.departLabel {
+                            Text(dt)
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.center)
+                                .frame(width: 72)
+                        }
+                    }
+                }
+            }
+            .padding(.top, DuoLayout.homeSideStackTop)
+            .padding(.leading, side == .leading ? 20 : 0)
+            .padding(.trailing, side == .trailing ? 20
+                     : side == .topTrailing ? 16 : 0)
+            .frame(maxWidth: .infinity,
+                   alignment: side == .leading
+                       ? .topLeading : .topTrailing)
+            .ignoresSafeArea()
+        }
+    }
+
+    private var duoCityButton: some View {
+        Button {
+            if tiledLayout {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    store.openCityPicker()
+                }
+            } else {
+                store.openCityPicker()
+            }
+        } label: {
+            CityLogoImage(imageName: SettingsData.cities.first(where: { $0.key == store.city })?.logoImageName ?? "BeijingLogo", size: 30, label: settings.t("city." + store.city), circularAdaptive: true)
+                .frame(width: 30, height: 30)
+        }
+        .modifier(TransferActionButtonStyle(nativeGlass: true, nativeCircle: true))
+        .modifier(CircleButtonShape())
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
+        .accessibilityLabel(settings.t("city." + store.city))
+    }
+
+    private var duoWalkButton: some View {
+        Button {
+            store.bridge?.transferPresentSearchConditions(current: store.departTime, date: store.searchDate)
+        } label: {
+            Image(systemName: "figure.walk")
+                .font(.body.weight(.semibold))
+                .frame(width: 26, height: 26)
+        }
+        .modifier(TransferActionButtonStyle(nativeGlass: true, nativeCircle: true))
+        .modifier(CircleButtonShape())
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
+        .accessibilityLabel(store.t("tr.departNow"))
     }
 
     // Header: city selector + depart button (web .tr-head).
