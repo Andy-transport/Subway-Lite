@@ -444,7 +444,12 @@ struct CityView: View {
                                     bjPlanExpanded.toggle()
                                 }
                             } else {
-                                store.setCity(city.key)
+                                // B48 切换城市动画: same
+                                // transaction as the transfer
+                                // city picker.
+                                withAnimation(.easeInOut(duration: 0.3)) {
+                                    store.setCity(city.key)
+                                }
                             }
                         }) {
                             HStack(spacing: 12) {
@@ -455,6 +460,7 @@ struct CityView: View {
                                 Spacer()
                                 if store.city == city.key {
                                     Image(systemName: "checkmark").foregroundColor(.accentColor)
+                                        .transition(.scale.combined(with: .opacity))
                                 }
                             }
                             .contentShape(Rectangle())
@@ -560,7 +566,9 @@ struct CityView: View {
             pollTimer?.invalidate(); pollTimer = nil
             bjPlanExpanded = false
         }
-        .padContentColumn()
+        // 切换城市也铺满 (2026-12-18): full width on
+        // Duo and iPad, sidebar/top bar floats over.
+        .padContentColumn(fullBleed: true)
     }
 
     /// Per-city map button (web .more-city-dl states): ready -> 删除,
@@ -1121,8 +1129,14 @@ struct PlanMapCityView: View {
             PlanMapStore.markSeen(city, manifest: manifest)
         }
         .task {
-            if manifest == nil,
-               let m = await PlanMapStore.refreshManifest() {
+            // Always refresh, even with a cached manifest: a
+            // stale cached copy (e.g. the pre-split Beijing
+            // card whose 远期规划 image was still type "plan"
+            // pointing at a .b64 file) otherwise pins the
+            // page to broken covers forever — the list page
+            // refresh alone does not reach an already-pushed
+            // city page (user 2026-12-17 「封面呢」).
+            if let m = await PlanMapStore.refreshManifest() {
                 manifest = m
                 PlanMapStore.markSeen(city, manifest: m)
             }
@@ -1280,12 +1294,22 @@ struct PlanMapPreview: View {
     let city: SettingsData.City
     @State private var planImage: UIImage?
 
+    /// Base64 image cards decode natively. Decide by path
+    /// extension as well as type: manifests cached by older
+    /// builds carry the 远期规划 image as type "plan" with a
+    /// .b64 path, and feeding that to the SVG <img> preview
+    /// showed a broken-image cover (user 2026-12-17
+    /// 「封面呢」).
+    private var isBase64Image: Bool {
+        card.type == "plan2050" || card.path.hasSuffix(".b64")
+    }
+
     var body: some View {
         ZStack {
             Color(uiColor: .secondarySystemBackground)
             CityLogoImage(imageName: city.logoImageName, size: 56,
                           label: city.nameHans, adaptiveCutout: true)
-            if card.type == "plan2050" {
+            if isBase64Image {
                 if let planImage {
                     Image(uiImage: planImage)
                         .resizable()
@@ -1298,8 +1322,8 @@ struct PlanMapPreview: View {
             }
         }
         .clipped()
-        .task {
-            if card.type == "plan2050", planImage == nil {
+        .task(id: card.id + "|" + card.path) {
+            if isBase64Image {
                 planImage = await Self.loadPlanImage(card)
             }
         }
@@ -1327,21 +1351,40 @@ struct PlanMapPreview: View {
 struct PlanMapSVGPreview: UIViewRepresentable {
     let url: URL
 
+    final class Coordinator { var loadedURL: URL? }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeUIView(context: Context) -> WKWebView {
         let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
         web.isOpaque = false
         web.backgroundColor = .clear
         web.scrollView.isScrollEnabled = false
         web.isUserInteractionEnabled = false
-        let html = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-            + "<style>html,body{margin:0;padding:0;height:100%;background:transparent}"
-            + "img{width:100%;height:100%;object-fit:cover;display:block}</style>"
-            + "<img src=\"" + url.absoluteString + "\">"
-        web.loadHTMLString(html, baseURL: nil)
+        load(web, context: context)
         return web
     }
 
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    /// Reload when the card's path changes under the same
+    /// card id (manifest refresh swapping a stale cached
+    /// card for the current one) — a no-op update kept the
+    /// old broken cover on screen.
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        if context.coordinator.loadedURL != url {
+            load(uiView, context: context)
+        }
+    }
+
+    private func load(_ web: WKWebView, context: Context) {
+        context.coordinator.loadedURL = url
+        // onerror hides the broken-image glyph; the city
+        // logo placeholder behind stays visible instead.
+        let html = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+            + "<style>html,body{margin:0;padding:0;height:100%;background:transparent}"
+            + "img{width:100%;height:100%;object-fit:cover;display:block}</style>"
+            + "<img src=\"" + url.absoluteString
+            + "\" onerror=\"this.style.display='none'\">"
+        web.loadHTMLString(html, baseURL: nil)
+    }
 }
 
 // MARK: - Appearance (pushed)
@@ -1433,6 +1476,21 @@ struct LiquidGlassToggleView: View {
                 }
             } footer: {
                 Text(store.t("more.glass.desc"))
+            }
+            // B53 (user 2026-12-17): partial glass off is
+            // iOS 26 only — iOS 27 and below 26 do not
+            // show this section and are unchanged.
+            if GlassSettings.isIOS26 {
+                Section {
+                    Toggle(isOn: Binding(
+                        get: { store.liquidGlassPartialOff },
+                        set: { store.setLiquidGlassPartialOff($0) }
+                    )) {
+                        Text(store.t("more.glass.partial")).foregroundColor(.primary)
+                    }
+                } footer: {
+                    Text(store.t("more.glass.partial.desc"))
+                }
             }
         }
         .navigationTitle(store.t("more.glass"))

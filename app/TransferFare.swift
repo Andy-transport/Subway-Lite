@@ -65,51 +65,91 @@ extension TransferEngine {
 
     func routeFare(_ r: RouteOption) -> Int? {
         if r.segments.isEmpty { return nil }
-        // 建设图 lines (plan-mode transfer/search/notes only): 京雄快线
-        // uses the user's published interval matrix (ordinary
-        // seat, 0.79元/人公里） when the whole ride is on it;
-        // mixed rides and 22号线 have no verified distance
-        // table here, so no fare is shown rather than a
-        // mixed-coordinate estimate.
+        // 建设图 lines (plan-mode transfer/search/notes only).
+        // Fare rules moved out of the fare-info text pile into
+        // the calculation (user 2026-12-17, screenshot red-X):
+        // 22号线河北段试行票价与北京路网一致、计程递远递减，
+        // 跨区域按实际里程连续计价、不重复收起步价 — so a
+        // 22号线 leg's mileage joins the operating-network
+        // mileage in ONE Beijing band calculation (pure rides
+        // touching 北运河东 keep the verified station-board
+        // row). 京雄快线普通座区间票价 (0.79元/人公里） is the
+        // published interval matrix as its own leg; crossing
+        // 大兴机场 adds the airport-section flat fare, and any
+        // operating-network part is band-priced on its mileage.
+        // Monthly commuter discounts depend on the rider's
+        // cumulative spend and are not applied; 人票合一核验
+        // at the five Hebei stations is not a fare amount.
         let planSegs = r.segments.filter { !$0.virtual }
-        // Merged 大兴机场线-京雄快线 (construction mode only):
-        // rides touching the 京雄段 stations use the matrix;
-        // rides wholly on the airport section keep the flat
-        // airport fare; rides crossing 大兴机场 have no
-        // published through fare, so none is shown.
         let jxStations: Set<String> = ["永清临空", "霸州开发区", "雄安",
                                        "雄州", "大学", "金融岛",
                                        "雄安城际", "昝岗"]
-        if planSegs.contains(where: {
-            ["大兴机场线-京雄快线", "大兴机场线-京雄快线支线"]
-                .contains(data.lines[$0.line]?.name ?? "")
+        let hasJx = planSegs.contains {
+            ($0.line == "DAX" || $0.line == "JXB")
                 && (jxStations.contains($0.from) || jxStations.contains($0.to))
-        }) {
-            guard planSegs.allSatisfy({
-                      ["大兴机场线-京雄快线", "大兴机场线-京雄快线支线"]
-                          .contains(data.lines[$0.line]?.name ?? "")
-                  }),
-                  let from = planSegs.first?.from, let to = planSegs.last?.to
-            else { return nil }
-            if let f = BjPlanData.jingxiongFare(from: from, to: to) {
-                return f
-            }
-            let airport: Set<String> = ["丽泽商务区", "草桥", "大兴新城", "大兴机场"]
-            if airport.contains(from), airport.contains(to) {
-                return daxFare(from: from, to: to)
-            }
-            return nil
         }
-        if planSegs.contains(where: { data.lines[$0.line]?.name == "22号线" }) {
-            // Pure 22号线 rides touching 北运河东 use the
-            // verified station-board row; other pairs / mixed
-            // rides have no published table here.
-            guard planSegs.allSatisfy({ data.lines[$0.line]?.name == "22号线" }),
-                  let from = planSegs.first?.from,
-                  let to = planSegs.last?.to else { return nil }
-            return BjPlanData.line22Fare(from: from, to: to)
+        let has22 = planSegs.contains { $0.line == "22" }
+        if hasJx || has22 {
+            if has22, !hasJx,
+               planSegs.allSatisfy({ $0.line == "22" }),
+               let from = planSegs.first?.from,
+               let to = planSegs.last?.to,
+               let exact = BjPlanData.line22Fare(from: from, to: to) {
+                return exact
+            }
+            var total = 0
+            var continuousKm = 0.0
+            var tramKm: [String: Double] = [:]
+            if hasJx {
+                let jxSegs = planSegs.filter {
+                    $0.line == "DAX" || $0.line == "JXB"
+                }
+                guard let first = jxSegs.first,
+                      let last = jxSegs.last else { return nil }
+                let matrixStations = jxStations.union(["大兴机场"])
+                let entry = matrixStations.contains(first.from)
+                    ? first.from : "大兴机场"
+                let exit = matrixStations.contains(last.to)
+                    ? last.to : "大兴机场"
+                guard let matrixFare = BjPlanData.jingxiongFare(
+                    from: entry, to: exit) else { return nil }
+                total += matrixFare
+                if !matrixStations.contains(first.from) {
+                    total += daxFare(from: first.from, to: "大兴机场")
+                }
+                if !matrixStations.contains(last.to) {
+                    total += daxFare(from: "大兴机场", to: last.to)
+                }
+            }
+            for seg in r.segments {
+                if seg.virtual { continue }
+                if seg.line == "DAX" || seg.line == "JXB" {
+                    if !hasJx {
+                        total += daxFare(from: seg.from, to: seg.to)
+                    }
+                    continue
+                }
+                if seg.line == "22" {
+                    guard let km = BjPlanData.line22Km(
+                        from: seg.from, to: seg.to) else { return nil }
+                    continuousKm += km
+                    continue
+                }
+                if seg.line == "AP" { total += 25; continue }
+                if seg.line == "XJ" || seg.line == "T1" {
+                    guard let td = segKm(seg), td >= 0 else { return nil }
+                    tramKm[seg.line] = (tramKm[seg.line] ?? 0) + td
+                    continue
+                }
+                guard let d = segKm(seg), d >= 0 else { return nil }
+                continuousKm += d
+            }
+            if continuousKm > 0 { total += fareForKm(continuousKm) }
+            for tk in tramKmOrder(r) {
+                if let km = tramKm[tk] { total += fareForKm(km) }
+            }
+            return total > 0 ? total : nil
         }
-
         switch city {
         case "hk":
             // Hong Kong: station-pair HKD fare matrix (decimals,
@@ -749,6 +789,18 @@ extension TransferEngine {
 
     /// Web tramFareSplit: metro vs tram split for the fare note.
     func tramFareSplit(_ r: RouteOption) -> (metro: Int, tram: Int)? {
+        // Construction-map legs price by their own rules
+        // (continuous 22号线 mileage / 京雄 matrix); the
+        // metro-vs-tram split note does not describe them.
+        let jxStations: Set<String> = ["永清临空", "霸州开发区", "雄安",
+                                       "雄州", "大学", "金融岛",
+                                       "雄安城际", "昝岗"]
+        if r.segments.contains(where: {
+            $0.line == "22" || $0.line == "JXB"
+                || ($0.line == "DAX"
+                    && (jxStations.contains($0.from)
+                        || jxStations.contains($0.to)))
+        }) { return nil }
         var metro = 0, tram = 0, legKm = 0.0, hasTram = false
         var tramKm: [String: Double] = [:]
         func closeLeg() {

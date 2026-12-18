@@ -497,20 +497,23 @@ struct TimetableStationView: View {
     let station: String
 
     var body: some View {
-        // 1-second tick: last-train countdown + next-train minutes
-        // (web nowTs).
-        TimelineView(.periodic(from: Date(), by: 1)) { context in
+        // B52: whole page ticks every 30s; the countdown
+        // below has its own 1s TimelineView (see station
+        // detail). 1s whole-page rebuilds hitched iOS 26.
+        TimelineView(.periodic(from: Date(), by: 30)) { context in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     titleRow
                     // Countdown only in the last 20 minutes before
                     // the soonest last train (user 2026-12-01).
-                    if let cd = engine.nextLast(station: station, now: context.date), cd.seconds <= 1200 {
-                        Text("\(store.t("tt.countdown")) · \(store.t("tt.countdownTo", ["d": engine.dirStationStr(cd.dir, lineKey: cd.lineKey, station: station), "t": cd.text]))")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(.orange)
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 10)
+                    TimelineView(.periodic(from: Date(), by: 1)) { cdContext in
+                        if let cd = engine.nextLast(station: station, now: cdContext.date), cd.seconds <= 1200 {
+                            Text("\(store.t("tt.countdown")) · \(store.t("tt.countdownTo", ["d": engine.dirStationStr(cd.dir, lineKey: cd.lineKey, station: station), "t": cd.text]))")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(.orange)
+                                .padding(.horizontal, 16)
+                                .padding(.bottom, 10)
+                        }
                     }
                     // Unopened / no-data lines at this station
                     // (e.g. 龙泽西 13号线) are not shown at all.

@@ -102,7 +102,7 @@ final class TimetableHostingController: UIViewController {
         var constraints: [NSLayoutConstraint] = [
             hc.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
         ]
-        if UIDevice.current.userInterfaceIdiom == .pad {
+        if DuoLayout.usesTopBarChrome(traitCollection) {
             // Floating top bar (26A18, user 2026-12-05
             // 「不应该是悬浮吗」): the page is full-bleed to the
             // view top and the capsule floats over it; the
@@ -116,14 +116,15 @@ final class TimetableHostingController: UIViewController {
             constraints.append(hc.view.bottomAnchor.constraint(equalTo: view.bottomAnchor))
         }
         var bottomClearance: CGFloat = 0
-        if UIDevice.current.userInterfaceIdiom == .phone, !parent.sideBarActive,
-           let tabBar = parent.tabBar, !tabBar.isHidden, tabBar.frame.height > 0 {
+        if !parent.sideBarActive,
+           let tabBar = parent.tabBar, !tabBar.isHidden, tabBar.frame.height > 0,
+           tabBar.frame.minY > parent.view.bounds.height / 2 {
             bottomClearance = max(0, parent.view.bounds.height - tabBar.frame.minY)
         }
         // Floating top-bar clearance (26A18): on iPad the
         // capsule's strip rides in as the top safe-area inset
         // (0 while a sub-page hides the bar).
-        let topClearance: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? parent.padTopBarClearance : 0
+        let topClearance: CGFloat = DuoLayout.usesTopBarChrome(traitCollection) ? parent.padTopBarClearance : 0
         hc.additionalSafeAreaInsets = UIEdgeInsets(top: topClearance, left: 0, bottom: bottomClearance, right: -view.duoExcessRightInset)
         // Trailing = safe area (user 2026-12-05 "按Apple UI原生的
         // 将那一侧设为安全区"): while the Duo sidebar owns the

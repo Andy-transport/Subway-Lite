@@ -109,9 +109,9 @@ final class TransferStore: ObservableObject {
         didSet {
             if detailOpen != oldValue {
                 bridge?.transferSetDetailOpenNative(detailOpen)
-                // Opening the detail marks the picked route
-                // on the line map; closing it with no trip
-                // running clears the marking (user 2026-12-03).
+                // Re-sync the picked route's line-map marking
+                // (B46: it stays while the route is selected,
+                // detail open or not).
                 bridge?.transferSyncSelectedRoute()
             }
         }
@@ -790,15 +790,57 @@ final class TransferStore: ObservableObject {
         presentResults()
     }
 
-    /// Push the results page after a successful search,
-    /// unless another pushed page is already up (deep-link
-    /// search while the detail / meeting / city picker is
-    /// open): the new routeResult still lands in the detail,
-    /// and Search re-opens the results page from home.
+    /// Present the results page after a successful search.
+    /// B42 (user 2026-12-17 iPad screenshot 「操作逻辑bug」
+    /// 「无法搜索」): in the tiled layout the home column
+    /// stays visible and tappable while a secondary page
+    /// (city picker in the screenshot) occupies the right
+    /// pane, so the old push-layout gate — results only
+    /// when no other page is up — silently swallowed the
+    /// search: history was saved but no results appeared.
+    /// A successful search now takes over the secondary
+    /// slot: close the city picker / meeting / detail
+    /// page first, then open the results, in both layouts.
     private func presentResults() {
-        if !detailOpen, !meetingOpen, !cityPickerOpen {
+        // B49 (user 2026-12-17 iPad: 点击搜索之后，上一页面
+        // 应该立即消失): no slide/crossfade — the previous
+        // secondary page (city picker / meeting / detail)
+        // is gone the same frame the results take the pane.
+        // The container no longer animates on secondaryOpen
+        // (see TransferPage body); only the city picker /
+        // meeting open-close paths opt into withAnimation.
+        var txn = Transaction(animation: nil)
+        txn.disablesAnimations = true
+        withTransaction(txn) {
+            cityPickerOpen = false
+            meetingOpen = false
+            detailOpen = false
             resultsOpen = true
         }
+    }
+
+    /// B42, same tiled-layout logic (iPad + unfolded Duo):
+    /// the right pane shows ONE secondary page by priority
+    /// (results > detail > meeting > city picker), and the
+    /// home column stays tappable beside it. Opening a
+    /// lower-priority page while a higher one is up (city
+    /// pill / meeting entry tapped with results open) was
+    /// swallowed the same way Search was. Opening either
+    /// page now takes over the secondary slot exclusively.
+    /// (Route detail over results stays a stack — pickRoute
+    /// does not go through here.)
+    func openCityPicker() {
+        resultsOpen = false
+        detailOpen = false
+        meetingOpen = false
+        cityPickerOpen = true
+    }
+
+    func openMeeting() {
+        resultsOpen = false
+        detailOpen = false
+        cityPickerOpen = false
+        meetingOpen = true
     }
 
     /// Commit a validated search's endpoints + reset the
@@ -1020,6 +1062,43 @@ final class TransferStore: ObservableObject {
     func pickTrain(segIndex i: Int, departMin: Int) {
         pickedTrains = pickedTrains.filter { $0.key < i }
         pickedTrains[i] = departMin
+    }
+
+    /// Pick a train in the 其他班次 timetable (user
+    /// 2026-12-17 「可以调整时间」+「出行时间同步」).
+    /// First ride segment: the search departure condition
+    /// itself moves to the picked train (minus any walk
+    /// before boarding), so the detail summary, route
+    /// cards, next-train line and later legs all re-time
+    /// around it — picking an earlier train than now is
+    /// a plan change, not a missed train. Transfer
+    /// segments keep the original departure and only
+    /// re-anchor this and later legs (the timetable
+    /// greys trains that cannot be caught).
+    func pickTrainFromTimetable(route r: RouteOption,
+                                segIndex i: Int,
+                                departMin: Int) {
+        guard let e = engine else { return }
+        let firstRide = r.segments.enumerated()
+            .first(where: { !$0.element.virtual })?.offset
+        if i == firstRide {
+            var walkBefore = 0
+            for k in 0..<i where r.segments[k].virtual {
+                walkBefore += e.walkMinutesAt(r, k)
+            }
+            let base = e.dateFromSvcMin(departMin - walkBefore,
+                                        serviceDayOf: e.departBase())
+            arriveTarget = nil
+            pendingCond = nil
+            latestBoarding = ""
+            searchDate = e.fmtDate(base)
+            departTime = e.fmtTime(base)
+            pickedTrains = [i: departMin]
+        } else {
+            pickTrain(segIndex: i, departMin: departMin)
+        }
+        expandedTrains = -1
+        fullTrainsFor = -1
     }
 
     private func applyFirstLast() -> Bool {
@@ -1264,8 +1343,7 @@ final class TransferStore: ObservableObject {
         tripToName = ""
         bridge?.transferTripPost(["action": "end"])
         // Trip over: the selected-route trace falls back to
-        // the picked route only while its detail is open
-        // (user 2026-12-03).
+        // the picked route (B46: marked while selected).
         bridge?.transferSyncSelectedRoute()
     }
 
@@ -1395,16 +1473,22 @@ final class TransferStore: ObservableObject {
 
     /// Route to mark on the line map as the selected one
     /// (user 2026-12-03: picking a route marks it on the
-    /// line-map page without starting a trip). The picked
-    /// route while its detail is open or a trip is running;
-    /// nil otherwise — leaving the detail with no trip, a
-    /// new search, an endpoint clear or a city switch all
-    /// clear the marking through the sync calls.
+    /// line-map page without starting a trip). B46 (user
+    /// 2026-12-17 iPad screenshot 「为什么没有规划路线？」:
+    /// endpoints marked on the 配线图 but no route trace):
+    /// the trace used to require detailOpen, so it vanished
+    /// whenever the user went to the map from the results
+    /// page (search now lands there, detail closed) or the
+    /// SwiftUI teardown wrote detailOpen=false on the tab
+    /// switch. The selected planned route now stays marked
+    /// while it exists — endpoint edits, cancel and city
+    /// switches clear routeResult, which clears the marking
+    /// through the sync calls.
     var mapSelectedRoute: RouteOption? {
         // B07: while a trip runs the map traces the trip route,
         // not a browsed second route.
         if tripActive, let t = tripRoute { return t }
-        return detailOpen ? routeResult : nil
+        return routeResult
     }
 
     var currentTripInfo: TransferEngine.TripInfo? {
@@ -2146,6 +2230,26 @@ private struct SearchRowGlassCapsule: ViewModifier {
     }
 }
 
+/// Blue-tinted system Liquid Glass thumb for the wide
+/// route-sort sliding control (user 2026-12-17
+/// 「原生玻璃滑动」+「缩小」): iOS 26+
+/// `.regular.tint(.blue).interactive()`, single layer,
+/// no backing plate/track under it; follows the one-tap
+/// glass switch — off / below iOS 26 = solid blue,
+/// white label unchanged. Same pattern as the timetable
+/// day-type thumb.
+private struct SortThumbGlass: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), glass.enabled {
+            content.glassEffect(.regular.tint(.blue).interactive(),
+                                in: Capsule())
+        } else {
+            content.background(Color.blue, in: Capsule())
+        }
+    }
+}
+
 struct TransferActionButtonStyle: ViewModifier {
     // 2026-12-13 用户定案「都改原生」: every button using
     // this style — 乘车页四钮、交换钮、步行钮、路线详情
@@ -2278,11 +2382,19 @@ struct TransferHomeView: View {
     // home root is framed — pushed pages (route detail /
     // city picker / meeting point) keep their full width.
     private var padColumnWidth: CGFloat {
-        // Duo unfolded follows the iPad layout (user
-        // 2026-12-17): same 65% capped centred column.
-        guard (pageWidth >= 700
-                && UIDevice.current.userInterfaceIdiom == .pad)
-                || DuoLayout.isUnfolded(contentWidth: pageWidth)
+        // Duo unfolded home, no secondary page (user
+        // 2026-12-18 mockup 「排版改成这样 UI不变
+        // 侧栏悬浮」): the ride home content sits in a
+        // centred ~65% column instead of stretching
+        // edge to edge, same column as iPad. This only
+        // reaches the non-tiled branch in body, so with
+        // a secondary page open the tiled left column
+        // keeps its own width; folded Duo / iPhone stay
+        // full width. Page background still spans the
+        // full width under the floating sidebar.
+        let pad = DuoLayout.isWideColumnLayout(
+            contentWidth: pageWidth)
+        guard pad || DuoLayout.isUnfolded(contentWidth: pageWidth)
         else { return .infinity }
         return pageWidth * 0.65
     }
@@ -2312,6 +2424,16 @@ struct TransferHomeView: View {
         store.resultsOpen || store.detailOpen
             || store.cityPickerOpen || store.meetingOpen
     }
+    /// Duo tiled secondary layout (user 2026-12-18 mockup):
+    /// the left home column keeps the same UI/content, but
+    /// its from/to card shows station names only — the line
+    /// badge rows are dropped there so the card stays tight
+    /// beside the right-hand route detail. iPad tiling and
+    /// the non-tiled home page keep their badge rows.
+    private var duoTiledSecondary: Bool {
+        DuoLayout.isUnfolded(contentWidth: pageWidth)
+            && secondaryOpen
+    }
     /// Push destination gate: in tiled layout the flag
     /// drives the right pane instead of a stack push.
     private func gated(
@@ -2326,23 +2448,40 @@ struct TransferHomeView: View {
             } })
     }
     private func closeSecondary() {
-        if store.detailOpen && !store.resultsOpen {
-            store.detailOpen = false
+        // B49: detail sits over results in the pane (see
+        // secondaryPane), so back closes detail first and
+        // the results page returns underneath it.
+        if store.detailOpen {
+            var txn = Transaction(animation: nil)
+            txn.disablesAnimations = true
+            withTransaction(txn) { store.detailOpen = false }
         } else if store.resultsOpen {
-            store.resultsOpen = false
+            var txn = Transaction(animation: nil)
+            txn.disablesAnimations = true
+            withTransaction(txn) { store.resultsOpen = false }
         } else if store.meetingOpen {
-            store.meetingOpen = false
+            withAnimation(.easeInOut(duration: 0.25)) {
+                store.meetingOpen = false
+            }
         } else if store.cityPickerOpen {
-            store.cityPickerOpen = false
+            withAnimation(.easeInOut(duration: 0.25)) {
+                store.cityPickerOpen = false
+            }
         }
     }
     private var secondaryPane: some View {
         NavigationStack {
             Group {
-                if store.resultsOpen {
-                    RouteResultsView(tiled: true)
-                } else if store.detailOpen {
+                // B49 (user 2026-12-17: 路线详情并行 — same
+                // rule as search): in the tiled pane the
+                // detail replaces the results page outright
+                // instead of pushing over it, so the previous
+                // page disappears immediately; back
+                // (closeSecondary) returns to the results.
+                if store.detailOpen {
                     RouteDetailView()
+                } else if store.resultsOpen {
+                    RouteResultsView(tiled: true)
                 } else if store.meetingOpen {
                     MeetingPointView()
                 } else {
@@ -2350,7 +2489,12 @@ struct TransferHomeView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                // Native back button (user 2026-12-18
+                // design): system glass round button at
+                // the top-right, below the Duo time /
+                // status strip in the 84pt right reserve
+                // column, not overlapping it.
+                ToolbarItem(placement: .topBarTrailing) {
                     Button(role: .cancel) {
                         closeSecondary()
                     } label: {
@@ -2369,10 +2513,37 @@ struct TransferHomeView: View {
             if tiledLayout && secondaryOpen {
                 HStack(spacing: 0) {
                     homeColumn
+                        // Duo tiled left safe area (user
+                        // 2026-12-18 「左侧没留安全区」 on
+                        // the tiled mockup): the left home
+                        // column sat flush against the inner
+                        // screen's left edge (only its own
+                        // 16pt card padding), while the right
+                        // pane yields to the floating sidebar.
+                        // Design calibration (user
+                        // 2026-12-18): left safe distance
+                        // 20pt total — homeColumn cards
+                        // already pad 16pt, so add 4pt;
+                        // right reserve is 84pt (AppDelegate
+                        // duoExcessRightInset).
+                        // UI/content unchanged, iPad tiling
+                        // keeps its existing margins.
+                        .padding(.leading, duoTiledSecondary ? 4 : 0)
                         .frame(width: max(340, min(460, pageWidth * 0.40)))
                     Divider()
                     secondaryPane
                         .frame(maxWidth: .infinity)
+                        // B48 切换城市动画 (user 2026-12-17):
+                        // the right pane slides in/out for the
+                        // city picker / meeting paths, which
+                        // opt in with withAnimation at their
+                        // call sites. B49: search results and
+                        // route detail replace the previous
+                        // page immediately (no animation), so
+                        // there is no container-wide
+                        // .animation on secondaryOpen anymore.
+                        .transition(.move(edge: .trailing)
+                            .combined(with: .opacity))
                 }
                 .environment(\.tiledPane, true)
             } else {
@@ -2381,7 +2552,12 @@ struct TransferHomeView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: secondaryOpen)
+        // Fold/unfold flip rebuilds the page (state lives
+        // in the store): without this the results page's
+        // sort segmented control stayed painted over the
+        // home page after folding (user 2026-12-17 Duo
+        // screenshot, 推荐/耗时最短 bar covering 搜索/取消).
+        .id(tiledLayout)
         .duoScreenCentered()
         .background(GeometryReader { g in
             Color.clear
@@ -2541,7 +2717,9 @@ struct TransferHomeView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Button {
-                store.cityPickerOpen = true
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    store.openCityPicker()
+                }
             } label: {
                 HStack(spacing: 6) {
                     CityLogoImage(imageName: SettingsData.cities.first(where: { $0.key == store.city })?.logoImageName ?? "BeijingLogo", size: 28, label: settings.t("city." + store.city), circularAdaptive: true)
@@ -2552,6 +2730,14 @@ struct TransferHomeView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.secondary)
                 }
+                // B48 切换城市动画: logo + name crossfade
+                // (slight scale) when the city changes, and
+                // the capsule width animates with the name.
+                .id(store.city)
+                .transition(.opacity.combined(
+                    with: .scale(scale: 0.92)))
+                .animation(.easeInOut(duration: 0.3),
+                           value: store.city)
                 // Native .glass style brings its own insets;
                 // label padding trimmed so the capsule keeps
                 // roughly its previous size.
@@ -2641,7 +2827,11 @@ struct TransferHomeView: View {
             // B09: folded landscape results state drops the
             // badge rows (pinning stays available in portrait
             // / before searching); the endpoints stay editable.
-            if foldChrome { return [] }
+            // Duo tiled layout does the same in the left
+            // column (2026-12-18 mockup: station names only,
+            // tight card); badge pinning remains available
+            // whenever the secondary pane is closed.
+            if foldChrome || duoTiledSecondary { return [] }
             guard let st = station, let e = store.engine else { return [] }
             return e.searchStationLines(st.n).map { ln in
                 TransferBadgeRows.Item(key: ln.key, parts: e.badgeParts(ln),
@@ -3076,7 +3266,9 @@ struct TransferHomeView: View {
             // button's own view (same one-per-source-view
             // rule as the city picker above).
             Button {
-                store.meetingOpen = true
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    store.openMeeting()
+                }
             } label: {
                 VStack(spacing: 6) {
                     Image(systemName: "person.2.fill")
@@ -3347,6 +3539,8 @@ struct RouteResultsView: View {
     /// home page — wide cards follow the pane width and
     /// no Duo sidebar clearance is reserved inside it.
     var tiled: Bool = false
+    /// Sliding-thumb namespace for the wide sort control.
+    @Namespace private var sortThumb
 
     var body: some View {
         GeometryReader { geo in
@@ -3358,8 +3552,8 @@ struct RouteResultsView: View {
             // existing layout untouched. System grouped
             // colours throughout, original line badges.
             let wide = tiled ? geo.size.width >= 540
-                : duo || (UIDevice.current.userInterfaceIdiom == .pad
-                               && geo.size.width >= 700)
+                : duo || DuoLayout.isWideColumnLayout(
+                    contentWidth: geo.size.width)
             Group {
                 if wide {
                     ScrollView {
@@ -3383,9 +3577,12 @@ struct RouteResultsView: View {
                 }
             }
             .background(Color(uiColor: .systemGroupedBackground))
+            // B49: tiled layout swaps the pane to the detail
+            // outright (secondaryPane priority); only the
+            // push layout pushes it over the results.
             .navigationDestination(isPresented: Binding(
-                get: { store.detailOpen && store.resultsOpen },
-                set: { if !$0 { store.detailOpen = false } })) {
+                get: { store.detailOpen && store.resultsOpen && !tiled },
+                set: { if !$0 && !tiled { store.detailOpen = false } })) {
                 RouteDetailView()
             }
             .navigationTitle(store.t("tr.resultsTitle"))
@@ -3439,46 +3636,93 @@ struct RouteResultsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // Wide sort tabs (mockup): one system-fill capsule,
-    // selected segment on the card colour with accent
-    // text. Same four sorts / labels as the narrow
-    // segmented control — "fewest" sorts by stops, so
-    // its label stays 站数最少， not the mockup's
-    // 换乘最少.
+    // Wide sort tabs: native glass sliding (user
+    // 2026-12-17 「原生玻璃滑动呢」), shrunk (「缩小」:
+    // 52pt bar / body text -> 34pt capsules / subheadline).
+    // Four separate single-layer native-glass capsules,
+    // the selected one blue-tinted glass sliding between
+    // them (matched geometry), no shared track and no
+    // hand-built backing/border/shadow — same pattern as
+    // the timetable day-type control. Glass off or below
+    // iOS 26: unselected fall back to material, selected
+    // to solid blue, sliding unchanged. Same four sorts /
+    // labels as the narrow segmented control — "fewest"
+    // sorts by stops, so its label stays 站数最少， not
+    // the mockup's 换乘最少. Dragging across the capsules
+    // selects the one under the finger; taps and the
+    // vertical page scroll keep working.
     private var wideRouteTabs: some View {
-        HStack(spacing: 4) {
-            ForEach([("rec", "tr.tab.rec"), ("early", "tr.tab.early"),
-                     ("fewest", "tr.tab.fewest"), ("cheap", "tr.tab.cheap")],
-                    id: \.0) { tab, key in
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        store.routeTab = tab
+        GeometryReader { geo in
+            HStack(spacing: 6) {
+                ForEach([("rec", "tr.tab.rec"),
+                         ("early", "tr.tab.early"),
+                         ("fewest", "tr.tab.fewest"),
+                         ("cheap", "tr.tab.cheap")],
+                        id: \.0) { tab, key in
+                    Button {
+                        withAnimation(.spring(response: 0.35,
+                                              dampingFraction: 0.85)) {
+                            store.routeTab = tab
+                        }
+                    } label: {
+                        Text(store.t(key))
+                            .font(.subheadline.weight(
+                                store.routeTab == tab
+                                    ? .semibold : .regular))
+                            .foregroundColor(store.routeTab == tab
+                                             ? .white : .primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 34)
+                            .background {
+                                if store.routeTab == tab {
+                                    Capsule()
+                                        .fill(Color.clear)
+                                        .modifier(SortThumbGlass())
+                                        .matchedGeometryEffect(
+                                            id: "sortThumb",
+                                            in: sortThumb)
+                                } else {
+                                    Capsule()
+                                        .fill(Color.clear)
+                                        .adjustableGlass(
+                                            in: Capsule(),
+                                            interactive: true)
+                                }
+                            }
+                            .contentShape(Capsule())
                     }
-                } label: {
-                    Text(store.t(key))
-                        .font(.body.weight(store.routeTab == tab
-                                           ? .semibold : .regular))
-                        .foregroundColor(store.routeTab == tab
-                                         ? .accentColor : .primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .background(
-                            store.routeTab == tab
-                                ? Color(uiColor: .secondarySystemGroupedBackground)
-                                : Color.clear,
-                            in: Capsule())
-                        .contentShape(Capsule())
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(store.routeTab == tab
+                                            ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(store.routeTab == tab
-                                        ? .isSelected : [])
             }
+            .animation(.spring(response: 0.35,
+                               dampingFraction: 0.85),
+                       value: store.routeTab)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 6)
+                    .onChanged { value in
+                        let width = geo.size.width
+                        guard width > 0,
+                              abs(value.translation.width)
+                                > abs(value.translation.height)
+                        else { return }
+                        let tabs = ["rec", "early",
+                                    "fewest", "cheap"]
+                        let idx = min(3, max(0, Int(
+                            value.location.x / (width / 4))))
+                        if store.routeTab != tabs[idx] {
+                            withAnimation(.spring(
+                                response: 0.35,
+                                dampingFraction: 0.85)) {
+                                store.routeTab = tabs[idx]
+                            }
+                        }
+                    })
         }
-        .padding(4)
-        .background(Color(uiColor: .tertiarySystemFill),
-                    in: Capsule())
+        .frame(height: 34)
     }
 
     private var summaryHeader: some View {
@@ -3560,6 +3804,10 @@ struct TransferCityPickerView: View {
                             return
                         }
                         let wasCurrent = store.city == city.key
+                        // B48 切换城市动画: checkmark move,
+                        // home pill swap and pane close all
+                        // animate in one transaction.
+                        withAnimation(.easeInOut(duration: 0.3)) {
                         store.bridge?.transferPickCity(city.key)
                         // Belt-and-braces (user 2026-12-07 "在这里
                         // 切换城市不成功"): if the shell already
@@ -3576,6 +3824,7 @@ struct TransferCityPickerView: View {
                         // Switch City. A drifted store (wasCurrent
                         // false) still closes as before.
                         if !wasCurrent { store.cityPickerOpen = false }
+                        }
                     }) {
                         HStack(spacing: 12) {
                             CityLogoImage(imageName: city.logoImageName, size: 26, label: settings.effectiveLanguage.usesLatinNames ? city.nameEn : (settings.effectiveLanguage == .zhHant ? city.nameHant : city.nameHans), adaptiveCutout: true)
@@ -3585,6 +3834,7 @@ struct TransferCityPickerView: View {
                             Spacer()
                             if store.city == city.key {
                                 Image(systemName: "checkmark").foregroundColor(.accentColor)
+                                    .transition(.scale.combined(with: .opacity))
                             }
                         }
                         .contentShape(Rectangle())
@@ -3658,7 +3908,9 @@ struct TransferCityPickerView: View {
             pollTimer?.invalidate(); pollTimer = nil
             bjPlanExpanded = false
         }
-        .padContentColumn()
+        // 切换城市也铺满 (2026-12-18): full width on
+        // Duo and iPad, sidebar/top bar floats over.
+        .padContentColumn(fullBleed: true)
     }
 
     /// Per-city map button, identical to Settings → Switch City
@@ -4345,7 +4597,7 @@ struct RouteDetailView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.accentColor)
                 }
-                let breakdown = e.routeTimingBreakdownText(r)
+                let breakdown = summaryBreakdownText(r, e)
                 if !breakdown.isEmpty {
                     Text(breakdown)
                         .font(.subheadline)
@@ -4574,6 +4826,21 @@ struct RouteDetailView: View {
     private func summaryMinutes(_ r: RouteOption, _ e: TransferEngine) -> Int {
         let tm = summaryTiming(r, e)
         return tm.rank <= 1 ? tm.totalMin : r.minutes
+    }
+
+    /// 等候/在途 breakdown from the same picked-aware
+    /// timing as the summary clock, so adjusting a train
+    /// in the 其他班次 timetable moves all three numbers
+    /// together （出行时间同步）.
+    private func summaryBreakdownText(_ r: RouteOption,
+                                      _ e: TransferEngine) -> String {
+        let tm = summaryTiming(r, e)
+        guard tm.waitMin > 0, tm.rank <= 1 else { return "" }
+        return e.li(["等候{w}分钟 · 在途{n}分钟",
+                     "等候{w}分鐘 · 在途{n}分鐘",
+                     "Wait {w} min · ride {n} min"])
+            .replacingOccurrences(of: "{w}", with: String(tm.waitMin))
+            .replacingOccurrences(of: "{n}", with: String(tm.rideMin))
     }
 
     private func summaryMinutesText(_ r: RouteOption, _ e: TransferEngine) -> String {
@@ -5040,7 +5307,10 @@ struct RouteDetailView: View {
     /// push the same new timetable page as station detail
     /// （概要卡 / 工作日·节假日·切换方向 / 下一班 /
     /// 分钟网格区间圈图例）, opened at that station, line
-    /// and direction. Segments without a full-day table
+    /// and direction, where tapping a minute re-times
+    /// the trip to that train (user 2026-12-17
+    /// 「调整时间」+「出行时间同步」). Segments without
+    /// a full-day table
     /// keep the original expandable 其他班次 list below
     /// (alternatives + 更多班次， estimates labelled).
     @ViewBuilder
@@ -5053,6 +5323,42 @@ struct RouteDetailView: View {
                           dir: tr.direction, weekend: false) != nil
             || e.fullDayTable(station: seg.from, line: seg.line,
                               dir: tr.direction, weekend: true) != nil {
+            // Pick-a-train context: usable minutes are the
+            // ones whose train reaches the alighting
+            // station; transfer legs also need the train
+            // to be catchable after the previous arrival
+            // + walk. The first ride leg has no ready
+            // floor — picking any train moves the whole
+            // departure condition to it.
+            let base = e.departBase()
+            // B63 AP-1: pass the segment line so AP picks
+            // its 周五 / 周一至周四·双休日 bucket, not the
+            // generic weekday/weekend one.
+            let bucket = e.svcContext(for: base, line: seg.line).weekend
+            let table = e.fullDayTable(station: seg.from,
+                                       line: seg.line,
+                                       dir: tr.direction,
+                                       weekend: bucket)
+            var usable: Set<Int>? = nil
+            if let table = table {
+                var s: Set<Int> = []
+                for row in table.byHour {
+                    for m in row.minutes {
+                        let clock = row.hour * 60 + m
+                        if e.trainCovers(seg,
+                                         terminus: table.terminus[clock]) {
+                            s.insert(clock < 240 ? clock + 1440 : clock)
+                        }
+                    }
+                }
+                usable = s
+            }
+            let legs = store.anchoredLegsFor(r)
+            let leg = legs.first(where: { $0.segIndex == i })
+            let prev = legs.last(where: { $0.segIndex < i })
+            let ready: Int? = prev?.train.map {
+                $0.arriveMin + (leg?.walkMin ?? 0)
+            }
             NavigationLink {
                 StationsFullDayTimetableView(
                     translate: { store.t($0, $1) },
@@ -5060,7 +5366,16 @@ struct RouteDetailView: View {
                     station: seg.from,
                     lineKey: seg.line,
                     dirName: tr.direction,
-                    now: Date())
+                    now: base,
+                    pickCurrentSvcMin: tr.departMin,
+                    pickWeekend: bucket,
+                    pickReadySvcMin: ready,
+                    pickUsableSvcMins: usable,
+                    onPickSvcMin: { departMin in
+                        store.pickTrainFromTimetable(
+                            route: r, segIndex: i,
+                            departMin: departMin)
+                    })
             } label: {
                 Text(store.t("trd.otherTrains"))
                     .font(.caption.weight(.semibold))
