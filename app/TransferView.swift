@@ -414,10 +414,11 @@ final class TransferStore: ObservableObject {
     /// Push the native endpoints into the web state (so web-side
     /// flows — map-card endpoint setting reads fromStation to decide
     /// the tab switch — see the same endpoints).
-    func pushEndpointsToWeb() {
+    func pushEndpointsToWeb(clearMissing: Bool = true) {
         bridge?.transferPushEndpoints(
             fromName: fromStation?.n, fromLineKey: fromLineKey,
-            toName: toStation?.n, toLineKey: toLineKey)
+            toName: toStation?.n, toLineKey: toLineKey,
+            clearMissing: clearMissing)
     }
 
     /// Adopt endpoints the web set itself (map card / stations-tab
@@ -2254,6 +2255,41 @@ private struct SearchRowGlassCapsule: ViewModifier {
     }
 }
 
+/// Glass container for the Search/Cancel pair (2026-12-18
+/// 取消跳没）: Apple expects sibling glassEffects that move
+/// together to live in one GlassEffectContainer so their
+/// shapes are tracked as a group across layout changes.
+/// Merge spacing 4pt is below the row's 12pt gap, so the
+/// two capsules stay separate. Below iOS 26 the row renders
+/// as-is (material / tint fill from SearchRowGlassCapsule).
+private struct SearchRowGlassContainer<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 4) { content() }
+        } else {
+            content()
+        }
+    }
+}
+
+/// Stable glass identity for one Search/Cancel capsule, so
+/// the system keeps tracking the same glass shape when the
+/// row shifts up instantly on 取消 (badge rows collapse in
+/// the button's no-animation transaction) instead of
+/// dropping the plain-glass Cancel shape.
+private struct SearchRowGlassID: ViewModifier {
+    let id: String
+    let namespace: Namespace.ID
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffectID(id, in: namespace)
+        } else {
+            content
+        }
+    }
+}
+
 /// Blue-tinted system Liquid Glass thumb for the wide
 /// route-sort sliding control (user 2026-12-17
 /// 「原生玻璃滑动」+「缩小」): iOS 26+
@@ -2368,6 +2404,15 @@ struct TransferSolidButtonStyle: ViewModifier {
 // MARK: - Transfer home
 
 struct TransferHomeView: View {
+    // Stable glass identities for the Search/Cancel capsules
+    // (2026-12-18 user screenshot: tapping 取消 made the
+    // Cancel capsule jump and vanish, Search left at half
+    // width). The two plain/tinted glassEffects had no
+    // container and no IDs, so when clearing the endpoints
+    // collapsed the badge rows and the row moved up in a
+    // no-animation transaction, the plain-glass Cancel shape
+    // was not repainted at its new position.
+    @Namespace private var searchRowGlassNS
     @EnvironmentObject var store: TransferStore
     @EnvironmentObject var settings: SettingsStore
     @FocusState private var focused: TransferField?
@@ -3153,8 +3198,19 @@ struct TransferHomeView: View {
             // on the label itself with an exact frame pins
             // both capsule bounds to the row geometry; the
             // button style is plain so nothing re-sizes it.
-            GeometryReader { geo in
-            let buttonWidth = max(0, (geo.size.width - 12) / 2)
+            // 2026-12-18 取消跳没 fix: no GeometryReader
+            // measured fixed widths. Both buttons are equally
+            // flexible (maxWidth .infinity), so the row always
+            // splits the available width in half and Cancel
+            // can never be measured/pushed off the row when
+            // the fields card collapses above it. The pair
+            // sits in a GlassEffectContainer (merge spacing
+            // 4 < the 12pt gap, so the capsules never fuse)
+            // with stable glassEffectIDs, so the system
+            // tracks both glass shapes across the instant
+            // layout shift instead of dropping the plain
+            // Cancel capsule.
+            SearchRowGlassContainer {
             HStack(spacing: 12) {
                 Button {
                     withTransaction(Transaction(animation: nil)) {
@@ -3166,14 +3222,18 @@ struct TransferHomeView: View {
                     Text(store.t("tr.search"))
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundColor(.white)
-                        .frame(width: buttonWidth, height: rowH)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: rowH)
                         .modifier(SearchRowGlassCapsule(prominentBlue: true, tint: CityLogoTint.color(for: store.city)))
+                        .modifier(SearchRowGlassID(id: "search", namespace: searchRowGlassNS))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .disabled(store.noServiceBlocked)
                 .opacity(store.noServiceBlocked ? 0.45 : 1)
-                .frame(width: buttonWidth, height: rowH)
+                .frame(maxWidth: .infinity)
+                .frame(height: rowH)
+                .transition(.identity)
                 Button {
                     withTransaction(Transaction(animation: nil)) {
                         focused = nil
@@ -3184,14 +3244,20 @@ struct TransferHomeView: View {
                     Text(store.t("search.cancel"))
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundColor(.primary)
-                        .frame(width: buttonWidth, height: rowH)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: rowH)
                         .modifier(SearchRowGlassCapsule(prominentBlue: false))
+                        .modifier(SearchRowGlassID(id: "cancel", namespace: searchRowGlassNS))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .frame(width: buttonWidth, height: rowH)
+                .frame(maxWidth: .infinity)
+                .frame(height: rowH)
+                .transition(.identity)
             }
+            .frame(maxWidth: .infinity)
             }
+            .frame(maxWidth: .infinity)
             .frame(height: rowH)
             if store.noServiceBlocked {
                 Text(store.t("tr.op.noService"))
@@ -3529,34 +3595,49 @@ struct TransferHomeView: View {
                     id: \.offset) { _, h in
                 VStack(spacing: 0) {
                 Divider().padding(.leading, 14)
-                HStack {
+                HStack(spacing: 12) {
+                    // Whole row re-runs the search (user
+                    // 2026-12-18 「点击任意位置都可以搜索」):
+                    // route text, blank middle, time label
+                    // and the row padding are all inside
+                    // this button; only the delete X at
+                    // the trailing edge stays separate.
                     Button {
                         store.runHistory(h)
                     } label: {
-                        Text("\(store.engine?.stNameStr(h.from) ?? h.from) → \(store.engine?.stNameStr(h.to) ?? h.to)")
-                            .foregroundColor(.primary)
+                        HStack(spacing: 12) {
+                            Text("\(store.engine?.stNameStr(h.from) ?? h.from) → \(store.engine?.stNameStr(h.to) ?? h.to)")
+                                .foregroundColor(.primary)
+                            Spacer()
+                            // Search time (user 2026-12-14):
+                            // small right-side label, today
+                            // HH:mm / yesterday / date.
+                            // ts was already stored.
+                            if let t = historyTimeText(h.ts) {
+                                Text(t)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .padding(.leading, 14)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity,
+                               alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    Spacer()
-                    // Search time (user 2026-12-14): small
-                    // right-side label, today HH:mm /
-                    // yesterday / date. ts was already stored.
-                    if let t = historyTimeText(h.ts) {
-                        Text(t)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
                     Button {
                         store.deleteHistoryItem(h)
                     } label: {
                         Image(systemName: "xmark")
                             .font(.caption.weight(.semibold))
                             .foregroundColor(.secondary)
+                            .padding(.trailing, 14)
+                            .padding(.vertical, 10)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
                 }
             }
         }
@@ -3636,6 +3717,39 @@ struct RouteResultsView: View {
     @ViewBuilder
     private func resultsContent(wide: Bool) -> some View {
         VStack(alignment: .leading, spacing: wide ? 16 : 12) {
+            if tiled {
+                // Exit button (user 2026-12-18 「补齐所有
+                // 的退出按钮」): the tiled right pane has
+                // no visible navigation bar (B48), so the
+                // secondary pane's toolbar chevron never
+                // shows and this page had no way out.
+                // In-content native-glass xmark at the
+                // top-right, clear of the status strip /
+                // right sidebar (pane content is already
+                // inset by the safe area), same pattern
+                // as the station-detail tiled header.
+                // Push layout keeps the system back
+                // button and shows no extra row.
+                HStack {
+                    Text(store.t("tr.resultsTitle"))
+                        .font(.headline)
+                        .lineLimit(1)
+                    Spacer()
+                    Button {
+                        var txn = Transaction(animation: nil)
+                        txn.disablesAnimations = true
+                        withTransaction(txn) {
+                            store.resultsOpen = false
+                        }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.body.weight(.semibold))
+                    }
+                    .modifier(NativeGlassCircleButtonStyle())
+                    .foregroundColor(.primary)
+                    .accessibilityLabel(store.t("search.cancel"))
+                }
+            }
             if wide { wideSummaryHeader } else { summaryHeader }
             if store.noOperable {
                 Text(store.t("tr.op.noService"))
@@ -3819,6 +3933,7 @@ struct RouteResultsView: View {
 struct TransferCityPickerView: View {
     @EnvironmentObject var store: TransferStore
     @EnvironmentObject var settings: SettingsStore
+    @Environment(\.tiledPane) private var tiledPane
     @State private var cityQuery = ""
     @State private var pollTimer: Timer? = nil
     // Beijing 建设图 row collapsed by default, same rule as
@@ -3827,6 +3942,42 @@ struct TransferCityPickerView: View {
     @State private var bjPlanExpanded = false
 
     var body: some View {
+        VStack(spacing: 0) {
+            if tiledPane {
+                // Exit button (user 2026-12-18 「补齐所有
+                // 的退出按钮」): the tiled right pane has
+                // no visible navigation bar (B48), so
+                // this page had no way out without
+                // picking another city. In-content
+                // native-glass xmark at the top-right,
+                // clear of the status strip / right
+                // sidebar. Push layout keeps the system
+                // back button and shows no extra row.
+                ZStack {
+                    Text(settings.t("more.switchCity"))
+                        .font(.headline)
+                        .lineLimit(1)
+                        .padding(.horizontal, 56)
+                    HStack {
+                        Spacer()
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                store.cityPickerOpen = false
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.body.weight(.semibold))
+                        }
+                        .modifier(NativeGlassCircleButtonStyle())
+                        .foregroundColor(.primary)
+                        .accessibilityLabel(settings.t("search.cancel"))
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
+                .background(Color(uiColor: .systemGroupedBackground))
+            }
         List {
             if CitySearch.filtered(cityQuery).isEmpty {
                 Text(settings.t("city.noResult")).foregroundColor(.secondary)
@@ -3950,6 +4101,7 @@ struct TransferCityPickerView: View {
         .onDisappear {
             pollTimer?.invalidate(); pollTimer = nil
             bjPlanExpanded = false
+        }
         }
         // 切换城市也铺满 (2026-12-18): full width on
         // Duo and iPad, sidebar/top bar floats over.
@@ -4557,10 +4709,51 @@ struct RouteChainView: View {
 struct RouteDetailView: View {
     @EnvironmentObject var store: TransferStore
     @EnvironmentObject var settings: SettingsStore
+    @Environment(\.tiledPane) private var tiledPane
     @State private var feedbackShown = false
     @State private var feedbackText = ""
 
     var body: some View {
+        VStack(spacing: 0) {
+            if tiledPane {
+                // Exit button (user 2026-12-18 「补齐所有
+                // 的退出按钮」): the tiled right pane has
+                // no visible navigation bar (B48), so
+                // neither the system back button nor the
+                // secondary pane's toolbar chevron shows
+                // here. In-content native-glass xmark at
+                // the top-right, clear of the status
+                // strip / right sidebar; closing returns
+                // to the results page underneath, or
+                // closes the pane when detail was opened
+                // straight from home. Push layout keeps
+                // the system back button, no extra row.
+                ZStack {
+                    Text(store.t("trd.title"))
+                        .font(.headline)
+                        .lineLimit(1)
+                        .padding(.horizontal, 56)
+                    HStack {
+                        Spacer()
+                        Button {
+                            var txn = Transaction(animation: nil)
+                            txn.disablesAnimations = true
+                            withTransaction(txn) {
+                                store.detailOpen = false
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.body.weight(.semibold))
+                        }
+                        .modifier(NativeGlassCircleButtonStyle())
+                        .foregroundColor(.primary)
+                        .accessibilityLabel(store.t("search.cancel"))
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 2)
+            }
         ScrollView {
             if let r = store.routeResult, let e = store.engine {
                 VStack(alignment: .leading, spacing: 14) {
@@ -4577,6 +4770,7 @@ struct RouteDetailView: View {
                 .padding(.top, 10)
                 .padding(.bottom, 28)
             }
+        }
         }
         .padContentColumn(background: nil)
         .background(Color(uiColor: .systemGroupedBackground))
@@ -5362,7 +5556,10 @@ struct RouteDetailView: View {
                                   i: Int,
                                   tr: AnchoredTrain) -> some View {
         let seg = r.segments[i]
-        if e.fullDayTable(station: seg.from, line: seg.line,
+        if e.timetableHiddenReason(station: seg.from,
+                                   lineKey: seg.line) != nil {
+            EmptyView()
+        } else if e.fullDayTable(station: seg.from, line: seg.line,
                           dir: tr.direction, weekend: false) != nil
             || e.fullDayTable(station: seg.from, line: seg.line,
                               dir: tr.direction, weekend: true) != nil {

@@ -3465,10 +3465,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // Beijing keeps its blue theme; Shenyang uses gold.
     func setupNativePills() {
         cityPill = UIButton(type: .system)
-        // Map tools pill (top-right, build 74): one capsule with a
-        // my-location arrow, zoom reset and station search (solid
-        // since 26F130 fold-in 3 — no Liquid Glass). The three icon
-        // buttons sit inside it.
+        // Map tools pill (right side, B80 user 「三钮侧面」
+        // 「避状态栏」): one vertical capsule down the right
+        // edge with a my-location arrow, zoom reset and station
+        // search. Its top anchors below the safe area and the
+        // city-pill row, clear of the status bar.
         mapToolsPill = UIView()
         mapToolsPill.translatesAutoresizingMaskIntoConstraints = false
         locateButton = UIButton(type: .system)
@@ -3505,7 +3506,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if #available(iOS 26.0, *) {
             let container = UIVisualEffectView(
                 effect: metroGlassEffect())
-            container.layer.cornerRadius = 18
+            container.layer.cornerRadius = 22
             container.layer.cornerCurve = .continuous
             container.clipsToBounds = true
             container.translatesAutoresizingMaskIntoConstraints = false
@@ -3560,11 +3561,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let pillsIsPad = DuoLayout.usesTopBarChrome(traitCollection)
         cityPillFallbackTop = cityPill.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10)
         mapExitFallbackTop = mapExitButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10)
-        mapToolsFallbackTop = mapToolsPill.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10)
+        mapToolsFallbackTop = mapToolsPill.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 56)
         if pillsIsPad {
             cityPillPadTop = cityPill.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
             mapExitPadTop = mapExitButton.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
-            mapToolsPadTop = mapToolsPill.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
+            mapToolsPadTop = mapToolsPill.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 56)
         }
         NSLayoutConstraint.activate([
             cityPillLeadingConstraint!,
@@ -3585,28 +3586,30 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             tripCancelButton.heightAnchor.constraint(equalToConstant: 36),
             mapToolsFallbackTrailing!, // The content's right edge: with the Duo sidebar active this sits just left of the sidebar; otherwise it is the screen edge (the safe area inset left it floating mid-screen on the Duo).
             mapToolsFallbackTop!,
-            mapToolsPill.heightAnchor.constraint(equalToConstant: 36),
-            locateButton.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor, constant: 4),
-            locateButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
-            locateButton.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
-            locateButton.widthAnchor.constraint(equalToConstant: 44),
-            divider.leadingAnchor.constraint(equalTo: locateButton.trailingAnchor),
-            divider.centerYAnchor.constraint(equalTo: mapToolsPill.centerYAnchor),
-            divider.widthAnchor.constraint(equalToConstant: 1),
-            divider.heightAnchor.constraint(equalToConstant: 20),
-            resetZoomButton.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
-            resetZoomButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
-            resetZoomButton.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
-            resetZoomButton.widthAnchor.constraint(equalToConstant: 44),
-            divider2.leadingAnchor.constraint(equalTo: resetZoomButton.trailingAnchor),
-            divider2.centerYAnchor.constraint(equalTo: mapToolsPill.centerYAnchor),
-            divider2.widthAnchor.constraint(equalToConstant: 1),
-            divider2.heightAnchor.constraint(equalToConstant: 20),
-            searchPill.leadingAnchor.constraint(equalTo: divider2.trailingAnchor),
-            searchPill.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor, constant: -4),
-            searchPill.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
-            searchPill.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
-            searchPill.widthAnchor.constraint(equalToConstant: 44),
+            // B80 vertical side capsule: 44 wide, three 44pt
+            // buttons stacked with 1pt dividers (4pt end padding).
+            mapToolsPill.widthAnchor.constraint(equalToConstant: 44),
+            mapToolsPill.heightAnchor.constraint(equalToConstant: 142),
+            locateButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor, constant: 4),
+            locateButton.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
+            locateButton.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
+            locateButton.heightAnchor.constraint(equalToConstant: 44),
+            divider.topAnchor.constraint(equalTo: locateButton.bottomAnchor),
+            divider.centerXAnchor.constraint(equalTo: mapToolsPill.centerXAnchor),
+            divider.widthAnchor.constraint(equalToConstant: 20),
+            divider.heightAnchor.constraint(equalToConstant: 1),
+            resetZoomButton.topAnchor.constraint(equalTo: divider.bottomAnchor),
+            resetZoomButton.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
+            resetZoomButton.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
+            resetZoomButton.heightAnchor.constraint(equalToConstant: 44),
+            divider2.topAnchor.constraint(equalTo: resetZoomButton.bottomAnchor),
+            divider2.centerXAnchor.constraint(equalTo: mapToolsPill.centerXAnchor),
+            divider2.widthAnchor.constraint(equalToConstant: 20),
+            divider2.heightAnchor.constraint(equalToConstant: 1),
+            searchPill.topAnchor.constraint(equalTo: divider2.bottomAnchor),
+            searchPill.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
+            searchPill.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
+            searchPill.heightAnchor.constraint(equalToConstant: 44),
         ])
         updateCityPill()
         updateSearchPill()
@@ -3979,7 +3982,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
         } else {
             mapToolsPill.backgroundColor = solidCardColor()
-            mapToolsPill.applyAppleCorner(radius: 18)
+            mapToolsPill.applyAppleCorner(radius: 22)
             mapToolsPill.clipsToBounds = true
             for d in mapToolsDividers { d.isHidden = false }
             for (btn, img) in [(locateButton, locateImg),
@@ -8984,6 +8987,17 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // with no route. Only when a transfer route exists
             // — with none, the web channel may be carrying a
             // Notes merged route, which must not be wiped.
+            // B78 (user 2026-12-18 「没有终点绿框」): entering
+            // the map also re-syncs the native endpoints into
+            // the web state — endpoints set in native search
+            // could be missing web-side (web not ready when
+            // first pushed), so the destination green square
+            // never drew. clearMissing false: a web-only
+            // endpoint from the map card must survive.
+            if key == "map",
+               transferStore?.fromStation != nil || transferStore?.toStation != nil {
+                transferStore?.pushEndpointsToWeb(clearMissing: false)
+            }
             if key == "map", transferStore?.mapSelectedRoute != nil {
                 transferSyncSelectedRoute()
             }
@@ -9369,6 +9383,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     func startTripActivity(_ dict: [String: Any]) {
+        // Duo has no Dynamic Island (user 2026-12-18) — do
+        // NOT gate this request on DuoLayout.isDuoWindow.
+        // The activity is still the lock-screen trip surface
+        // there (TripLockScreenView; the dynamicIsland
+        // closure simply has no hardware to render on), and
+        // the in-app route-detail trip bar carries the same
+        // next-station info while the app is open.
         guard #available(iOS 16.2, *) else { recordLAResult("os<16.2"); return }
         guard let from = dict["from"] as? String, !from.isEmpty else { recordLAResult("guard:from"); return }
         guard let to = dict["to"] as? String, !to.isEmpty else { recordLAResult("guard:to"); return }

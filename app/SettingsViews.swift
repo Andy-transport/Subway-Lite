@@ -642,9 +642,12 @@ struct CityView: View {
 // the seed below stands in: dates are the maps' own verInfo
 // dates from web/template.html. Authors are per actual map
 // (user 2026-12-17 「不是每个城市作者都闫总，按实际」):
-// Beijing Dec-2026 network map 闫总， Beijing 建设图 寒，
+// Beijing network map langonginc / RMP Gallery (RMP
+// Gallery beijing entry, user 2026-12-18 「作者看这里」),
+// Beijing 建设图 闫总，
 // Beijing 配线图 SierraQin (CC0, credited in the SDK list),
-// 远期规划建设图 闫总； other cities' individual authors are
+// 远期规划建设图 寒 (user 2026-12-18 final credits, seed and
+// cloud manifest aligned); other cities' individual authors are
 // not in the map files, so author stays blank (never
 // invented) and the team credit is RMP Gallery, the source
 // those maps came from. Every card carries a team credit
@@ -785,10 +788,10 @@ enum PlanMapStore {
         }
         let path = city.key == "bj" ? "web/beijing/map-line.svg"
             : "web/" + (dirs[city.key] ?? city.key) + "/map.svg"
-        // Per-actual authors (user 2026-12-17): Beijing's
-        // Dec-2026 network map is 闫总； other cities' map
-        // files carry no individual author, so author is
-        // blank and the team is RMP Gallery (their source).
+        // Per-actual authors: Beijing network map author is
+        // langonginc / RMP Gallery per the RMP Gallery
+        // beijing entry (user 2026-12-18); other cities'
+        // authors stay blank locally, team RMP Gallery.
         let isBj = city.key == "bj"
         var cards = [PlanMapCard(
             id: city.key + "-line", type: "line",
@@ -796,8 +799,8 @@ enum PlanMapStore {
             titleHant: city.nameHant + "地鐵線網圖",
             titleEn: city.nameEn + " Metro network map",
             updated: isBj ? "2026-12" : date,
-            author: isBj ? "闫总" : "",
-            team: isBj ? "轻地铁创作团队" : "RMP Gallery",
+            author: isBj ? "langonginc" : "",
+            team: "RMP Gallery",
             lines: lines, stations: stations, size: 0,
             path: path, ref: RemoteData.dataRef)]
         if isBj {
@@ -811,13 +814,14 @@ enum PlanMapStore {
                 lines: 0, stations: 0, size: 0,
                 path: "web/vendor/MTR2.8.0.svg", ref: ref))
             // 建设图 restored to the original planning SVG
-            // (user 2026-12-17 「改回去」); author 寒.
+            // (user 2026-12-17 「改回去」); author 闫总
+            // (user 2026-12-18).
             cards.append(PlanMapCard(
                 id: "bj-plan", type: "plan",
                 titleHans: "北京建设图",
                 titleHant: "北京建設圖",
                 titleEn: "Beijing construction map",
-                updated: "", author: "寒",
+                updated: "", author: "闫总",
                 team: "轻地铁创作团队",
                 lines: 0, stations: 0, size: 0,
                 path: "web/beijing/map-plan.svg",
@@ -828,7 +832,7 @@ enum PlanMapStore {
                 titleHans: "北京远期规划建设图",
                 titleHant: "北京遠期規劃建設圖",
                 titleEn: "Beijing long-term construction plan 2050+",
-                updated: "2026-12-17", author: "闫总",
+                updated: "2026-12-17", author: "寒",
                 team: "轻地铁创作团队",
                 lines: 0, stations: 0, size: 0,
                 path: "web/beijing/map-plan-2050.b64", ref: ref))
@@ -2365,21 +2369,27 @@ struct LocView: View {
                 }
             }
             Section {
-                // Live Activity （灵动岛） permission row
-                // (2026-12-16 user): status is the real system
+                // Live Activity permission row (2026-12-16
+                // user): status is the real system
                 // authorization (ActivityAuthorizationInfo,
                 // iOS 16.1+; unsupported below), tapping opens
                 // this app's system Settings page where the
-                // 实时活动 toggle lives. No island-detection
-                // API exists, so the footer covers lock-screen
-                // display on devices without Dynamic Island.
+                // 实时活动 toggle lives. Duo has no Dynamic
+                // Island (user 2026-12-18), so on a Duo window
+                // the row names only the lock-screen trip
+                // surface; other devices keep the island copy,
+                // whose footer already covers lock-screen
+                // display where no island exists.
                 Button(action: {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
                     }
                 }) {
                     HStack {
-                        Text(store.t("privacy.perm.live")).foregroundColor(.primary)
+                        Text(store.t(DuoLayout.isDuoWindow
+                            ? "privacy.perm.live.duo"
+                            : "privacy.perm.live"))
+                            .foregroundColor(.primary)
                         Spacer()
                         Text(store.t(PrivacyGate.liveActivityStatusKey()))
                             .foregroundColor(.secondary)
@@ -2387,7 +2397,9 @@ struct LocView: View {
                     }
                 }
             } footer: {
-                Text(store.t("privacy.perm.liveDesc")).font(.footnote)
+                Text(store.t(DuoLayout.isDuoWindow
+                    ? "privacy.perm.liveDesc.duo"
+                    : "privacy.perm.liveDesc")).font(.footnote)
             }
             Section {
                 // Real UISwitch (SwiftUI Toggle). No web slot, no frame
