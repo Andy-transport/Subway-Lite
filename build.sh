@@ -1084,6 +1084,7 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/TransitIconJN.pn
 python3 -c "import base64; open('build/Payload/Subway Tools.app/TransitIconCS.png','wb').write(base64.b64decode(open('web/csmetro-icon.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/TransitIconKM.png','wb').write(base64.b64decode(open('web/kmmetro-icon.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/TransitIconNC.png','wb').write(base64.b64decode(open('web/ncmetro-icon.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/TransitIconHK.png','wb').write(base64.b64decode(open('web/mtrmobile-icon.b64').read()))"
 # B71: the shortcut widget shows the same per-city transit
 # artwork （标识按之前） — extensions read their own bundle,
 # so mirror the icons into the widget appex.

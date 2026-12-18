@@ -3348,18 +3348,27 @@ struct TransferHomeView: View {
                     Image(systemName: "mappin.and.ellipse")
                         .font(.system(size: 22))
                         .frame(height: 28)
-                    HStack(spacing: 4) {
-                        Text(store.t("tr.nearby"))
-                            .font(.subheadline)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .allowsTightening(true)
-                            .multilineTextAlignment(.center)
-                        if store.nearbyLoading {
-                            Text(store.t("tr.nearby.locating"))
-                                .font(.caption)
+                        .overlay(alignment: .topTrailing) {
+                            // B91: locating state is a
+                            // spinner overlay on the icon,
+                            // never extra text beside the
+                            // label — the old 定位中 text
+                            // widened the label row and
+                            // shoved 附近车站 sideways on
+                            // every tap (user 2026-12-18
+                            // 点附近车站文字还是跑）.
+                            if store.nearbyLoading {
+                                ProgressView()
+                                    .controlSize(.mini)
+                                    .offset(x: 14, y: -4)
+                            }
                         }
-                    }
+                    Text(store.t("tr.nearby"))
+                        .font(.subheadline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .allowsTightening(true)
+                        .multilineTextAlignment(.center)
                 }
                 .foregroundColor(.primary)
                 .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84)
@@ -3427,6 +3436,7 @@ struct TransferHomeView: View {
         .frame(maxWidth: .infinity)
         .frame(height: 84)
         .modifier(TransferFieldsGlassCard(cornerRadius: 26, liquidGlass: true))
+        .transaction { $0.animation = nil }
     }
 
     // Scroll content (web .tr-scroll).
