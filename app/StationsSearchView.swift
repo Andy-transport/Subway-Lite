@@ -3276,6 +3276,28 @@ struct StationsFullDayTimetableView: View {
                 .frame(width: 30, height: 26)
         }
         }
+        // B99 (user 2026-12-18 当列车到达染色玻璃分钟
+        // 时加蓝色框，贴合形状）: the next-departure
+        // tinted minute gets a blue frame matching its
+        // glass shape — round frame on circles, square
+        // frame on dwell/express squares. Plain minutes
+        // keep the blue fill above.
+        .overlay {
+            if isNext {
+                if dwellHex != nil || table.express[key] != nil {
+                    RoundedRectangle(cornerRadius: 5,
+                                     style: .continuous)
+                        .strokeBorder(Color.blue, lineWidth: 2)
+                        .frame(width: 30, height: 26)
+                } else if table.origin[key] != nil
+                            || table.terminus[key] != nil
+                            || table.short.contains(key) {
+                    Circle()
+                        .strokeBorder(Color.blue, lineWidth: 2)
+                        .frame(width: 30, height: 26)
+                }
+            }
+        }
         if pickEnabled(weekend: weekend), let onPick = onPickSvcMin {
             let svcMin = svc(key)
             let usable = (pickUsableSvcMins?.contains(svcMin) ?? true)
