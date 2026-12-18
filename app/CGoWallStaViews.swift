@@ -417,7 +417,7 @@ struct CGoStaSignBoardView: View {
                         Text("终点站")
                             .font(.system(size: 40 * s, weight: .bold))
                             .padding(.horizontal, 18 * s).padding(.vertical, 8 * s)
-                            .overlay(RoundedRectangle(cornerRadius: 10 * s).stroke(Color.white, lineWidth: 3 * s))
+                            .overlay(RoundedRectangle(cornerRadius: 10 * s, style: .continuous).stroke(Color.white, lineWidth: 3 * s))
                     }
                 }
                 .foregroundColor(.white)
@@ -610,8 +610,8 @@ struct CGoStaSignDesignerView: View {
             }
             .padding(12)
             .background(CGoEditorTheme.bg)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
             Button { showStationPicker = true } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "mappin.and.ellipse")
@@ -623,7 +623,7 @@ struct CGoStaSignDesignerView: View {
                 .foregroundColor(.white)
                 .padding(12)
                 .background(CGoEditorTheme.accent)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(.plain)
             Text("选站后自动填入站名、英文名、线路与相邻站，之后可在「本站」「导向」里修改。")

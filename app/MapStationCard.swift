@@ -245,7 +245,7 @@ struct MapStationBadgeView: View {
         .cornerRadius(2)
         .overlay {
             if line.pinned {
-                RoundedRectangle(cornerRadius: 2)
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
                     .stroke(Color.white, lineWidth: 3.5)
             }
         }
@@ -570,7 +570,7 @@ struct StationEndpointButtons: View {
                 Button(action: onTo) {
                     HStack(spacing: 8) {
                         // Destination: green hollow square only.
-                        RoundedRectangle(cornerRadius: 3)
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
                             .stroke(Color(red: 0x30 / 255,
                                           green: 0xD1 / 255,
                                           blue: 0x58 / 255),
@@ -602,7 +602,7 @@ private struct EndpointPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(
-                RoundedRectangle(cornerRadius: 12)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(Color(uiColor: .tertiarySystemFill)
                         .opacity(configuration.isPressed ? 1 : 0))
                     .padding(.horizontal, 4)

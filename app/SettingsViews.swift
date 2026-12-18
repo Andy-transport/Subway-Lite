@@ -116,7 +116,7 @@ struct CityLogoImage: View {
                 Image(uiImage: img)
                     .resizable().scaledToFit().frame(width: size, height: size)
                     .background(Color.white)
-                    .clipShape(RoundedRectangle(cornerRadius: size * 0.22))
+                    .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
             }
         } else {
             Circle().fill(Color.secondary.opacity(0.18))
@@ -141,7 +141,7 @@ struct SetIcon: View {
         if let img = UIImage(named: imgName) {
             Image(uiImage: img).resizable().scaledToFit()
                 .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: 7))
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         } else if let fb = fallbackGlyph, let img = UIImage(named: fb) {
             Image(uiImage: img).renderingMode(.template)
                 .resizable().scaledToFit().frame(width: size, height: size)
@@ -195,7 +195,7 @@ struct SettingsNavLink<Label: View>: View {
             }
             .foregroundColor(.primary)
             .listRowBackground(
-                RoundedRectangle(cornerRadius: 12)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(selected
                           ? Color(uiColor: .tertiarySystemFill)
                           : Color.clear)
@@ -1335,9 +1335,9 @@ struct PlanMapCityView: View {
             PlanMapPreview(card: card, city: city)
                 .aspectRatio(2.35, contentMode: .fit)
                 .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .strokeBorder(
                             Color(uiColor: .separator).opacity(0.5),
                             lineWidth: 0.5))
@@ -1377,7 +1377,7 @@ struct PlanMapCityView: View {
         .padding(14)
         .background(
             Color(uiColor: .secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 24))
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .shadow(color: Color.black.opacity(0.10),
                 radius: 12, y: 4)
     }
@@ -2086,7 +2086,7 @@ struct CardFaceView: View {
             // Frame always occupies the 1536x969 card box,
             // so the download button stays top-right even
             // while loading / when offline.
-            RoundedRectangle(cornerRadius: 36)
+            RoundedRectangle(cornerRadius: 36, style: .continuous)
                 .fill(Color(.secondarySystemGroupedBackground))
                 .aspectRatio(1536.0 / 969.0, contentMode: .fit)
             if let img = images[imageName] {
@@ -2094,7 +2094,7 @@ struct CardFaceView: View {
                     .resizable()
                     .scaledToFill()
                     .aspectRatio(1536.0 / 969.0, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 36))
+                    .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
                     .accessibilityLabel(store.t("more.cardface"))
             } else if failed.contains(imageName) {
                 Text(store.t("cardface.offline"))
@@ -3283,9 +3283,9 @@ struct FlowView: View {
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3)
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
                         .fill(Color.secondary.opacity(0.15))
-                    RoundedRectangle(cornerRadius: 3)
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
                         .fill(colorHex.isEmpty ? Color.secondary : Color(hex: colorHex))
                         .frame(width: max(2, geo.size.width * ratio))
                 }
@@ -3923,7 +3923,7 @@ struct ReservedView: View {
                                         .padding(.horizontal, 6)
                                         .frame(height: 20)
                                         .background(Color(hex: chip.color))
-                                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                                 }
                                 if let r = e.reserved, !r.isEmpty {
                                     Text(r)
@@ -3933,7 +3933,7 @@ struct ReservedView: View {
                                         .padding(.horizontal, 6)
                                         .frame(height: 20)
                                         .background(Color.gray)
-                                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                                 }
                             }
                             if let loc = e.location, !loc.isEmpty {
@@ -3997,7 +3997,7 @@ struct SiriView: View {
                     if let img = headerIcon {
                         Image(uiImage: img).resizable().scaledToFit()
                             .frame(width: 60, height: 60)
-                            .clipShape(RoundedRectangle(cornerRadius: 13))
+                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                     }
                     Text(store.t("siri.header")).font(.title.weight(.bold))
                         .padding(.top, 8)
@@ -4006,7 +4006,7 @@ struct SiriView: View {
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(uiColor: .secondarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
             }
@@ -4226,7 +4226,7 @@ struct AboutView: View {
         VStack(spacing: 10) {
             if let icon = appIcon {
                 Image(uiImage: icon).resizable().scaledToFit().frame(width: 72, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             Text(store.t("app.name")).font(.title3.weight(.semibold))
             Text(versionText).font(.body).foregroundColor(.primary)

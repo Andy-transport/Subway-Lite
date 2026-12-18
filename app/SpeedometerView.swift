@@ -386,7 +386,7 @@ struct SpeedometerView: View {
                     Text(store.t("speed.yours")).font(.footnote).foregroundColor(.secondary)
                 }
                 .padding()
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemBackground)))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemBackground)))
 
                 // Detail card. NOTE: no 卫星数 row — iOS cannot provide
                 // it. 定位精度 (horizontalAccuracy) replaces it.
@@ -403,7 +403,7 @@ struct SpeedometerView: View {
                     }
                 }
                 .padding()
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemBackground)))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemBackground)))
 
                 if speed.status == .denied || speed.status == .restricted {
                     Text(store.t("loc.perm"))   // existing string: go enable in Settings

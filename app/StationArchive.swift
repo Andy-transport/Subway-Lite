@@ -225,7 +225,7 @@ struct StationArchiveListView: View {
                         if let img = UIImage(named: "SetIconArchive") {
                             Image(uiImage: img).resizable().scaledToFit()
                                 .frame(width: 28, height: 28)
-                                .clipShape(RoundedRectangle(cornerRadius: 7))
+                                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                         }
                         NavigationLink {
                             StationArchiveViewer(

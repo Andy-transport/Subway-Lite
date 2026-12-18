@@ -789,7 +789,7 @@ struct LineDiagramContentView: View {
                 ZStack {
                     Group {
                         if roundedRect {
-                            RoundedRectangle(cornerRadius: cornerRadius)
+                            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                                 .stroke(lineColor, lineWidth: 7)
                         } else {
                             Capsule()

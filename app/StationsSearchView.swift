@@ -1745,7 +1745,7 @@ struct StationsStationDetailView: View {
                                         .padding(.horizontal, 10)
                                         .frame(height: 32)
                                         .background(Color(hex: "8e8e93"),
-                                                    in: RoundedRectangle(cornerRadius: 8))
+                                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 }
                             }
                             if let loc = e.location, !loc.isEmpty {
@@ -2130,7 +2130,7 @@ struct StationsDirRow: View {
                 .foregroundColor(opColors(s).fg)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(opColors(s).bg, in: RoundedRectangle(cornerRadius: 6))
+                .background(opColors(s).bg, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
     }
 
@@ -2473,7 +2473,7 @@ struct StationsFullDayTimetableView: View {
                         .frame(maxWidth: .infinity,
                                alignment: .leading)
                         .padding(16)
-                        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18)) // B85 timetable white card
+                        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) // B85 timetable white card
                 } else if let table = table {
                     summaryCard(table: table, weekend: weekend)
                     // Next-train bar: below the summary, above the
@@ -2504,7 +2504,7 @@ struct StationsFullDayTimetableView: View {
                         .foregroundColor(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18)) // B85 timetable white card
+                        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) // B85 timetable white card
                 } else if !dirHasFullTable {
                     // No full-day table for this direction
                     // at all (19号线 / 大兴机场线 / 西郊线 /
@@ -2528,10 +2528,14 @@ struct StationsFullDayTimetableView: View {
                         .foregroundColor(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18)) // B85 timetable white card
+                        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) // B85 timetable white card
                 }
             }
-            .padding(.horizontal, 16)
+            // B91 Duo safe areas (user 2026-12-18):
+            // content insets clear of the left edge
+            // and the right sidebar/status strip.
+            .padding(.leading, DuoLayout.isDuoWindow ? 20 : 16)
+            .padding(.trailing, DuoLayout.isDuoWindow ? 20 : 16)
             .padding(.top, 8)
             .padding(.bottom, 16)
         }
@@ -2730,7 +2734,7 @@ struct StationsFullDayTimetableView: View {
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 4)
-        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18)) // B85 timetable white card
+        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) // B85 timetable white card
     }
 
     private func summaryCell(title: String, value: String) -> some View {
@@ -2841,7 +2845,7 @@ struct StationsFullDayTimetableView: View {
             }
             .padding(.vertical, 14)
             .padding(.horizontal, 4)
-            .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18)) // B85 timetable white card
+            .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) // B85 timetable white card
             if let shortLast = d.shortLast, let shortDir = d.shortDir {
                 Text("\(t("tt.shortRouteTerminus", ["s": engine.dirStationStr(shortDir)])) \(shortLast)")
                     .font(.footnote)
@@ -2887,7 +2891,7 @@ struct StationsFullDayTimetableView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 14)) // B85 timetable white card
+            .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous)) // B85 timetable white card
         }
     }
 
@@ -2946,7 +2950,7 @@ struct StationsFullDayTimetableView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
-        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 20)) // B85 timetable white card
+        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous)) // B85 timetable white card
     }
 
     private func fullHourRow(row: (hour: Int, minutes: [Int]),
@@ -3061,7 +3065,7 @@ struct StationsFullDayTimetableView: View {
                 .font(.subheadline.weight(.bold).monospacedDigit())
                 .foregroundColor(.white)
                 .frame(width: 34, height: 26)
-                .background(Color.blue, in: RoundedRectangle(cornerRadius: 8))
+                .background(Color.blue, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         } else {
             Text(String(format: "%02d", minute))
                 .font(.subheadline.monospacedDigit())
@@ -3071,7 +3075,7 @@ struct StationsFullDayTimetableView: View {
         }
         .overlay {
             if let dwellHex {
-                RoundedRectangle(cornerRadius: 4)
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
                     .strokeBorder(StationsDirRow.hexColor(dwellHex),
                                   style: StrokeStyle(lineWidth: 1.5,
                                                      dash: [3, 2]))
@@ -3095,7 +3099,7 @@ struct StationsFullDayTimetableView: View {
             .opacity(usable ? 1 : 0.35)
             .overlay {
                 if pickCurrentSvcMin == svcMin {
-                    RoundedRectangle(cornerRadius: 8)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(Color.accentColor, lineWidth: 2)
                         .frame(width: 34, height: 30)
                 }
@@ -3157,7 +3161,7 @@ struct StationsFullDayTimetableView: View {
                 }
                 ForEach(table.dwellLegend, id: \.terminus) { lg in
                     HStack(spacing: 5) {
-                        RoundedRectangle(cornerRadius: 2)
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
                             .strokeBorder(StationsDirRow.hexColor(lg.color),
                                           style: StrokeStyle(lineWidth: 1.5,
                                                              dash: [3, 2]))
@@ -3238,7 +3242,7 @@ struct StationsFullDayTimetableView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 16)
         .frame(minHeight: 68)
-        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 16)) // B85 timetable white card
+        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous)) // B85 timetable white card
     }
 
     /// Next-train bar wording: with the train's current

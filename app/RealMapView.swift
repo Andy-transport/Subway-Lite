@@ -2825,7 +2825,7 @@ struct RealMapPinView: View {
                 // destination green hollow square outside
                 // it, selected ring (below) larger still —
                 // all three can coexist and stay distinct.
-                .overlay(RoundedRectangle(cornerRadius: 3)
+                .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous)
                     .stroke(Color(red: 0.19, green: 0.82, blue: 0.35)
                                 .opacity(isTo ? 1 : 0),
                             lineWidth: 3)
@@ -2848,11 +2848,11 @@ struct RealMapPinView: View {
                         .opacity(selected && !selectedAsDestination ? 1 : 0),
                     lineWidth: 2.5)
                     .frame(width: d + 14, height: d + 14))
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(
+                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(
                     Color.white.opacity(selected && selectedAsDestination ? 0.9 : 0),
                     lineWidth: 5)
                     .frame(width: d + 14, height: d + 14))
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(
+                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(
                     Color(red: 0.19, green: 0.82, blue: 0.35)
                         .opacity(selected && selectedAsDestination ? 1 : 0),
                     lineWidth: 2.5)

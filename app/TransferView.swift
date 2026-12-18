@@ -1720,7 +1720,7 @@ struct TransitAppIcon: View {
             Image(uiImage: img)
                 .resizable().scaledToFit()
                 .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.23))
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.23, style: .continuous))
         } else {
             CityLogoImage(imageName: SettingsData.cities.first(where: { $0.key == city })?.logoImageName ?? "BeijingLogo", size: size, label: SettingsData.cities.first(where: { $0.key == city })?.nameHans, forceTextBadge: true)
         }
@@ -1870,12 +1870,12 @@ struct LineBadgeView: View {
         // height per size; official shape/colours unchanged,
         // no border. Width stays content-sized.
         .frame(height: large ? 36 : 32)
-        .background(bg, in: RoundedRectangle(cornerRadius: radius))
-        .clipShape(RoundedRectangle(cornerRadius: radius))
-        .contentShape(RoundedRectangle(cornerRadius: radius))
+        .background(bg, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .overlay {
             if locked && lockedRing {
-                RoundedRectangle(cornerRadius: radius)
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(colorScheme == .dark ? Color.white : fg, lineWidth: 2)
             }
         }
@@ -2081,7 +2081,7 @@ struct TransferSolidCard: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(Color(uiColor: .secondarySystemGroupedBackground),
-                        in: RoundedRectangle(cornerRadius: 16))
+                        in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -3194,7 +3194,7 @@ struct TransferHomeView: View {
         }
         .frame(height: min(suggestContentHeight, 300))
         .modifier(TransferFieldsGlassCard())
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: Color.black.opacity(0.18), radius: 12, y: 4)
     }
 
@@ -3732,7 +3732,7 @@ struct RouteResultsView: View {
                             // sidebar capsule.
                             .frame(maxWidth: 1240)
                             .padding(.leading, 20)
-                            .padding(.trailing, tiled ? 20 : (duo ? 88 : 20))
+                            .padding(.trailing, duo ? 88 : 20)
                             .frame(maxWidth: .infinity, alignment: .center)
                     }
                 } else {
@@ -4260,7 +4260,7 @@ struct RouteCardView: View {
         // 「避开出站换乘」 demoted routes stay visible but grey.
         .opacity(store.avoidOut && route.hasVirtual ? 0.55 : 1)
         .overlay(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(selected ? Color.accentColor.opacity(0.6) : Color.clear, lineWidth: 1.5)
         )
     }
@@ -4289,7 +4289,7 @@ struct RouteCardView: View {
                     .background(isRecommendedFirst
                                 ? Color.accentColor.opacity(0.14)
                                 : Color(uiColor: .tertiarySystemFill),
-                                in: RoundedRectangle(cornerRadius: 10))
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 if isRecommendedFirst {
                     Text(store.t("tr.recommendedRoute"))
                         .font(.headline)
@@ -4375,10 +4375,10 @@ struct RouteCardView: View {
         .accessibilityAction { store.pickSortedRoute(route) }
         .modifier(RouteCardFocusable())
         .background(Color(uiColor: .secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 24))
+                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .opacity(store.avoidOut && route.hasVirtual ? 0.55 : 1)
         .overlay(
-            RoundedRectangle(cornerRadius: 24)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(selected || isRecommendedFirst
                         ? Color.accentColor.opacity(0.75)
                         : Color(uiColor: .separator).opacity(0.35),
@@ -4581,7 +4581,7 @@ struct RouteChainView: View {
                         LineBadgeView(parts: e.segBadgeParts(seg),
                                       colorHex: seg.color, textHex: seg.text, large: true)
                             .overlay(
-                                RoundedRectangle(cornerRadius: 5)
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
                                     .stroke(missed.contains(si) ? Color.red : Color.clear,
                                             lineWidth: 2)
                             )
@@ -4687,7 +4687,7 @@ struct RouteChainView: View {
             .foregroundColor(colors.0)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .background(colors.1, in: RoundedRectangle(cornerRadius: 4))
+            .background(colors.1, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
 }
 
@@ -4951,7 +4951,7 @@ struct RouteDetailView: View {
                                         Image(uiImage: img)
                                             .resizable().scaledToFit()
                                             .frame(width: 18, height: 18)
-                                            .clipShape(RoundedRectangle(cornerRadius: 18 * 0.23))
+                                            .clipShape(RoundedRectangle(cornerRadius: 18 * 0.23, style: .continuous))
                                     } else {
                                         TrainIcon(color: .primary)
                                             .frame(width: 18, height: 18)
@@ -5412,7 +5412,7 @@ struct RouteDetailView: View {
             e.segBadgeParts(seg), large: true) > 170
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 2)
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
                     .fill(transferColor(fromHex: seg.color))
                     .frame(width: 4, height: 30)
                 LineBadgeView(parts: e.segBadgeParts(seg),
@@ -5424,7 +5424,7 @@ struct RouteDetailView: View {
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(Color(red: 0x17 / 255, green: 0x72 / 255, blue: 0x45 / 255).opacity(0.13),
-                                    in: RoundedRectangle(cornerRadius: 4))
+                                    in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                 }
                 if !wideBadge {
                     if !dir.isEmpty {
@@ -5462,7 +5462,7 @@ struct RouteDetailView: View {
         .padding(.vertical, 8)
         .padding(.horizontal, 6)
         .background(isNow ? Color.accentColor.opacity(0.10) : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 10))
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .opacity(isDone ? 0.4 : 1)
     }
 
@@ -5724,7 +5724,7 @@ struct RouteDetailView: View {
                                         .background(
                                             leg.train?.departMin == c.min
                                                 ? Color.accentColor.opacity(0.18) : Color.clear,
-                                            in: RoundedRectangle(cornerRadius: 4))
+                                            in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
                                 .opacity(usable ? 1 : 0.5)
@@ -5784,7 +5784,7 @@ struct RouteDetailView: View {
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 1)
                                     .background(Color(red: 0x17 / 255, green: 0x72 / 255, blue: 0x45 / 255).opacity(0.13),
-                                                in: RoundedRectangle(cornerRadius: 4))
+                                                in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                             }
                             .buttonStyle(.plain)
                         }
@@ -5795,7 +5795,7 @@ struct RouteDetailView: View {
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
                                 .background(Color(red: 1, green: 0x3B / 255, blue: 0x30 / 255),
-                                            in: RoundedRectangle(cornerRadius: 4))
+                                            in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                         }
                     }
                     guideLines(e.carriageLines(r, i))
@@ -5926,7 +5926,7 @@ struct RouteDetailView: View {
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(Color(red: 0x17 / 255, green: 0x72 / 255, blue: 0x45 / 255).opacity(0.13),
-                                    in: RoundedRectangle(cornerRadius: 4))
+                                    in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     Text(store.t(entry.noteKey))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
@@ -5940,7 +5940,7 @@ struct RouteDetailView: View {
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(Color(red: 1, green: 0x3B / 255, blue: 0x30 / 255),
-                                    in: RoundedRectangle(cornerRadius: 4))
+                                    in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     Text(store.t("tr.tidalHours"))
                         .font(.subheadline)
                         .foregroundColor(.secondary)

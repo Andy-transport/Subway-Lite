@@ -443,7 +443,7 @@ struct TimetableHomeView: View {
                                 .foregroundColor(.white)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(alertTypeColor(a.type), in: RoundedRectangle(cornerRadius: 6))
+                                .background(alertTypeColor(a.type), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                             if a.upcoming {
                                 Text(store.t("alerts.soon"))
                                     .font(.caption2.weight(.semibold))
@@ -466,8 +466,8 @@ struct TimetableHomeView: View {
                         trait.userInterfaceStyle == .dark
                             ? UIColor(red: 58.0 / 255.0, green: 47.0 / 255.0, blue: 22.0 / 255.0, alpha: 1)
                             : UIColor(red: 1.0, green: 247.0 / 255.0, blue: 232.0 / 255.0, alpha: 1)
-                    }), in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14)
+                    }), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .stroke(Color(uiColor: UIColor { trait in
                             trait.userInterfaceStyle == .dark
                                 ? UIColor(red: 138.0 / 255.0, green: 109.0 / 255.0, blue: 47.0 / 255.0, alpha: 1)
@@ -614,7 +614,7 @@ struct TimetableStationView: View {
                                         .padding(.horizontal, 10)
                                         .frame(height: 32)
                                         .background(Color(hex: "8e8e93"),
-                                                    in: RoundedRectangle(cornerRadius: 8))
+                                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 }
                             }
                             if let loc = e.location, !loc.isEmpty {
@@ -833,7 +833,7 @@ struct TimetableDirRow: View {
                 .foregroundColor(opColors(s).fg)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(opColors(s).bg, in: RoundedRectangle(cornerRadius: 6))
+                .background(opColors(s).bg, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
     }
 

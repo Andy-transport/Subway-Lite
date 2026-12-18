@@ -1256,7 +1256,7 @@ struct MeetingPointView: View {
                 HStack(alignment: .bottom, spacing: 6) {
                     ForEach(Array(r.sides.enumerated()), id: \.offset) { i, s in
                         VStack(spacing: 4) {
-                            RoundedRectangle(cornerRadius: 4)
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 .fill(Self.personColors[min(i, Self.personColors.count - 1)].opacity(0.75))
                                 .frame(width: 22,
                                        height: barHeight(s.leg1.minutes,

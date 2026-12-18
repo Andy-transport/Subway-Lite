@@ -138,7 +138,7 @@ struct CGoMainSignBoardView: View {
 
     private func headsignView(_ e: CGoElement, size: CGSize) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size.height * 0.12)
+            RoundedRectangle(cornerRadius: size.height * 0.12, style: .continuous)
                 .fill(Color(hex: e.bgHex))
             if e.badgeNamed {
                 VStack(spacing: 0) {
@@ -425,8 +425,8 @@ struct CGoMainSignDesignerView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
                             .background(CGoEditorTheme.bg)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                     }
@@ -443,7 +443,7 @@ struct CGoMainSignDesignerView: View {
         switch kind {
         case "headsign":
             ZStack {
-                RoundedRectangle(cornerRadius: 5).fill(Color(hex: line.color))
+                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(hex: line.color))
                 Text(parts.named ? parts.left : parts.left)
                     .font(.system(size: 17, weight: .bold))
                     .foregroundColor(Color(hex: line.text))
@@ -479,8 +479,8 @@ struct CGoMainSignDesignerView: View {
                         .frame(width: 30, height: 30)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(CGoEditorTheme.bg)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
             }
@@ -522,8 +522,8 @@ struct CGoMainSignDesignerView: View {
                     .foregroundColor(CGoEditorTheme.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(CGoEditorTheme.bg)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
             }
@@ -546,8 +546,8 @@ struct CGoMainSignDesignerView: View {
                     .foregroundColor(CGoEditorTheme.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(CGoEditorTheme.bg)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
             }
@@ -577,8 +577,8 @@ struct CGoMainSignDesignerView: View {
             .foregroundColor(CGoEditorTheme.textPrimary)
             .padding(12)
             .background(CGoEditorTheme.bg)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(CGoEditorTheme.panelBorder, lineWidth: 1))
         }
         .buttonStyle(.plain)
     }

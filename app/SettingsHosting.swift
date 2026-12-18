@@ -291,7 +291,7 @@ struct SettingsRootView: View {
         }
         .padding(20)
         .background(Color(uiColor: .secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 24))
+                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .padding(.horizontal, 20)
         .padding(.top, 16)
         .padding(.bottom, 4)

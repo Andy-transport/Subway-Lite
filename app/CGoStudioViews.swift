@@ -141,7 +141,7 @@ struct CGoStudioHomeView: View {
             LinearGradient(colors: [CGoPalette.purple, CGoPalette.purpleDeep],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // v5.0 新功能 card (original home: 智能文件识别）.
@@ -170,8 +170,8 @@ struct CGoStudioHomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(cardBG)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(CGoPalette.border.opacity(scheme == .dark ? 0.25 : 1), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(CGoPalette.border.opacity(scheme == .dark ? 0.25 : 1), lineWidth: 1))
     }
 
     // 快速打开设计工具： 3 available designers + 4 not-yet-open.
@@ -207,7 +207,7 @@ struct CGoStudioHomeView: View {
                 .foregroundColor(enabled ? CGoPalette.accent : CGoPalette.mutedText)
                 .frame(width: 44, height: 44)
                 .background((enabled ? CGoPalette.accent : CGoPalette.mutedText).opacity(0.12))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 Text(name)
                     .font(.system(size: 16, weight: .semibold))
@@ -233,8 +233,8 @@ struct CGoStudioHomeView: View {
         }
         .padding(12)
         .background(cardBG)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(CGoPalette.border.opacity(scheme == .dark ? 0.25 : 1), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(CGoPalette.border.opacity(scheme == .dark ? 0.25 : 1), lineWidth: 1))
         .opacity(enabled ? 1 : 0.65)
     }
 
@@ -278,8 +278,8 @@ struct CGoStudioHomeView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 22)
                 .background(cardBG)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(CGoPalette.border.opacity(scheme == .dark ? 0.25 : 1), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(CGoPalette.border.opacity(scheme == .dark ? 0.25 : 1), lineWidth: 1))
             } else {
                 VStack(spacing: 10) {
                     ForEach(filteredDocs) { doc in
@@ -310,7 +310,7 @@ struct CGoStudioHomeView: View {
                         .foregroundColor(CGoPalette.accent)
                         .frame(width: 42, height: 42)
                         .background(CGoPalette.accent.opacity(0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(doc.name)
                             .font(.system(size: 15, weight: .semibold))
@@ -334,8 +334,8 @@ struct CGoStudioHomeView: View {
         }
         .padding(12)
         .background(cardBG)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(CGoPalette.border.opacity(scheme == .dark ? 0.25 : 1), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(CGoPalette.border.opacity(scheme == .dark ? 0.25 : 1), lineWidth: 1))
     }
 
     private static func dateText(_ date: Date) -> String {
