@@ -980,6 +980,7 @@ enum SubwayTimetable {
             } else if city == "bj",
                       let buckets = bjFull[matchedStation]?[lineKey]?[d.dir],
                       let full = fullNextDeparture(buckets: buckets,
+                                                   lineKey: lineKey,
                                                    serviceStart: serviceStart,
                                                    now: now,
                                                    officialFirst: d.first,
@@ -1153,13 +1154,15 @@ enum SubwayTimetable {
     /// Nil when the bucket has no upcoming departure — the
     /// caller then keeps the grid estimate.
     private static func fullNextDeparture(buckets: [String: [Int]],
+                                          lineKey: String,
                                           serviceStart: Date, now: Date,
                                           officialFirst: String? = nil,
                                           officialLast: String? = nil)
         -> (timeText: String, mins: Int, isLast: Bool, isShort: Bool)? {
         let cal = Calendar.current
         let wd = cal.component(.weekday, from: serviceStart)   // 1=Sun … 7=Sat
-        let weekend = wd == 1 || wd == 7
+        // B62: 首都机场线 w=周五表, e=周一至周四+双休日表.
+        let weekend = lineKey == "AP" ? wd != 6 : (wd == 1 || wd == 7)
         var raw = buckets[weekend ? "e" : "w"] ?? []
         var short = Set(buckets[weekend ? "se" : "sw"] ?? [])
         if raw.isEmpty {

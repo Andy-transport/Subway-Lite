@@ -344,6 +344,18 @@ extension TransferEngine {
         !(data.fullTimetable[station]?.isEmpty ?? true)
     }
 
+    /// B63 XJ-1: per station+line real harvested slots.
+    /// Unlike hasFullTimetable(line:) this never falls
+    /// back to the B34 estimated table, so footnote
+    /// wording can tell a real line （巴沟 10号线） from an
+    /// estimated one （巴沟 西郊线 / 荣昌东街 亦庄T1) at the
+    /// same station.
+    func hasFullTimetable(station: String, line: String) -> Bool {
+        data.fullTimetable[station]?[line]?.values.contains {
+            !$0.weekday.isEmpty || !$0.weekend.isEmpty
+        } ?? false
+    }
+
     /// Line-level full-table presence (user 2026-12-17
     /// 「没有时刻表就不留时刻表入口了」): true when any
     /// station on the line has a harvested full-day table.
@@ -378,7 +390,14 @@ extension TransferEngine {
     /// rest of the app). Weekday/weekend follows the service
     /// date (Mon–Fri weekday, Sat/Sun weekend; public holidays
     /// are not modelled and follow the weekday rule).
-    private func fullServiceContext(now: Date) -> (weekend: Bool, nowSvc: Double) {
+    /// `weekend` is the table-bucket selector: true picks
+    /// the `e` table, false the `w` table. For every line
+    /// except Beijing 首都机场线 that is Sat/Sun vs Mon–Fri.
+    /// AP posters publish only 周五 (stored in `w`) and
+    /// 周一至周四+双休日 (stored in `e`), so for AP the
+    /// selector is "not Friday" (B62 residual fix).
+    private func fullServiceContext(now: Date, line: String? = nil)
+        -> (weekend: Bool, nowSvc: Double) {
         let cal = Calendar.current
         let hour = cal.component(.hour, from: now)
         let nowM = Double(hour * 60 + cal.component(.minute, from: now))
@@ -386,7 +405,9 @@ extension TransferEngine {
         let svcDate = hour < 4
             ? (cal.date(byAdding: .day, value: -1, to: now) ?? now) : now
         let wd = cal.component(.weekday, from: svcDate)   // 1=Sun … 7=Sat
-        return (wd == 1 || wd == 7, hour < 4 ? nowM + 1440 : nowM)
+        let bucket = (data.city == "bj" && line == "AP")
+            ? wd != 6 : (wd == 1 || wd == 7)
+        return (bucket, hour < 4 ? nowM + 1440 : nowM)
     }
 
     /// Departures of one direction in service-day minutes
@@ -417,7 +438,7 @@ extension TransferEngine {
     func fullNext(station: String, line: String, dir: String,
                   now: Date = Date()) -> FullNext? {
         guard let ft = fullTimes(station: station, line: line, dir: dir) else { return nil }
-        let (weekend, nowSvc) = fullServiceContext(now: now)
+        let (weekend, nowSvc) = fullServiceContext(now: now, line: line)
         let (allDeps, short, term) = fullDepartures(ft, weekend: weekend)
         // Harvest sanity check (same rule as anchoredDeps): some
         // bj-full lists are truncated/shifted — e.g. 人民大学
@@ -495,7 +516,7 @@ extension TransferEngine {
         } else {
             return nil
         }
-        let (weekend, nowSvc) = fullServiceContext(now: now)
+        let (weekend, nowSvc) = fullServiceContext(now: now, line: line)
         var curIdx = idx
         var curTime = depSvcMin
         // Walk upstream matching the same train: at each
@@ -948,8 +969,16 @@ extension TransferEngine {
                 base = (6, 8.5, 8)
             }
         }
+        // B62: fixed-interval Beijing lines keep their
+        // published interval all day (T1 图定15±10, 西郊线12,
+        // 机场线) — the generic early/late widening made
+        // T1/XJ 14 minutes at the ends, contradicting the
+        // stated interval.
+        let fixedInterval = data.city == "bj"
+            && ["T1", "XJ", "DAX", "AP"].contains(line)
         return { t in
             // t: service-day minutes (04:00 = 240).
+            if fixedInterval { return base.1 }
             if weekend {
                 if t < 480 || t >= 1320 {
                     return min(12, base.2 * 1.6)
@@ -1138,7 +1167,9 @@ extension TransferEngine {
         var express = weekend ? ft.expressWeekend : ft.expressWeekday
         var origin = weekend ? ft.originWeekend : ft.originWeekday
         var dwell = weekend ? ft.dwellWeekend : ft.dwellWeekday
+        var effectiveWeekend = weekend
         if raw.isEmpty {
+            effectiveWeekend = !weekend
             raw = weekend ? ft.weekday : ft.weekend
             short = weekend ? ft.shortWeekday : ft.shortWeekend
             term = weekend ? ft.terminusWeekday : ft.terminusWeekend
@@ -1154,7 +1185,13 @@ extension TransferEngine {
         // Synthesise any missing entry; the display palette
         // recolours by terminus name, so the placeholder
         // colour here is never what the user sees.
-        var legend = ft.legend
+        // B62: per-day legend when present (Line 7 colours
+        // swap between weekday/weekend posters); filter to
+        // termini actually used that day so a day with no
+        // short workings shows no orphan legend entries.
+        var legend = ((effectiveWeekend
+            ? ft.legendWeekend : ft.legendWeekday) ?? ft.legend)
+            .filter { Set(term.values).contains($0.terminus) }
         let legendTermini = Set(legend.map(\.terminus))
         for t in Set(term.values).subtracting(legendTermini).sorted() {
             legend.append((color: "#888888", terminus: t))
@@ -1174,7 +1211,9 @@ extension TransferEngine {
                 Set(express.values).contains($0.terminus)
             },
             origin: origin,
-            originLegend: ft.originLegend.filter {
+            originLegend: ((effectiveWeekend
+                ? ft.originLegendWeekend : ft.originLegendWeekday)
+                ?? ft.originLegend).filter {
                 Set(origin.values).contains($0.terminus)
             },
             dwell: dwell,
@@ -1184,8 +1223,8 @@ extension TransferEngine {
     }
 
     /// Whether "today" (service-day) uses the weekend table.
-    func fullIsWeekend(now: Date = Date()) -> Bool {
-        fullServiceContext(now: now).weekend
+    func fullIsWeekend(now: Date = Date(), line: String? = nil) -> Bool {
+        fullServiceContext(now: now, line: line).weekend
     }
 
     // MARK: Last-train countdown (web ttNextLast)

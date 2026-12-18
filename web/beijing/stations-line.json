@@ -1544,6 +1544,14 @@
   "en": "Jiulongshan"
  },
  {
+  "n": "九号村",
+  "py": "jiuhaocun",
+  "ini": "jhc",
+  "x": 165,
+  "y": 370,
+  "en": "Jiuhao Cun"
+ },
+ {
   "n": "军事博物馆",
   "py": "junshibowuguan",
   "ini": "jsbwg",

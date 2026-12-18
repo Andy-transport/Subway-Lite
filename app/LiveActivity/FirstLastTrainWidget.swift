@@ -166,11 +166,229 @@ func nextTrainEstimate(first: String?, last: String?, at date: Date,
                              waitMinutes: max(0, Int(ceil(L - svc))), serviceMinute: L)
 }
 
+
+/// The next `limit` grid departures (2026-12-18 widget
+/// redesign — 之后7、12分钟 needs more than the single
+/// nextTrainEstimate). Same first-train + headway grid and
+/// service-day rules; every entry except the real first/last
+/// train is an estimate and the views label it 预估.
+func nextTrainEstimates(first: String?, last: String?, at date: Date,
+                        headwayAt: ((Double) -> Double)? = nil,
+                        limit: Int) -> [NextTrainEstimate] {
+    guard let f0 = minutes(of: first), let l0 = minutes(of: last) else { return [] }
+    let f = Double(f0)
+    let L = Double(l0 < f0 ? l0 + 1440 : l0)
+    let cal = Calendar.current
+    let nowM = Double(cal.component(.hour, from: date) * 60 + cal.component(.minute, from: date))
+        + Double(cal.component(.second, from: date)) / 60
+    var svc = nowM
+    if svc < f && svc + 1440 <= L { svc += 1440 }
+    func fmt(_ m: Double) -> String {
+        let t = ((Int(m.rounded()) % 1440) + 1440) % 1440
+        return String(format: "%02d:%02d", t / 60, t % 60)
+    }
+    if svc > L {
+        return [NextTrainEstimate(kind: .passed, timeText: fmt(L),
+                                  waitMinutes: 0, serviceMinute: L)]
+    }
+    var out: [NextTrainEstimate] = []
+    var t = f
+    var steps = 0
+    while out.count < max(1, limit) && steps < 8000 {
+        if t >= svc {
+            if t > L { break }
+            out.append(NextTrainEstimate(
+                kind: t == L ? .lastTrain : (svc < f && t == f ? .beforeFirst : .estimated),
+                timeText: fmt(t),
+                waitMinutes: max(0, Int(ceil(t - svc))),
+                serviceMinute: t))
+            if t == L { break }
+        }
+        t += max(0.5, headwayAt?(t) ?? 6.0); steps += 1
+    }
+    // Grid ran past the last train (or never landed on it):
+    // the real last train closes the list.
+    if out.last?.serviceMinute != L && out.count < max(1, limit) {
+        out.append(NextTrainEstimate(kind: .lastTrain, timeText: fmt(L),
+                                     waitMinutes: max(0, Int(ceil(L - svc))),
+                                     serviceMinute: L))
+    }
+    return out
+}
+
+// MARK: - Palette (2026-12-18 redesign, light + dark)
+//
+// The reference mockup is a pale blue-grey card, navy text
+// and an orange last-train accent. Dark mode is the same
+// layout on a deep navy card with near-white text, muted
+// blue-grey secondary text, translucent white inner cards
+// and a brighter orange; line colours and the white QR
+// plate stay put in both appearances.
+
+struct WidgetPalette {
+    let dark: Bool
+    var primary: Color { dark ? Color(white: 0.97) : Color(red: 0.06, green: 0.09, blue: 0.16) }
+    var secondary: Color { dark ? Color(red: 0.68, green: 0.74, blue: 0.84)
+                                : Color(red: 0.35, green: 0.40, blue: 0.48) }
+    var card: Color { dark ? Color.white.opacity(0.08) : Color.white.opacity(0.72) }
+    var cardStroke: Color { dark ? Color.white.opacity(0.12) : Color.black.opacity(0.06) }
+    var orange: Color { dark ? Color(red: 1.0, green: 0.62, blue: 0.18)
+                             : Color(red: 0.85, green: 0.45, blue: 0.02) }
+    var accent: Color { dark ? Color(red: 0.45, green: 0.68, blue: 1.0)
+                             : Color(red: 0.05, green: 0.38, blue: 0.85) }
+    var dotFill: Color { dark ? Color(red: 0.07, green: 0.10, blue: 0.16) : .white }
+    var gradient: [Color] {
+        dark ? [Color(red: 0.035, green: 0.055, blue: 0.10),
+                Color(red: 0.07, green: 0.10, blue: 0.16)]
+             : [Color(red: 0.965, green: 0.976, blue: 0.992),
+                Color(red: 0.918, green: 0.945, blue: 0.973)]
+    }
+}
+
 // MARK: - Views
+
+/// Line badge, same plate as before: line colour, no
+/// border, number + 号线 / Line N stacked. Text is black on
+/// light plates (13号线 yellow) and white otherwise — the
+/// official plates' own contrast, never redrawn artwork.
+func widgetBadgeTextColor(_ hex: String) -> Color {
+    var h = hex.trimmingCharacters(in: .whitespaces)
+    if h.hasPrefix("#") { h.removeFirst() }
+    guard h.count == 6, let v = Int(h, radix: 16) else { return .white }
+    let r = Double((v >> 16) & 0xFF) / 255
+    let g = Double((v >> 8) & 0xFF) / 255
+    let b = Double(v & 0xFF) / 255
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 0.72 ? .black : .white
+}
+
+func widgetLineBadge(name: String, colorHex: String) -> some View {
+    let sub: String? = {
+        guard name.hasSuffix("号线") else { return nil }
+        let num = String(name.dropLast(2))
+        return Int(num) != nil ? "Line \(num)" : nil
+    }()
+    return VStack(alignment: .leading, spacing: 0) {
+        Text(name)
+            .font(.system(size: 15, weight: .bold))
+            .lineLimit(1)
+        if let sub {
+            Text(sub)
+                .font(.system(size: 8, weight: .semibold))
+                .lineLimit(1)
+        }
+    }
+    .foregroundColor(widgetBadgeTextColor(colorHex))
+    .padding(.horizontal, 7).padding(.vertical, 3)
+    .background(colorHex.isEmpty ? Color.secondary : colorFromHex(colorHex))
+    .clipShape(RoundedRectangle(cornerRadius: 6))
+    .fixedSize()
+}
+
+/// The four Ride-page entries （一卡通 / 附近车站 / Apple Pay /
+/// 集结点）, identifiers as before: the per-city transit-app
+/// artwork (TransitIcon<CITY>.png, copied into the appex by
+/// build.sh — the same file the Ride page shows), then
+/// mappin.and.ellipse, creditcard.fill and person.2.fill in
+/// the accent blue. Each tile is a Link into the app
+/// (subwaymotion:// hosts handled in AppDelegate); the city
+/// rides along so a widget for another city acts there.
+struct WidgetShortcutGrid: View {
+    let cityKey: String
+    let palette: WidgetPalette
+    let lang: WidgetData.WidgetLanguage
+    /// 2 = small widget 2x2, 4 = large overview bottom row.
+    let columns: Int
+
+    private var cardName: String {
+        WidgetData.t(cityKey == "bj" ? "widget.transitCard" : "widget.transitCardGeneric",
+                     lang: lang)
+    }
+    private func url(_ host: String) -> URL {
+        URL(string: "subwaymotion://\(host)?city=\(cityKey)")!
+    }
+
+    var body: some View {
+        let items: [(host: String, label: String)] = [
+            ("transit-card", cardName),
+            ("nearby", WidgetData.t("widget.nearby", lang: lang)),
+            ("apple-pay", "Apple Pay"),
+            ("meeting", WidgetData.t("widget.meeting", lang: lang)),
+        ]
+        if columns == 4 {
+            HStack(spacing: 10) {
+                ForEach(items, id: \.host) { item in tile(item) }
+            }
+        } else {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) { tile(items[0]); tile(items[1]) }
+                HStack(spacing: 10) { tile(items[2]); tile(items[3]) }
+            }
+        }
+    }
+
+    private func tile(_ item: (host: String, label: String)) -> some View {
+        Link(destination: url(item.host)) {
+            VStack(spacing: 7) {
+                icon(item.host)
+                    .frame(height: 30)
+                Text(item.label)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(palette.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(palette.card)
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18)
+                .stroke(palette.cardStroke, lineWidth: 1))
+        }
+    }
+
+    @ViewBuilder
+    private func icon(_ host: String) -> some View {
+        switch host {
+        case "transit-card":
+            if let img = UIImage(named: "TransitIcon" + cityKey.uppercased()) {
+                Image(uiImage: img)
+                    .resizable().scaledToFit()
+                    .frame(width: 30, height: 30)
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+            } else {
+                Image(systemName: "tram.fill")
+                    .font(.system(size: 24))
+                    .foregroundColor(palette.accent)
+            }
+        case "nearby":
+            Image(systemName: "mappin.and.ellipse")
+                .font(.system(size: 26))
+                .foregroundColor(palette.accent)
+        case "apple-pay":
+            // Apple logo added back beside the card icon
+            // (user 2026-12-18 「Apple加上」); the Ride page
+            // row keeps its card-only icon.
+            HStack(spacing: 3) {
+                Image(systemName: "apple.logo")
+                    .font(.system(size: 22))
+                Image(systemName: "creditcard.fill")
+                    .resizable().scaledToFit()
+                    .frame(width: 26, height: 26)
+            }
+            .foregroundColor(palette.accent)
+        default:
+            Image(systemName: "person.2.fill")
+                .font(.system(size: 24))
+                .foregroundColor(palette.accent)
+        }
+    }
+}
 
 struct FirstLastTrainView: View {
     let entry: FirstLastEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var colorScheme
+    private var palette: WidgetPalette { WidgetPalette(dark: colorScheme == .dark) }
     /// Badge font sizes for the column layout, scaled with
     /// Dynamic Type so the UIFont-measured badge column width
     /// stays exact (see badgeColumnWidth).
@@ -186,9 +404,11 @@ struct FirstLastTrainView: View {
             } else if entry.lines.isEmpty {
                 noDataView
             } else if family == .systemSmall {
-                smallView
+                nextSmallView
+            } else if family == .systemLarge {
+                overviewLargeView
             } else {
-                mediumView
+                stationsMediumView
             }
         }
         .widgetURL(deepLink)
@@ -202,6 +422,339 @@ struct FirstLastTrainView: View {
         comps.host = "first-train"
         comps.queryItems = [URLQueryItem(name: "station", value: entry.stationName)]
         return comps.url
+    }
+
+
+    // MARK: - Redesigned views (2026-12-18, user mockup)
+    //
+    // Small = 下一班车 (badge + station, direction, big wait,
+    // orange last-train row). Medium = 线路站点 (same header,
+    // wait at the right, 之后 row, station strip). Large =
+    // 总览 (header + last-train pill, big wait + 之后 row,
+    // strip, the four shortcut tiles). The primary
+    // line/direction is the soonest departure across the
+    // station's lines; Beijing waits come from the real
+    // full-day table, other cities from the headway grid and
+    // are labelled 预估. No balance / ride-code QR is shown
+    // (the app holds neither); the shortcut tiles keep the
+    // Ride page's own identifiers and deep-link into the
+    // same in-app actions.
+    // Light and dark share the layout; colours come from
+    // WidgetPalette.
+
+    private struct PrimaryPick {
+        let line: WidgetData.LineTimes
+        let dir: WidgetData.DirEntry
+        let estimates: [NextTrainEstimate]
+        let effLast: String?
+    }
+
+    private func primaryPick() -> PrimaryPick? {
+        var upcoming: PrimaryPick? = nil
+        var passed: PrimaryPick? = nil
+        for line in entry.lines {
+            for d in line.dirs {
+                let effLast = WidgetData.effectiveLast(city: entry.cityKey, line: line.key,
+                                                       station: entry.stationName, dir: d.dir,
+                                                       standard: d.last, at: entry.date)
+                var estimates = WidgetData.fullNextEstimates(
+                    city: entry.cityKey, station: entry.stationName,
+                    line: line.key, dir: d.dir,
+                    officialFirst: d.first, officialLast: effLast,
+                    at: entry.date, limit: 3)
+                if estimates.isEmpty {
+                    estimates = nextTrainEstimates(
+                        first: d.first, last: effLast, at: entry.date,
+                        headwayAt: WidgetData.shHeadwayAt(city: entry.cityKey, line: line.key,
+                                                          station: entry.stationName, dir: d.dir,
+                                                          at: entry.date),
+                        limit: 3)
+                }
+                guard let first = estimates.first else { continue }
+                let pick = PrimaryPick(line: line, dir: d, estimates: estimates, effLast: effLast)
+                if first.kind == .passed {
+                    if passed == nil || first.serviceMinute > passed!.estimates[0].serviceMinute {
+                        passed = pick
+                    }
+                } else if upcoming == nil || first.serviceMinute < upcoming!.estimates[0].serviceMinute {
+                    upcoming = pick
+                }
+            }
+        }
+        return upcoming ?? passed
+    }
+
+    private func directionText(_ pick: PrimaryPick) -> String {
+        WidgetData.t("widget.toward", lang: lang)
+            + WidgetData.directionLabel(city: entry.cityKey, dir: pick.dir.dir,
+                                        lineKey: pick.line.key, station: entry.stationName,
+                                        lang: lang)
+    }
+
+    private func lineBadge(_ line: WidgetData.LineTimes) -> some View {
+        widgetLineBadge(name: line.name, colorHex: line.colorHex)
+    }
+
+    private func headerRow(_ pick: PrimaryPick, stationSize: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            lineBadge(pick.line)
+            Text(entry.stationName)
+                .font(.system(size: stationSize, weight: .bold))
+                .foregroundColor(palette.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+    }
+
+    /// Big wait: "3" + 分钟； 0 is 列车到站， passed is
+    /// 末班车已过， an hour or more reads 1小时5 + 分钟.
+    @ViewBuilder
+    private func bigWait(_ est: NextTrainEstimate, size: CGFloat) -> some View {
+        if est.kind == .passed {
+            Text(WidgetData.t("widget.passed", lang: lang))
+                .font(.system(size: size * 0.52, weight: .bold))
+                .foregroundColor(palette.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        } else if est.waitMinutes == 0 {
+            Text(WidgetData.t("widget.soon", lang: lang))
+                .font(.system(size: size * 0.52, weight: .bold))
+                .foregroundColor(palette.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(est.waitMinutes >= 60
+                     ? "\(est.waitMinutes / 60)小时\(est.waitMinutes % 60)"
+                     : "\(est.waitMinutes)")
+                    .font(.system(size: size, weight: .bold, design: .rounded))
+                    .foregroundColor(palette.primary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(WidgetData.t("widget.minutes", lang: lang))
+                    .font(.system(size: size * 0.36, weight: .bold))
+                    .foregroundColor(palette.primary)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private func lastTrainRow(_ pick: PrimaryPick) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(palette.orange).frame(width: 7, height: 7)
+            Text("\(WidgetData.t("widget.lastTrain", lang: lang)) \(pick.effLast ?? "—")")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(palette.orange)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+
+    /// 之后7分钟 / 之后7、12分钟 from the estimates after
+    /// the next train; empty when the next train is the last.
+    private func afterText(_ pick: PrimaryPick) -> String? {
+        let rest = pick.estimates.dropFirst().map { $0.waitMinutes }
+        guard !rest.isEmpty else { return nil }
+        return WidgetData.t("widget.after", lang: lang)
+            + rest.map(String.init).joined(separator: "、")
+            + WidgetData.t("widget.minutes", lang: lang)
+    }
+
+    private func estimateNote(_ pick: PrimaryPick) -> String? {
+        pick.estimates.first?.kind == .estimated
+            ? WidgetData.t("widget.est", lang: lang) : nil
+    }
+
+    private var nextSmallView: some View {
+        Group {
+            if let pick = primaryPick(), let est = pick.estimates.first {
+                VStack(alignment: .leading, spacing: 4) {
+                    headerRow(pick, stationSize: 21)
+                    HStack(spacing: 5) {
+                        Text(directionText(pick))
+                            .font(.system(size: 14))
+                            .foregroundColor(palette.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        if let note = estimateNote(pick) {
+                            Text(note)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(palette.secondary)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    bigWait(est, size: 46)
+                    lastTrainRow(pick)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                noDataView
+            }
+        }
+    }
+
+    /// Station strip: line-coloured track, ring at the
+    /// current station, red-centred ring at the last shown
+    /// station with its interchange badge above when it has
+    /// one (the mockup's 西单 1号线）.
+    private func stationStrip(_ pick: PrimaryPick, count: Int) -> some View {
+        let stations = WidgetData.nextStations(city: entry.cityKey, lineKey: pick.line.key,
+                                               station: entry.stationName, dir: pick.dir.dir,
+                                               count: count)
+        let color = pick.line.colorHex.isEmpty ? Color.secondary : colorFromHex(pick.line.colorHex)
+        let lastStation = stations.last ?? entry.stationName
+        let transferKey = WidgetData.lineKeys(city: entry.cityKey, station: lastStation)
+            .first { $0 != pick.line.key }
+        return VStack(spacing: 5) {
+            HStack {
+                Spacer()
+                if let transferKey {
+                    Text(WidgetData.lineName(city: entry.cityKey, key: transferKey))
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 4).padding(.vertical, 1)
+                         .background(WidgetData.lineColor(city: entry.cityKey, key: transferKey).isEmpty
+                                    ? Color.secondary
+                                    : colorFromHex(WidgetData.lineColor(city: entry.cityKey, key: transferKey)))
+                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                        .lineLimit(1)
+                }
+            }
+            .frame(height: 15)
+            ZStack {
+                Rectangle().fill(color).frame(height: 4)
+                    .padding(.horizontal, 8)
+                HStack {
+                    ForEach(Array(stations.enumerated()), id: \.offset) { idx, _ in
+                        if idx > 0 { Spacer() }
+                        ZStack {
+                            Circle().fill(palette.dotFill)
+                                .frame(width: idx == 0 || idx == stations.count - 1 ? 17 : 11,
+                                       height: idx == 0 || idx == stations.count - 1 ? 17 : 11)
+                            Circle().stroke(color, lineWidth: idx == 0 ? 4 : 3)
+                                .frame(width: idx == 0 || idx == stations.count - 1 ? 17 : 11,
+                                       height: idx == 0 || idx == stations.count - 1 ? 17 : 11)
+                            if idx == stations.count - 1 && stations.count > 1 {
+                                Circle().fill(Color(red: 0.72, green: 0.25, blue: 0.18))
+                                    .frame(width: 7, height: 7)
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(height: 19)
+            HStack(alignment: .top, spacing: 2) {
+                ForEach(Array(stations.enumerated()), id: \.offset) { idx, name in
+                    Text(name)
+                        .font(.system(size: 12, weight: idx == 0 ? .bold : .regular))
+                        .foregroundColor(palette.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .frame(maxWidth: .infinity,
+                               alignment: idx == 0 ? .leading
+                                   : (idx == stations.count - 1 ? .trailing : .center))
+                }
+            }
+        }
+    }
+
+    private var stationsMediumView: some View {
+        Group {
+            if let pick = primaryPick(), let est = pick.estimates.first {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(alignment: .center, spacing: 8) {
+                        headerRow(pick, stationSize: 23)
+                        Text(directionText(pick))
+                            .font(.system(size: 14))
+                            .foregroundColor(palette.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Spacer(minLength: 4)
+                        bigWait(est, size: 30)
+                    }
+                    HStack(spacing: 14) {
+                        if let after = afterText(pick) {
+                            Text(after)
+                                .font(.system(size: 14))
+                                .foregroundColor(palette.primary)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                        }
+                        if let note = estimateNote(pick) {
+                            Text(note)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(palette.secondary)
+                        }
+                        lastTrainRow(pick)
+                        Spacer(minLength: 0)
+                    }
+                    stationStrip(pick, count: 5)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                noDataView
+            }
+        }
+    }
+
+    private var overviewLargeView: some View {
+        Group {
+            if let pick = primaryPick(), let est = pick.estimates.first {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .center, spacing: 8) {
+                        headerRow(pick, stationSize: 25)
+                        Spacer(minLength: 4)
+                        HStack(spacing: 5) {
+                            Circle().fill(palette.orange).frame(width: 7, height: 7)
+                            Text("\(WidgetData.t("widget.last", lang: lang)) \(pick.effLast ?? "—")")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(palette.orange)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(palette.card)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(palette.cardStroke, lineWidth: 1))
+                    }
+                    Text(directionText(pick))
+                        .font(.system(size: 15))
+                        .foregroundColor(palette.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        bigWait(est, size: 52)
+                        Spacer(minLength: 4)
+                        if let after = afterText(pick) {
+                            Text(after)
+                                .font(.system(size: 15))
+                                .foregroundColor(palette.primary)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                        }
+                        if let note = estimateNote(pick) {
+                            Text(note)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(palette.secondary)
+                        }
+                    }
+                    stationStrip(pick, count: 6)
+                    Spacer(minLength: 0)
+                    WidgetShortcutGrid(cityKey: entry.cityKey,
+                                       palette: palette, lang: lang,
+                                       columns: 4)
+                        .frame(height: 104)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                noDataView
+            }
+        }
     }
 
     private var unconfiguredView: some View {
@@ -667,11 +1220,18 @@ struct FirstLastTrainView: View {
 /// on 16.1 fall back to a plain background. Both follow the system
 /// appearance, so dark/light mode adapt automatically.
 struct WidgetBackground: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
     func body(content: Content) -> some View {
+        let palette = WidgetPalette(dark: colorScheme == .dark)
         if #available(iOS 17.0, *) {
-            content.containerBackground(.fill.tertiary, for: .widget)
+            content.containerBackground(for: .widget) {
+                LinearGradient(colors: palette.gradient,
+                               startPoint: .top, endPoint: .bottom)
+            }
         } else {
-            content.background(Color(uiColor: .systemBackground))
+            content.background(
+                LinearGradient(colors: palette.gradient,
+                               startPoint: .top, endPoint: .bottom))
         }
     }
 }
@@ -711,9 +1271,17 @@ func firstLastTimelineEntries(base: FirstLastEntry, now: Date) -> [FirstLastEntr
     if let midnight = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) {
         dates.append(midnight)
     }
+    // 2026-12-18 redesign: the big wait counts whole
+    // minutes, so entries tick every minute for the next
+    // 6 hours, then every 15 minutes out to 12 hours
+    // (.atEnd reloads after the last entry).
     var step = now
+    while step < now.addingTimeInterval(6 * 3600) {
+        step = step.addingTimeInterval(60)
+        dates.append(step)
+    }
     while step < now.addingTimeInterval(12 * 3600) {
-        step = step.addingTimeInterval(30 * 60)
+        step = step.addingTimeInterval(15 * 60)
         dates.append(step)
     }
     return Array(Set(dates)).sorted().map { date in
@@ -1015,5 +1583,227 @@ struct StaticStationStepIntent: AppIntent {
         StaticWidgetStationStore.step(delta: delta)
         WidgetCenter.shared.reloadTimelines(ofKind: "FirstLastStaticWidget")
         return .result()
+    }
+}
+
+// MARK: - Shortcut / last-train widget (2026-12-18, user mockup)
+//
+// Small = 快捷入口 (the four Ride-page entries in a 2x2 grid,
+// identifiers as before), medium = 末班车 (header with the
+// current time, then each direction's last train soonest
+// first with its countdown). This replaces the ride-code /
+// balance mockup — the app can fetch neither a card balance
+// nor a ride code, so the user switched the design to
+// entries it can actually open. The kind stays
+// "TransitCodeWidget" so instances already on the home
+// screen turn into this widget instead of going stale; the
+// station/city follow the same stored selection as the
+// next-train widget. Light and dark share the layout via
+// WidgetPalette.
+
+struct TransitCodeEntry: TimelineEntry {
+    let date: Date
+    let cityKey: String
+    let cityName: String
+    let stationName: String
+    let lines: [WidgetData.LineTimes]
+}
+
+struct TransitCodeProvider: TimelineProvider {
+    func placeholder(in context: Context) -> TransitCodeEntry {
+        TransitCodeEntry(date: Date(),
+                         cityKey: StaticWidgetStationStore.defaultCityKey,
+                         cityName: WidgetData.cityName(StaticWidgetStationStore.defaultCityKey),
+                         stationName: StaticWidgetStationStore.defaultStationName,
+                         lines: [])
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (TransitCodeEntry) -> Void) {
+        completion(entry(at: Date()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<TransitCodeEntry>) -> Void) {
+        let now = Date()
+        let base = entry(at: now)
+        // The medium view counts down to each last train, so
+        // tick every minute for 6 hours, then every 15
+        // minutes to 12 hours (.atEnd reloads) — same cadence
+        // as the next-train widget.
+        var dates: [Date] = [now]
+        var step = now
+        while step < now.addingTimeInterval(6 * 3600) {
+            step = step.addingTimeInterval(60)
+            dates.append(step)
+        }
+        while step < now.addingTimeInterval(12 * 3600) {
+            step = step.addingTimeInterval(15 * 60)
+            dates.append(step)
+        }
+        completion(Timeline(entries: dates.map { date in
+            TransitCodeEntry(date: date, cityKey: base.cityKey,
+                             cityName: base.cityName,
+                             stationName: base.stationName,
+                             lines: base.lines)
+        }, policy: .atEnd))
+    }
+
+    private func entry(at date: Date) -> TransitCodeEntry {
+        let sel = StaticWidgetStationStore.currentSelection()
+        let city = sel?.city ?? StaticWidgetStationStore.defaultCityKey
+        let name = sel?.station ?? StaticWidgetStationStore.defaultStationName
+        return TransitCodeEntry(date: date, cityKey: city,
+                                cityName: WidgetData.cityName(city),
+                                stationName: name,
+                                lines: WidgetData.lines(city: city, station: name))
+    }
+}
+
+struct TransitCodeView: View {
+    let entry: TransitCodeEntry
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var colorScheme
+    private var palette: WidgetPalette { WidgetPalette(dark: colorScheme == .dark) }
+    private var lang: WidgetData.WidgetLanguage { WidgetData.currentLanguage() }
+
+    var body: some View {
+        Group {
+            if family == .systemMedium {
+                lastTrainsView
+            } else {
+                WidgetShortcutGrid(cityKey: entry.cityKey,
+                                   palette: palette, lang: lang,
+                                   columns: 2)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .modifier(WidgetBackground())
+    }
+
+    private struct LastRow {
+        let line: WidgetData.LineTimes
+        let dir: WidgetData.DirEntry
+        let last: String
+        /// Service-day minute of the last train.
+        let serviceMinute: Int
+        /// Minutes from entry.date; negative once gone.
+        let wait: Int
+    }
+
+    private func lastRows() -> [LastRow] {
+        let cal = Calendar.current
+        let now = Double(cal.component(.hour, from: entry.date) * 60
+                         + cal.component(.minute, from: entry.date))
+            + Double(cal.component(.second, from: entry.date)) / 60
+        var rows: [LastRow] = []
+        for line in entry.lines {
+            for d in line.dirs {
+                let eff = WidgetData.effectiveLast(city: entry.cityKey, line: line.key,
+                                                   station: entry.stationName, dir: d.dir,
+                                                   standard: d.last, at: entry.date)
+                guard let eff, let m = minutes(of: eff) else { continue }
+                // After-midnight last trains belong to the
+                // service day that started yesterday.
+                let svc = m < 240 ? m + 1440 : m
+                var wait = Double(svc) - now
+                if wait < -720 { wait += 1440 }
+                rows.append(LastRow(line: line, dir: d, last: eff,
+                                    serviceMinute: svc,
+                                    wait: Int(ceil(wait))))
+            }
+        }
+        let upcoming = rows.filter { $0.wait >= 0 }
+            .sorted { $0.serviceMinute < $1.serviceMinute }
+        if !upcoming.isEmpty { return Array(upcoming.prefix(3)) }
+        return Array(rows.sorted { $0.serviceMinute > $1.serviceMinute }.prefix(3))
+    }
+
+    private func waitText(_ row: LastRow) -> String {
+        if row.wait < 0 { return WidgetData.t("widget.passed", lang: lang) }
+        if row.wait >= 60 {
+            return WidgetData.t("widget.inHoursMins", lang: lang,
+                                vars: ["h": "\(row.wait / 60)",
+                                       "m": "\(row.wait % 60)"])
+        }
+        return WidgetData.t("widget.inMins", lang: lang,
+                            vars: ["n": "\(row.wait)"])
+    }
+
+    private var lastTrainsView: some View {
+        let rows = lastRows()
+        let cal = Calendar.current
+        let clock = String(format: "%02d:%02d",
+                           cal.component(.hour, from: entry.date),
+                           cal.component(.minute, from: entry.date))
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("\(WidgetData.t("widget.lastTrain", lang: lang)) · \(entry.stationName)")
+                    .font(.system(size: 15))
+                    .foregroundColor(palette.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer()
+                Text(clock)
+                    .font(.system(size: 15))
+                    .foregroundColor(palette.primary)
+                    .monospacedDigit()
+            }
+            if rows.isEmpty {
+                Spacer(minLength: 0)
+                Text(WidgetData.t("widget.noData", lang: lang))
+                    .font(.system(size: 14))
+                    .foregroundColor(palette.secondary)
+                Spacer(minLength: 0)
+            } else {
+                ForEach(Array(rows.enumerated()), id: \.offset) { idx, row in
+                    if idx > 0 {
+                        Divider().overlay(palette.cardStroke)
+                    }
+                    HStack(spacing: 12) {
+                        widgetLineBadge(name: row.line.name,
+                                        colorHex: row.line.colorHex)
+                            .frame(width: 62, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(WidgetData.t("widget.toward", lang: lang)
+                                 + WidgetData.directionLabel(city: entry.cityKey,
+                                                             dir: row.dir.dir,
+                                                             lineKey: row.line.key,
+                                                             station: entry.stationName,
+                                                             lang: lang))
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundColor(palette.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                            Text(waitText(row))
+                                .font(.system(size: 13))
+                                .foregroundColor(palette.secondary)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        Text(row.last)
+                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .foregroundColor(palette.orange)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                    .padding(.vertical, 7)
+                    .frame(maxHeight: .infinity)
+                }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+struct TransitCodeWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "TransitCodeWidget", provider: TransitCodeProvider()) { entry in
+            TransitCodeView(entry: entry)
+        }
+        .configurationDisplayName("快捷入口·末班车")
+        .description("小号打开一卡通、附近车站、Apple Pay 与集结点，中号查看车站各方向末班车")
+        .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

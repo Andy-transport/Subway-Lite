@@ -123,7 +123,12 @@ extension TransferEngine {
     /// Service-day context for an arbitrary moment (04:00 rule,
     /// same as fullServiceContext in NativeTabData — replicated
     /// here because that one is file-private).
-    func svcContext(for date: Date) -> (weekend: Bool, svcMin: Double) {
+    /// `weekend` is the table-bucket selector (true = `e`
+    /// table). Beijing 首都机场线 publishes 周五 (`w`) vs
+    /// 周一至周四+双休日 (`e`), so for AP it is "not
+    /// Friday" (B62, mirrors NativeTabData).
+    func svcContext(for date: Date, line: String? = nil)
+        -> (weekend: Bool, svcMin: Double) {
         let cal = Calendar.current
         let hour = cal.component(.hour, from: date)
         let nowM = Double(hour * 60 + cal.component(.minute, from: date))
@@ -131,7 +136,9 @@ extension TransferEngine {
         let svcDate = hour < 4
             ? (cal.date(byAdding: .day, value: -1, to: date) ?? date) : date
         let wd = cal.component(.weekday, from: svcDate)   // 1=Sun … 7=Sat
-        return (wd == 1 || wd == 7, hour < 4 ? nowM + 1440 : nowM)
+        let bucket = (city == "bj" && line == "AP")
+            ? wd != 6 : (wd == 1 || wd == 7)
+        return (bucket, hour < 4 ? nowM + 1440 : nowM)
     }
 
     func fmtSvcMin(_ m: Int) -> String {
@@ -200,7 +207,7 @@ extension TransferEngine {
         guard let entry0 = segDirEntry(seg, nextStation: nextStation) else { return nil }
         let ttKey = timetableLineKey(seg.line)
         let d = effectiveDir(entry0, line: ttKey, station: seg.from, now: now)
-        let (weekend, _) = svcContext(for: now)
+        let (weekend, _) = svcContext(for: now, line: ttKey)
         func svc(_ m: Int) -> Int { m < 240 ? m + 1440 : m }
 
         if let ft = fullTimes(station: seg.from, line: ttKey, dir: d.dir) {
@@ -275,8 +282,15 @@ extension TransferEngine {
             if sl < f { sl += 1440 }
             last = max(last, sl)
         }
+        // B62: no-slot directions use the same estimated
+        // headway model as the estimated day table (西郊线
+        // 12, 亦庄T1 15, …) instead of a flat 6-minute grid
+        // that made transfers look twice as frequent.
         let hwAt = shHeadwayContext(line: ttKey, station: seg.from,
                                     dir: d.dir, now: now)
+            ?? estimatedHeadway(line: ttKey, station: seg.from,
+                                dir: d.dir,
+                                weekend: svcContext(for: now).weekend)
         var byMin: [Int: DepCandidate] = [:]
         var t = Double(f)
         var steps = 0
@@ -380,10 +394,21 @@ extension TransferEngine {
         case .arrive(let d): anchorDate0 = d; forward0 = false
         }
         let ctx0 = svcContext(for: anchorDate0)
+        // B63 AP-2: the generic weekend flag alone collides
+        // Thu vs Fri for AP (both "w" generically, different
+        // buckets), so the service-day weekday (04:00 rule,
+        // 1=Sun … 7=Sat, same as svcContext) is in the key.
+        let cal0 = Calendar.current
+        let svcDate0 = cal0.component(.hour, from: anchorDate0) < 4
+            ? (cal0.date(byAdding: .day, value: -1, to: anchorDate0)
+               ?? anchorDate0)
+            : anchorDate0
+        let svcWeekday = cal0.component(.weekday, from: svcDate0)
         let segKey = r.segments.map { $0.line + ":" + $0.from + "-" + $0.to }.joined(separator: "|")
         let pickKey = picks.keys.sorted().map { "\($0)=\(picks[$0]!)" }.joined(separator: ",")
         let memoKey = city + "#" + segKey + "#" + (forward0 ? "D" : "A")
-            + String(Int(ctx0.svcMin)) + (ctx0.weekend ? "e" : "w") + "#" + pickKey
+            + String(Int(ctx0.svcMin)) + (ctx0.weekend ? "e" : "w")
+            + "wd\(svcWeekday)" + "#" + pickKey
         if let hit = anchoredLegsMemo[memoKey] { return hit }
         let result = anchoredLegsUncached(route: r, anchor: anchor, picks: picks)
         if anchoredLegsMemo.count > 96 { anchoredLegsMemo.removeAll() }
@@ -436,7 +461,10 @@ extension TransferEngine {
                           _ got: (deps: [DepCandidate], direction: String),
                           around chosenMin: Int) -> [AnchoredTrain] {
             let deps = got.deps
-            guard let ci = deps.firstIndex(where: { $0.min == chosenMin }) else { return [] }
+            guard !deps.isEmpty else { return [] }
+            let ci = deps.firstIndex(where: { $0.min == chosenMin })
+                ?? deps.firstIndex(where: { $0.min > chosenMin })
+                ?? deps.count - 1
             let lo = max(0, ci - 2), hi = min(deps.count - 1, ci + 2)
             return (lo...hi).map {
                 makeTrain(seg, deps[$0], direction: got.direction,
@@ -511,13 +539,23 @@ extension TransferEngine {
                     // depart when it arrives (grid cities have
                     // no train identity to look up).
                     chosen = DepCandidate(min: Int(ready.rounded()), estimated: true, through: true)
-                } else if let pick = picks[k], Double(pick) >= ready,
-                          let c = deps.first(where: { $0.min == pick }) {
+                } else if let pick = picks[k], Double(pick) >= ready {
                     // A picked train （灵活班次） only stands
                     // while it is still catchable; an earlier
                     // leg's change can invalidate it, in which
                     // case the first reachable train takes over.
-                    chosen = c
+                    // A minute picked in the 其他班次 timetable
+                    // may not sit on this leg's candidate grid
+                    // (estimated full-day tables are derived
+                    // separately from the headway grid) — the
+                    // timetable UI already greyed trains that
+                    // do not reach the alighting station, so
+                    // honour the picked minute as-is, flagged
+                    // estimated when the grid is.
+                    chosen = deps.first(where: { $0.min == pick })
+                        ?? DepCandidate(
+                            min: pick,
+                            estimated: deps.first?.estimated ?? true)
                 } else {
                     chosen = deps.first(where: { Double($0.min) >= ready && trainCovers(seg, terminus: $0.terminus) })
                 }

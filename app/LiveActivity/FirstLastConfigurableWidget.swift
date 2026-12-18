@@ -98,8 +98,8 @@ struct FirstLastConfigurableWidget: Widget {
                             provider: FirstLastConfigurableProvider()) { entry in
             FirstLastTrainView(entry: entry)
         }
-        .configurationDisplayName("首末班车·可编辑")
-        .description("长按「编辑小组件」选择城市和车站，查看各线路首末班车时间")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .configurationDisplayName("下一班车·可编辑")
+        .description("长按「编辑小组件」选择城市和车站，查看下一班车、线路站点与末班车时间")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

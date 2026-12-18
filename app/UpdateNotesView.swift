@@ -64,10 +64,11 @@ struct UpdateNotesView: View {
         // ~65% centred column on iPad/Duo (user
         // 2026-12-17), full width on iPhone / narrow
         // windows; 36pt padding sits inside the column.
+        // 展开铺满 (2026-12-18): unfolded Duo fills
+        // the page; only iPad keeps the 65% column.
         let columnWidth: CGFloat =
-            (pageWidth >= 700
-                && UIDevice.current.userInterfaceIdiom == .pad)
-                || DuoLayout.isUnfolded(contentWidth: pageWidth)
+            DuoLayout.isWideColumnLayout(
+                contentWidth: pageWidth)
             ? pageWidth * 0.65 - 72 : .infinity
         return VStack(alignment: .leading, spacing: 0) {
             Text(title)

@@ -1357,7 +1357,7 @@ extension TransferEngine {
         if mode == "first" { return entry.first ?? "" }
         var last = entry.last ?? ""
         // Short-turn last counts when it reaches `to`
-        // （红庙→燕郊 23:00, not the 21:30 full last).
+        // （红庙→燕郊 23:00, not the 22:10 full last).
         if let sd = entry.shortDir, let sl = entry.shortLast,
            let l = data.lines[line], !isLoopLineKey(line),
            branchTimetable(line) == nil,
@@ -1697,15 +1697,30 @@ extension TransferEngine {
                                   shortTerminus: est.isShort ? est.terminus : nil,
                                   isShort: est.isShort)
         }
+        // 进站提前 1 分钟说 (user 2026-12-17): est.mins
+        // counts to the departure minute; the train enters
+        // about a minute before it, so every 约{n}分钟进站
+        // sentence below says one minute less, and
+        // 列车进站 starts a minute before departure.
+        // est.mins itself is unchanged (Live Activity
+        // countdown / nextTrainDate still use it).
+        let arriveMins = max(0, est.mins - 1)
         switch est.kind {
         case .beforeFirst:
+            if arriveMins == 0 {
+                let x = w(est.isEstimate
+                          ? "trip.nextTrainSoon"
+                          : "trip.nextTrainSoonReal")
+                return t(x.key, ["d": x.d])
+                    + "（\(t("tt.firstTrain"))）"
+            }
             let x = w("trip.nextTrainFirst")
-            return t(x.key, ["d": x.d, "n": String(est.mins)])
+            return t(x.key, ["d": x.d, "n": String(arriveMins)])
         case .afterLast:
             return "\(t("tr.op.over")) · \(t("tt.last")) \(est.time)"
         case .running:
             var s: String
-            if est.mins == 0 {
+            if arriveMins == 0 {
                 // Arrival minute: 列车到站 (trip.nextTrainSoon*),
                 // never 约 0 分钟后到站 — including when that
                 // train is the last one, which keeps its marker.
@@ -1729,16 +1744,16 @@ extension TransferEngine {
                 let x = w("trip.nextTrainAt")
                 s = t(x.key,
                       ["d": x.d,
-                       "n": String(est.mins), "y": arrivedStationStr(cur)])
+                       "n": String(arriveMins), "y": arrivedStationStr(cur)])
                 if est.isLast { s += "（\(t("tr.op.last"))）" }
                 if est.isFirst { s += "（\(t("tt.firstTrain"))）" }
             } else if est.isLast {
                 let x = w("trip.nextTrainLast")
-                s = t(x.key, ["d": x.d, "n": String(est.mins)])
+                s = t(x.key, ["d": x.d, "n": String(arriveMins)])
             } else {
                 let x = w(est.isEstimate ? "trip.nextTrain" : "trip.nextTrainReal")
                 s = t(x.key,
-                      ["d": x.d, "n": String(est.mins)])
+                      ["d": x.d, "n": String(arriveMins)])
             }
             if est.isShort {
                 // Known terminus is already the sentence's

@@ -217,7 +217,8 @@ extension MapViewController: TransferBridge {
     /// Selected-route trace sync (user 2026-12-03: a picked
     /// route is marked on the line map without having to
     /// start a trip). The store decides the effective route
-    /// (detail open or trip running → routeResult, else nil);
+    /// (trip route while running, else the selected planned
+    /// route — B46, no longer gated on the detail page);
     /// the web draws it below the jump and trip traces.
     func transferSyncSelectedRoute() {
         if let r = transferStore?.mapSelectedRoute, let json = routeTraceJSON(r) {
@@ -297,8 +298,8 @@ extension MapViewController: TransferBridge {
     /// 地图 button on the route detail (user 2026-12-04):
     /// switch to the map tab in 地图 (MapKit) mode — the real
     /// map traces the same selected route (realMapRoute falls
-    /// back to mapSelectedRoute while the detail is open, and
-    /// presentNativeRealMap re-syncs it on entry). The detail
+    /// back to mapSelectedRoute, and presentNativeRealMap
+    /// re-syncs it on entry). The detail
     /// state persists in the store across the tab switch, so
     /// tapping 乘车 returns to this detail.
     func transferGoRouteOnRealMap() {
