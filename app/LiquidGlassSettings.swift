@@ -64,6 +64,39 @@ enum GlassSettings {
         }
     }
 
+    /// Exactly iOS 26 (user 2026-12-17: iOS 27 不卡、
+    /// 26 以下不变）: only 26.x gets the partial-glass
+    /// option below. 27+ and <26 never see it and the
+    /// stored value is ignored there.
+    static var isIOS26: Bool {
+        ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26
+    }
+
+    /// Partial Liquid Glass off (user 2026-12-17, iOS 26
+    /// only): the welcome page is followed by a button
+    /// offering to turn off PART of the glass for
+    /// smoothness — the numerous small surfaces (timetable
+    /// minute circles / legend dots, hundreds per page)
+    /// fall back to plain tinted discs, while buttons,
+    /// cards and the tab bar keep system glass. Default
+    /// off (full glass, as before); reversible in
+    /// Settings > Appearance > Liquid Glass (iOS 26 only).
+    static var partialOff: Bool {
+        get {
+            (UserDefaults.standard.object(forKey: "metro-liquid-glass-partial-off") as? Bool) ?? false
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "metro-liquid-glass-partial-off")
+            NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
+            NotificationCenter.default.post(name: .glassTintChanged, object: nil)
+        }
+    }
+
+    /// Effective partial-off: stored choice AND exactly
+    /// iOS 26. On iOS 27 / below 26 this is always false,
+    /// so those versions render exactly as before.
+    static var partialOffEffective: Bool { isIOS26 && partialOff }
+
     /// 色调最大不透明度，可按效果调整
     /// 2026-12-04 26A11 真机反馈「改成磨砂的效果有点弱」：
     /// 上限 0.45 → 0.65 加强磨砂，基色仍中性灰/白不发黑，
@@ -390,7 +423,7 @@ final class LiquidGlassSettingsViewController: UIViewController {
             footnote.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -8),
             footnote.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -16),
         ]
-        if traitCollection.userInterfaceIdiom == .pad {
+        if DuoLayout.usesTopBarChrome(traitCollection) {
             constraints.append(preview.widthAnchor.constraint(lessThanOrEqualToConstant: 560))
         }
         NSLayoutConstraint.activate(constraints)

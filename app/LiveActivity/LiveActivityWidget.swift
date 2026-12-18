@@ -60,6 +60,7 @@ struct SubwayWidgets: WidgetBundle {
     var body: some Widget {
         LiveActivityWidget()
         FirstLastConfigurableWidget()
+        TransitCodeWidget()
     }
 }
 

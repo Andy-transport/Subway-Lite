@@ -15,14 +15,28 @@ final class GlassTintModel: ObservableObject {
     /// modifier observes this model, so flipping the switch
     /// re-renders them all to material/solid at once.
     @Published var enabled: Bool = GlassSettings.enabled
+    /// Partial glass off, effective value (iOS 26 only;
+    /// always false on iOS 27 / below 26). Minute circles
+    /// observe this via the shared model.
+    @Published var partialOff: Bool = GlassSettings.partialOffEffective
     private var bag = Set<AnyCancellable>()
 
     private init() {
         NotificationCenter.default.publisher(for: .glassTintChanged)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                self?.tint = GlassSettings.tint
-                self?.enabled = GlassSettings.enabled
+                // B52: only publish real changes. The
+                // foreground glass refresh posts this
+                // notification on every return to the app;
+                // re-assigning the same values re-rendered
+                // every SwiftUI glass surface at once.
+                guard let self else { return }
+                let tint = GlassSettings.tint
+                let enabled = GlassSettings.enabled
+                let partialOff = GlassSettings.partialOffEffective
+                if self.tint != tint { self.tint = tint }
+                if self.enabled != enabled { self.enabled = enabled }
+                if self.partialOff != partialOff { self.partialOff = partialOff }
             }
             .store(in: &bag)
     }
@@ -98,11 +112,16 @@ struct GlassTintSlider: View {
 // included): the sidebar floats OVER the page — no
 // right-hand strip is reserved any more (duoTrailingConstant
 // extends hosted pages to the window edge), so page
-// backgrounds run full-bleed under the floating capsule and
-// a centred column already sits on the screen axis. Duo
-// unfolded still follows the iPad capped centred column,
-// which keeps tappable content clear of the capsule.
+// backgrounds run full-bleed under the floating capsule.
+// 2026-12-18 「铺满悬浮」: Duo content itself铺满 too
+// (no iPad 65% column); the 88pt safe-area yield keeps
+// tappable content clear of the capsule.
 enum DuoLayout {
+    // Design calibration (user 2026-12-18): unfolded
+    // landscape 951x669pt (11pt shorter than folded
+    // 678pt height) — layout keys off measured container
+    // size, never hardcode 669/678; left safe 20pt,
+    // right reserve 84pt, middle scrolls vertically.
     /// No strip reserved: the sidebar floats over content.
     static let stripWidth: CGFloat = 0
 
@@ -131,9 +150,100 @@ enum DuoLayout {
     /// ~600pt+. iPad (pad idiom) returns false. With the
     /// floating sidebar the page is full width, so the old
     /// screen-vs-page width difference no longer applies.
+    /// Key window view (for traits / reserved regions).
+    static var keyWindow: UIWindow? {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+        return scenes.flatMap { $0.windows }
+            .first { $0.isKeyWindow }
+            ?? scenes.first?.windows.first
+    }
+
+    /// Reserved-region frames from the system (iOS 27.1+):
+    /// .division is the hinge (active only partly folded,
+    /// includeInactive surfaces it flat for even-column
+    /// decisions), .occlusion is camera hardware. Empty
+    /// before 27.1 / without a window — callers fall back
+    /// to safe-area geometry, never to idiom.
+    static func reservedFrames(
+        kind: ReservedKind
+    ) -> [(frame: CGRect, isActive: Bool)] {
+        guard #available(iOS 27.1, *), let win = keyWindow
+        else { return [] }
+        let regions = kind == .division
+            ? win.reservedRegions(kind: .division,
+                                  options: [.includeInactive])
+            : win.reservedRegions(kind: .occlusion,
+                                  options: [.includeInactive])
+        return regions.map { ($0.frame, $0.isActive) }
+    }
+    enum ReservedKind { case division, occlusion }
+
+    /// True on a Duo window in any posture, judged by
+    /// system geometry: a hinge division region, or a
+    /// vertical bar / oversized side safe area on a
+    /// squarish window (folded outer 466x678; a regular
+    /// iPhone short side stays <= ~440pt). No idiom.
+    static var isDuoWindow: Bool {
+        if !reservedFrames(kind: .division).isEmpty {
+            return true
+        }
+        let win = windowSize
+        guard win.width > 0,
+              min(win.width, win.height) > 445
+        else { return false }
+        if #available(iOS 27.1, *),
+           let traits = keyWindow?.traitCollection,
+           traits.verticalBarEdge != .unspecified {
+            return true
+        }
+        let safe = keyWindow?.safeAreaInsets ?? .zero
+        return max(safe.left, safe.right) > 60
+    }
+
+    /// Top-bar chrome layout (iPad-style system tab bar at
+    /// the top): regular/regular size classes and not a
+    /// Duo vertical-bar window. Narrow split windows fall
+    /// back to compact chrome, matching the space given.
+    static func usesTopBarChrome(
+        _ traits: UITraitCollection
+    ) -> Bool {
+        !isDuoWindow
+            && traits.horizontalSizeClass == .regular
+            && traits.verticalSizeClass == .regular
+    }
+
+    /// Wide centred-column layout (the former iPad 65%
+    /// column): enough width, a tall-enough window (a
+    /// landscape iPhone is wide but short), and not Duo
+    /// (unfolded Duo fills the page, sidebar floating).
+    static func isWideColumnLayout(
+        contentWidth: CGFloat
+    ) -> Bool {
+        let win = windowSize
+        return contentWidth >= 700 && !isDuoWindow
+            && min(win.width, win.height) >= 600
+    }
+
+    /// Even grid columns when a hinge division region
+    /// exists (HIG: prefer even counts so the fold falls
+    /// between columns); plain adaptive count otherwise.
+    static func evenColumnCount(
+        minimum: CGFloat, width: CGFloat,
+        spacing: CGFloat
+    ) -> Int {
+        var count = max(1, Int((width + spacing)
+            / (minimum + spacing)))
+        if !reservedFrames(kind: .division).isEmpty,
+           count > 1, count % 2 == 1 {
+            count -= 1
+        }
+        return count
+    }
+
     static func isUnfolded(contentWidth: CGFloat) -> Bool {
-        guard UIDevice.current.userInterfaceIdiom == .phone,
-              contentWidth >= 600 else { return false }
+        guard contentWidth >= 600, isDuoWindow
+        else { return false }
         let win = windowSize
         return min(win.width, win.height) >= 600
     }
@@ -147,8 +257,7 @@ enum DuoLayout {
     /// slide over) keep the push layout.
     static func isTiled(contentWidth: CGFloat) -> Bool {
         isUnfolded(contentWidth: contentWidth)
-            || (UIDevice.current.userInterfaceIdiom == .pad
-                && contentWidth >= 700)
+            || isWideColumnLayout(contentWidth: contentWidth)
     }
 
     static func centerLeadingPadding(contentWidth: CGFloat) -> CGFloat {
@@ -172,7 +281,11 @@ private struct DuoScreenCentered: ViewModifier {
 /// iPad content column (user 2026-12-17 screenshot:
 /// 总体按这个宽度优化，页面布局不变): page content sits
 /// in a centred column about 65% of the page width on
-/// iPad and unfolded Duo, layout inside unchanged.
+/// iPad, layout inside unchanged.
+/// Unfolded Duo is FULL-BLEED (user 2026-12-18
+/// 「铺满悬浮」): content铺满 the whole page width and
+/// the sidebar floats over it (88pt safe-area yield in
+/// AppDelegate duoExcessRightInset), no 65% column.
 /// iPhone and narrow iPad windows (< 700pt, split view /
 /// slide over) stay full width. The outer frame
 /// re-expands to the full page so backgrounds applied
@@ -193,13 +306,17 @@ extension EnvironmentValues {
 
 private struct PadContentColumn: ViewModifier {
     let background: Color?
+    /// 切换城市也铺满 (user 2026-12-18): switch-city
+    /// pages fill the width on iPad too, no 65% column.
+    var fullBleed: Bool = false
     @Environment(\.tiledPane) private var tiledPane
     @State private var width: CGFloat = DuoLayout.windowWidth
     private var columnWidth: CGFloat {
-        if tiledPane { return .infinity }
-        guard (width >= 700
-                && UIDevice.current.userInterfaceIdiom == .pad)
-                || DuoLayout.isUnfolded(contentWidth: width)
+        if tiledPane || fullBleed { return .infinity }
+        // 铺满悬浮: unfolded Duo fills the page; only
+        // iPad keeps the centred 65% column.
+        guard DuoLayout.isWideColumnLayout(
+                contentWidth: width)
         else { return .infinity }
         return width * 0.65
     }
@@ -227,14 +344,17 @@ extension View {
         modifier(DuoScreenCentered())
     }
 
-    /// Centred ~65% content column on iPad / unfolded
-    /// Duo (see PadContentColumn). Default background
+    /// Centred ~65% content column on iPad; unfolded
+    /// Duo铺满 full width (see PadContentColumn).
+    /// Default background
     /// matches grouped List pages; pass nil where the
     /// page paints its own background after this, or a
     /// colour where it does not.
     func padContentColumn(
-        background: Color? = Color(uiColor: .systemGroupedBackground)
+        background: Color? = Color(uiColor: .systemGroupedBackground),
+        fullBleed: Bool = false
     ) -> some View {
-        modifier(PadContentColumn(background: background))
+        modifier(PadContentColumn(background: background,
+                                  fullBleed: fullBleed))
     }
 }

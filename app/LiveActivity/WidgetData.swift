@@ -390,8 +390,24 @@ enum WidgetData {
                                  officialFirst: String? = nil,
                                  officialLast: String? = nil,
                                  at date: Date) -> NextTrainEstimate? {
+        fullNextEstimates(city: city, station: station, line: line, dir: dir,
+                          officialFirst: officialFirst,
+                          officialLast: officialLast, at: date, limit: 1).first
+    }
+
+    /// The next `limit` real departures from the Beijing
+    /// full-day table (2026-12-18 widget redesign: the
+    /// medium/large widgets show 之后7分钟 / 之后7、12分钟，
+    /// so one departure is not enough). Empty when the
+    /// direction has no usable full table. Same rejection
+    /// rules as fullNextEstimate above.
+    static func fullNextEstimates(city: String, station: String,
+                                  line: String, dir: String,
+                                  officialFirst: String? = nil,
+                                  officialLast: String? = nil,
+                                  at date: Date, limit: Int) -> [NextTrainEstimate] {
         guard city == "bj",
-              let buckets = bjFull()[station]?[line]?[dir] else { return nil }
+              let buckets = bjFull()[station]?[line]?[dir] else { return [] }
         let cal = Calendar.current
         let hour = cal.component(.hour, from: date)
         let nowM = Double(hour * 60 + cal.component(.minute, from: date))
@@ -399,14 +415,15 @@ enum WidgetData {
         let svcDate = hour < 4
             ? (cal.date(byAdding: .day, value: -1, to: date) ?? date) : date
         let wd = cal.component(.weekday, from: svcDate)   // 1=Sun … 7=Sat
-        let weekend = wd == 1 || wd == 7
+        // B62: 首都机场线 w=周五表, e=周一至周四+双休日表.
+        let weekend = line == "AP" ? wd != 6 : (wd == 1 || wd == 7)
         var raw = buckets[weekend ? "e" : "w"] ?? []
         var short = Set(buckets[weekend ? "se" : "sw"] ?? [])
         if raw.isEmpty {
             raw = buckets[weekend ? "w" : "e"] ?? []
             short = Set(buckets[weekend ? "sw" : "se"] ?? [])
         }
-        guard !raw.isEmpty else { return nil }
+        guard !raw.isEmpty else { return [] }
         func svc(_ m: Int) -> Int { m < 240 ? m + 1440 : m }
         var deps = raw.map(svc).sorted()
         func mins(_ s: String?) -> Int? {
@@ -422,7 +439,7 @@ enum WidgetData {
             if deps.isEmpty
                 || (deps.min() ?? Int.max) > f + 60
                 || (deps.max() ?? Int.min) < l - 60 {
-                return nil
+                return []
             }
         }
         let shortSvc = Set(short.map(svc))
@@ -431,22 +448,22 @@ enum WidgetData {
             let v = ((m % 1440) + 1440) % 1440
             return String(format: "%02d:%02d", v / 60, v % 60)
         }
-        guard let first = deps.first, let last = deps.last else { return nil }
-        if nowSvc < Double(first) {
-            return NextTrainEstimate(kind: .beforeFirst, timeText: fmt(first),
-                                     waitMinutes: Int(ceil(Double(first) - nowSvc)),
-                                     serviceMinute: Double(first))
-        }
+        guard let first = deps.first, let last = deps.last else { return [] }
         if nowSvc > Double(last) {
-            return NextTrainEstimate(kind: .passed, timeText: fmt(last),
-                                     waitMinutes: 0, serviceMinute: Double(last))
+            return [NextTrainEstimate(kind: .passed, timeText: fmt(last),
+                                      waitMinutes: 0, serviceMinute: Double(last))]
         }
-        guard let dep = deps.first(where: { Double($0) >= nowSvc }) else { return nil }
-        return NextTrainEstimate(kind: dep == last ? .lastTrain : .scheduled,
-                                 timeText: fmt(dep),
-                                 waitMinutes: max(0, Int(ceil(Double(dep) - nowSvc))),
-                                 serviceMinute: Double(dep),
-                                 isShort: shortSvc.contains(dep))
+        // Before the first train the first departure keeps its
+        // .beforeFirst kind; the ones after it are ordinary
+        // scheduled departures (the 之后 row).
+        return deps.filter { Double($0) >= nowSvc }.prefix(max(1, limit)).map { dep in
+            NextTrainEstimate(kind: dep == last ? .lastTrain
+                                   : (nowSvc < Double(first) && dep == first ? .beforeFirst : .scheduled),
+                              timeText: fmt(dep),
+                              waitMinutes: max(0, Int(ceil(Double(dep) - nowSvc))),
+                              serviceMinute: Double(dep),
+                              isShort: shortSvc.contains(dep))
+        }
     }
 
     static func cityName(_ city: String) -> String {
@@ -534,6 +551,43 @@ enum WidgetData {
         return keys
     }
 
+    /// The station strip for the redesigned widget
+    /// (2026-12-18): `station` plus the next stations toward
+    /// `dir` on `lineKey`, at most `count` names. Direction
+    /// is resolved from the terminus position in the line
+    /// sequence; loop directions （内环/外环） use the same
+    /// ring orientation table as directionLabel and wrap
+    /// around. A terminus not in the sequence (branch
+    /// workings) falls back to sequence order. Fewer than
+    /// `count` names near a terminus is fine — the strip
+    /// just ends there; names are never invented.
+    static func nextStations(city: String, lineKey: String, station: String,
+                             dir: String, count: Int) -> [String] {
+        let seq = lineStationSequence(city: city, lineKey: lineKey)
+        guard seq.count > 1, let idx = seq.firstIndex(of: station) else { return [station] }
+        if dir == "内环" || dir == "外环",
+           let forwardInner = ringForwardIsInner[city]?[lineKey] {
+            let forward = (dir == "内环") == forwardInner
+            let n = seq.count
+            return (0..<min(count, n)).map { k in
+                forward ? seq[(idx + k) % n] : seq[(idx - k % n + n) % n]
+            }
+        }
+        let forward: Bool
+        if let dirIdx = seq.firstIndex(of: dir) {
+            forward = dirIdx >= idx
+        } else {
+            forward = idx < seq.count - 1
+        }
+        var out: [String] = []
+        var i = idx
+        while out.count < count && seq.indices.contains(i) {
+            out.append(seq[i])
+            i += forward ? 1 : -1
+        }
+        return out
+    }
+
     /// Line keys in display order: numeric keys ascending first,
     /// then the rest alphabetically (same rule as SubwayTimetable).
     static func sortedLineKeys(_ keys: [String]) -> [String] {
@@ -600,6 +654,18 @@ enum WidgetData {
         "widget.soon": ["列车到站", "列車到站", "train arriving"],
         "widget.passed": ["末班车已过", "末班車已過", "Last train gone"],
         "widget.lastTrain": ["末班车", "末班車", "last train"],
+        "widget.minutes": ["分钟", "分鐘", "min"],
+        "widget.after": ["之后", "之後", "then"],
+        "widget.rideCode": ["乘车码", "乘車碼", "Ride code"],
+        "widget.transitCard": ["一卡通", "一卡通", "Transit card"],
+        "widget.transitCardGeneric": ["交通卡", "交通卡", "Transit card"],
+        "widget.tapOpen": ["点击打开", "點擊打開", "Tap to open"],
+        "widget.openTransit": ["打开一卡通", "打開一卡通", "Open transit app"],
+        "widget.openRideCode": ["打开乘车码", "打開乘車碼", "Open ride code"],
+        "widget.wechatRideCode": ["微信乘车码", "微信乘車碼", "WeChat ride code"],
+        "widget.nearby": ["附近车站", "附近車站", "Nearby"],
+        "widget.meeting": ["集结点", "集結點", "Meeting Point"],
+        "widget.inHoursMins": ["还有 {h} 小时 {m} 分钟", "還有 {h} 小時 {m} 分鐘", "in {h}h {m}min"],
     ]
 
     static func t(_ key: String, lang: WidgetLanguage, vars: [String: String] = [:]) -> String {

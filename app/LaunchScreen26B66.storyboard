@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="21701" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="01J-lp-oVM">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="21678"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="System colors in document resources" minToolsVersion="11.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="EHf-IW-A2E">
+            <objects>
+                <viewController id="01J-lp-oVM" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
+                        <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView opaque="NO" userInteractionEnabled="NO" contentMode="scaleAspectFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="LaunchSplash26B66" translatesAutoresizingMaskIntoConstraints="NO" id="LsP-01-sPl">
+                                <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                            </imageView>
+                        </subviews>
+                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                        <constraints>
+                            <constraint firstItem="LsP-01-sPl" firstAttribute="top" secondItem="Ze5-6b-2t3" secondAttribute="top" id="LsP-02-top"/>
+                            <constraint firstItem="LsP-01-sPl" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" id="LsP-03-led"/>
+                            <constraint firstItem="LsP-01-sPl" firstAttribute="trailing" secondItem="Ze5-6b-2t3" secondAttribute="trailing" id="LsP-04-trg"/>
+                            <constraint firstItem="LsP-01-sPl" firstAttribute="bottom" secondItem="Ze5-6b-2t3" secondAttribute="bottom" id="LsP-05-bot"/>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="0.0" y="0.0"/>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="LaunchSplash26B66" width="852" height="1846"/>
+        <systemColor name="systemBackgroundColor">
+            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+        </systemColor>
+    </resources>
+    <!-- 26A56: renamed from LaunchScreen/LaunchSplash to bust the iOS
+         launch-screen snapshot cache — sideload overwrites with the
+         same bundle id + marketing version kept showing the old white
+         Subway Lite first frame even though the package already
+         carried the new 轻地铁 poster. Rename again if the poster
+         changes and the old frame resurfaces.
+         26F130 (fold-in 4): the launch screen shows the universal
+         poster (LaunchSplash26B66 imageset: iPhone splash-st pair
+         replaced 2026-12-17 with user light/dark posters,
+         iPad splash-ipad pair, light/dark, make_iconset.py + actool),
+         the same artwork the native splash presents — so the first
+         frame already matches the splash instead of a ~1s blank
+         white/black beat. iPad carries orientation variants in
+         the imageset (2026-12-18: portrait = user iPad portrait
+         pair, landscape = iPad landscape pair). Duo inner
+         portrait shares the iphone idiom, so its first frame is
+         the splash-st poster until the native splash covers it
+         with the Duo inner portrait pair.
+         The poster is not per-city, so this does
+         not revive the build-45 problem (a static Beijing splash
+         flashing for other cities). Background stays the adaptive
+         system background (white light / black dark), matching the
+         poster's own edges. Status bar untouched (must show). -->
+</document>
