@@ -4827,6 +4827,12 @@ struct RouteDetailView: View {
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
+                let rangeText = e.routeDurationRangeText(r)
+                if !rangeText.isEmpty {
+                    Text(rangeText)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
                 Text(metaText(r, e))
                     .font(.subheadline)
                     .foregroundColor(.secondary)

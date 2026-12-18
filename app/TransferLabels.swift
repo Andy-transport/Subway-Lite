@@ -1230,6 +1230,47 @@ extension TransferEngine {
     /// 等候X分钟 · 在途Y分钟 breakdown for detail (and the
     /// card when waiting); "" when there is no wait to
     /// explain — the total alone is unambiguous then.
+    /// B96 预估耗时区间 (user 2026-12-18): 最少 = 刚好
+    /// 赶上车 (ride minutes incl. dwell at every stop —
+    /// Beijing from official timetable edge times, other
+    /// cities distance/stop estimates), 最多 = 前车刚走,
+    /// wait one headway at the boarding station + ride.
+    /// Headway from the Beijing full timetable around the
+    /// search base where available; elsewhere the assumed
+    /// 6-minute grid the app already labels 预估.
+    func routeDurationRangeText(_ r: RouteOption) -> String {
+        let tm = routeTiming(r)
+        guard tm.rank <= 1, tm.rideMin > 0 else { return "" }
+        var headway = 6
+        if city == "bj",
+           let seg = r.segments.first(where: { !$0.virtual }),
+           let dirs = data.fullTimetable[seg.from]?[seg.line] {
+            let weekend = svcContext(for: departBase()).weekend
+            var best: Int? = nil
+            for ft in dirs.values {
+                let deps = (weekend ? ft.weekend : ft.weekday)
+                    .map { $0 < 240 ? $0 + 1440 : $0 }
+                    .sorted()
+                for i in deps.indices where deps[i] >= tm.baseSvc {
+                    if i + 1 < deps.count {
+                        let gap = deps[i + 1] - deps[i]
+                        if gap >= 1, gap <= 30 {
+                            best = min(best ?? gap, gap)
+                        }
+                    }
+                    break
+                }
+            }
+            if let best { headway = best }
+        }
+        return li(["预估耗时约{a}–{b}分钟（刚好赶上–刚错过一班，含停站）",
+                   "預估耗時約{a}–{b}分鐘（剛好趕上–剛錯過一班，含停站）",
+                   "Estimated {a}–{b} min (just catch it – just miss it, incl. stops)"])
+            .replacingOccurrences(of: "{a}", with: String(tm.rideMin))
+            .replacingOccurrences(of: "{b}",
+                                  with: String(tm.rideMin + headway))
+    }
+
     func routeTimingBreakdownText(_ r: RouteOption) -> String {
         let tm = routeTiming(r)
         guard tm.waitMin > 0, tm.rank <= 1 else { return "" }
