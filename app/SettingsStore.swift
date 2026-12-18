@@ -212,7 +212,7 @@ enum ProgressDownloader {
 // in code. Primary source is jsDelivr; backups are the alternate
 // jsDelivr hosts and GitHub raw, same repo/ref/path (same version).
 enum RemoteData {
-    static let repo = "Andy-transport/Subway-Tools"
+    static let repo = "Andy-transport/Subway-Lite"
     /// Ref carrying flow/alerts/fare/version/QR/maps. TODO(正式版):
     /// point at the fixed formal data branch/tag once created.
     static let dataRef = "test/structure"
@@ -222,7 +222,7 @@ enum RemoteData {
     /// (verified 2026-12-16: all 37 files present there; the
     /// branch root carries no CardFace*.jpg). Downloaded on
     /// demand, never bundled. Repo name stays the old
-    /// Andy-transport/Subway-Tools (hardcoded data address).
+    /// Andy-transport/Subway-Lite (hardcoded data address).
     static let cardFaceRef = "native-26h"
     /// Expected SHA-256 (hex) per path, from a future signed/pinned
     /// manifest. Empty today: no manifest exists yet, so no hash is
