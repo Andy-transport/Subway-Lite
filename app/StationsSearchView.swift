@@ -458,7 +458,15 @@ struct StationsSearchHomeView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                // Duo button-placement spec (user
+                // 2026-12-19): tool buttons live in the
+                // right 84pt reserve column below the
+                // status stack — trailing toolbar item,
+                // not leading cancellation (mirrors the
+                // transfer tiled pane). The in-page
+                // xmark (shifted +80) stays the visible
+                // exit where the pane nav bar is hidden.
+                ToolbarItem(placement: .topBarTrailing) {
                     Button(role: .cancel) {
                         if store.station != nil {
                             store.station = nil
@@ -501,6 +509,7 @@ struct StationsSearchHomeView: View {
                 .onChange(of: g.size.width) { pageWidth = $0 }
         })
         .background(pageBackground)
+        .overlay(alignment: .top) { duoSearchSideStack }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: store.lineKey) { _ in
@@ -539,6 +548,17 @@ struct StationsSearchHomeView: View {
                 }
             }
         }
+        // Duo left safe distance 20pt total (user
+        // 2026-12-19 spec): rows/header already pad
+        // 16pt, so the main container adds 4pt on Duo
+        // whenever it runs full width (folded, or the
+        // tiled left pane flush with the window edge).
+        // The centred 65% column (unfolded, no
+        // secondary) already sits well past 20pt and
+        // stays centred; non-Duo unchanged.
+        .padding(.leading,
+                 DuoLayout.isDuoWindow
+                     && padColumnWidth == .infinity ? 4 : 0)
     }
 
     // Search pill only. The 取消 button at the field's right
@@ -553,15 +573,8 @@ struct StationsSearchHomeView: View {
     // pickFor, returns to the transfer tab).
     private var header: some View {
         HStack(spacing: 10) {
-            if store.pickFor != nil {
-                Button {
-                    store.bridge?.stationsClose()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.body.weight(.semibold))
-                }
-                .modifier(NativeGlassCircleButtonStyle())
-                .foregroundColor(.accentColor)
+            if store.pickFor != nil, !duoSideStackActive {
+                pickBackButton
             }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
@@ -586,30 +599,96 @@ struct StationsSearchHomeView: View {
             .padding(.vertical, 8)
             .modifier(NativeGlassSearchFieldBackground())
             // Exit button (user 2026-12-18 「退出按钮呢」):
-            // native glass xmark circle at the header's
-            // right, inside the centred column on wide
-            // screens (clear of the status bar and the
-            // right sidebar), present on narrow screens
-            // too. Clears the query/keyboard and leaves
-            // search via web closeStations (pick mode
-            // back to transfer, plain mode to map tab).
-            Button {
-                searchFocused = false
-                store.query = ""
-                store.lineKey = nil
-                store.station = nil
-                store.bridge?.stationsClose()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.body.weight(.semibold))
+            // native glass xmark circle. On Duo it is a
+            // tool button and moves into the right 84pt
+            // reserve column below the status stack
+            // (duoSearchSideStack, user 2026-12-19
+            // spec), so the search field keeps the full
+            // content width and never presses the
+            // reserve column; while a tiled secondary
+            // pane is open its own exit owns that
+            // column and this button stays in the left
+            // pane's header. Non-Duo: header right,
+            // inside the centred column on wide screens.
+            if !duoSideStackActive {
+                searchExitButton
             }
-            .modifier(NativeGlassCircleButtonStyle())
-            .foregroundColor(.primary)
-            .accessibilityLabel(store.t("search.cancel"))
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 8)
+    }
+
+    /// Duo tool-button column active for this page:
+    /// a Duo posture with a side stack, and no tiled
+    /// secondary pane (its exit button owns the
+    /// column then).
+    private var duoSideStackActive: Bool {
+        DuoLayout.homeSideStack != nil
+            && !(tiled && secondaryOpen)
+    }
+
+    private var pickBackButton: some View {
+        Button {
+            store.bridge?.stationsClose()
+        } label: {
+            Image(systemName: "chevron.left")
+                .font(.body.weight(.semibold))
+        }
+        .modifier(NativeGlassCircleButtonStyle())
+        .foregroundColor(.accentColor)
+    }
+
+    /// Clears the query/keyboard and leaves search
+    /// via web closeStations (pick mode back to
+    /// transfer, plain mode to map tab).
+    private var searchExitButton: some View {
+        Button {
+            searchFocused = false
+            store.query = ""
+            store.lineKey = nil
+            store.station = nil
+            store.bridge?.stationsClose()
+        } label: {
+            Image(systemName: "xmark")
+                .font(.body.weight(.semibold))
+        }
+        .modifier(NativeGlassCircleButtonStyle())
+        .foregroundColor(.primary)
+        .accessibilityLabel(store.t("search.cancel"))
+    }
+
+    // Duo side-column tool buttons (user 2026-12-19
+    // spec, same placement as the transfer home
+    // side stack): exit (and the pick-mode back
+    // chevron under it) vertically in the 84pt
+    // reserve column, below the status stack and
+    // above the sidebar capsule; a 44pt round button
+    // at trailing 20 sits centred in the column.
+    // Folded left-landscape mirrors to the left
+    // column; inner portrait sits top-right below
+    // the top status bar.
+    @ViewBuilder
+    private var duoSearchSideStack: some View {
+        if duoSideStackActive,
+           let side = DuoLayout.homeSideStack {
+            VStack(spacing: 12) {
+                searchExitButton
+                    .frame(width: 44, height: 44)
+                if store.pickFor != nil {
+                    pickBackButton
+                        .frame(width: 44, height: 44)
+                }
+            }
+            .padding(.top, DuoLayout.homeSideStackTop)
+            .padding(.leading, side == .leading ? 20 : 0)
+            .padding(.trailing, side == .trailing ? 20
+                     : side == .topTrailing ? 16 : 0)
+            .frame(maxWidth: .infinity,
+                   alignment: side == .leading
+                       ? .topLeading : .topTrailing)
+            .ignoresSafeArea()
+        }
     }
 
     @ViewBuilder
@@ -656,6 +735,7 @@ struct StationsSearchHomeView: View {
                     .padding(.bottom, 2)
                     ForEach(favs, id: \.key) { ln in
                         lineRow(engine: e, ln: ln)
+                            .id("fav-\(ln.key)")
                     }
                     Divider().padding(.leading, 16)
                 }
@@ -667,6 +747,7 @@ struct StationsSearchHomeView: View {
                     .padding(.vertical, 8)
                 ForEach(lines, id: \.key) { ln in
                     lineRow(engine: e, ln: ln)
+                        .id("all-\(ln.key)")
                 }
             }
             .padding(.bottom, 24)
@@ -806,11 +887,22 @@ struct StationsSearchHomeView: View {
                     }
                     .modifier(NativeGlassCircleButtonStyle())
                     .foregroundColor(.primary)
+                    // Duo spec (user 2026-12-19): exit
+                    // centred in the right 84pt reserve
+                    // column (row pads 16pt inside
+                    // content stopping at the reserve
+                    // edge, +80 lands the trailing edge
+                    // 20pt from the window edge), below
+                    // the status stack via the row's
+                    // tiled top inset below — same as
+                    // the detail / timetable headers.
+                    .offset(x: DuoLayout.tiledExitTrailingShift)
                     .accessibilityLabel(store.t("search.cancel"))
                 }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, 8 + (tiled
+                    ? DuoLayout.tiledHeaderTopInset : 0))
                 HStack(spacing: 8) {
                     if let info = info {
                         LineBadgeView(parts: e.badgeParts(lineKey: info.key, lineName: info.name),
@@ -899,6 +991,14 @@ struct StationsSearchHomeView: View {
         // home / station detail, header and list (and
         // the embedded diagram) together; full width on
         // iPhone / narrow iPad windows.
+        // Duo left safe 20pt total (user 2026-12-19):
+        // content pads 16pt, main container adds 4pt
+        // on Duo in push layout (window left edge).
+        // Tiled right pane keeps 16pt from the divider
+        // (its exit-button shift arithmetic assumes
+        // the 16pt row padding); non-Duo unchanged.
+        .padding(.leading,
+                 DuoLayout.isDuoWindow && !tiled ? 4 : 0)
         .frame(maxWidth: padColumnWidth)
         .frame(maxWidth: .infinity, alignment: .center)
         .duoScreenCentered()
@@ -922,9 +1022,13 @@ struct StationsSearchHomeView: View {
                     let isFav = favorites.isFavorite(
                         city: store.city, lineKey: lineKey)
                     Button {
-                        favorites.toggle(FavoriteLine(
-                            city: store.city, lineKey: lineKey,
-                            name: info.name, colorHex: info.color))
+                        // No list jump on favorite toggle
+                        // (user 2026-12-19 点击不要向上移动).
+                        withTransaction(Transaction(animation: nil)) {
+                            favorites.toggle(FavoriteLine(
+                                city: store.city, lineKey: lineKey,
+                                name: info.name, colorHex: info.color))
+                        }
                     } label: {
                         Image(systemName: isFav ? "star.fill" : "star")
                             .foregroundColor(isFav ? .yellow : .primary)
@@ -1437,6 +1541,15 @@ struct StationsStationDetailView: View {
                     noteText
                 }
                 .padding(.bottom, 24)
+                // Duo left safe 20pt total (user
+                // 2026-12-19): content pads 16pt, main
+                // container adds 4pt on Duo in push
+                // layout. Tiled right pane keeps 16pt
+                // from the divider (exit shift assumes
+                // it); non-Duo unchanged.
+                .padding(.leading,
+                         DuoLayout.isDuoWindow
+                             && !tiledPane ? 4 : 0)
                 // Explicit column + viewport widths
                 // (see columnWidth): centred inside the
                 // measured viewport, never wider than
@@ -1919,8 +2032,14 @@ struct StationsStationDetailView: View {
 private struct OpStatusGlass: ViewModifier {
     var tint: Color
     @ObservedObject private var glass = GlassTintModel.shared
+    @Environment(\.accessibilityReduceTransparency)
+    private var reduceTransparency
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        if reduceTransparency {
+            content
+                .foregroundColor(.white)
+                .background(tint.opacity(0.92), in: Capsule())
+        } else if #available(iOS 26.0, *), glass.enabled {
             content.glassEffect(.regular.tint(tint), in: Capsule())
         } else {
             content.background(tint.opacity(0.18), in: Capsule())
@@ -2451,12 +2570,6 @@ struct LineOperatingBadge: View {
             if let running = engine.lineOperatingStatus(
                 lineKey: lineKey, stations: stations, now: context.date) {
                 let dark = colorScheme == .dark
-                let bg: Color = running
-                    ? (dark
-                        ? Color(red: 46.0 / 255.0, green: 160.0 / 255.0,
-                                blue: 67.0 / 255.0).opacity(0.25)
-                        : Color(red: 230.0 / 255.0, green: 244.0 / 255.0,
-                                blue: 234.0 / 255.0))
                     : (dark
                         ? Color(red: 220.0 / 255.0, green: 60.0 / 255.0,
                                 blue: 60.0 / 255.0).opacity(0.25)
@@ -2483,7 +2596,7 @@ struct LineOperatingBadge: View {
                 .foregroundColor(fg)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(bg, in: Capsule())
+                .modifier(OpStatusGlass(tint: running ? .green : .red))
                 .accessibilityLabel(
                     "\(statusText) \(running ? normalText : endedText)")
             }
@@ -2758,7 +2871,12 @@ struct StationsFullDayTimetableView: View {
             // content insets clear of the left edge
             // and the right sidebar/status strip.
             .padding(.leading, DuoLayout.isDuoWindow ? 20 : 16)
-            .padding(.trailing, DuoLayout.isDuoWindow ? 20 : 16)
+            // Trailing 16 (not 20) so the tiled exit
+            // button's +80 shift lands its trailing
+            // edge 20pt from the window edge, centred
+            // in the right 84pt column like the other
+            // tiled headers (user 2026-12-19 spec).
+            .padding(.trailing, 16)
             .padding(.top, 8)
             .padding(.bottom, 16)
         }

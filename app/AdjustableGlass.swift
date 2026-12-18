@@ -31,6 +31,7 @@ final class GlassTintModel: ObservableObject {
     private var bag = Set<AnyCancellable>()
 
     private init() {
+        GlassSettings.startObservingReduceTransparency()
         NotificationCenter.default.publisher(for: .glassTintChanged)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -151,8 +152,26 @@ enum DuoLayout {
     static var tiledHeaderTopInset: CGFloat {
         isDuoWindow ? 104 : 0
     }
+    // Button-placement spec (user 2026-12-19, design
+    // diagrams 04/05): left safe distance 20pt, right
+    // reserve column 84pt, middle content scrolls
+    // vertically; tool buttons live IN the right
+    // 84pt column below the status stack (camera /
+    // time / Wi-Fi), upper tool group over the lower
+    // sidebar group. A 44pt round tool button centred
+    // in the column sits 20pt from the window edge
+    // (84/2 - 44/2). Tiled headers pad 16pt inside
+    // content that stops at the reserve's leading
+    // edge, so the exit button needs +80 to land its
+    // trailing edge 20pt from the window edge,
+    // centred in the column under the status icons
+    // and aligned with the sidebar capsule axis.
+    // (Was 62: centre 18pt left of the column axis.)
+    static let reserveColumnWidth: CGFloat = 84
+    static let contentLeadingDistance: CGFloat = 20
+    static let toolButtonSize: CGFloat = 44
     static var tiledExitTrailingShift: CGFloat {
-        isDuoWindow ? 62 : 0
+        isDuoWindow ? 80 : 0
     }
 
     /// Ride-home city + depart-time buttons on Duo

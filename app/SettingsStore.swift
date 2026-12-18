@@ -462,7 +462,7 @@ final class SettingsStore: ObservableObject {
     /// Liquid Glass on/off （外观 → Liquid Glass, default on,
     /// user 2026-12-16). Mirrors GlassSettings.enabled, which
     /// every glass surface observes; tab bar untouched.
-    @Published var liquidGlassEnabled: Bool = GlassSettings.enabled
+    @Published var liquidGlassEnabled: Bool = GlassSettings.userEnabled
     /// Partial glass off (iOS 26 only, user 2026-12-17):
     /// welcome-page button / this switch. Mirrors
     /// GlassSettings.partialOff; never effective on
@@ -596,7 +596,7 @@ final class SettingsStore: ObservableObject {
         if let v = d.object(forKey: "metro-plan-search") as? Bool {
             planSearch = v
         }
-        liquidGlassEnabled = GlassSettings.enabled
+        liquidGlassEnabled = GlassSettings.userEnabled
         liquidGlassPartialOff = GlassSettings.partialOff
         if let v = d.object(forKey: "metro-info-refresh") as? Bool {
             infoRefresh = v
