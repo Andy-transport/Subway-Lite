@@ -134,6 +134,27 @@ enum DuoLayout {
     /// No strip reserved: the sidebar floats over content.
     static let stripWidth: CGFloat = 0
 
+    /// Tiled secondary-pane header placement on Duo
+    /// (user 2026-12-18 「原生退出按钮呢」): the pane
+    /// has no visible navigation bar and the unfolded
+    /// window's top safe area is 0 (time / Wi-Fi live
+    /// in the right reserve column), so the in-content
+    /// title + exit row sat at the very top, level
+    /// with the time. Per the Duo design spec the
+    /// toolbar row goes BELOW the right status column:
+    /// extra top inset pushes the whole header row
+    /// under the time / Wi-Fi stack, and the exit
+    /// button shifts right into the 84pt reserve
+    /// column, centred under the status icons (pane
+    /// content stops at the reserve's leading edge).
+    /// iPad tiling / iPhone: both 0, unchanged.
+    static var tiledHeaderTopInset: CGFloat {
+        isDuoWindow ? 104 : 0
+    }
+    static var tiledExitTrailingShift: CGFloat {
+        isDuoWindow ? 62 : 0
+    }
+
     /// Current key-window size (26B31, Duo rule 01: never
     /// screen bounds — the window is the container
     /// the layout actually lives in, split view included).

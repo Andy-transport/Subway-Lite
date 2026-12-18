@@ -454,7 +454,7 @@ struct MeetingPointView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 10)
+        .padding(.top, 10 + DuoLayout.tiledHeaderTopInset)
     }
 
     var body: some View {
