@@ -1320,7 +1320,8 @@ struct PlanMapCityView: View {
                                 : store.t("map.download"))
                 }
                 .font(.subheadline.weight(.semibold))
-                .foregroundColor(.primary)
+                // B85 (user 2026-12-18): download text + icon green.
+                .foregroundColor(.green)
                 .padding(.horizontal, 22)
                 .frame(height: 40)
                 .adjustableGlass(in: Capsule(), interactive: true)
