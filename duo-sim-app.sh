@@ -157,8 +157,19 @@ log "boot_started_at_elapsed=0 (build runs while booting; no judgement before 18
 echo "== Build simulator app (patched copy inside clone, branch build.sh untouched) =="
 BUILD_DIR="$ROOT/duo-sim-build-copy"
 rm -rf "$BUILD_DIR"; mkdir -p "$BUILD_DIR"
-rsync -a --exclude .git --exclude build --exclude duo-artifacts \
-  --exclude duo-sim-build-copy ./ "$BUILD_DIR/"
+# iter12: test latest pushed native-26h code without merging it into
+# duo-sim-test (snapshot pushes made the branches conflict). Fetch
+# native-26h and archive it into the build copy; fall back to the
+# duo-sim-test tree only if the fetch fails (logged, version noted).
+if git fetch --depth 1 origin native-26h >> "$ART/fetch-native.log" 2>&1 \
+   && git archive FETCH_HEAD | tar -x -C "$BUILD_DIR"; then
+  log "code_source=native-26h $(git rev-parse --short FETCH_HEAD)"
+  grep -A1 MetroTrainBuild "$BUILD_DIR/app/Info.plist" | tail -1 >> "$SUMMARY" || true
+else
+  log "WARN fetch native-26h failed; falling back to duo-sim-test tree"
+  rsync -a --exclude .git --exclude build --exclude duo-artifacts \
+    --exclude duo-sim-build-copy ./ "$BUILD_DIR/"
+fi
 cd "$BUILD_DIR"
 # Simulator patch: SDK, target triples, Info.plist platform specs.
 sed -i '' \
@@ -244,6 +255,13 @@ b2 = a2 + """
         }"""
 print("sim patch autostart-trip x%d" % src.count(a2)); src = src.replace(a2, b2)
 open('app/TransferView.swift', 'w').write(src)
+# iter12: real-map shot via line-map host without stepping geo mode aside
+ad=open('app/AppDelegate.swift').read()
+a3='''        case "line-map":'''
+b3='''        case "line-map":
+            if UserDefaults.standard.bool(forKey: "metro-sim-real-map") { setWebTab(index: 1); return }'''
+print("sim patch real-map x%d" % ad.count(a3)); ad=ad.replace(a3,b3,1)
+open('app/AppDelegate.swift','w').write(ad)
 # run7: trip start raised notification prompt blocking all later shots.
 # simctl privacy has NO notifications service, so in simulator copy
 # only, suppress requestAuthorization prompts (granted callback).
@@ -346,8 +364,20 @@ if [ ! -d "$APP" ]; then log "FAIL app bundle missing: $APP"; exit 6; fi
 # ALL extensions kept (user 2026-12-17: PlugIns + Watch, delete none).
 # Inventory them so the report states exactly what shipped.
 find "$APP/PlugIns" "$APP/Watch" -maxdepth 2 \( -name "*.appex" -o -name "*.app" \) \
-  -print >> "$SUMMARY" 2>/dev/null || log "WARN no PlugIns/Watch found in bundle"
-log "extensions_kept=all (PlugIns + Watch)"
+  -print >> "$SUMMARY" 2>/dev/null || true
+# Gate, don't just log (2026-12-18 island report): the Live
+# Activity UI lives in LiveActivityWidget.appex, so a bundle
+# without it can never show the island/lock screen. Fail the
+# run here instead of reporting extensions_kept=all blindly.
+for EXT in "PlugIns/LiveActivityWidget.appex/LiveActivityWidget" \
+           "PlugIns/WidgetIntents.appex/WidgetIntents" \
+           "Watch/Subway Lite Watch.app/Subway Lite Watch"; do
+  if [ ! -f "$APP/$EXT" ]; then
+    log "FAIL embedded extension missing: $EXT (PlugIns/Watch stripped?)"
+    exit 7
+  fi
+done
+log "extensions_kept=all (LiveActivityWidget + WidgetIntents + Watch verified)"
 # Iteration 2 fix: build #4 install failed "Missing bundle ID" while
 # CFBundleIdentifier was present; CFBundleSupportedPlatforms likely
 # still ['iPhoneOS'] (sed pattern did not match the generated plist),
@@ -555,6 +585,15 @@ xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || log "WARN city-picker relaunch failed"
 sleep 10; shot folded-city-picker
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool NO || true
+echo "== Map / line-map folded (iter12) =="
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-real-map -bool NO || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-map-geo -bool NO || true
+deeplink folded-line-map "subwaymotion://line-map" 12
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-map-geo -bool YES || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-real-map -bool YES || true
+deeplink folded-real-map "subwaymotion://line-map" 14
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-real-map -bool NO || true
+xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-map-geo -bool NO || true
 echo "== Portrait folded set (user 2026-12-17) =="
 orient portrait
 xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || true
@@ -588,6 +627,15 @@ xcrun simctl spawn "$UDID" defaults delete "$APP_ID" metro-pending-deeplink 2>/d
   xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 || log "WARN unfolded city-picker relaunch failed"
   sleep 10; shot unfolded-city-picker
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-city-picker -bool NO || true
+  echo "== Map / line-map unfolded (iter12) =="
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-real-map -bool NO || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-map-geo -bool NO || true
+  deeplink unfolded-line-map "subwaymotion://line-map" 12
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-map-geo -bool YES || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-real-map -bool YES || true
+  deeplink unfolded-real-map "subwaymotion://line-map" 14
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-real-map -bool NO || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-map-geo -bool NO || true
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-autostart-trip -bool YES || true
   deeplink unfolded-trip-again "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
   xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
@@ -637,3 +685,5 @@ log "RESULT done home_after_sec=${HOME_AT:-unknown}"
 # iter7 2026-12-17: autostart-trip + city-picker sim defaults (island/city shots)
 # iter8 2026-12-17: notif prompt suppressed + portrait folded/unfolded sets
 # iter11 2026-12-17: 26B39 + city-picker delayed-open fix (init+4s, clear stale deeplink)
+
+# iter12 2026-12-18: 26B91 overall test + folded/unfolded line-map & real-map shots
