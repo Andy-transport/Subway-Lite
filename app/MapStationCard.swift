@@ -541,78 +541,58 @@ struct StationEndpointButtons: View {
     let onFrom: () -> Void
     let onTo: () -> Void
 
+    // B97 (user 2026-12-18): the endpoint action area is
+    // system single-layer Liquid Glass capsules (shared by
+    // line-map / construction / real-map cards alike);
+    // below iOS 26 the system bordered style. Icons and
+    // titles unchanged (blue ring / green square).
     var body: some View {
-        VStack(spacing: 0) {
-            Divider()
-            HStack(spacing: 0) {
-                Button(action: onFrom) {
-                    HStack(spacing: 8) {
-                        // Departure: blue hollow ring only.
-                        Circle()
-                            .stroke(Color.blue, lineWidth: 3)
-                            .frame(width: 18, height: 18)
-                            .allowsHitTesting(false)
-                        Text(fromTitle)
-                            .font(.body.weight(.semibold))
-                            .foregroundColor(.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .frame(height: 44)
-                    .contentShape(Rectangle())
-                }
-                .frame(maxWidth: .infinity)
-                .buttonStyle(EndpointPressStyle())
-                Rectangle()
-                    .fill(Color(uiColor: .separator))
-                    .frame(width: 0.5, height: 28)
-                Button(action: onTo) {
-                    HStack(spacing: 8) {
-                        // Destination: green hollow square only.
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .stroke(Color(red: 0x30 / 255,
-                                          green: 0xD1 / 255,
-                                          blue: 0x58 / 255),
-                                    lineWidth: 3)
-                            .frame(width: 17, height: 17)
-                            .allowsHitTesting(false)
-                        Text(toTitle)
-                            .font(.body.weight(.semibold))
-                            .foregroundColor(.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .frame(height: 44)
-                    .contentShape(Rectangle())
-                }
-                .frame(maxWidth: .infinity)
-                .buttonStyle(EndpointPressStyle())
+        HStack(spacing: 8) {
+            endpointButton(title: fromTitle, action: onFrom) {
+                Circle()
+                    .stroke(Color.blue, lineWidth: 3)
+                    .frame(width: 18, height: 18)
+                    .allowsHitTesting(false)
+            }
+            endpointButton(title: toTitle, action: onTo) {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .stroke(Color(red: 0x30 / 255,
+                                  green: 0xD1 / 255,
+                                  blue: 0x58 / 255),
+                            lineWidth: 3)
+                    .frame(width: 17, height: 17)
+                    .allowsHitTesting(false)
             }
         }
+        .padding(.top, 2)
     }
-}
 
-/// Pressed state for one half of the endpoint bar:
-/// light-grey rounded plate + soft shadow + slight
-/// scale while pressed, fused back into the card at
-/// rest (no plate, no shadow).
-private struct EndpointPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color(uiColor: .tertiarySystemFill)
-                        .opacity(configuration.isPressed ? 1 : 0))
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 4))
-            .shadow(color: .black.opacity(
-                        configuration.isPressed ? 0.22 : 0),
-                    radius: 8, x: 0, y: 3)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.12),
-                       value: configuration.isPressed)
+    @ViewBuilder
+    private func endpointButton<Icon: View>(
+        title: String, action: @escaping () -> Void,
+        @ViewBuilder icon: () -> Icon) -> some View {
+        let label = HStack(spacing: 8) {
+            icon()
+            Text(title)
+                .font(.body.weight(.semibold))
+                .foregroundColor(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+        .frame(height: 44)
+        .contentShape(Rectangle())
+        if #available(iOS 26.0, *) {
+            Button(action: action) { label }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .frame(maxWidth: .infinity)
+        } else {
+            Button(action: action) { label }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .frame(maxWidth: .infinity)
+        }
     }
 }
 

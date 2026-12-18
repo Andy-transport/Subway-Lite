@@ -1441,7 +1441,7 @@ final class BriefingStore: ObservableObject {
 }
 
 struct TrainEntry: Decodable, Hashable {
-    let model: String; let maker: String; let line: String; let spec: String?; let img: String?; let color: String?
+    let model: String; let maker: String; let line: String; let spec: String?; let img: String?; let color: String?; let note: String?
 }
 struct TrainCity: Decodable, Hashable {
     let key: String; let name: String; let name_en: String?; let trains: [TrainEntry]

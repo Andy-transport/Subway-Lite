@@ -1906,31 +1906,102 @@ enum ShortRoutePalette {
     }
 
     /// Terminus -> palette hex for one table's legend.
+    ///
+    /// B97 (user 2026-12-18: 同一条线路不要色弱/相近难辨，
+    /// 相邻图例色拉开、差别大一点): assign greedily in
+    /// legend order, each terminus taking the unused colour
+    /// whose distance to every colour already used in this
+    /// table is largest — distance being the minimum over
+    /// normal vision and protanopia/deuteranopia simulation,
+    /// so red-green pairs that collapse for colour-blind
+    /// readers score as near and are avoided; the previous
+    /// legend entry counts extra so neighbours in the
+    /// legend differ most. Ties break toward the terminus's
+    /// stable hash slot. Legend dots and minute circles
+    /// read this same dictionary, so they always agree.
     static func tints(legend: [(color: String, terminus: String)],
                       dark: Bool = false)
         -> [String: String] {
-        var used: Set<Int> = []
+        let pal = palette(dark: dark)
+        var order: [String] = []
+        for item in legend
+        where item.terminus != "始发空车"
+            && !order.contains(item.terminus) {
+            order.append(item.terminus)
+        }
+        var used: [Int] = []
         var out: [String: String] = [:]
-        let termini = Set(legend.map(\.terminus))
-            .filter { $0 != "始发空车" }
-            .sorted()
-        for terminus in termini {
-            let base = baseSlot(for: terminus)
-            var slot = base
-            // Probe for a free slot; with more termini than
-            // colours a repeat is unavoidable, keep base.
-            for offset in 0..<hexes.count {
-                let candidate = (base + offset) % hexes.count
-                if !used.contains(candidate) {
-                    slot = candidate
-                    break
+        for terminus in order {
+            let base = (baseSlot(for: terminus) * 11) % pal.count
+            var best = base
+            var bestScore = -1.0
+            for idx in pal.indices where !used.contains(idx) {
+                var score: Double
+                if used.isEmpty {
+                    score = idx == base ? 1 : 0
+                } else {
+                    let nearest = used.map {
+                        colourDistance(pal[idx], pal[$0])
+                    }.min() ?? 0
+                    let prev = colourDistance(pal[idx],
+                                              pal[used[used.count - 1]])
+                    score = nearest + 0.5 * prev
+                    // Stable tie-break toward the hash slot.
+                    let ring = min(abs(idx - base),
+                                   pal.count - abs(idx - base))
+                    score -= Double(ring) * 0.001
+                }
+                if score > bestScore {
+                    bestScore = score
+                    best = idx
                 }
             }
-            used.insert(slot)
-            let pal = palette(dark: dark)
-            out[terminus] = pal[(slot * 11) % pal.count]
+            used.append(best)
+            out[terminus] = pal[best]
         }
         return out
+    }
+
+    /// Perceptual-ish distance, minimised over normal,
+    /// protanopia and deuteranopia simulated RGB so
+    /// colour-blind-confusable pairs count as close.
+    private static func colourDistance(_ a: String,
+                                       _ b: String) -> Double {
+        let ca = rgb(a), cb = rgb(b)
+        func dist(_ x: (Double, Double, Double),
+                  _ y: (Double, Double, Double)) -> Double {
+            // Redmean-weighted RGB distance.
+            let rm = (x.0 + y.0) / 2
+            let dr = x.0 - y.0, dg = x.1 - y.1, db = x.2 - y.2
+            return ((2 + rm / 256) * dr * dr + 4 * dg * dg
+                    + (2 + (255 - rm) / 256) * db * db)
+                .squareRoot()
+        }
+        func protan(_ c: (Double, Double, Double))
+            -> (Double, Double, Double) {
+            (0.567 * c.0 + 0.433 * c.1,
+             0.558 * c.0 + 0.442 * c.1,
+             0.242 * c.1 + 0.758 * c.2)
+        }
+        func deutan(_ c: (Double, Double, Double))
+            -> (Double, Double, Double) {
+            (0.625 * c.0 + 0.375 * c.1,
+             0.700 * c.0 + 0.300 * c.1,
+             0.300 * c.1 + 0.700 * c.2)
+        }
+        return min(dist(ca, cb),
+                   dist(protan(ca), protan(cb)),
+                   dist(deutan(ca), deutan(cb)))
+    }
+
+    private static func rgb(_ hex: String)
+        -> (Double, Double, Double) {
+        var v: UInt64 = 0
+        Scanner(string: String(hex.dropFirst()))
+            .scanHexInt64(&v)
+        return (Double((v >> 16) & 0xff),
+                Double((v >> 8) & 0xff),
+                Double(v & 0xff))
     }
 
     /// B96: palettes are already scheme-specific (light /
@@ -2006,9 +2077,11 @@ struct TintedGlassCircle: View {
             if hollow {
                 Circle().strokeBorder(tint, lineWidth: 1.5)
                     .glassEffect(.clear.tint(tint), in: Circle())
+                    .id(glass.refreshTick)
             } else {
                 Circle().fill(Color.clear)
                     .glassEffect(.regular.tint(tint), in: Circle())
+                    .id(glass.refreshTick)
             }
         } else {
             // Below iOS 26: single translucent tint disc.
@@ -2045,6 +2118,7 @@ struct TintedGlassSquare: View {
                                             hollow: false))
             shape.fill(Color.clear)
                 .glassEffect(.regular.tint(tint), in: shape)
+                .id(glass.refreshTick)
         } else {
             shape.fill(color.opacity(
                 TintedGlassCircle.tintAlpha(dark: dark,

@@ -14,7 +14,7 @@ enum SettingsSeedData {
 
     static let trainsJSON = #"""
 {
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "cities": [
   {
    "key": "bj",
@@ -23,7 +23,7 @@ enum SettingsSeedData {
    "trains": [
     {
      "model": "DKZ4(G)",
-     "maker": "中车长春轨道客车股份有限公司",
+     "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司",
      "line": "1号线-八通线",
      "spec": "80 km/h · 6准B · 3M3T · GoA2 · 31组 · 1998-2001造",
      "color": "#C23A30"
@@ -32,14 +32,14 @@ enum SettingsSeedData {
      "model": "SFM01(B)",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
      "line": "1号线-八通线",
-     "spec": "80 km/h · 6准B · 3M3T · GoA2 · 27组 · 2003造",
+     "spec": "80 km/h · 6准B · 3M3T · GoA2 · 18组 · 2003-2005造",
      "color": "#C23A30"
     },
     {
      "model": "SFM02(B)",
      "maker": "中车青岛四方机车车辆股份有限公司",
      "line": "1号线-八通线",
-     "spec": "80 km/h · 6准B · 3M3T · GoA2 · 5组 · 2003造",
+     "spec": "80 km/h · 6准B · 3M3T · GoA2 · 6组 · 2003-2004造",
      "color": "#C23A30"
     },
     {
@@ -60,7 +60,7 @@ enum SettingsSeedData {
      "model": "SFM07(B)",
      "maker": "中车青岛四方机车车辆股份有限公司/北京地铁车辆装备有限公司",
      "line": "1号线-八通线",
-     "spec": "80 km/h · 6准B · 3M3T · GoA2 · 6组 · 2014造",
+     "spec": "80 km/h · 6准B · 3M3T · GoA2 · 6组 · 2007-2008造",
      "color": "#C23A30"
     },
     {
@@ -205,16 +205,16 @@ enum SettingsSeedData {
     },
     {
      "model": "DKZ34(B)",
-     "maker": "中车长春轨道客车股份有限公司/中车大连机车车辆有限公司",
+     "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司/中车大连机车车辆有限公司",
      "line": "10号线",
-     "spec": "90 km/h · 6B · 3M3T · GoA2 · 41组 · 2011-2012造",
+     "spec": "90 km/h · 6B · 3M3T · GoA2 · 73组 · 2011-2013造",
      "color": "#009BC0"
     },
     {
      "model": "ZBM04 (BRMA01)",
-     "maker": "北京地铁车辆装备有限公司",
+     "maker": "河北京车轨道交通车辆装备有限公司",
      "line": "11号线",
-     "spec": "110 km/h · 4A · 4M · GoA4 · 10组 · 2021-2022造",
+     "spec": "110 km/h · 4A · 3M1T · GoA4 · 5组 · 2021-2022造",
      "color": "#ED796B"
     },
     {
@@ -235,35 +235,35 @@ enum SettingsSeedData {
      "model": "DKZ6(B)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "13号线",
-     "spec": "80 km/h · 6B · 3M3T · GoA1 · 1组 · 2002造",
+     "spec": "80 km/h · 6准B · 3M3T · GoA1 · 1组 · 2002造",
      "color": "#F9E700"
     },
     {
      "model": "DKZ5（B）",
      "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司",
      "line": "13号线",
-     "spec": "80 km/h · 6B · 3M3T · GoA1 · 55组 · 2002-2004造",
+     "spec": "80 km/h · 6准B · 3M3T · GoA1 · 55组 · 2002-2004造",
      "color": "#F9E700"
     },
     {
      "model": "ZBM15 (BRMB11)",
      "maker": "河北京车轨道交通车辆装备有限公司",
      "line": "13号线/18号线",
-     "spec": "100 km/h · 8B · 6M2T · GoA3 · 44组 · 2023-2026造",
+     "spec": "100 km/h · 6准B · 4M2T · GoA3 · 44组 · 2023-2026造",
      "color": "#F9E700"
     },
     {
      "model": "CCD5091",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "13号线/18号线",
-     "spec": "100 km/h · 6B · 4M2T · GoA3 · 9组 · 2024-2026造",
+     "spec": "100 km/h · 6准B · 4M2T · GoA3 · 9组 · 2024-2026造",
      "color": "#F9E700"
     },
     {
      "model": "ZBM18 (BRMB12)",
      "maker": "河北京车轨道交通车辆装备有限公司",
      "line": "13号线",
-     "spec": "100 km/h · 6B · 4M2T · GoA3 · 53组 · 2026-2027造",
+     "spec": "100 km/h · 6准B · 4M2T · GoA3 · 53组 · 2026-2027造",
      "color": "#F9E700"
     },
     {
@@ -348,14 +348,16 @@ enum SettingsSeedData {
      "maker": "河北京车轨道交通车辆装备有限公司",
      "line": "市郊22号线",
      "spec": "160 km/h · 8D · 6M2T · GoA4 · 1组 · 2020-06-05造",
-     "color": "#F4C1CA"
+     "color": "#F4C1CA",
+     "note": "样车：2020-06-05进入调试（首个批量订单项目）。"
     },
     {
      "model": "ZBS06 (BRSD11)",
      "maker": "河北京车轨道交通车辆装备有限公司",
      "line": "市郊22号线/市郊23号线",
      "spec": "160 km/h · 8D · 6M2T · GoA4 · 48组 · 2024-2026造",
-     "color": "#F4C1CA"
+     "color": "#F4C1CA",
+     "note": "订单：48列，车号22 001–22 048；2023-12-20发布招标计划，2024-03-05正式招标，2024年4月河北京车开始试制；载客量1814人，座位400余个。"
     },
     {
      "model": "DKZ32(B)",
@@ -571,21 +573,21 @@ enum SettingsSeedData {
      "model": "DKZ18",
      "maker": "中车长春轨道客车股份有限公司/中车大连机车车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · 3M3T · GoA2 · 17组 · 2007-2010造",
+     "spec": "90 km/h · 6B · 3M3T · GoA2 · 23组 · 2007-2010造",
      "color": "#FE0000"
     },
     {
      "model": "SY1",
      "maker": "中车大连机车车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · 3M3T · GoA2 · 15组 · 2010-2011造",
+     "spec": "90 km/h · 6B · 3M3T · GoA2 · 10组 · 2016造",
      "color": "#FE0000"
     },
     {
      "model": "SY1DY",
      "maker": "中车大连机车车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · 3M3T · GoA2 · 28组 · 2023-2024造",
+     "spec": "90 km/h · 6B · 3M3T · GoA2 · 27组 · 2024-2025造",
      "color": "#FE0000"
     },
     {
@@ -613,41 +615,41 @@ enum SettingsSeedData {
      "model": "SYM03",
      "maker": "中车大连机车车辆有限公司",
      "line": "3号线",
-     "spec": "90 km/h · 6B · 3M3T · GoA2 · 2023-2025造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 48组 · 2023-2025造",
      "color": "#E1679E"
     },
     {
      "model": "SYM04",
      "maker": "中车大连机车车辆有限公司",
      "line": "4号线",
-     "spec": "90 km/h · 6B · 3M3T · GoA2 · 35组 · 2021-2023造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 35组 · 2021-2023造",
      "color": "#7A439A"
     },
     {
      "model": "SYM09",
      "maker": "中车大连机车车辆有限公司",
      "line": "9号线",
-     "spec": "90 km/h · 6B · 3M3T · GoA2 · 30组 · 2018-2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 30组 · 2018-2019造",
      "color": "#018CD1"
     },
     {
      "model": "SYM10",
      "maker": "中车大连机车车辆有限公司",
      "line": "10号线",
-     "spec": "90 km/h · 6B · 3M4T · GoA2 · 27组 · 2019-2020造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 27组 · 2019-2020造",
      "color": "#81B72E"
     },
     {
      "model": "QKZ",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "沈阳浑南现代有轨电车",
-     "spec": "70 km/h · 3x · -- · GoA0 · 20组 · 2012-2013造"
+     "spec": "70 km/h · 3x · 2M1T · GoA0 · 20组 · 2012-2013造"
     },
     {
      "model": "QKZ",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "沈阳浑南现代有轨电车",
-     "spec": "80 km/h · 5x · 2M2F1T · GoA0 · 10组 · 2012-2013造"
+     "spec": "70 km/h · 3x · 2M1T · GoA0 · 30组 · 2014-2016造"
     },
     {
      "model": "QKZ",
@@ -659,7 +661,7 @@ enum SettingsSeedData {
      "model": "SF",
      "maker": "珠海中车装备工程有限公司",
      "line": "沈阳浑南现代有轨电车",
-     "spec": "70 km/h · 3x · -- · GoA0 · 5组 · 2020-2021造"
+     "spec": "70 km/h · 3x · 2M1T · GoA0 · 5组 · 2020-2021造"
     }
    ]
   },
@@ -693,7 +695,7 @@ enum SettingsSeedData {
      "model": "01A05",
      "maker": "法国阿尔斯通公司/上海阿尔斯通交通设备有限公司 / 中车南京浦镇车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 8A · 6M2T · GoA2 · 18组 · 2006-2007造",
+     "spec": "90 km/h · 8A · 6M2T · GoA2 · 16组 · 2006-2007造",
      "color": "#E3002B"
     },
     {
@@ -875,7 +877,7 @@ enum SettingsSeedData {
      "model": "09A02",
      "maker": "长春长客-庞巴迪轨道车辆有限公司",
      "line": "9号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 42组 · 2007-2008造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 41组 · 2007-2008造",
      "color": "#87CAED"
     },
     {
@@ -917,7 +919,7 @@ enum SettingsSeedData {
      "model": "DKZ4x (11A02)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "11号线",
-     "spec": "110 km/h · 6A · 4M2T · GoA2 · 6组 · 2012-2013造",
+     "spec": "110 km/h · 6A · 4M2T · GoA2 · 6组 · 2015-2016造",
      "color": "#871C2B"
     },
     {
@@ -1043,7 +1045,7 @@ enum SettingsSeedData {
      "model": "18A02",
      "maker": "中车株洲电力机车有限公司",
      "line": "18号线",
-     "spec": "90 km/h · 6A · -- · GoA4 · 2019-2021造",
+     "spec": "90 km/h · 6A · 4M2T · GoA4 · 6组 · 2024-2025造",
      "color": "#C4984F"
     },
     {
@@ -1097,7 +1099,7 @@ enum SettingsSeedData {
     },
     {
      "model": "Citadis 302",
-     "maker": "法国阿尔斯通公司",
+     "maker": "上海阿尔斯通交通设备有限公司",
      "line": "松江T1线/松江T2线",
      "spec": "70 km/h · 5x · 2M1T2F · GoA1 · 30组 · 2017-2019造",
      "color": "#E50012"
@@ -1134,21 +1136,21 @@ enum SettingsSeedData {
      "model": "DKZ46",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "80 km/h · 6B · 3M3T · GoA2 · 17组 · 2011-2013造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 17组 · 2011-2013造",
      "color": "#E50012"
     },
     {
      "model": "CCD5032",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · -- · GoA2 · 30组 · 2019-2021造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 30组 · 2019-2021造",
      "color": "#47BD44"
     },
     {
      "model": "CCD5036",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "3号线",
-     "spec": "90 km/h · 6B · -- · 2019-2021造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 2019-2021造",
      "color": "#FABF00"
     }
    ]
@@ -1281,14 +1283,14 @@ enum SettingsSeedData {
      "model": "PM111",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 20组 · 2017造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 36组 · 2017-2019造",
      "color": "#E50012"
     },
     {
      "model": "PM162",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 21组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 21组 · 2020-2021造",
      "color": "#51B5CD"
     }
    ]
@@ -1302,21 +1304,21 @@ enum SettingsSeedData {
      "model": "DKZ101",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "环线",
-     "spec": "110 km/h · 6As · 5M1T · GoA2 · 60组 · 2017-2020造",
+     "spec": "110 km/h · 6As · 5M1T · GoA2 · 66组 · 2016-2019造",
      "color": "#ECA309"
     },
     {
      "model": "DKZ40",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "110 km/h · 6B · 4M2T · GoA2 · 11组 · 2010-2013造",
+     "spec": "110 km/h · 6B · 4M2T · GoA2 · 6组 · 2010-2013造",
      "color": "#DB0E2D"
     },
     {
      "model": "DKZ51",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "110 km/h · 6B · 4M2T · GoA2 · 16组 · 2012-2015造",
+     "spec": "110 km/h · 6B · 4M2T · GoA2 · 16组 · 2012-2014造",
      "color": "#DB0E2D"
     },
     {
@@ -1330,7 +1332,7 @@ enum SettingsSeedData {
      "model": "CCD5042",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "110 km/h · 6B · 4M2T · GoA2 · 12组 · 2020-2021造",
+     "spec": "110 km/h · 6B · 4M2T · GoA2 · 6组 · 2020-2021造",
      "color": "#DB0E2D"
     },
     {
@@ -1393,7 +1395,7 @@ enum SettingsSeedData {
      "model": "CCD5061",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "4号线",
-     "spec": "110 km/h · 6As · 5M1T · GoA2 · 2023-2025造",
+     "spec": "110 km/h · 6As · 5M1T · GoA2 · 36组 · 2021-2023造",
      "color": "#D78136"
     },
     {
@@ -1414,14 +1416,14 @@ enum SettingsSeedData {
      "model": "CCD5098",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "6号线",
-     "spec": "110 km/h · 6B · 4M2T · GoA2",
+     "spec": "110 km/h · 6B · 4M2T · GoA2 · 7组",
      "color": "#EA7190"
     },
     {
      "model": "DKZ36",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "6号线/国博线/1号线",
-     "spec": "110 km/h · 6B · 4M2T · GoA2 · 26组 · 2010-2011造",
+     "spec": "110 km/h · 6B · 4M2T · GoA2 · 26组 · 2010-2012造",
      "color": "#EA7190"
     },
     {
@@ -1435,7 +1437,7 @@ enum SettingsSeedData {
      "model": "DKZ56",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "6号线/国博线",
-     "spec": "110 km/h · 6B · 4M2T · GoA2 · 21组 · 2012-2015造",
+     "spec": "110 km/h · 6B · 4M2T · GoA2 · 21组 · 2013-2015造",
      "color": "#EA7190"
     },
     {
@@ -1456,14 +1458,14 @@ enum SettingsSeedData {
      "model": "CCD5039",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "9号线",
-     "spec": "110 km/h · 6As · 5M1T · GoA2 · 38组 · 2019-2021造",
+     "spec": "110 km/h · 6As · 5M1T · GoA2 · 37组 · 2019-2021造",
      "color": "#851D40"
     },
     {
      "model": "CCD5056",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "9号线",
-     "spec": "110 km/h · 6As · 5M1T · GoA2 · 38组 · 2021-2022造",
+     "spec": "110 km/h · 6As · 5M1T · GoA2 · 10组 · 2021-2022造",
      "color": "#851D40"
     },
     {
@@ -1484,7 +1486,7 @@ enum SettingsSeedData {
      "model": "CCD5089",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "15号线",
-     "spec": "140 km/h · 6D · 4M2T · GoA4 · 17组 · 2025-2028造",
+     "spec": "140 km/h · 6D · 4M2T · GoA4 · 34组 · 2025-2028造",
      "color": "#0056B6"
     },
     {
@@ -1498,7 +1500,7 @@ enum SettingsSeedData {
      "model": "CCD5090",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "重庆轨道交通27号线",
-     "spec": "-- · 4D · -- · GoA2"
+     "spec": "-- · 6D · -- · GoA2 · 32组"
     },
     {
      "model": "CCD5086",
@@ -1511,7 +1513,7 @@ enum SettingsSeedData {
      "model": "CCD5051",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "江跳线",
-     "spec": "135 km/h · 6As · 5M1T · GoA2 · 15组 · 2021-2022造",
+     "spec": "135 km/h · 6As · 5M1T · GoA2 · 15组 · 2020-2022造",
      "color": "#016EB3"
     },
     {
@@ -1581,7 +1583,7 @@ enum SettingsSeedData {
      "model": "QKZ7 (CCQG3000)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "3号线/4号线",
-     "spec": "80 km/h · 6C2 · 4M2T · GoA2 · 50组 · 2010-2011造",
+     "spec": "80 km/h · 6C2 · 4M2T · GoA2 · 40组 · 2010-2012造",
      "color": "#0C8C41"
     },
     {
@@ -1609,7 +1611,7 @@ enum SettingsSeedData {
      "model": "CCD5075",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "6号线",
-     "spec": "90 km/h · 6B · -- · GoA2 · 31组 · 2022-2024造",
+     "spec": "90 km/h · 6B · -- · GoA2 · 31组 · 2023-2024造",
      "color": "#E48AA4"
     },
     {
@@ -1651,14 +1653,14 @@ enum SettingsSeedData {
      "model": "01A2206庞",
      "maker": "长春长客-庞巴迪轨道车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 22组 · 2002-2005造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 22组 · 2004-2005造",
      "color": "#00AE42"
     },
     {
      "model": "DKZ25 (01A0406长)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 4组 · 2006-2007造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 4组 · 2008造",
      "color": "#00AE42"
     },
     {
@@ -1672,7 +1674,7 @@ enum SettingsSeedData {
      "model": "SZL01 (01A3306株)",
      "maker": "中车株洲电力机车有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 33组 · 2012-2014造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 33组 · 2014-2015造",
      "color": "#00AE42"
     },
     {
@@ -1705,9 +1707,9 @@ enum SettingsSeedData {
     },
     {
      "model": "PM076 (03B3306浦)",
-     "maker": "中车南京浦镇车辆有限公司",
+     "maker": "中车南京浦镇车辆有限公司/广东南车轨道交通车辆有限公司",
      "line": "3号线",
-     "spec": "110 km/h · 6B · 4M2T · GoA2 · 33组 · 2014造",
+     "spec": "110 km/h · 6B · 4M2T · GoA2 · 33组 · 2014-2016造",
      "color": "#00A7E1"
     },
     {
@@ -1728,14 +1730,14 @@ enum SettingsSeedData {
      "model": "PM071",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "4号线",
-     "spec": "90 km/h · 6A · 3M3T · GoA2 · 28组 · 2013造",
+     "spec": "90 km/h · 6A · 3M3T · GoA2 · 28组 · 2010-2014造",
      "color": "#E1251B"
     },
     {
      "model": "PM124",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "4号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 24组 · 2018造",
+     "spec": "90 km/h · 6A · 3M3T · GoA2 · 24组 · 2017-2019造",
      "color": "#E1251B"
     },
     {
@@ -1756,7 +1758,7 @@ enum SettingsSeedData {
      "model": "DKZ25 (05A2106长)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "5号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 21组 · 2012-2014造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 21组 · 2014-2015造",
      "color": "#A25EB5"
     },
     {
@@ -1770,21 +1772,21 @@ enum SettingsSeedData {
      "model": "CCD5094 (05A3906长)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "5号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 21组 · 2022-2024造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 39组 · 2024-2025造",
      "color": "#A25EB5"
     },
     {
      "model": "PM129 (06A5106浦)",
-     "maker": "中车南京浦镇车辆有限公司",
+     "maker": "中车南京浦镇车辆有限公司/中车广东轨道交通车辆有限公司",
      "line": "6号线",
-     "spec": "110 km/h · 6A · 4M2T · GoA2 · 51组 · 2018造",
+     "spec": "110 km/h · 6A · 4M2T · GoA2 · 51组 · 2018-2020造",
      "color": "#00C4B3"
     },
     {
      "model": "PM212 (6ZB0906浦)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "6号线支线",
-     "spec": "135 km/h · 6B · 4M2T · GoA4 · 9组 · 2021造",
+     "spec": "135 km/h · 6B · 4M2T · GoA4 · 9组 · 2022-2024造",
      "color": "#037777"
     },
     {
@@ -1840,14 +1842,14 @@ enum SettingsSeedData {
      "model": "CCD5020 (09A2206长)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "9号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 22组 · 2018-2019造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 22组 · 2018-2020造",
      "color": "#7A6569"
     },
     {
      "model": "CCD5023 (10A3508长)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "10号线",
-     "spec": "90 km/h · 8A · 6M2T · GoA2 · 35组 · 2019-2020造",
+     "spec": "90 km/h · 8A · 6M2T · GoA2 · 35组 · 2018-2020造",
      "color": "#F8779D"
     },
     {
@@ -1868,7 +1870,7 @@ enum SettingsSeedData {
      "model": "PM196 (12A5606浦)",
      "maker": "中车南京浦镇车辆有限公司/中车广东轨道交通车辆有限公司",
      "line": "12号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA4 · 56组 · 2021造",
+     "spec": "90 km/h · 6A · 4M2T · GoA4 · 56组 · 2021-2023造",
      "color": "#A78EAD"
     },
     {
@@ -1889,7 +1891,7 @@ enum SettingsSeedData {
      "model": "CCD5055 (14A4408长)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "14号线",
-     "spec": "135 km/h · 8A · 6M2T · GoA4 · 44组 · 2020-2022造",
+     "spec": "135 km/h · 8A · 6M2T · GoA4 · 44组 · 2020-2023造",
      "color": "#E5CA6B"
     },
     {
@@ -1910,7 +1912,7 @@ enum SettingsSeedData {
      "model": "CCD5054 (20A0908长)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "20号线",
-     "spec": "140 km/h · 8A · 6M2T · GoA4 · 9组 · 2020-2022造",
+     "spec": "140 km/h · 8A · 6M2T · GoA4 · 9组 · 2020-2021造",
      "color": "#009DC0"
     },
     {
@@ -1931,14 +1933,14 @@ enum SettingsSeedData {
      "model": "暂无型号",
      "maker": "中车株洲电力机车有限公司",
      "line": "龙华1路/龙华2路",
-     "spec": "80 km/h · 4x · 3M1T · GoA1 · 2025-2026造",
+     "spec": "80 km/h · 4x · 3M1T · GoA1 · 5组 · 2025-2026造",
      "color": "#A17666"
     },
     {
      "model": "Innovia APM300",
      "maker": "中车浦镇阿尔斯通运输系统有限公司",
      "line": "宝安国际机场旅客捷运系统",
-     "spec": "80 km/h · 3x · 3M · GoA4 · 18组 · 2019-2020造",
+     "spec": "80 km/h · 3x · 3M · GoA4 · 6组 · 2019-2020造",
      "color": "#AB004F"
     }
    ]
@@ -2057,21 +2059,21 @@ enum SettingsSeedData {
      "model": "CCD5022",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "8号线",
-     "spec": "90 km/h · 6A · 6M2T · GoA2 · 43组 · 2019-2020造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 43组 · 2018-2020造",
      "color": "#C3D600"
     },
     {
      "model": "CCD5072",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "8号线",
-     "spec": "90 km/h · 6A · 6M2T · GoA2 · 11组 · 2023-2025造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 11组 · 2023-2025造",
      "color": "#C3D600"
     },
     {
      "model": "CCD5021",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "9号线",
-     "spec": "110 km/h · 8A · 6M2T · GoA4 · 26组 · 2018-2020造",
+     "spec": "110 km/h · 8A · 6M2T · GoA4 · 25组 · 2018-2020造",
      "color": "#E4A210"
     },
     {
@@ -2127,7 +2129,7 @@ enum SettingsSeedData {
      "model": "SFM113",
      "maker": "中车青岛四方机车车辆股份有限公司/成都中车四方轨道车辆有限公司",
      "line": "19号线",
-     "spec": "160 km/h · 4A · 3M1T · GoA2 · 42组 · 2022-2024造",
+     "spec": "160 km/h · 4A · 3M1T · GoA2 · 45组 · 2022-2024造",
      "color": "#9FA1CE"
     },
     {
@@ -2279,7 +2281,7 @@ enum SettingsSeedData {
      "model": "SFM71",
      "maker": "中车青岛四方机车车辆股份有限公司",
      "line": "8号线",
-     "spec": "-- · 6B · 4M2T · GoA2 · 67组 · 2018-2020造",
+     "spec": "135 km/h · 6B · 4M2T · GoA2 · 67组 · 2018-2020造",
      "color": "#A62670"
     },
     {
@@ -2293,14 +2295,14 @@ enum SettingsSeedData {
      "model": "SFM41",
      "maker": "中车青岛四方机车车辆股份有限公司",
      "line": "11号线(蓝谷快线)",
-     "spec": "135 km/h · 4B · 2M2T · GoA2 · 40组 · 2016-2018造",
+     "spec": "135 km/h · 4B · 3M1T · GoA2 · 40组 · 2016-2018造",
      "color": "#304299"
     },
     {
      "model": "SFM49",
      "maker": "中车青岛四方机车车辆股份有限公司",
      "line": "13号线(西海岸快线)",
-     "spec": "135 km/h · 4B · 2M2T · GoA2 · 62组 · 2016-2018造",
+     "spec": "135 km/h · 4B · 3M1T · GoA2 · 62组 · 2016-2018造",
      "color": "#00AB84"
     },
     {
@@ -2328,7 +2330,7 @@ enum SettingsSeedData {
      "model": "暂无型号",
      "maker": "中车唐山机车车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 2016-2017造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 25组 · 2016-2017造",
      "color": "#E8222E"
     },
     {
@@ -2370,7 +2372,7 @@ enum SettingsSeedData {
      "model": "DKZ9",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6准B · 3M3T · GoA2 · 8组 · 2004-2006造",
+     "spec": "90 km/h · 6准B · 3M3T · GoA2 · 8组 · 2004-2005造",
      "color": "#E50012"
     },
     {
@@ -2384,14 +2386,14 @@ enum SettingsSeedData {
      "model": "暂无型号",
      "maker": "唐山轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6准B · 3M3T · GoA2 · 19组 · 2016造",
+     "spec": "90 km/h · 6准B · 3M3T · GoA2 · 19组 · 2015-2016造",
      "color": "#E50012"
     },
     {
      "model": "暂无型号",
      "maker": "唐山轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6准B · 3M3T · GoA2 · 16组 · 2024-2025造",
+     "spec": "90 km/h · 6准B · 3M3T · GoA2 · 16组 · 2024造",
      "color": "#E50012"
     },
     {
@@ -2403,7 +2405,7 @@ enum SettingsSeedData {
     },
     {
      "model": "DKZ63",
-     "maker": "中车长春轨道客车股份有限公司",
+     "maker": "中车大连机车车辆有限公司",
      "line": "2号线",
      "spec": "80 km/h · 6B · 3M3T · GoA2 · 4组 · 2014-2015造",
      "color": "#EAD900"
@@ -2419,14 +2421,14 @@ enum SettingsSeedData {
      "model": "SFM10",
      "maker": "中车青岛四方机车车辆股份有限公司",
      "line": "3号线",
-     "spec": "80 km/h · 6B · 3M3T · GoA2 · 27组 · 2009-2011造",
+     "spec": "80 km/h · 6B · 3M3T · GoA2 · 27组 · 2010-2011造",
      "color": "#0CA0E2"
     },
     {
      "model": "SFM10",
      "maker": "中车青岛四方机车车辆股份有限公司",
      "line": "3号线",
-     "spec": "80 km/h · 6B · 3M3T · GoA2 · 4组 · 2013造",
+     "spec": "80 km/h · 6B · 3M3T · GoA2 · 4组 · 2014造",
      "color": "#0CA0E2"
     },
     {
@@ -2440,7 +2442,7 @@ enum SettingsSeedData {
      "model": "暂无型号",
      "maker": "唐山轨道客车股份有限公司",
      "line": "4号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 2020-2021造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 19组 · 2020-2021造",
      "color": "#1C7636"
     },
     {
@@ -2454,12 +2456,12 @@ enum SettingsSeedData {
      "model": "暂无型号",
      "maker": "唐山轨道客车股份有限公司",
      "line": "5号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 30组 · 2018-2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 30组 · 2016-2017造",
      "color": "#FF7300"
     },
     {
      "model": "SFM1xx",
-     "maker": "中车青岛四方机车车辆股份有限公司",
+     "maker": "中车唐山机车车辆有限公司",
      "line": "5号线",
      "spec": "90 km/h · 7B · 5M2T · GoA2 · 1组 · 2019造",
      "color": "#FF7300"
@@ -2489,7 +2491,7 @@ enum SettingsSeedData {
      "model": "CCD5057",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "8号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA4 · 12组 · 2020-2021造",
+     "spec": "90 km/h · 6A · 4M2T · GoA4 · 15组 · 2021-2022造",
      "color": "#75409B"
     },
     {
@@ -2510,7 +2512,7 @@ enum SettingsSeedData {
      "model": "DKZ7",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "9号线",
-     "spec": "110 km/h · 4B · 2M2T · GoA2 · 29组 · 2003-2004造",
+     "spec": "110 km/h · 4B · 2M2T · GoA2 · 29组 · 2003-2005造",
      "color": "#024FA3"
     },
     {
@@ -2545,7 +2547,7 @@ enum SettingsSeedData {
      "model": "暂无型号",
      "maker": "中车大连机车车辆有限公司",
      "line": "Z4线",
-     "spec": "-- · 6A · 4M2T · 2025-2026造",
+     "spec": "120 km/h · 6A · 4M2T · 2025-2026造",
      "color": "#AC89B7"
     },
     {
@@ -2573,7 +2575,7 @@ enum SettingsSeedData {
      "model": "WXL1",
      "maker": "中车株洲电力机车有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 22组 · 2016造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 23组 · 2013-2014造",
      "color": "#E50012"
     },
     {
@@ -2587,14 +2589,14 @@ enum SettingsSeedData {
      "model": "PM065",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 23组 · 2017造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 23组 · 2013-2015造",
      "color": "#1EAA39"
     },
     {
      "model": "PM122",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "3号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 27组 · 2017-2020造",
      "color": "#036EB7"
     },
     {
@@ -2615,13 +2617,13 @@ enum SettingsSeedData {
      "model": "PMANJ",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "无锡地铁5号线",
-     "spec": "-- · 4B · -- · 41组 · 2025-2026造"
+     "spec": "-- · 4B · -- · 41组 · 2025-2027造"
     },
     {
      "model": "WXS1",
      "maker": "中车株洲电力机车有限公司",
      "line": "S1线/1号线",
-     "spec": "135 km/h · 6B · 4M2T · GoA2 · 2023-2024造",
+     "spec": "135 km/h · 6B · 4M2T · GoA2 · 32组 · 2023-2024造",
      "color": "#E50012"
     }
    ]
@@ -2641,12 +2643,12 @@ enum SettingsSeedData {
      "model": "PM246",
      "maker": "中车南京浦镇车辆有限公司/中车广东轨道交通车辆有限公司",
      "line": "1号线",
-     "spec": "135 km/h · 6B · 4M2T · GoA4 · 34组 · 2024-2026造",
+     "spec": "135 km/h · 6B · 4M2T · GoA4 · 34组 · 2023-2025造",
      "color": "#4471C6"
     },
     {
      "model": "PM063",
-     "maker": "中车南京浦镇车辆有限公司",
+     "maker": "中车南京浦镇车辆有限公司/中车广东轨道交通车辆有限公司",
      "line": "2号线",
      "spec": "135 km/h · 6B · 4M2T · GoA2 · 20组 · 2013造",
      "color": "#E62B2C"
@@ -2676,7 +2678,7 @@ enum SettingsSeedData {
      "model": "TYM02",
      "maker": "中车大连机车车辆有限公司",
      "line": "2号线",
-     "spec": "110 km/h · 6A · 4M2T · GoA4 · 2019-2020造",
+     "spec": "110 km/h · 6A · 4M2T · GoA4 · 24组 · 2019-2020造",
      "color": "#DA2B30"
     }
    ]
@@ -2690,7 +2692,7 @@ enum SettingsSeedData {
      "model": "PM163",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 35组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 35组 · 2020-2022造",
      "color": "#E20210"
     },
     {
@@ -2765,9 +2767,9 @@ enum SettingsSeedData {
     },
     {
      "model": "D型市域动车组",
-     "maker": "台州唐车轨道交通装备公司",
+     "maker": "中车唐山机车车辆有限公司/台州唐车轨道交通装备公司",
      "line": "台州市域铁路S2线",
-     "spec": "140 km/h · 4D · 2M2T · GoA4"
+     "spec": "140 km/h · 4D · 2M2T · GoA4 · 25组"
     }
    ]
   },
@@ -2780,63 +2782,63 @@ enum SettingsSeedData {
      "model": "A1",
      "maker": "Adtranz-Siemens",
      "line": "1号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 21组 · 1993-1995造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 21组 · 1996-1999造",
      "color": "#F3D03E"
     },
     {
      "model": "A3",
      "maker": "长春长客-庞巴迪轨道车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 8组 · 2004-2006造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 8组 · 2006造",
      "color": "#F3D03E"
     },
     {
      "model": "A4",
      "maker": "中车株洲电力机车有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 27组 · 2009-2010造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 27组 · 2009-2011造",
      "color": "#00629B"
     },
     {
      "model": "A5",
      "maker": "中车株洲电力机车有限公司",
      "line": "2号线/8号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 32组 · 2009-2011造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 32组 · 2011-2014造",
      "color": "#00629B"
     },
     {
      "model": "CCD5062 (A8)",
      "maker": "中车长春轨道客车股份有限公司",
-     "line": "2号线/8号线",
+     "line": "8号线",
      "spec": "90 km/h · 6A · 4M2T · GoA2 · 13组 · 2022-2023造",
      "color": "#00629B"
     },
     {
      "model": "B1",
-     "maker": "中车株洲电力机车有限公司",
+     "maker": "西门子/中车株洲电力机车有限公司",
      "line": "3号线",
-     "spec": "135 km/h · 3B · 2M1T · GoA2 · 40组 · 2005造",
+     "spec": "135 km/h · 3B · 2M1T · GoA2 · 40组 · 2005-2007造",
      "color": "#ECA154"
     },
     {
      "model": "B2",
      "maker": "中车株洲电力机车有限公司",
      "line": "3号线",
-     "spec": "135 km/h · 6B · 4M2T · GoA2 · 25组 · 2009-2010造",
+     "spec": "135 km/h · 6B · 4M2T · GoA2 · 25组 · 2009-2011造",
      "color": "#ECA154"
     },
     {
      "model": "B4",
-     "maker": "广州中车轨道交通装备有限公司",
+     "maker": "中车株洲电力机车有限公司/广州中车轨道交通装备有限公司",
      "line": "3号线",
-     "spec": "135 km/h · 6B · 4M2T · GoA2 · 26组 · 2013-2014造",
+     "spec": "135 km/h · 6B · 4M2T · GoA2 · 26组 · 2011-2013造",
      "color": "#ECA154"
     },
     {
      "model": "B10",
      "maker": "广州中车轨道交通装备有限公司",
      "line": "3号线",
-     "spec": "135 km/h · 6B · 4M2T · GoA2 · 10组 · 2021-2023造",
+     "spec": "135 km/h · 6B · 4M2T · GoA2 · 10组 · 2021-2022造",
      "color": "#ECA154"
     },
     {
@@ -2864,7 +2866,7 @@ enum SettingsSeedData {
      "model": "SFM08 (L2)",
      "maker": "中车青岛四方机车车辆股份有限公司",
      "line": "5号线",
-     "spec": "100 km/h · 6LB · 6M · GoA2 · 30组 · 2008造",
+     "spec": "100 km/h · 6LB · 6M · GoA2 · 30组 · 2008-2010造",
      "color": "#C5003E"
     },
     {
@@ -2885,63 +2887,63 @@ enum SettingsSeedData {
      "model": "SFM9x (L7)",
      "maker": "中车广东轨道交通车辆有限公司",
      "line": "5号线",
-     "spec": "100 km/h · 6LB · 6M · GoA2 · 14组 · 2021-2022造",
+     "spec": "100 km/h · 6LB · 6M · GoA2 · 14组 · 2021-2023造",
      "color": "#C5003E"
     },
     {
      "model": "SFM15 (L3)",
      "maker": "中车青岛四方机车车辆股份有限公司",
      "line": "6号线",
-     "spec": "100 km/h · 4LB · 4M · GoA2 · 2015-2016造",
+     "spec": "100 km/h · 4LB · 4M · GoA2 · 51组 · 2011-2013/2016造",
      "color": "#80225F"
     },
     {
      "model": "SFM76 (L6)",
      "maker": "中车广东轨道交通车辆有限公司",
      "line": "6号线",
-     "spec": "100 km/h · 4LB · 4M · GoA2 · 38组 · 2019-2020造",
+     "spec": "100 km/h · 4LB · 4M · GoA2 · 38组 · 2020-2022造",
      "color": "#80225F"
     },
     {
      "model": "B5",
-     "maker": "广州中车轨道交通装备有限公司",
+     "maker": "中车株洲电力机车有限公司/广州中车轨道交通装备有限公司",
      "line": "7号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 23组 · 2015造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 23组 · 2015-2016造",
      "color": "#97D700"
     },
     {
      "model": "SFM72 (B9)",
      "maker": "佛山中车四方轨道车辆有限公司",
      "line": "7号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA3 · 13组 · 2019-2021造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 13组 · 2019-2021造",
      "color": "#97D700"
     },
     {
      "model": "SFM9x (B12)",
-     "maker": "广州中车轨道交通装备有限公司",
+     "maker": "中车株洲电力机车有限公司/广州中车轨道交通装备有限公司",
      "line": "7号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA3 · 19组 · 2023造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 19组 · 2023-2025造",
      "color": "#97D700"
     },
     {
      "model": "A2",
      "maker": "长春长客-庞巴迪轨道车辆有限公司",
      "line": "8号线/1号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 26组 · 2002-2003造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 26组 · 2002-2005造",
      "color": "#008C95"
     },
     {
      "model": "GZL8 (A6)",
-     "maker": "广州中车轨道交通装备有限公司",
+     "maker": "中车株洲电力机车有限公司/广州中车轨道交通装备有限公司",
      "line": "8号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 24组 · 2017-2019造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 24组 · 2018-2020造",
      "color": "#008C95"
     },
     {
      "model": "GZL9 (B6)",
-     "maker": "广州中车轨道交通装备有限公司",
+     "maker": "中车株洲电力机车有限公司/广州中车轨道交通装备有限公司",
      "line": "9号线",
-     "spec": "135 km/h · 6B · 4M2T · GoA2 · 18组 · 2016-2017造",
+     "spec": "135 km/h · 6B · 4M2T · GoA2 · 16组 · 2016-2018造",
      "color": "#71CC98"
     },
     {
@@ -2955,7 +2957,7 @@ enum SettingsSeedData {
      "model": "GZL11 (A9)",
      "maker": "中车株洲电力机车有限公司",
      "line": "11号线",
-     "spec": "90 km/h · 8A · 6M2T · GoA4 · 55组 · 2023-2025造",
+     "spec": "90 km/h · 8A · 6M2T · GoA4 · 55组 · 2023-2024造",
      "color": "#FABC26"
     },
     {
@@ -2969,14 +2971,14 @@ enum SettingsSeedData {
      "model": "GZM13 (A7)",
      "maker": "中车大连机车车辆有限公司",
      "line": "13号线",
-     "spec": "110 km/h · 8A · 4M2T · GoA2 · 17组 · 2016-2017造",
+     "spec": "110 km/h · 8A · 6M2T · GoA2 · 17组 · 2016-2017造",
      "color": "#8E8C13"
     },
     {
      "model": "B7",
      "maker": "广州中车轨道交通装备有限公司",
      "line": "14号线/21号线",
-     "spec": "135 km/h · 6B · 4M2T · GoA2 · 30组 · 2016造",
+     "spec": "135 km/h · 6B · 4M2T · GoA2 · 30组 · 2017-2019造",
      "color": "#81312F"
     },
     {
@@ -2990,7 +2992,7 @@ enum SettingsSeedData {
      "model": "市域D1型 (D1)",
      "maker": "中车株洲电力机车有限公司",
      "line": "18号线/22号线",
-     "spec": "160 km/h · 8D · 6M2T · GoA3 · 25组 · 2020造",
+     "spec": "180 km/h · 8D · 6M2T · GoA3 · 25组 · 2020-2022造",
      "color": "#1D51B6"
     },
     {
@@ -3004,21 +3006,21 @@ enum SettingsSeedData {
      "model": "B8",
      "maker": "广州中车轨道交通装备有限公司",
      "line": "21号线/14号线",
-     "spec": "135 km/h · 6B · 4M2T · GoA2 · 33组 · 2018造",
+     "spec": "135 km/h · 6B · 4M2T · GoA2 · 33组 · 2016-2018造",
      "color": "#332877"
     },
     {
      "model": "市域D2型 (D2)",
-     "maker": "广州中车轨道交通装备有限公司",
+     "maker": "中车株洲电力机车有限公司/广州中车轨道交通装备有限公司",
      "line": "22号线/18号线",
-     "spec": "160 km/h · 8D · 6M2T · GoA3 · 15组 · 2020造",
+     "spec": "180 km/h · 8D · 6M2T · GoA3 · 15组 · 2020-2022造",
      "color": "#91453B"
     },
     {
      "model": "Innovia APM100",
      "maker": "庞巴迪运输Bombardier Transportation",
      "line": "珠江新城核心区市政交通项目旅客自动输送系统",
-     "spec": "60 km/h · 2x · 2M · GoA4 · 7组 · 2009造",
+     "spec": "60 km/h · 2x · 2M · GoA4 · 7组 · 2009-2010造",
      "color": "#00B5E2"
     },
     {
@@ -3067,7 +3069,7 @@ enum SettingsSeedData {
      "model": "SFM53",
      "maker": "佛山中车四方轨道车辆有限公司",
      "line": "佛山2号线",
-     "spec": "120 km/h · 6B · 4M2T · GoA2 · 25组 · 2020-2021造",
+     "spec": "120 km/h · 6B · 4M2T · GoA2 · 25组 · 2019-2021造",
      "color": "#FF010B"
     },
     {
@@ -3102,14 +3104,14 @@ enum SettingsSeedData {
      "model": "PM0A (NJ01-03)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 4组 · 2011造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 4组 · 2010-2011造",
      "color": "#0097CE"
     },
     {
      "model": "PM079 (NJ01-04)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 13组 · 2014造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 13组 · 2014-2015造",
      "color": "#0097CE"
     },
     {
@@ -3123,35 +3125,35 @@ enum SettingsSeedData {
      "model": "NJ02-01",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 35组 · 2009-2011造",
      "color": "#AB0A3D"
     },
     {
      "model": "PM105 (NJ02-02)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 14组 · 2016造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 14组 · 2017-2018造",
      "color": "#AB0A3D"
     },
     {
      "model": "PM149 (NJ02-03)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 10组 · 2020造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 10组 · 2019-2021造",
      "color": "#AB0A3D"
     },
     {
      "model": "PM055 (NJ03-01)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "3号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 46组 · 2012造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 46组 · 2013-2015造",
      "color": "#009845"
     },
     {
      "model": "PM172 (NJ03-02)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "3号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 12组 · 2020造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 12组 · 2020-2021造",
      "color": "#009845"
     },
     {
@@ -3165,77 +3167,77 @@ enum SettingsSeedData {
      "model": "PM073 (NJ04-01)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "4号线",
-     "spec": "120 km/h · 6B · 4M2T · GoA2 · 29组 · 2014造",
+     "spec": "120 km/h · 6B · 4M2T · GoA2 · 29组 · 2014-2017造",
      "color": "#7E57C5"
     },
     {
      "model": "PM132 (NJ05-01)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "5号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 50组 · 2020造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 50组 · 2018-2023造",
      "color": "#FDDA24"
     },
     {
      "model": "PM223 (NJ06-01)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "6号线/S1号线",
-     "spec": "120 km/h · 6B · 4M2T · GoA2 · 43组 · 2023造",
+     "spec": "120 km/h · 6B · 4M2T · GoA2 · 43组 · 2022-2024造",
      "color": "#02B2AB"
     },
     {
      "model": "PM156 (NJ07-01)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "7号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA4 · 53组 · 2020造",
+     "spec": "90 km/h · 6B · 4M2T · GoA4 · 53组 · 2019-2022造",
      "color": "#4B772A"
     },
     {
      "model": "PM224 (NJ09-01)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "9号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 20组 · 2024造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 20组 · 2022-2024造",
      "color": "#FA4517"
     },
     {
      "model": "PM056 (NJ10-01)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "10号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 21组 · 2012造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 21组 · 2013-2014造",
      "color": "#BC955C"
     },
     {
      "model": "PM225 (NJ10-02)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "10号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 15组 · 2023造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 15组 · 2022-2023造",
      "color": "#BC955C"
     },
     {
      "model": "PM060",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "S1号线/6号线",
-     "spec": "120 km/h · 6B · 4M2T · GoA2 · 15组 · 2013造",
+     "spec": "120 km/h · 6B · 4M2T · GoA2 · 15组 · 2013-2014造",
      "color": "#00AFAA"
     },
     {
      "model": "PMA9(A)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "S2号线(宁马城际)",
-     "spec": "-- · 4B · -- · GoA2",
+     "spec": "-- · 4B · -- · GoA2 · 25组 · 2024-2025造",
      "color": "#BB353E"
     },
     {
      "model": "PM083",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "S3号线",
-     "spec": "135 km/h · 6B · 4M2T · GoA2 · 24组 · 2016造",
+     "spec": "135 km/h · 6B · 4M2T · GoA2 · 24组 · 2015-2017造",
      "color": "#B36A94"
     },
     {
      "model": "PM222",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "S4号线(宁滁城际)",
-     "spec": "160 km/h · 4D · 2M2T · GoA2 · 14组 · 2022造",
+     "spec": "160 km/h · 4D · 2M2T · GoA2 · 14组 · 2022-2024造",
      "color": "#FF661F"
     },
     {
@@ -3256,21 +3258,21 @@ enum SettingsSeedData {
      "model": "PM070",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "S8号线",
-     "spec": "135 km/h · 4B · 3M1T · GoA2 · 26组 · 2013造",
+     "spec": "135 km/h · 4B · 3M1T · GoA2 · 26组 · 2013-2014造",
      "color": "#EC7700"
     },
     {
      "model": "PM150",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "S8号线",
-     "spec": "135 km/h · 4B · 3M1T · GoA2 · 4组 · 2020造",
+     "spec": "135 km/h · 4B · 3M1T · GoA2 · 4组 · 2019-2021造",
      "color": "#EC7700"
     },
     {
      "model": "PM107",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "S9号线",
-     "spec": "135 km/h · 3B · 2M1T · GoA2 · 12组 · 2016造",
+     "spec": "135 km/h · 3B · 2M1T · GoA2 · 12组 · 2017-2018造",
      "color": "#F5B335"
     },
     {
@@ -3319,28 +3321,28 @@ enum SettingsSeedData {
      "model": "DKZ54",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 4B · 2M2T · GoA2 · 14组 · 2013造",
+     "spec": "90 km/h · 4B · 2M2T · GoA2 · 14组 · 2013-2014造",
      "color": "#0067A4"
     },
     {
      "model": "WHL1",
      "maker": "中车株洲电力机车有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 4B · 2M2T · GoA2 · 21组 · 2017造",
+     "spec": "90 km/h · 4B · 2M2T · GoA2 · 21组 · 2009-2010造",
      "color": "#0067A4"
     },
     {
      "model": "CCD5046？",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 4B · 2M2T · GoA2 · 25组 · 2021造",
+     "spec": "90 km/h · 4B · 2M2T · GoA2 · 25组 · 2016-2018造",
      "color": "#0067A4"
     },
     {
      "model": "WHL2",
      "maker": "中车株洲电力机车有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA3 · 30组 · 2013造",
+     "spec": "90 km/h · 6B · 4M2T · GoA3 · 30组 · 2011-2013造",
      "color": "#E99BC1"
     },
     {
@@ -3361,14 +3363,14 @@ enum SettingsSeedData {
      "model": "CCD5004",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA3 · 40组 · 2018-2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA3 · 40组 · 2017-2019造",
      "color": "#E99BC1"
     },
     {
      "model": "DKZ55",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "3号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA3 · 29组 · 2015造",
+     "spec": "90 km/h · 6B · 4M2T · GoA3 · 29组 · 2013-2015造",
      "color": "#DAB866"
     },
     {
@@ -3389,28 +3391,21 @@ enum SettingsSeedData {
      "model": "DKZ64？",
      "maker": "中车长春轨道客车股份有限公司/武汉中车长客轨道车辆有限公司",
      "line": "4号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA3 · 24组 · 2014造",
+     "spec": "90 km/h · 6B · 4M2T · GoA3 · 24组 · 2014-2015造",
      "color": "#B8D200"
     },
     {
      "model": "CCD5017",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "4号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA3 · 31组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA3 · 31组 · 2018-2020造",
      "color": "#B8D200"
     },
     {
      "model": "CCD5029",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "5号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA4 · 35组 · 2020-2021造",
-     "color": "#E65E52"
-    },
-    {
-     "model": "CCD5080",
-     "maker": "中车长春轨道客车股份有限公司",
-     "line": "5号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA4 · 7组 · 2020-2021造",
+     "spec": "90 km/h · 6A · 4M2T · GoA4 · 35组 · 2019-2021造",
      "color": "#E65E52"
     },
     {
@@ -3445,7 +3440,7 @@ enum SettingsSeedData {
      "model": "CCD5069",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "7号线",
-     "spec": "110 km/h · 6A · 4M2T · GoA3 · 30组 · 2022-2023造",
+     "spec": "110 km/h · 6A · 4M2T · GoA3 · 30组 · 2021-2023造",
      "color": "#EE7800"
     },
     {
@@ -3459,7 +3454,7 @@ enum SettingsSeedData {
      "model": "DKZ104",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "8号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA3 · 20组 · 2017造",
+     "spec": "90 km/h · 6A · 4M2T · GoA3 · 20组 · 2016-2018造",
      "color": "#9AAEAD"
     },
     {
@@ -3473,21 +3468,21 @@ enum SettingsSeedData {
      "model": "CCD5005",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "11号线",
-     "spec": "110 km/h · 6A · 4M2T · GoA3 · 12组 · 2018造",
+     "spec": "110 km/h · 6A · 4M2T · GoA3 · 12组 · 2017-2018造",
      "color": "#FDD000"
     },
     {
      "model": "CCD5047",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "11号线",
-     "spec": "110 km/h · 6A · 4M2T · GoA3 · 22组 · 2020-2021造",
+     "spec": "110 km/h · 6A · 4M2T · GoA3 · 22组 · 2020-2022造",
      "color": "#FDD000"
     },
     {
      "model": "CCD509x",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "12号线",
-     "spec": "80 km/h · 6A · 4M2T · GoA4",
+     "spec": "80 km/h · 6A · 4M2T · GoA4 · 79组 · 2024-2026造",
      "color": "#4096DF"
     },
     {
@@ -3550,35 +3545,35 @@ enum SettingsSeedData {
      "model": "PM0(G)",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 48组 · 2010造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 48组 · 2010-2012造",
      "color": "#DF4661"
     },
     {
      "model": "PM121",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 24组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 24组 · 2017-2019造",
      "color": "#DF4661"
     },
     {
      "model": "PM144",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 8组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 8组 · 2019-2020造",
      "color": "#DF4661"
     },
     {
      "model": "PM066",
      "maker": "中车南京浦镇车辆有限公司/杭州中车车辆有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 27组 · 2012造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 27组 · 2013-2014造",
      "color": "#DE5307"
     },
     {
      "model": "PM098",
      "maker": "杭州中车车辆有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 17组 · 2016造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 17组 · 2016-2017造",
      "color": "#DE5307"
     },
     {
@@ -3592,14 +3587,14 @@ enum SettingsSeedData {
      "model": "PM138",
      "maker": "中车南京浦镇车辆有限公司/杭州中车车辆有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 20组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 20组 · 2019-2020造",
      "color": "#DE5307"
     },
     {
      "model": "PM178",
      "maker": "中车南京浦镇车辆有限公司/杭州中车车辆有限公司",
      "line": "3号线",
-     "spec": "90 km/h · 6AH · 4M2T · GoA2 · 78组 · 2021造",
+     "spec": "90 km/h · 6AH · 4M2T · GoA2 · 78组 · 2020-2023造",
      "color": "#FFCD00"
     },
     {
@@ -3613,14 +3608,14 @@ enum SettingsSeedData {
      "model": "PM082",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "4号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 29组 · 2014造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 29组 · 2014-2015造",
      "color": "#6CC24A"
     },
     {
      "model": "PM174",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "4号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 32组 · 2020造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 32组 · 2020-2022造",
      "color": "#6CC24A"
     },
     {
@@ -3634,49 +3629,49 @@ enum SettingsSeedData {
      "model": "PM126",
      "maker": "杭州中车车辆有限公司",
      "line": "5号线",
-     "spec": "90 km/h · 6AH · 4M2T · GoA2 · 61组 · 2018造",
+     "spec": "90 km/h · 6AH · 4M2T · GoA2 · 61组 · 2017-2019造",
      "color": "#00AEC7"
     },
     {
      "model": "PMAAD",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "5号线",
-     "spec": "90 km/h · 6AH · 4M2T · GoA2 · 9组 · 2023-2024造",
+     "spec": "90 km/h · 6AH · 4M2T · GoA2 · 9组 · 2024-2025造",
      "color": "#00AEC7"
     },
     {
      "model": "PM119",
      "maker": "中车南京浦镇车辆有限公司/杭州中车车辆有限公司",
      "line": "6号线",
-     "spec": "120 km/h · 6AH · 4M2T · GoA2 · 42组 · 2016造",
+     "spec": "120 km/h · 6AH · 4M2T · GoA2 · 42组 · 2016-2018造",
      "color": "#274EE9"
     },
     {
      "model": "PM146",
      "maker": "中车南京浦镇车辆有限公司/杭州中车车辆有限公司",
      "line": "6号线",
-     "spec": "120 km/h · 6AH · 4M2T · GoA2 · 12组 · 2019造",
+     "spec": "120 km/h · 6AH · 4M2T · GoA2 · 12组 · 2019-2021造",
      "color": "#274EE9"
     },
     {
      "model": "PM157",
      "maker": "杭州中车车辆有限公司",
      "line": "7号线",
-     "spec": "110 km/h · 6A · 4M2T · GoA2 · 34组 · 2020造",
+     "spec": "110 km/h · 6A · 4M2T · GoA2 · 34组 · 2019-2021造",
      "color": "#87179D"
     },
     {
      "model": "PM158",
      "maker": "杭州中车车辆有限公司",
      "line": "8号线",
-     "spec": "110 km/h · 6A · 4M2T · GoA2 · 11组 · 2020造",
+     "spec": "110 km/h · 6A · 4M2T · GoA2 · 11组 · 2020-2021造",
      "color": "#AB1459"
     },
     {
      "model": "PM145",
      "maker": "杭州中车车辆有限公司",
      "line": "9号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 31组 · 2020造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 31组 · 2019-2021造",
      "color": "#BE4D00"
     },
     {
@@ -3690,7 +3685,7 @@ enum SettingsSeedData {
      "model": "PM170",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "10号线",
-     "spec": "90 km/h · 6A · 4M2T · GoA2 · 16组 · 2020造",
+     "spec": "90 km/h · 6A · 4M2T · GoA2 · 16组 · 2020-2021造",
      "color": "#DAAA00"
     },
     {
@@ -3715,61 +3710,61 @@ enum SettingsSeedData {
      "model": "PM133",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "16号线",
-     "spec": "135 km/h · 4B · 3M1T · GoA2 · 21组 · 2019造",
+     "spec": "135 km/h · 4B · 3M1T · GoA2 · 21组 · 2018-2020造",
      "color": "#FFB25B"
     },
     {
      "model": "PMAQ4",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "杭州地铁18号线",
-     "spec": "-- · 6A · -- · 42组 · 2026-2027造"
+     "spec": "-- · 6A · -- · 4组 · 2026-2027造"
     },
     {
      "model": "PMAQ4",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "杭州地铁18号线",
-     "spec": "-- · 4A · -- · 4组 · 2026-2027造"
+     "spec": "-- · 4A · -- · 42组 · 2026-2027造"
     },
     {
      "model": "PM179",
      "maker": "中车南京浦镇车辆有限公司/杭州中车车辆有限公司",
      "line": "19号线",
-     "spec": "135 km/h · 6A · 4M2T · GoA2 · 45组 · 2021造",
+     "spec": "135 km/h · 6A · 4M2T · GoA2 · 45组 · 2021-2023造",
      "color": "#58BFD0"
     },
     {
      "model": "PMAB5",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "10号线/杭德城际",
-     "spec": "-- · 4A · 3M1T · GoA2 · 21组 · 2025-2026造",
+     "spec": "120 km/h · 4A · 3M1T · GoA2 · 21组 · 2025-2026造",
      "color": "#DAAA00"
     },
     {
      "model": "PM143",
      "maker": "杭州中车车辆有限公司",
      "line": "杭海城际",
-     "spec": "135 km/h · 4B · 3M1T · GoA2 · 17组 · 2019造",
+     "spec": "135 km/h · 4B · 3M1T · GoA2 · 17组 · 2019-2021造",
      "color": "#5B9BD5"
     },
     {
      "model": "PM258",
      "maker": "杭州中车车辆有限公司",
      "line": "杭海城际",
-     "spec": "135 km/h · 4B · 2M1T · GoA2 · 6组 · 2024造",
+     "spec": "135 km/h · 4B · 3M1T · GoA2 · 6组 · 2023-2024造",
      "color": "#5B9BD5"
     },
     {
      "model": "PM139",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "绍兴1号线(杭绍线)",
-     "spec": "110 km/h · 6B · 4M2T · GoA2 · 18组 · 2019造",
+     "spec": "110 km/h · 6B · 4M2T · GoA2 · 18组 · 2019-2021造",
      "color": "#EF0303"
     },
     {
      "model": "ZBM02",
      "maker": "河北京车轨道交通车辆装备有限公司",
      "line": "绍兴1号线(杭绍线)",
-     "spec": "120 km/h · 6B · 4M2T · GoA2 · 27组 · 2020-2021造",
+     "spec": "120 km/h · 6B · 4M2T · GoA2 · 27组 · 2020-2022造",
      "color": "#EF0303"
     }
    ]
@@ -3874,14 +3869,14 @@ enum SettingsSeedData {
      "model": "SFM107",
      "maker": "中车青岛四方机车车辆股份有限公司/郑州中车四方轨道车辆有限公司",
      "line": "12号线",
-     "spec": "-- · 6B · 4M2T · GoA2 · 15组 · 2021-2023造",
+     "spec": "-- · 6B · 4M2T · GoA4 · 15组 · 2021-2023造",
      "color": "#165EA3"
     },
     {
      "model": "SFM59",
      "maker": "中车青岛四方机车车辆股份有限公司/郑州中车四方轨道车辆有限公司",
      "line": "14号线/9号线(城郊线)",
-     "spec": "-- · 6B · 4M2T · GoA4 · 33组 · 2018-2020造",
+     "spec": "-- · 6B · 4M2T · GoA2 · 33组 · 2018-2020造",
      "color": "#B189BD"
     },
     {
@@ -3950,7 +3945,7 @@ enum SettingsSeedData {
      "model": "CCD5043",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "3号线",
-     "spec": "90 km/h · 6B · -- · GoA2",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 29组 · 2020-2021造",
      "color": "#B56CA1"
     },
     {
@@ -3958,13 +3953,6 @@ enum SettingsSeedData {
      "maker": "中车大连机车车辆有限公司",
      "line": "3号线",
      "spec": "90 km/h · 6B · 4M2T · GoA2 · 41组 · 2015-2016造",
-     "color": "#B56CA1"
-    },
-    {
-     "model": "暂无型号",
-     "maker": "中车大连机车车辆有限公司",
-     "line": "3号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 29组 · 2019-2020造",
      "color": "#B56CA1"
     },
     {
@@ -3978,7 +3966,7 @@ enum SettingsSeedData {
      "model": "CCD5037",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "5号线/4号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 37组 · 2019-2020造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 67组 · 2020-2021造",
      "color": "#C7D43E"
     },
     {
@@ -3992,14 +3980,14 @@ enum SettingsSeedData {
      "model": "XAM08",
      "maker": "中车大连机车车辆有限公司",
      "line": "8号线",
-     "spec": "90 km/h · 6A · 6M2T · GoA4",
+     "spec": "90 km/h · 6A · 4M2T · GoA4 · 79组",
      "color": "#EFAE00"
     },
     {
      "model": "CCD5033",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "9号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 29组 · 2019-2020造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 29组 · 2019-2021造",
      "color": "#E59931"
     },
     {
@@ -4041,14 +4029,14 @@ enum SettingsSeedData {
      "model": "CCD5083",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "15号线",
-     "spec": "110 km/h · 6A · 4M2T · GoA4 · 10组 · 2024-2025造",
+     "spec": "110 km/h · 6A · 4M2T · GoA4 · 6组 · 2024-2025造",
      "color": "#FF628C"
     },
     {
      "model": "CCD5083",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "15号线",
-     "spec": "110 km/h · 4A · 3M1T · GoA4 · 8组 · 2024-2025造",
+     "spec": "110 km/h · 4A · 3M1T · GoA4 · 11组 · 2024-2025造",
      "color": "#FF628C"
     },
     {
@@ -4111,7 +4099,7 @@ enum SettingsSeedData {
      "model": "PM061",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 5B · 3M2T · GoA2 · 23组 · 2012造",
+     "spec": "90 km/h · 5B · 3M2T · GoA2 · 23组 · 2013-2015造",
      "color": "#E50012"
     },
     {
@@ -4132,7 +4120,7 @@ enum SettingsSeedData {
      "model": "PM247",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "3号线",
-     "spec": "110 km/h · 6B · 4M2T · GoA4 · 51组 · 2023造",
+     "spec": "110 km/h · 6B · 4M2T · GoA4 · 50组 · 2023造",
      "color": "#EE7800"
     },
     {
@@ -4181,14 +4169,14 @@ enum SettingsSeedData {
      "model": "11A01",
      "maker": "中车株洲电力机车有限公司",
      "line": "上海11号线",
-     "spec": "110 km/h · 6A · 4M2T · GoA2 · 66组 · 2008-2010造",
+     "spec": "110 km/h · 6A · 4M2T · GoA2 · 66组 · 2008-2013造",
      "color": "#871C2B"
     },
     {
      "model": "DKZ4x (11A02)",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "上海11号线",
-     "spec": "110 km/h · 6A · 4M2T · GoA2 · 6组 · 2012-2013造",
+     "spec": "110 km/h · 6A · 4M2T · GoA2 · 6组 · 2015-2016造",
      "color": "#871C2B"
     },
     {
@@ -4201,8 +4189,8 @@ enum SettingsSeedData {
     {
      "model": "PM187",
      "maker": "中车南京浦镇车辆有限公司",
-     "line": "11号线/3号线",
-     "spec": "110 km/h · 6B · 4M2T · GoA4 · 35组 · 2021造",
+     "line": "11号线",
+     "spec": "110 km/h · 6B · 4M2T · GoA4 · 35组 · 2022-2023造",
      "color": "#F1C6A6"
     },
     {
@@ -4215,15 +4203,15 @@ enum SettingsSeedData {
     {
      "model": "PM100",
      "maker": "中车南京浦镇车辆有限公司",
-     "line": "高新1号线",
-     "spec": "80 km/h · 3Tram · 2M1F · 9组 · 2016造",
+     "line": "高新2号线",
+     "spec": "80 km/h · 3Tram · 2M1F · 9组 · 2017造",
      "color": "#E50012"
     },
     {
      "model": "PM089",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "高新2号线/高新1号线",
-     "spec": "80 km/h · 5Tram · 2M2F1T · 18组 · 2016造",
+     "spec": "80 km/h · 5Tram · 2M2F1T · 18组 · 2017-2018造",
      "color": "#009FE8"
     }
    ]
@@ -4244,14 +4232,14 @@ enum SettingsSeedData {
      "model": "PM161",
      "maker": "合肥中车轨道交通车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 9组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 15组 · 2020-2021造",
      "color": "#C4000B"
     },
     {
      "model": "PM183",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 15组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 9组 · 2021-2022造",
      "color": "#C4000B"
     },
     {
@@ -4265,7 +4253,7 @@ enum SettingsSeedData {
      "model": "PM184",
      "maker": "合肥中车轨道交通车辆有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 20组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 20组 · 2021-2022造",
      "color": "#036EB7"
     },
     {
@@ -4293,14 +4281,14 @@ enum SettingsSeedData {
      "model": "PM159",
      "maker": "中车南京浦镇车辆有限公司",
      "line": "4号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 46组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 46组 · 2020-2022造",
      "color": "#FF7F26"
     },
     {
      "model": "PM192",
      "maker": "合肥中车轨道交通车辆有限公司",
      "line": "4号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 1组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 1组 · 2020-2022造",
      "color": "#FF7F26"
     },
     {
@@ -4314,28 +4302,28 @@ enum SettingsSeedData {
      "model": "PM160",
      "maker": "合肥中车轨道交通车辆有限公司",
      "line": "5号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 46组 · 2019造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 46组 · 2020-2022造",
      "color": "#B5E51D"
     },
     {
      "model": "PMA8(S)",
      "maker": "合肥中车轨道交通车辆有限公司",
      "line": "6号线",
-     "spec": "-- · 6B · --",
+     "spec": "-- · 6B · -- · GoA4 · 42组 · 2024-2026造",
      "color": "#C99FCD"
     },
     {
      "model": "PMA8(T)",
      "maker": "合肥中车轨道交通车辆有限公司",
      "line": "7号线",
-     "spec": "-- · 6B · -- · 19组 · 2024-2025造",
+     "spec": "-- · 6B · -- · GoA4 · 19组 · 2024-2025造",
      "color": "#F1CC40"
     },
     {
      "model": "PMA8(U)",
      "maker": "合肥中车轨道交通车辆有限公司",
      "line": "8号线",
-     "spec": "-- · 6B · 4M2T",
+     "spec": "-- · 6B · 4M2T · GoA4 · 19组 · 2024-2025造",
      "color": "#65AEE3"
     },
     {
@@ -4482,7 +4470,7 @@ enum SettingsSeedData {
      "model": "CSL5",
      "maker": "中车株洲电力机车有限公司",
      "line": "5号线",
-     "spec": "90 km/h · 6B · 4M2T · 24组 · 2018-2019造",
+     "spec": "80 km/h · 6B · 4M2T · 24组 · 2018-2019造",
      "color": "#FFDA00"
     },
     {
@@ -4601,7 +4589,7 @@ enum SettingsSeedData {
      "model": "KML5",
      "maker": "中车株洲电力机车有限公司",
      "line": "5号线",
-     "spec": "90 km/h · 6B · 4M2T · GoA2 · 2021-2022造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 26组 · 2021-2022造",
      "color": "#57A450"
     },
     {
@@ -4629,42 +4617,42 @@ enum SettingsSeedData {
      "model": "DKZ65？",
      "maker": "北车长春轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · -- · GoA2 · 27组 · 2014造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 27组 · 2014-2015造",
      "color": "#E50012"
     },
     {
      "model": "暂无型号",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · -- · GoA2 · 12组 · 2020造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 12组 · 2020造",
      "color": "#E50012"
     },
     {
      "model": "CCD5092",
-     "maker": "江西中车长客轨道车辆股份有限公司",
+     "maker": "中车长春轨道客车股份有限公司/江西中车长客轨道车辆股份有限公司",
      "line": "1号线",
-     "spec": "90 km/h · 6B · -- · GoA2 · 26组 · 2024造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 26组 · 2024-2025造",
      "color": "#E50012"
     },
     {
      "model": "DKZ95？",
      "maker": "中车长春轨道客车股份有限公司/江西中车长客轨道车辆股份有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · -- · GoA2 · 22组 · 2016-2017造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 22组 · 2016-2017造",
      "color": "#F7B52C"
     },
     {
      "model": "CCD5007？",
      "maker": "江西中车长客轨道车辆股份有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · -- · GoA2 · 12组 · 2018造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 12组 · 2017-2019造",
      "color": "#F7B52C"
     },
     {
      "model": "CCD5093",
-     "maker": "江西中车长客轨道车辆股份有限公司",
+     "maker": "中车长春轨道客车股份有限公司/江西中车长客轨道车辆股份有限公司",
      "line": "2号线",
-     "spec": "90 km/h · 6B · -- · GoA2 · 26组 · 2024造",
+     "spec": "90 km/h · 6B · 4M2T · GoA2 · 26组 · 2024-2025造",
      "color": "#F7B52C"
     },
     {

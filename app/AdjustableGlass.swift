@@ -19,6 +19,15 @@ final class GlassTintModel: ObservableObject {
     /// always false on iOS 27 / below 26). Minute circles
     /// observe this via the shared model.
     @Published var partialOff: Bool = GlassSettings.partialOffEffective
+    /// B97: bumped on every glassTintChanged post, including
+    /// the foreground return. Timetable tinted-glass minute
+    /// circles key their glassEffect identity on this: iOS 26
+    /// can restore them from the background snapshot with
+    /// the tint dropped / semi-transparent, and the B52
+    /// "only publish real changes" guard meant the
+    /// foreground post re-rendered nothing, so they stayed
+    /// washed out. A fresh identity rebuilds the glass.
+    @Published var refreshTick: Int = 0
     private var bag = Set<AnyCancellable>()
 
     private init() {
@@ -37,6 +46,7 @@ final class GlassTintModel: ObservableObject {
                 if self.tint != tint { self.tint = tint }
                 if self.enabled != enabled { self.enabled = enabled }
                 if self.partialOff != partialOff { self.partialOff = partialOff }
+                self.refreshTick &+= 1
             }
             .store(in: &bag)
     }
