@@ -2704,17 +2704,26 @@ struct WhatsNewView: View {
 
     @ViewBuilder private func row(_ row: Row) -> some View {
         HStack(alignment: .top, spacing: 18) {
-            // B91 (user 2026-12-18 图2): every feature
-            // icon is the same pink rounded square with
-            // a dark line symbol, same size down the
-            // page, replacing the orange bare symbols.
-            Image(systemName: row.icon)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundColor(Color(hex: "#102A43"))
-                .frame(width: 44, height: 44)
-                .background(Color(hex: "#F6CBD3"),
-                            in: RoundedRectangle(cornerRadius: 10))
-                .padding(.top, 2)
+            // B91 (user 2026-12-18 更正）: keep the
+            // first screenshot's bare line-icon style
+            // and size, colour orange -> blue for the
+            // whole page; only the 乘车 train takes
+            // the second image's front shape (the
+            // code-drawn TrainIcon: rounded front,
+            // two windows, bar, headlights, rails),
+            // same blue, no pink tile.
+            Group {
+                if row.icon == "tram.fill" {
+                    TrainIcon(color: .blue)
+                        .frame(width: 34, height: 34)
+                } else {
+                    Image(systemName: row.icon)
+                        .font(.system(size: 30, weight: .regular))
+                        .foregroundColor(.blue)
+                }
+            }
+            .frame(width: 44, alignment: .center)
+            .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.title)
                     .font(.system(size: 17, weight: .semibold))
