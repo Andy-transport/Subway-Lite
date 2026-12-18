@@ -854,16 +854,31 @@ enum PlanMapStore {
     }
 
     /// Last successfully fetched manifest, if any.
+    /// B85: manifest v1 carried swapped Beijing credits
+    /// （建设图寒/远期闫总） on device; v2 is the corrected
+    /// cloud manifest. Older cached copies are invalid —
+    /// seed (correct credits) stands in until v2 lands.
+    static let minManifestVersion = 2
     static func cachedManifest() -> PlanMapManifest? {
         guard let url = cacheURL(),
-              let data = try? Data(contentsOf: url)
+              let data = try? Data(contentsOf: url),
+              let m = try? JSONDecoder().decode(
+                  PlanMapManifest.self, from: data),
+              m.version >= minManifestVersion
         else { return nil }
-        return try? JSONDecoder().decode(PlanMapManifest.self, from: data)
+        return m
     }
 
     /// Force-refresh the manifest from the cloud; failure
     /// keeps the cached copy (seed covers a cold start).
     static func refreshManifest() async -> PlanMapManifest? {
+        // B85: do not take the first host that answers — a
+        // stale jsDelivr edge copy (v1, swapped credits)
+        // used to win and get written back over the cache,
+        // pinning the wrong authors forever. Fetch every
+        // host, keep the highest manifest version, and
+        // never cache a downgrade.
+        var best: (PlanMapManifest, Data)? = nil
         for url in RemoteData.urls(path: manifestPath, ref: ref,
                                    forceRefresh: true) {
             var req = URLRequest(url: url)
@@ -873,8 +888,15 @@ enum PlanMapStore {
             guard let (data, response) = try? await URLSession.shared.data(for: req),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let m = try? JSONDecoder().decode(
-                      PlanMapManifest.self, from: data)
+                      PlanMapManifest.self, from: data),
+                  m.version >= minManifestVersion
             else { continue }
+            if best == nil || m.version > best!.0.version {
+                best = (m, data)
+            }
+            break // v1 stale copies are rejected above; first v2+ wins
+        }
+        if let (m, data) = best {
             if let dest = cacheURL() {
                 try? data.write(to: dest, options: .atomic)
             }
@@ -885,7 +907,29 @@ enum PlanMapStore {
 
     static func entry(_ city: SettingsData.City,
                       manifest: PlanMapManifest?) -> PlanMapCityEntry {
-        manifest?.cities[city.key] ?? seedEntry(city)
+        guard let e = manifest?.cities[city.key] else {
+            return seedEntry(city)
+        }
+        // B85: Beijing credits are settled （线网图
+        // langonginc、配线图 SierraQin、建设图闫总、
+        // 远期寒） — seed wins over any manifest copy so a
+        // stale cloud/cache manifest can never show them
+        // swapped again. Other fields stay cloud-driven.
+        guard city.key == "bj" else { return e }
+        let seed = Dictionary(uniqueKeysWithValues:
+            seedEntry(city).cards.map { ($0.id, $0) })
+        let cards = e.cards.map { card -> PlanMapCard in
+            guard let sc = seed[card.id] else { return card }
+            return PlanMapCard(
+                id: card.id, type: card.type,
+                titleHans: card.titleHans,
+                titleHant: card.titleHant, titleEn: card.titleEn,
+                updated: card.updated, author: sc.author,
+                team: sc.team, lines: card.lines,
+                stations: card.stations, size: card.size,
+                path: card.path, ref: card.ref)
+        }
+        return PlanMapCityEntry(version: e.version, cards: cards)
     }
 
     /// 有更新： only a cloud manifest version that differs
