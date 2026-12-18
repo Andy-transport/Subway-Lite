@@ -2015,6 +2015,41 @@ struct TintedGlassCircle: View {
     }
 }
 
+// MARK: Tinted-glass square (B96, user 2026-12-18)
+// Temporary-dwell （预计停靠时间） minutes and their legend
+// swatches: square Liquid Glass in the legend colour,
+// replacing the poster's dashed box. System native single
+// layer, same tint/alpha rules as TintedGlassCircle;
+// ordinary circular minute chips are unchanged.
+struct TintedGlassSquare: View {
+    @ObservedObject private var glass = GlassTintModel.shared
+    @Environment(\.colorScheme) private var colorScheme
+    let color: Color
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        let shape = RoundedRectangle(cornerRadius: 5,
+                                     style: .continuous)
+        if !glass.enabled {
+            shape.fill(color)
+        } else if #available(iOS 26.0, *), glass.partialOff {
+            shape.fill(color.opacity(
+                TintedGlassCircle.tintAlpha(dark: dark,
+                                            hollow: false)))
+        } else if #available(iOS 26.0, *) {
+            let tint = color.opacity(
+                TintedGlassCircle.tintAlpha(dark: dark,
+                                            hollow: false))
+            shape.fill(Color.clear)
+                .glassEffect(.regular.tint(tint), in: shape)
+        } else {
+            shape.fill(color.opacity(
+                TintedGlassCircle.tintAlpha(dark: dark,
+                                            hollow: false)))
+        }
+    }
+}
+
 // MARK: Direction row (first/last + operating badge + next trains)
 
 struct StationsDirRow: View {
@@ -3000,14 +3035,19 @@ struct StationsFullDayTimetableView: View {
         let circled = Text(String(format: "%02d", minute))
             .font(.subheadline.weight(.bold).monospacedDigit())
             .frame(width: 30, height: 26)
-        // Temporary dwell (6号线 dashed box on the poster):
-        // dashed rounded-rect outline over whatever circle
-        // the minute otherwise carries.
+        // B96: temporary-dwell minute （预计停靠时间） —
+        // square Liquid Glass in the legend colour instead
+        // of the dashed box; legend text kept.
         let dwellHex = table.dwell[key].flatMap { text in
             table.dwellLegend.first(where: { $0.terminus == text })?.color
         }
         let chip = Group {
-        if let pattern = table.express[key] {
+        if let dwellHex {
+            circled
+                .foregroundColor(.primary)
+                .background(TintedGlassSquare(
+                    color: StationsDirRow.hexColor(dwellHex)))
+        } else if let pattern = table.express[key] {
             // Express （快车）: hollow ring in the poster's
             // legend colour, as printed (6号线 2026-12-17).
             let hex = table.expressLegend
@@ -3072,15 +3112,6 @@ struct StationsFullDayTimetableView: View {
                 .foregroundColor(.primary)
                 .frame(width: 30, height: 26)
         }
-        }
-        .overlay {
-            if let dwellHex {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(StationsDirRow.hexColor(dwellHex),
-                                  style: StrokeStyle(lineWidth: 1.5,
-                                                     dash: [3, 2]))
-                    .frame(width: 30, height: 26)
-            }
         }
         if pickEnabled(weekend: weekend), let onPick = onPickSvcMin {
             let svcMin = svc(key)
@@ -3161,10 +3192,8 @@ struct StationsFullDayTimetableView: View {
                 }
                 ForEach(table.dwellLegend, id: \.terminus) { lg in
                     HStack(spacing: 5) {
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .strokeBorder(StationsDirRow.hexColor(lg.color),
-                                          style: StrokeStyle(lineWidth: 1.5,
-                                                             dash: [3, 2]))
+                        TintedGlassSquare(
+                            color: StationsDirRow.hexColor(lg.color))
                             .frame(width: 11, height: 11)
                         Text(t("tt.officialMark", ["s": lg.terminus]))
                             .font(.caption2)

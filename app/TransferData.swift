@@ -328,7 +328,8 @@ struct FullDirTimes {
     var originLegendWeekday: [(color: String, terminus: String)]? = nil
     var originLegendWeekend: [(color: String, terminus: String)]? = nil
     /// Temporary-dwell marks per departure minute (bj-full
-    /// dw/de; 6号线 dashed boxes), official text verbatim.
+    /// dw/de; 6号线), official text verbatim. B96: shown as
+    /// square Liquid Glass, not the poster's dashed box.
     var dwellWeekday: [Int: String] = [:]
     var dwellWeekend: [Int: String] = [:]
     /// Dwell colour legend (hex, official text), bj-full dl.
