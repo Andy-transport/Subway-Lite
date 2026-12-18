@@ -159,14 +159,18 @@ struct SetIcon: View {
 struct TrainsSettingsIcon: View {
     @ObservedObject private var favorites = FavoriteLinesStore.shared
     var body: some View {
-        if let fav = favorites.items.first,
-           let img = UIImage(named: "SettingsIconTrains") {
+        // Deep-blue tile sampled from the user's chart
+        // (#0A2E52); the train lines take the most recent
+        // favourite line's colour, white when none.
+        if let img = UIImage(named: "SettingsIconTrains") {
             Image(uiImage: img).renderingMode(.template)
                 .resizable().scaledToFit()
                 .frame(width: 20, height: 20)
-                .foregroundColor(.white)
+                .foregroundColor(favorites.items.first.map {
+                    Color(hex: $0.colorHex)
+                } ?? .white)
                 .frame(width: 28, height: 28)
-                .background(Color(hex: fav.colorHex),
+                .background(Color(hex: "#0A2E52"),
                             in: RoundedRectangle(cornerRadius: 7,
                                                  style: .continuous))
         } else {
