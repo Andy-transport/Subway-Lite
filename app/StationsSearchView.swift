@@ -1868,18 +1868,27 @@ private struct DetailEndpointGlass: ViewModifier {
 // picked from the blended glass luminance, so digits stay
 // clear in both schemes.
 enum ShortRoutePalette {
+    // B96 light-mode 30 colours (user chart 2026-12-18, verbatim)
     static let hexes: [String] = [
-        "#FF8A00", "#008C8D", "#B05B24", "#81CAC4", // 爱马仕橙 马尔斯绿 提香红 蒂芙尼蓝（绢已去掉）
-        "#4A010A", "#88ABDA", "#F8B5D0", "#B1D5C8", // 波尔多红 浅霁蓝 柔樱粉 海沫青
-        "#DED2AD", "#8F86A9", "#A4E2C6", "#56765E", // 沙卡其 雾香芋紫 艾绿 幽绿
-        "#CBDA99", "#ED9874", "#FF770F", "#EDB79C", // 春辰 酡颜色 亮爱马仕橙 赤香
-        "#549688", "#01847F", "#F9D2E4", "#E4C6D0", // 铜绿 亮马尔斯绿 玫瑰粉 藕荷
-        "#6D8FB6", "#366E6B", "#9E7867", "#E5D1C1", // 钴蓝 御召茶 可可色 香槟
-        "#BCD274", "#4E8966", "#992F33", "#E4C297", // 冰冻果子酱 爱林岛 烟红 浮光
-        "#FD7A99", "#126352", "#FD742D", "#470125", // 蜜桃粉 深灰绿 橘柑色 勃艮第红
-        "#9834CA", "#FED720", "#A1CD6A", "#FC84AA", // 紫罗兰 佛手黄 艾绿·嫩绿 霞光粉
-        "#FDA503", "#024757", // 阳光橙 森兰色
+        "#5AC8FA", "#007AFF", "#00C7BE", "#7EE3C1", "#4DD0E1",
+        "#FF6B9D", "#FF7EB6", "#C084FC", "#8B5CF6", "#D1B3FF",
+        "#FFE066", "#FFC107", "#FFD8A8", "#FFB74D", "#FF7043",
+        "#FF9EC7", "#EC407A", "#BA68C8", "#5C6BC0", "#3F51B5",
+        "#4CAF50", "#66BB6A", "#8BC34A", "#AED581", "#B2DFDB",
+        "#E6D5B8", "#D7CCC8", "#90CAF9", "#B0BEC5", "#B3E5FC",
     ]
+    // B96 dark-mode 30 colours (user chart 2026-12-18, verbatim)
+    static let darkHexes: [String] = [
+        "#56B4E9", "#E69F00", "#009E73", "#F0E442", "#0072B2",
+        "#D55E00", "#CC79A7", "#F781BF", "#80B1D3", "#FDB462",
+        "#B3DE69", "#BC80BD", "#8DD3C7", "#FB8072", "#BEBADA",
+        "#FCCDE5", "#A6D854", "#FFD92F", "#E5C494", "#A1D99B",
+        "#17BECF", "#FCAE91", "#9467BD", "#8C564B", "#E377C2",
+        "#7F7F7F", "#AEC7E8", "#FFBB78", "#2CA02C", "#C5B0D5",
+    ]
+    static func palette(dark: Bool) -> [String] {
+        dark ? darkHexes : hexes
+    }
 
     static func baseSlot(for terminus: String) -> Int {
         var h: UInt64 = 0xcbf29ce484222325
@@ -1897,7 +1906,8 @@ enum ShortRoutePalette {
     }
 
     /// Terminus -> palette hex for one table's legend.
-    static func tints(legend: [(color: String, terminus: String)])
+    static func tints(legend: [(color: String, terminus: String)],
+                      dark: Bool = false)
         -> [String: String] {
         var used: Set<Int> = []
         var out: [String: String] = [:]
@@ -1917,23 +1927,16 @@ enum ShortRoutePalette {
                 }
             }
             used.insert(slot)
-            out[terminus] = hexes[(slot * 11) % hexes.count]
+            let pal = palette(dark: dark)
+            out[terminus] = pal[(slot * 11) % pal.count]
         }
         return out
     }
 
-    /// Dark-mode deepening (see header); light is verbatim.
+    /// B96: palettes are already scheme-specific (light /
+    /// dark 30-colour charts), so no further deepening.
     static func adjusted(_ hex: String, dark: Bool) -> String {
-        guard dark else { return hex }
-        var s = hex
-        if s.hasPrefix("#") { s.removeFirst() }
-        var v: UInt64 = 0
-        Scanner(string: s).scanHexInt64(&v)
-        func channel(_ shift: UInt64) -> Int {
-            Int((Double((v >> shift) & 0xFF) * 0.85).rounded())
-        }
-        return String(format: "#%02X%02X%02X",
-                      channel(16), channel(8), channel(0))
+        hex
     }
 }
 
@@ -2973,7 +2976,8 @@ struct StationsFullDayTimetableView: View {
 
     private func gridCard(table: TransferEngine.FullDayTable,
                           weekend: Bool) -> some View {
-        let tints = ShortRoutePalette.tints(legend: table.legend)
+        let tints = ShortRoutePalette.tints(legend: table.legend,
+                                            dark: colorScheme == .dark)
         let next = nextDeparture(table: table, weekend: weekend)
         return VStack(spacing: 0) {
             ForEach(Array(table.byHour.enumerated()), id: \.offset) { idx, row in
@@ -3084,9 +3088,8 @@ struct StationsFullDayTimetableView: View {
             // even if a data file's legend omitted it —
             // never the grey fallback (2026-12-17).
             let paletteHex = tints[term]
-                ?? ShortRoutePalette.hexes[
-                    (ShortRoutePalette.baseSlot(for: term) * 11)
-                        % ShortRoutePalette.hexes.count]
+                ?? ShortRoutePalette.palette(dark: colorScheme == .dark)[
+                    (ShortRoutePalette.baseSlot(for: term) * 11) % 30]
             let hex = ShortRoutePalette.adjusted(
                 paletteHex, dark: colorScheme == .dark)
             circled
@@ -3158,7 +3161,7 @@ struct StationsFullDayTimetableView: View {
                         } else {
                             TintedGlassCircle(color: StationsDirRow.hexColor(
                                 ShortRoutePalette.adjusted(
-                                    ShortRoutePalette.tints(legend: table.legend)[lg.terminus] ?? lg.color,
+                                    ShortRoutePalette.tints(legend: table.legend, dark: colorScheme == .dark)[lg.terminus] ?? lg.color,
                                     dark: colorScheme == .dark)))
                                 .frame(width: 11, height: 11)
                             Text(t("tt.shortTerminus",
