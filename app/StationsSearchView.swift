@@ -3211,16 +3211,17 @@ struct StationsFullDayTimetableView: View {
                 .background(TintedGlassSquare(
                     color: StationsDirRow.hexColor(dwellHex)))
         } else if let pattern = table.express[key] {
-            // Express （快车）: hollow ring in the poster's
-            // legend colour, as printed (6号线 2026-12-17).
+            // B99 (user 2026-12-18 不是交路/通过不停也用
+            // 方形玻璃): express / through-nonstop minutes
+            // are square Liquid Glass like dwell, not a
+            // hollow circle. Legend swatch matches below.
             let hex = table.expressLegend
                 .first(where: { $0.terminus == pattern })?.color
                 ?? "#DB3029"
             circled
                 .foregroundColor(.primary)
-                .background(TintedGlassCircle(
-                    color: StationsDirRow.hexColor(hex),
-                    hollow: true))
+                .background(TintedGlassSquare(
+                    color: StationsDirRow.hexColor(hex)))
         } else if let origin = table.origin[key],
                   table.terminus[key] == nil {
             // Origin mark （始发空车 / 列车始发站为… / 始发站
@@ -3343,10 +3344,12 @@ struct StationsFullDayTimetableView: View {
                 }
                 ForEach(table.expressLegend, id: \.terminus) { lg in
                     HStack(spacing: 5) {
-                        TintedGlassCircle(
+                        // B99: 通过不停 legend square glass,
+                        // matching its minutes.
+                        TintedGlassSquare(
                             color: StationsDirRow.hexColor(lg.color),
-                            hollow: true)
-                            .frame(width: 11, height: 11)
+                            cornerRadius: 2.5)
+                            .frame(width: 12, height: 12)
                         Text(t("tt.officialMark", ["s": lg.terminus]))
                             .font(.caption2)
                             .foregroundColor(.secondary)
