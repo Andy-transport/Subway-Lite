@@ -7128,7 +7128,8 @@ function titlePy(py) {
 						// as the construction map after the revert.
 						mapIdbDelete('map:bjplan2050');
 						var p = mapIdbGet('map:bjplan').then(function(cached) {
-							if (cached && planSvgOk(cached)) { var fixed = metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(cached))); if (fixed !== cached) mapIdbPut('map:bjplan', fixed); self.bjPlanMap = fixed; self.mapPlanState = 'ready'; return fixed; }
+							if (cached && cached.indexOf('京雄快线') >= 0) { mapIdbDelete('map:bjplan'); cached = null; } // 2026-12-19: 京雄段已从建设图去掉，旧缓存失效重下
+						if (cached && planSvgOk(cached)) { var fixed = metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(cached))); if (fixed !== cached) mapIdbPut('map:bjplan', fixed); self.bjPlanMap = fixed; self.mapPlanState = 'ready'; return fixed; }
 							if (cached) mapIdbDelete('map:bjplan');
 							return (forceDownload ? Promise.resolve(true) : self.cellularGate()).then(function(ok) {
 								if (!ok) { if (window._metroIsCellular) self.cellularBlocked = true; else self.wifiBlocked = true; throw new Error('download off'); }
@@ -10549,6 +10550,13 @@ function titlePy(py) {
 							try { var _vb = svg.viewBox && svg.viewBox.baseVal; if (_vb && _vb.width) vbW = _vb.width; } catch (e) {}
 							if (vbW === 1664 && this.city === 'bj' && this.bjMapType !== 'line') vbW = 5000;
 							var v = vbW / 1664;
+							// Route endpoint circles too big on 建设图/配线图
+							// (user 2026-12-19): v scaling made departure
+							// r 6.8 / destination half 7.4 on plan (vbW 2066)
+							// and r 16.5 / half 18 on track (vbW 5000), dwarfing
+							// the station dot. Use the line-map size there:
+							// r 5.5 / half 6, just bigger than the station.
+							if (this.city === 'bj' && this.bjMapType !== 'line') v = 1;
 							var NS = 'http://www.w3.org/2000/svg';
 							var g = document.createElementNS(NS, 'g');
 							g.setAttribute('id', 'metroEndpointMarkers');
@@ -17372,7 +17380,7 @@ function titlePy(py) {
 							for (var k in R.lines) {
 								var L = R.lines[k];
 								if (k === 'JXB') continue; // 昝岗支线 merged into 大兴机场线-京雄快线
-								out.push({ key: k, name: L.name, color: L.color, text: this.lineTextColor(L.color, k), stations: k === 'DAX' ? L.stations.filter(function(s) { return ['草桥','大兴新城','大兴机场'].indexOf(s) >= 0; }) : L.stations, loop: !!L.loop }); // 26C03 京雄 removed from diagram
+								out.push({ key: k, name: L.name, color: L.color, text: this.lineTextColor(L.color, k), stations: k === 'DAX' ? ['丽泽商务区','草桥','大兴新城','大兴机场'] : L.stations, loop: !!L.loop }); // 26C03 京雄 removed; 2026-12-19 丽泽商务区 added back
 							}
 						}
 						if (this.city === 'sh') {
