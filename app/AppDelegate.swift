@@ -262,9 +262,59 @@ extension UIView {
     // strip so content fills the width; otherwise follow
     // the safe area exactly (iPhone/iPad unchanged).
     var duoContentTrailingInset: CGFloat {
-        // B27 floating sidebar: no strip reserved.
-        (bounds.width > 520 && safeAreaInsets.right > 90)
-            ? 0 : safeAreaInsets.right
+        // Floating sidebar (user 2026-12-17 「侧栏悬浮」
+        // re-fix): the page BACKGROUND runs full-bleed
+        // under the capsule (no white strip), but tappable
+        // CONTENT keeps clear of it — reserve the 88pt
+        // capsule strip (84pt per user 2026-12-18 design:
+        // left safe 20pt / right reserve 84pt) whenever
+        // the system reserves an
+        // oversized right area for the Duo sidebar. No
+        // width gate: folded Duo is only ~466pt wide and
+        // the old >520 gate left it with the white strip.
+        duoReservedRight > 60
+            ? duoSidebarReserve : safeAreaInsets.right
+    }
+    /// Sidebar reserve from the system occlusion region
+    /// (iOS 27.1 ReservedRegion: camera/status column at
+    /// the right edge, 84pt wide unfolded landscape),
+    /// capped at the 84pt design reserve so a wider
+    /// portrait occlusion zone cannot squeeze content;
+    /// 84pt fallback before 27.1 / no region reported.
+    var duoSidebarReserve: CGFloat {
+        if #available(iOS 27.1, *) {
+            let winW = window?.bounds.width ?? bounds.width
+            for region in reservedRegions(
+                kind: .occlusion,
+                options: [.includeInactive]) {
+                let f = convert(region.frame, to: window)
+                if f.maxX >= winW - 1, f.width > 0 {
+                    return min(84, max(60,
+                        winW - f.minX
+                            + region.margins.left))
+                }
+            }
+        }
+        return 84
+    }
+    /// Active hinge division frame in window coords
+    /// (iOS 27.1), nil flat / pre-27.1. Layout that must
+    /// not straddle the crease keys off this instead of
+    /// a fixed 40pt centre guess.
+    var duoHingeFrame: CGRect? {
+        guard #available(iOS 27.1, *) else { return nil }
+        return reservedRegions(kind: .division)
+            .first { $0.isActive }
+            .map { convert($0.frame, to: window) }
+    }
+    /// Total right reservation the system makes for the
+    /// Duo sidebar: host-frame gap to the window edge
+    /// plus the right safe-area inset.
+    var duoReservedRight: CGFloat {
+        guard let win = window else { return safeAreaInsets.right }
+        let frameInWindow = convert(bounds, to: win)
+        return (win.bounds.width - frameInWindow.maxX)
+            + safeAreaInsets.right
     }
     // 2026-12-16 (user Duo English screenshot: content still
     // ~60% wide, placeholders/buttons truncated — B04 inset
@@ -282,15 +332,17 @@ extension UIView {
     // phone (window <= 520) and iPad (no oversized right
     // reservation) keep the plain safe-area behaviour.
     var duoTrailingConstant: CGFloat {
-        guard let win = window, win.bounds.width > 520 else {
+        guard let win = window else {
             return -safeAreaInsets.right
         }
         let frameInWindow = convert(bounds, to: win)
         let gapRight = win.bounds.width - frameInWindow.maxX
         let reserved = gapRight + safeAreaInsets.right
-        guard reserved > 90 else { return -safeAreaInsets.right }
-        // B27 floating sidebar: extend to the window edge,
-        // the capsule floats over the page background.
+        guard reserved > 60 else { return -safeAreaInsets.right }
+        // Floating sidebar: extend the hosted page frame
+        // to the window edge so its background fills under
+        // the capsule (no white strip, folded included);
+        // duoExcessRightInset keeps content 88pt clear.
         return gapRight
     }
     // Excess right safe area to cancel on child hosting
@@ -311,13 +363,13 @@ extension UIView {
     // and must be cancelled. Folded phone / iPad (no
     // oversized reservation) keep 0.
     var duoExcessRightInset: CGFloat {
-        guard let win = window, win.bounds.width > 520 else { return 0 }
-        let frameInWindow = convert(bounds, to: win)
-        let reserved = (win.bounds.width - frameInWindow.maxX)
-            + safeAreaInsets.right
-        guard reserved > 90 else { return 0 }
-        // B27 floating sidebar: cancel the whole inset.
-        return reserved
+        let reserved = duoReservedRight
+        guard reserved > 60 else { return 0 }
+        // Floating sidebar: cancel all but the 88pt
+        // capsule strip, so SwiftUI content yields to the
+        // sidebar instead of running underneath it, while
+        // the page background still fills to the edge.
+        return max(0, reserved - duoSidebarReserve)
     }
     // 2026-12-17 (user Duo centering note): on an unfolded
     // Duo the right strip (sidebar / time / status) narrows
@@ -1456,6 +1508,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "notice.newTitle": ["新的运营消息", "新的營運消息", "New service notice"],
         "notice.viewAll": ["查看全部", "查看全部", "View all"],
         "wn.confirm": ["知道了", "知道了", "Got It"],
+        "glass.partial.title": ["iOS 26 流畅度", "iOS 26 流暢度", "Smoothness on iOS 26"],
+        "glass.partial.desc": ["iOS 26 上液态玻璃较多时可能卡顿。关闭部分液态玻璃只会把时刻表分钟圈等数量较多的玻璃改成普通色盘，按钮、卡片和底栏的玻璃不变。之后可在设置「外观」→ Liquid Glass 里改回。", "iOS 26 上液態玻璃較多時可能卡頓。關閉部分液態玻璃只會把時刻表分鐘圈等數量較多的玻璃改成普通色盤，按鈕、卡片和底欄的玻璃不變。之後可在設定「外觀」→ Liquid Glass 裡改回。", "On iOS 26, lots of Liquid Glass can feel laggy. Turning off part of it only changes the numerous small surfaces, such as timetable minute circles, to plain tinted discs; buttons, cards and the tab bar keep their glass. You can change this later in Settings > Appearance > Liquid Glass."],
+        "glass.partial.off": ["关闭部分液态玻璃", "關閉部分液態玻璃", "Turn Off Part of Liquid Glass"],
+        "glass.partial.keep": ["保持开启", "保持開啟", "Keep It On"],
         "alerts.type.extension": ["延长运营", "延長運營", "Extended hours"],
         "alerts.type.adjustment": ["运营调整", "營運調整", "Service adjustment"],
         "alerts.type.notice": ["运营公告", "營運公告", "Service notice"],
@@ -1807,7 +1863,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // UserDefaults is now the single source of truth: inject the
         // persisted city + theme + effective dark flag at document
         // start and let the web prefer them over localStorage.
-        let _isPadStr = UIDevice.current.userInterfaceIdiom == .pad ? "true" : "false"
+        let _isPadStr = DuoLayout.usesTopBarChrome(traitCollection) ? "true" : "false"
         let _initCity = currentCity
         let _initTheme = UserDefaults.standard.string(forKey: "metro-theme") ?? "system"
         let _initLightAt = UserDefaults.standard.string(forKey: "metro-theme-light-at") ?? "07:00"
@@ -1950,7 +2006,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // crash). Start on the safe-area fallback;
         // syncPadBarAnchoredChrome() swaps in the pad anchor once
         // the tab bar is in this hierarchy.
-        let backIsPad = UIDevice.current.userInterfaceIdiom == .pad
+        let backIsPad = DuoLayout.usesTopBarChrome(traitCollection)
         backButtonFallbackTop = backButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: backIsPad ? 10 : 8)
         if backIsPad {
             backButtonPadTop = backButton.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
@@ -2021,7 +2077,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // (syncPadBarAnchoredChrome); the safe-area fallback
         // holds the button until then. On iPhone subBackTopConstraint
         // is the safe-area constraint itself, active from the start.
-        let subBackIsPad = UIDevice.current.userInterfaceIdiom == .pad
+        let subBackIsPad = DuoLayout.usesTopBarChrome(traitCollection)
         subBackLeadingConstraint = subViewBackButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 22)
         if subBackIsPad {
             subBackTopConstraint = subViewBackButton.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
@@ -2124,7 +2180,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // follows the tab bar's bottom edge, activated lazily by
         // syncPadBarAnchoredChrome; the safe-area fallback (view
         // top on iPhone, unchanged) holds it until then.
-        let subHeaderIsPad = UIDevice.current.userInterfaceIdiom == .pad
+        let subHeaderIsPad = DuoLayout.usesTopBarChrome(traitCollection)
         subHeaderFallbackTop = subHeaderGlass.topAnchor.constraint(equalTo: subHeaderIsPad ? view.safeAreaLayoutGuide.topAnchor : view.topAnchor)
         if subHeaderIsPad {
             subHeaderPadTop = subHeaderGlass.topAnchor.constraint(equalTo: padBarBottomAnchor)
@@ -2152,7 +2208,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // pages, where it still covers the pill zone). Shown and faded
         // together with the rest of the sub-view chrome in
         // setSubChromeVisible; iPhone never creates it.
-        if UIDevice.current.userInterfaceIdiom == .pad {
+        if DuoLayout.usesTopBarChrome(traitCollection) {
             let cover = UIView()
             cover.translatesAutoresizingMaskIntoConstraints = false
             cover.isHidden = true
@@ -2337,7 +2393,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // leaves. Idempotent; called from every layout pass.
     // Pairs with a nil pad or fallback (iPhone) are left alone.
     func syncPadBarAnchoredChrome() {
-        let padInHierarchy = tabBar != nil && tabBar.isDescendant(of: view)
+        // Activate pad anchors only while the system bar
+        // actually sits at the top (geometry, not idiom):
+        // bottom/side bars keep the safe-area fallbacks.
+        let barFrame: CGRect = tabBar == nil ? .zero
+            : tabBar.convert(tabBar.bounds, to: view)
+        let padInHierarchy = tabBar != nil
+            && tabBar.isDescendant(of: view)
+            && barFrame.minY < 100
+            && barFrame.width > barFrame.height
         func sync(pad: NSLayoutConstraint?, fallback: NSLayoutConstraint?) {
             guard pad != nil, fallback != nil else { return }
             if padInHierarchy {
@@ -2562,7 +2626,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // wrong). The 40pt button is centred on the web button's centre.
     func positionSubViewBackButton(centerX: CGFloat, centerY: CGFloat) {
         guard let leading = subBackLeadingConstraint, let top = subBackTopConstraint else { return }
-        let topBase: CGFloat = (UIDevice.current.userInterfaceIdiom == .pad) ? padBarMaxY : view.safeAreaInsets.top
+        let topBase: CGFloat = padBarMaxY
         leading.constant = (centerX - 20) - view.safeAreaInsets.left
         top.constant = (centerY - 20) - topBase
         // Keep the iPad safe-area fallback (active only until the
@@ -2622,7 +2686,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // reordered open branch this is the stale-title fix: the
             // previous page's title can no longer survive an open.
             subHeaderTitle.text = subDockTitle
-            subHeaderHeightConstraint?.constant = subViewStatic ? 0 : ((UIDevice.current.userInterfaceIdiom == .pad) ? 44 : view.safeAreaInsets.top + 44)
+            subHeaderHeightConstraint?.constant = subViewStatic ? 0 : (DuoLayout.usesTopBarChrome(traitCollection) ? 44 : view.safeAreaInsets.top + 44)
         }
         // Visibility and alpha are owned by setSubChromeVisible (the
         // open/close fade); here we only refresh the title, the strip
@@ -2970,7 +3034,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // safe-area band shows whenever the page is scrolled
         // (26F128 H) and the controls stay usable; its glass
         // backdrop is driven by applySubScrollState.
-        guard UIDevice.current.userInterfaceIdiom == .pad else {
+        guard DuoLayout.usesTopBarChrome(traitCollection) else {
             if !hidden && subChromeOpen { applySubScrollState(animated: false) }
             return
         }
@@ -3493,7 +3557,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // iPad, but that anchor only activates once the tab bar
         // is in this hierarchy; safe-area fallbacks hold them
         // until syncPadBarAnchoredChrome swaps.
-        let pillsIsPad = UIDevice.current.userInterfaceIdiom == .pad
+        let pillsIsPad = DuoLayout.usesTopBarChrome(traitCollection)
         cityPillFallbackTop = cityPill.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10)
         mapExitFallbackTop = mapExitButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10)
         mapToolsFallbackTop = mapToolsPill.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10)
@@ -7638,9 +7702,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // Called when the web splash finishes (or the fallback timer fires):
     // reveal the native controls.
     // Pick the native splash poster for the current appearance:
-    // the universal SplashST pair, or the SplashIPad pair on
-    // iPad landscape (iPad portrait uses the iPhone poster
-    // enlarged, aspect-fill). The launch-time pick reads the scene
+    // the universal SplashST pair, the SplashIPad pair on iPad
+    // landscape, the SplashIPadPortrait pair on iPad portrait
+    // (user 2026-12-18), and the SplashDuoInnerPortrait pair on
+    // unfolded Duo inner portrait (user 2026-12-18). The
+    // launch-time pick reads the scene
     // resolution; the web's launch sequence reports themeState
     // from mounted() BEFORE it posts splashDone, so the handlers
     // call this while the splash is still up and the variant is
@@ -7658,22 +7724,33 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Duo outer (folded) is ~466x678pt — short side past any
         // regular iPhone (<=440pt) but under the unfolded inner
         // screen's 600pt+ short side, with a squarish aspect.
-        // Unfolded Duo inner uses the iPad poster pair (user
-        // 2026-12-17: 内屏同iPad), either orientation, aspect-fill.
+        // Unfolded Duo inner landscape uses the iPad poster pair
+        // (user 2026-12-17: 内屏同iPad); inner portrait has its
+        // own pair since 2026-12-18. Aspect-fill throughout.
         let winSize = view.window?.bounds.size ?? view.bounds.size
         let shortSide = min(winSize.width, winSize.height)
         let longSide = max(winSize.width, winSize.height)
-        let phone = traitCollection.userInterfaceIdiom == .phone
-        let duoInner = phone && shortSide >= 600
-        let duoOuter = phone && shortSide > 445 && shortSide < 600
+        // Splash asset by window geometry + reserved
+        // regions, not idiom: Duo inner short side
+        // >= 600 with a hinge/vertical bar, outer
+        // squarish 445-600, wide non-Duo is the iPad
+        // poster pair.
+        let duo = DuoLayout.isDuoWindow
+        let duoInner = duo && shortSide >= 600
+        let duoOuter = duo && shortSide > 445 && shortSide < 600
             && longSide > 0 && shortSide / longSide > 0.58
-        let padLandscape = traitCollection.userInterfaceIdiom == .pad
-            && view.bounds.width > view.bounds.height
-        let name = (padLandscape || duoInner)
-            ? (dark ? "SplashIPadDark" : "SplashIPad")
-            : duoOuter
-                ? (dark ? "SplashDuoOuterDark" : "SplashDuoOuter")
-                : (dark ? "SplashSTDark" : "SplashST")
+        let pad = !duo && shortSide >= 600
+        let portrait = winSize.height >= winSize.width
+        let name = (pad && portrait)
+            ? (dark ? "SplashIPadPortraitDark" : "SplashIPadPortrait")
+            : (duoInner && portrait)
+                ? (dark ? "SplashDuoInnerPortraitDark"
+                        : "SplashDuoInnerPortrait")
+                : (pad || duoInner)
+                    ? (dark ? "SplashIPadDark" : "SplashIPad")
+                    : duoOuter
+                        ? (dark ? "SplashDuoOuterDark" : "SplashDuoOuter")
+                        : (dark ? "SplashSTDark" : "SplashST")
         // Loose .jpg in the bundle: UIImage(named:) can miss a
         // bare .jpg, so load by explicit path first.
         var image: UIImage?
@@ -7945,10 +8022,113 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         guard whatsNewShowing else { return }
         // Welcome page completed: never show it again on update
         // (first install only, user 2026-12-17).
-        if whatsNewCurrentStyle == "cardwall" {
+        let wasWelcome = whatsNewCurrentStyle == "cardwall"
+        if wasWelcome {
             UserDefaults.standard.set(true, forKey: "metro-welcomeSeen")
         }
         whatsNewCurrentStyle = nil
+        // B53 (user 2026-12-17): on exactly iOS 26, the page
+        // after the welcome page offers a button to turn off
+        // PART of the Liquid Glass (the numerous minute
+        // circles) for smoothness. iOS 27 does not lag and
+        // iOS below 26 has no such glass — both skip this
+        // page entirely and are unchanged. Asked once; the
+        // choice stays reversible in Settings > Appearance
+        // > Liquid Glass (iOS 26 only).
+        if wasWelcome, GlassSettings.isIOS26,
+           !UserDefaults.standard.bool(forKey: "metro-glass-partial-asked") {
+            UserDefaults.standard.set(true, forKey: "metro-glass-partial-asked")
+            removeWhatsNewPageView()
+            showPartialGlassPage()
+            return
+        }
+        continueWhatsNewFlow()
+    }
+
+    /// iOS 26 partial-glass offer page (see dismissWhatsNewPage).
+    /// whatsNewShowing stays true, so chrome stays hidden and
+    /// the update-notes page / permissions step still follow.
+    func showPartialGlassPage() {
+        let dark = splashDarkResolved()
+        let fg: UIColor = dark ? .white : .black
+        let secondary: UIColor = dark
+            ? UIColor(white: 1, alpha: 0.55)
+            : UIColor(white: 0, alpha: 0.55)
+        let page = UIView()
+        page.translatesAutoresizingMaskIntoConstraints = false
+        page.backgroundColor = dark ? .black : .white
+        let title = UILabel()
+        title.translatesAutoresizingMaskIntoConstraints = false
+        title.text = L("glass.partial.title")
+        title.font = .boldSystemFont(ofSize: 32)
+        title.textColor = fg
+        title.numberOfLines = 0
+        let desc = UILabel()
+        desc.translatesAutoresizingMaskIntoConstraints = false
+        desc.text = L("glass.partial.desc")
+        desc.font = .systemFont(ofSize: 17)
+        desc.textColor = secondary
+        desc.numberOfLines = 0
+        let offButton = UIButton(type: .system)
+        offButton.translatesAutoresizingMaskIntoConstraints = false
+        offButton.setTitle(L("glass.partial.off"), for: .normal)
+        offButton.titleLabel?.font = .systemFont(ofSize: 18, weight: .semibold)
+        offButton.setTitleColor(.white, for: .normal)
+        offButton.backgroundColor = UIColor(red: 0.05, green: 0.55, blue: 1.0, alpha: 1)
+        offButton.layer.cornerRadius = 29
+        offButton.addTarget(self, action: #selector(partialGlassOffTapped), for: .touchUpInside)
+        let keepButton = UIButton(type: .system)
+        keepButton.translatesAutoresizingMaskIntoConstraints = false
+        keepButton.setTitle(L("glass.partial.keep"), for: .normal)
+        keepButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+        keepButton.setTitleColor(UIColor(red: 0.05, green: 0.55, blue: 1.0, alpha: 1), for: .normal)
+        keepButton.addTarget(self, action: #selector(partialGlassKeepTapped), for: .touchUpInside)
+        page.addSubview(title)
+        page.addSubview(desc)
+        page.addSubview(offButton)
+        page.addSubview(keepButton)
+        view.addSubview(page)
+        view.bringSubviewToFront(page)
+        let columnWidth = title.widthAnchor.constraint(equalTo: page.widthAnchor, constant: -56)
+        columnWidth.priority = .defaultHigh
+        columnWidth.isActive = true
+        NSLayoutConstraint.activate([
+            page.topAnchor.constraint(equalTo: view.topAnchor),
+            page.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            page.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            page.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            title.leadingAnchor.constraint(greaterThanOrEqualTo: page.leadingAnchor, constant: 28),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -28),
+            title.centerXAnchor.constraint(equalTo: page.centerXAnchor),
+            title.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
+            title.bottomAnchor.constraint(equalTo: desc.topAnchor, constant: -14),
+            desc.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            desc.trailingAnchor.constraint(equalTo: title.trailingAnchor),
+            desc.bottomAnchor.constraint(equalTo: offButton.topAnchor, constant: -28),
+            offButton.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            offButton.trailingAnchor.constraint(equalTo: title.trailingAnchor),
+            offButton.bottomAnchor.constraint(equalTo: keepButton.topAnchor, constant: -8),
+            offButton.heightAnchor.constraint(equalToConstant: 58),
+            keepButton.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            keepButton.trailingAnchor.constraint(equalTo: title.trailingAnchor),
+            keepButton.bottomAnchor.constraint(equalTo: page.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+            keepButton.heightAnchor.constraint(equalToConstant: 50)
+        ])
+        whatsNewView = page
+    }
+
+    @objc func partialGlassOffTapped() {
+        GlassSettings.partialOff = true
+        removeWhatsNewPageView()
+        continueWhatsNewFlow()
+    }
+
+    @objc func partialGlassKeepTapped() {
+        removeWhatsNewPageView()
+        continueWhatsNewFlow()
+    }
+
+    func continueWhatsNewFlow() {
         // Next popup page (introduction -> update notes): swap the
         // card without recording the seen build or revealing the
         // app; only the last page's confirm does that below.
@@ -8630,7 +8810,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // iPad shows TEXT ONLY tab items (user 2026-12-03
         // "iPad顶栏仅显示文字不显示图标"): the pad items carry
         // no image, so the system top bar renders titles alone.
-        let padTextOnly = UIDevice.current.userInterfaceIdiom == .pad
+        let padTextOnly = DuoLayout.usesTopBarChrome(traitCollection)
         var navs: [UINavigationController] = []
         var containers: [TabPageContainerViewController] = []
         for i in 0..<tabKeys.count {
@@ -8797,6 +8977,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             presentNativeNotes()
         } else {
             webView.evaluateJavaScript("window.metroApp && window.metroApp.setTab('\(key)')", completionHandler: nil)
+            // B46 (user 2026-12-17 「为什么没有规划路线？」):
+            // entering the map re-syncs the selected planned
+            // route trace, so a web-side clear (Notes re-plan,
+            // map remount) cannot leave the endpoints marked
+            // with no route. Only when a transfer route exists
+            // — with none, the web channel may be carrying a
+            // Notes merged route, which must not be wiped.
+            if key == "map", transferStore?.mapSelectedRoute != nil {
+                transferSyncSelectedRoute()
+            }
             // 地图 mode (2026-12-01): the real MapKit map is a
             // view mode of the 线路图 tab — entering the tab
             // with the mode remembered brings it back up over
@@ -9075,7 +9265,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Station card up on the map tab hides the bar (user
         // 2026-12-17); closing the card restores it.
         let stationCardHidesBar = (lineMapCardOpen || realMapCardOpen) && currentTab == "map"
-        let padChromeHidesBar = UIDevice.current.userInterfaceIdiom == .pad && topChromeHidden
+        let padChromeHidesBar = DuoLayout.usesTopBarChrome(traitCollection) && topChromeHidden
         tabBar.isHidden = splashShowing || whatsNewShowing || detailHidesBar || settingsHidesBar || searchHidesBar || transferPickerHidesBar || meetingHidesBar || resultsHidesBar || notesHidesBar || stationCardHidesBar || padChromeHidesBar
         if tabBar.isHidden { hideTabNameLabels() }
         reportBarFrame()
@@ -10138,6 +10328,36 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             if let line = q("line"), !line.isEmpty {
                 stationsDeepLinkLine(line)
             }
+        case "transit-card":
+            // Widget 一卡通 entry (2026-12-18): same jump as
+            // the in-app 一卡通 button for the (possibly
+            // just-switched) city.
+            openTransitApp()
+        case "ride-code":
+            // Widget 乘车码 entry: WeChat ride-code
+            // mini-program, same link as the in-app row.
+            openRideCode(link: "#小程序://乘车码/cZxzR2rsEppAxSv")
+        case "apple-pay":
+            // Widget Apple Pay tile (2026-12-18): same
+            // wallet:// jump as the Ride page entry.
+            openExternalURL(dict: ["url": "wallet://", "fallback": ""])
+        case "meeting":
+            // Widget 集结点 tile (2026-12-18): land on the
+            // Ride tab and open the meeting page. The store
+            // is created by presentNativeTransfer on tab
+            // entry; retry briefly until it exists (cold
+            // launch through the widget).
+            setWebTab(index: 0)
+            func openMeetingWhenReady(_ attempt: Int) {
+                if let store = transferStore {
+                    store.openMeeting()
+                } else if attempt < 10 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        openMeetingWhenReady(attempt + 1)
+                    }
+                }
+            }
+            openMeetingWhenReady(0)
         default:
             break
         }

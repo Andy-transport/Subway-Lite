@@ -14,7 +14,7 @@ enum SettingsSeedData {
 
     static let trainsJSON = #"""
 {
- "updated": "2026-12-04",
+ "updated": "2026-12-17",
  "cities": [
   {
    "key": "bj",
@@ -78,17 +78,10 @@ enum SettingsSeedData {
      "color": "#C23A30"
     },
     {
-     "model": "BDK09",
-     "maker": "北京地铁车辆装备有限公司",
+     "model": "CCD5102 (BDK09)",
+     "maker": "中车长春轨道客车股份有限公司/北京地铁车辆装备有限公司",
      "line": "1号线(含八通线)",
      "spec": "90 km/h · 6准B · 3M3T · GoA2 · 28组 · 2025-2026造",
-     "color": "#C23A30"
-    },
-    {
-     "model": "CCD5102",
-     "maker": "中车长春轨道客车股份有限公司",
-     "line": "1号线(含八通线)",
-     "spec": "90 km/h · 6准B · 3M3T · GoA2 · 2025-2026造",
      "color": "#C23A30"
     },
     {
@@ -1491,7 +1484,7 @@ enum SettingsSeedData {
      "model": "CCD5089",
      "maker": "中车长春轨道客车股份有限公司",
      "line": "15号线",
-     "spec": "160 km/h · 6D · 4M2T · GoA4 · 17组 · 2025-2028造",
+     "spec": "140 km/h · 6D · 4M2T · GoA4 · 17组 · 2025-2028造",
      "color": "#0056B6"
     },
     {
