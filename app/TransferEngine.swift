@@ -210,11 +210,14 @@ final class TransferEngine {
     /// 写暂缓开通 + 虚线圆形；supersedes the same-day
     /// 不要显示暂缓开通 reversal): trains pass through but
     /// the station is not open on that line. Beijing list:
-    /// operating-line deferred （亦庄T1经海路/
-    /// 同济南路/荣京东街、龙泽西18号线） plus construction-
-    /// inserted stations on operating lines （陶然桥14号线、
-    /// 八角游乐园1号线、九号村/老观里亦庄T1、台湖西
-    /// 亦庄线）. 红庙 is NOT listed (user 2026-12-13 去掉）:
+    /// operating-line deferred （龙泽西18号线） plus
+    /// construction-inserted stations on operating lines
+    /// （陶然桥14号线、八角游乐园1号线、老观里亦庄T1、
+    /// 台湖西亦庄线）. B63: 九号村 is an operating T1
+    /// station and 经海路/同济南路/荣京东街 are not T1
+    /// stations at all (real T1 = 14 stations), so none
+    /// of the four is deferred any more; 老观里 stays.
+    /// 红庙 is NOT listed (user 2026-12-13 去掉）:
     /// it only appears with construction mode on, where the
     /// 14号线 station opens together with 22号线， so no
     /// deferred label on its 14号线 rows / diagram.
@@ -230,9 +233,8 @@ final class TransferEngine {
     static let deferredLineKeys: [String: [String: [String]]] = [
         "bj": [
             "陶然桥": ["14"], "八角游乐园": ["1"],
-            "九号村": ["T1"], "老观里": ["T1"], "台湖西": ["YZ"],
-            "经海路": ["T1"], "同济南路": ["T1"],
-            "荣京东街": ["T1"], "龙泽西": ["18"],
+            "老观里": ["T1"], "台湖西": ["YZ"],
+            "龙泽西": ["18"],
             "昝岗": ["JXB", "DAX"], "雄州": ["DAX"],
             "大学": ["DAX"], "金融岛": ["DAX"],
             "丽泽商务区": ["DAX"],
