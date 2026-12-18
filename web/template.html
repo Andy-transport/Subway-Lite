@@ -10,6 +10,7 @@
 		<script>
 			window.METRO_STATIONS = /*__METRO_STATIONS__*/[];
 			window.BJ_LOGO = "data:image/png;base64,/*__BJ_LOGO__*/";
+			window.XIONGAN_LOGO = "data:image/png;base64,/*__XIONGAN_LOGO__*/";
 			window.METRO_ROUTES = /*__METRO_ROUTES__*/null;
 			window.BJ_LINE_MAP = /*__BJ_LINE_MAP__*/"";
 			window.BJ_LINE_STATIONS = /*__BJ_LINE_STATIONS__*/[];
@@ -3123,7 +3124,7 @@
 					</div>
 					<div class="more-section">{{ t('more.citiesSoon') }}</div>
 					<div class="more-card">
-						<div class="more-city-row soon" v-for="c in soonCityList" :key="'soon-'+c" @click="showSoonCity(c)"><span class="more-city-name"><span class="city-text-badge">{{ c.charAt(0) }}</span><span class="more-soon-icon" v-if="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 V7 L12 13 L18 7 V18"/></svg></span><span>{{ c }}</span></span></div>
+						<div class="more-city-row soon" v-for="c in soonCityList" :key="'soon-'+c" @click="showSoonCity(c)"><span class="more-city-name"><img v-if="c === '雄安'" class="more-soon-logo" :src="xionganLogo" alt="" style="width:26px;height:26px;border-radius:6px;object-fit:cover;filter:none;opacity:1;vertical-align:middle;margin-right:8px"><span v-else class="city-text-badge">{{ c.charAt(0) }}</span><span class="more-soon-icon" v-if="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 V7 L12 13 L18 7 V18"/></svg></span><span>{{ c }}</span></span></div>
 						<div class="more-soon-note" v-if="soonNote">{{ t('more.citiesSoonNote', {c: soonNote}) }}</div>
 					</div>
 				</div>
@@ -5489,6 +5490,7 @@ function titlePy(py) {
 					isPad: (window._metroIsPad === true),
 						stations: (window.METRO_STATIONS || []),
 						bjLogo: (window.BJ_LOGO || ''),
+						xionganLogo: (window.XIONGAN_LOGO || ''),
 						bjLineMap: metroBundledBjLineMap(),
 					bjPlanMap: '',
 						bjLineStations: (window.BJ_LINE_STATIONS || []), bjPlanStations: (window.BJ_PLAN_STATIONS || []), planSearchOn: (function () { try { return window.localStorage.getItem('metro-plan-search') === '1'; } catch (e) { return false; } })(),
