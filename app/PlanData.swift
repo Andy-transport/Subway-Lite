@@ -604,7 +604,7 @@ enum BjPlanData {
         // keeps 大兴机场线 草桥—大兴机场 untouched; there is
         // no separate 京雄快线 line any more.
         if var dax = d.lines["DAX"] {
-            dax.name = "大兴机场线-京雄快线"
+            dax.name = "大兴机场线"
             // North end written straight to 丽泽商务区
             // (user 2026-12-13: 北边直接写到丽泽商务区，
             // 丽泽商务区也暂缓开通): construction mode
@@ -636,7 +636,7 @@ enum BjPlanData {
         // in TransferAnchored's through pairs, so routing
         // counts no transfer there; badges dedupe by name.
         if d.lines["JXB"] == nil {
-            d.lines["JXB"] = TransferLine(key: "JXB", name: "大兴机场线-京雄快线",
+            d.lines["JXB"] = TransferLine(key: "JXB", name: "大兴机场线",
                                           color: d.lines["DAX"]?.color ?? "004A9F",
                                           stations: jingxiongBranch,
                                           loop: false)

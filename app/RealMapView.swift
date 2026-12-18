@@ -903,9 +903,9 @@ final class RealMapStore: ObservableObject {
         var linesByStation: [String: [String]] = [:]
         for k in e.data.lineOrder {
             guard let l = e.data.lines[k] else { continue }
-            if planInactive, k == "22" || k == "JXB" { continue }
+            if k == "JXB" || (planInactive && k == "22") { continue }
             for name in l.stations {
-                if planInactive, k == "DAX",
+                if k == "DAX",
                    !BjPlanData.operatingDaxStations.contains(name) {
                     continue
                 }
@@ -1295,7 +1295,7 @@ final class RealMapStore: ObservableObject {
         var out: [LinePath] = []
         for k in e.data.lineOrder {
             guard let l = e.data.lines[k] else { continue }
-            if !planOverlay, k == "22" || k == "JXB" { continue }
+            if k == "JXB" || (!planOverlay && k == "22") { continue }
             var pairs: [(String, String)] = Array(
                 zip(l.stations, l.stations.dropFirst()))
             // Loop lines close back to the first station.
@@ -1320,8 +1320,7 @@ final class RealMapStore: ObservableObject {
                     out.append(LinePath(
                         id: runIndex == 0 ? k : "\(k)-\(runIndex)",
                         colorHex: l.color, coords: coords,
-                        plan: planOverlay
-                            && (k == "22" || k == "JXB" || k == "DAX")))
+                        plan: planOverlay && k == "22"))
                     runIndex += 1
                 }
                 coords = []
@@ -1337,7 +1336,7 @@ final class RealMapStore: ObservableObject {
                 // where the whole merged line self-draws. A
                 // dropped segment breaks the polyline into
                 // separate runs so no curve bridges across it.
-                if k == "DAX", !planOverlay,
+                if k == "DAX",
                    (!BjPlanData.operatingDaxStations.contains(a)
                     || !BjPlanData.operatingDaxStations.contains(b)) {
                     flushRun()
@@ -1492,14 +1491,13 @@ final class RealMapStore: ObservableObject {
         badgesByStation.reserveCapacity(e.data.stations.count)
         for k in e.data.lineOrder {
             guard let l = e.data.lines[k] else { continue }
-            if planInactive, k == "22" || k == "JXB" { continue }
-            let displayName = (planInactive && k == "DAX")
-                ? "大兴机场线" : l.name
+            if k == "JXB" || (planInactive && k == "22") { continue }
+            let displayName = k == "DAX" ? "大兴机场线" : l.name
             let badge = LineBadgeInfo(
                 key: k, name: displayName, color: l.color,
                 text: e.lineTextColor(l.color, k))
             for name in l.stations {
-                if planInactive, k == "DAX",
+                if k == "DAX",
                    !BjPlanData.operatingDaxStations.contains(name) {
                     continue
                 }

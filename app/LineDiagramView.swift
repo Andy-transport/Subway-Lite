@@ -251,13 +251,16 @@ final class LineDiagramStore: ObservableObject {
 
     /// Stations in travel order for the selected direction.
     func travelStations(_ line: TransferEngine.TtLineInfo) -> [String] {
-        reversed ? Array(line.stations.reversed()) : line.stations
+        // 26C03 user: 京雄快线 removed from line diagram (incl. 草桥—丽泽商务区);
+        // DAX diagram shows operating 草桥—大兴新城—大兴机场 only.
+        let sts = line.key == "DAX" ? line.stations.filter { BjPlanData.operatingDaxStations.contains($0) } : line.stations
+        return reversed ? Array(sts.reversed()) : sts
     }
 
     /// Destination terminus for the banner / direction picker
     /// (non-loop lines only).
     func destination(_ line: TransferEngine.TtLineInfo) -> String {
-        reversed ? (line.stations.first ?? "") : (line.stations.last ?? "")
+        reversed ? (travelStations(line).first ?? "") : (travelStations(line).last ?? "")
     }
 
     func station(_ name: String) -> TransferStation? {
@@ -439,7 +442,7 @@ struct LineDiagramContentView: View {
                     // vertically with the direction picker so
                     // the junction always sits in the
                     // 霸州开发区–雄安 gap.
-                    if line.key == "DAX", name == "雄安",
+                    if false, line.key == "DAX", name == "雄安",
                        store.engine?.data.lines["JXB"] != nil,
                        store.station("昝岗") != nil {
                         zangangBranch(line: line)
