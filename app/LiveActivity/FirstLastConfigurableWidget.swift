@@ -40,6 +40,15 @@ enum WidgetIntentCity {
 
 struct FirstLastConfigurableProvider: IntentTimelineProvider {
     typealias Intent = SelectWidgetStationIntent
+    /// Always the retained pre-redesign widget
+    /// (entry.legacyLayout). The redesigned next-train
+    /// widget is NOT configurable (user 2026-12-18
+    /// 「后发你的这种小组件不要动态」/「去可编辑」): it is a
+    /// plain StaticConfiguration (NextTrainWidget in
+    /// FirstLastTrainWidget.swift) whose station follows
+    /// the in-app「设为小组件车站」pick. Only this old
+    /// widget keeps the long-press edit panel.
+    var legacyLayout: Bool = true
 
     func placeholder(in context: Context) -> FirstLastEntry {
         firstLastLog.notice("intent placeholder")
@@ -47,7 +56,8 @@ struct FirstLastConfigurableProvider: IntentTimelineProvider {
                               stationName: StaticWidgetStationStore.defaultStationName,
                               cityName: WidgetData.cityName(StaticWidgetStationStore.defaultCityKey),
                               lines: [],
-                              columnLayout: true)
+                              columnLayout: true,
+                              legacyLayout: legacyLayout)
     }
 
     func getSnapshot(for configuration: SelectWidgetStationIntent, in context: Context,
@@ -87,19 +97,27 @@ struct FirstLastConfigurableProvider: IntentTimelineProvider {
                               cityKey: city,
                               lines: WidgetData.lines(city: city, station: name),
                               stationSwitcher: false,
-                              columnLayout: true)
+                              columnLayout: true,
+                              legacyLayout: legacyLayout)
     }
 }
 
+/// The OLD first/last-train widget, retained (2026-12-18,
+/// user "旧小组件保留" with a screenshot of the column
+/// layout): it keeps the original kind, name and
+/// small/medium families, so instances already on the home
+/// screen keep showing exactly this — station + city,
+/// 首班/末班 columns per direction, plain system
+/// background; a single line's block is centred.
 struct FirstLastConfigurableWidget: Widget {
     var body: some WidgetConfiguration {
         IntentConfiguration(kind: "FirstLastConfigurableWidget",
                             intent: SelectWidgetStationIntent.self,
-                            provider: FirstLastConfigurableProvider()) { entry in
+                            provider: FirstLastConfigurableProvider(legacyLayout: true)) { entry in
             FirstLastTrainView(entry: entry)
         }
         .configurationDisplayName("首末班车·可编辑")
-        .description("长按「编辑小组件」选择城市和车站，查看各线路首末班车时间")
+        .description("长按「编辑小组件」选择城市和车站，查看各线路、各方向的首班车和末班车时间")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

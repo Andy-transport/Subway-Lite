@@ -1,1 +1,1932 @@
-[{"n":"鞍山道","py":"anshandao","ini":"asd","x":545,"y":765,"en":"Anshandao"},{"n":"鞍山西道","py":"anshanxidao","ini":"asxd","x":335,"y":765,"en":"Anshanxidao"},{"n":"白庙","py":"baimiao","ini":"bm","x":405,"y":370,"en":"Baimiao"},{"n":"北仓","py":"beicang","ini":"bc","x":345,"y":275,"en":"Beicang"},{"n":"北辰道","py":"beichendao","ini":"bcd","x":520,"y":215,"en":"Beichendao"},{"n":"北辰科技园北","py":"beichenkejiyuanbei","ini":"bckjyb","x":520,"y":135,"en":"Beichenkejiyuanbei"},{"n":"北宁公园","py":"beininggongyuan","ini":"bngy","x":735,"y":425,"en":"Beininggongyuan"},{"n":"北洋桥","py":"beiyangqiao","ini":"byq","x":435,"y":375,"en":"Beiyangqiao"},{"n":"北运河","py":"beiyunhe","ini":"byh","x":490,"y":435,"en":"Beiyunhe"},{"n":"北站","py":"beizhan","ini":"bz","x":670,"y":425,"en":"Beizhan"},{"n":"北竹林","py":"beizhulin","ini":"bzl","x":460,"y":465,"en":"Beizhulin"},{"n":"本溪路","py":"benxilu","ini":"bxl","x":245,"y":425,"en":"Benxilu"},{"n":"卞兴","py":"bianxing","ini":"bx","x":125,"y":620,"en":"Bianxing"},{"n":"滨海国际机场","py":"binhaiguojijichang","ini":"bhgjjc","x":1205,"y":620,"en":"Binhaiguojijichang"},{"n":"财经大学","py":"caijingdaxue","ini":"cjdx","x":940,"y":1145,"en":"Caijingdaxue"},{"n":"曹庄","py":"caozhuang","ini":"cz","x":70,"y":620,"en":"Caozhuang"},{"n":"柴楼","py":"chailou","ini":"cl","x":345,"y":175,"en":"Chailou"},{"n":"长虹公园","py":"changhonggongyuan","ini":"chgy","x":335,"y":620,"en":"Changhonggongyuan"},{"n":"昌凌路","py":"changlinglu","ini":"cll","x":450,"y":1145,"en":"Changlinglu"},{"n":"成林道","py":"chenglindao","ini":"cld","x":835,"y":685,"en":"Chenglindao"},{"n":"陈塘","py":"chentang","ini":"ct","x":830,"y":1055,"en":"Chentang"},{"n":"陈塘庄","py":"chentangzhuang","ini":"ctz","x":795,"y":935,"en":"Chentangzhuang"},{"n":"春海路","py":"chunhailu","ini":"chl","x":795,"y":1145,"en":"Chunhailu"},{"n":"翠阜新村","py":"cuifuxincun","ini":"cfxc","x":925,"y":620,"en":"Cuifuxincun"},{"n":"大毕庄","py":"dabizhuang","ini":"dbz","x":1055,"y":425,"en":"Dabizhuang"},{"n":"丹河北道","py":"danhebeidao","ini":"dhbd","x":520,"y":175,"en":"Danhebeidao"},{"n":"大王庄","py":"dawangzhuang","ini":"dwz","x":715,"y":665,"en":"Dawangzhuang"},{"n":"大学城","py":"daxuecheng","ini":"dxc","x":210,"y":930,"en":"Daxuecheng"},{"n":"登州路","py":"dengzhoulu","ini":"dzl","x":1050,"y":620,"en":"Dengzhoulu"},{"n":"登州南路","py":"dengzhounanlu","ini":"dznl","x":1025,"y":750,"en":"Dengzhounanlu"},{"n":"东沽路","py":"donggulu","ini":"dgl","x":1385,"y":1195,"en":"Donggulu"},{"n":"东海路","py":"donghailu","ini":"dhl","x":1395,"y":730,"en":"Donghailu"},{"n":"东江道","py":"dongjiangdao","ini":"djd","x":865,"y":1055,"en":"Dongjiangdao"},{"n":"东丽开发区","py":"donglikaifaqu","ini":"dlkfq","x":1145,"y":865,"en":"Donglikaifaqu"},{"n":"东丽六经路","py":"dongliliujinglu","ini":"dlljl","x":1275,"y":975,"en":"Dongliliujinglu"},{"n":"东丽三经路","py":"donglisanjinglu","ini":"dlsjl","x":1235,"y":975,"en":"Donglisanjinglu"},{"n":"东丽文体中心","py":"dongliwentizhongxin","ini":"dlwtzx","x":1115,"y":975,"en":"Dongliwentizhongxin"},{"n":"东丽一经路","py":"dongliyijinglu","ini":"dlyjl","x":1195,"y":975,"en":"Dongliyijinglu"},{"n":"东南角","py":"dongnanjiao","ini":"dnj","x":550,"y":620,"en":"Dongnanjiao"},{"n":"洞庭路","py":"dongtinglu","ini":"dtl","x":800,"y":1250,"en":"Dongtinglu"},{"n":"东兴路","py":"dongxinglu","ini":"dxl","x":850,"y":800,"en":"Dongxinglu"},{"n":"二号桥","py":"erhaoqiao","ini":"ehq","x":1015,"y":865,"en":"Erhaoqiao"},{"n":"二纬路","py":"erweilu","ini":"ewl","x":455,"y":695,"en":"Erweilu"},{"n":"方山道","py":"fangshandao","ini":"fsd","x":990,"y":800,"en":"Fangshandao"},{"n":"丰产河","py":"fengchanhe","ini":"fch","x":865,"y":200,"en":"Fengchanhe"},{"n":"福安大街","py":"fuandajie","ini":"fadj","x":500,"y":689.7,"en":"Fuandajie"},{"n":"复兴路","py":"fuxinglu","ini":"fxl","x":405,"y":520,"en":"Fuxinglu"},{"n":"复兴门","py":"fuxingmen","ini":"fxm","x":850,"y":990,"en":"Fuxingmen"},{"n":"钢管公司","py":"gangguangongsi","ini":"gggs","x":1250,"y":865,"en":"Gangguangongsi"},{"n":"高新区","py":"gaoxinqu","ini":"gxq","x":170,"y":960,"en":"Gaoxinqu"},{"n":"高庄子","py":"gaozhuangzi","ini":"gzz","x":1185,"y":1195,"en":"Gaozhuangzi"},{"n":"广开四马路","py":"guangkaisimalu","ini":"gksml","x":395,"y":620,"en":"Guangkaisimalu"},{"n":"鼓楼","py":"gulou","ini":"gl","x":500,"y":620,"en":"Gulou"},{"n":"国家会展中心","py":"guojiahuizhanzhongxin","ini":"gjhzzx","x":1285,"y":1195,"en":"Guojiahuizhanzhongxin"},{"n":"国瑞路","py":"guoruilu","ini":"grl","x":1335,"y":1195,"en":"Guoruilu"},{"n":"国山路","py":"guoshanlu","ini":"gsl","x":1100,"y":620,"en":"Guoshanlu"},{"n":"果园南道","py":"guoyuannandao","ini":"gynd","x":345,"y":300,"en":"Guoyuannandao"},{"n":"海光寺","py":"haiguangsi","ini":"hgs","x":500.3,"y":765,"en":"Haiguangsi"},{"n":"海河东路","py":"haihedonglu","ini":"hhdl","x":920,"y":990,"en":"Haihedonglu"},{"n":"海河教育园区","py":"haihejiaoyuyuanqu","ini":"hhjyyq","x":1050,"y":1350,"en":"Haihejiaoyuyuanqu"},{"n":"航双路","py":"hangshuanglu","ini":"hsl","x":1110,"y":750,"en":"Hangshuanglu"},{"n":"和慧南路","py":"hehuinanlu","ini":"hhnl","x":1150,"y":1350,"en":"Hehuinanlu"},{"n":"和平路","py":"hepinglu","ini":"hpl","x":625,"y":735,"en":"Hepinglu"},{"n":"洪湖里","py":"honghuli","ini":"hhl","x":370,"y":485,"en":"Honghuli"},{"n":"洪泥河东","py":"hongnihedong","ini":"hnhd","x":1135,"y":1195,"en":"Hongnihedong"},{"n":"红旗南路","py":"hongqinanlu","ini":"hqnl","x":335,"y":930,"en":"Hongqi'Nanlu"},{"n":"宏源道","py":"hongyuandao","ini":"hyd","x":500,"y":1351.37,"en":"Hongyuandao"},{"n":"华北集团","py":"huabeijituan","ini":"hbjt","x":775,"y":200,"en":"Huabeijituan"},{"n":"淮河道","py":"huaihedao","ini":"hhd","x":520,"y":295,"en":"Huaihedao"},{"n":"环宇道","py":"huanyudao","ini":"hyd","x":990,"y":975,"en":"Huanyudao"},{"n":"华山里","py":"huashanli","ini":"hsl","x":905,"y":1085,"en":"Huashanli"},{"n":"华苑","py":"huayuan","ini":"hy","x":250,"y":930,"en":"Huayuan"},{"n":"会展中心","py":"huizhanzhongxin","ini":"hzzx","x":1395,"y":780,"en":"Huizhanzhongxin"},{"n":"胡家园","py":"hujiayuan","ini":"hjy","x":1280,"y":865,"en":"Hujiayuan"},{"n":"建昌道","py":"jianchangdao","ini":"jcd","x":835,"y":370,"en":"Jianchangdao"},{"n":"建国道意风区","py":"jianguodaoyifengqu","ini":"jgdyfq","x":610,"y":620,"en":"Jianguodaoyifengqu"},{"n":"江湾二支路","py":"jiangwanerzhilu","ini":"jwezl","x":575,"y":1145,"en":"Jiangwanerzhilu"},{"n":"尖山路","py":"jianshanlu","ini":"jsl","x":680,"y":1020,"en":"Jianshanlu"},{"n":"佳园里","py":"jiayuanli","ini":"jyl","x":245,"y":360,"en":"Jiayuanli"},{"n":"解放南路","py":"jiefangnanlu","ini":"jfnl","x":730,"y":1250,"en":"Jiefangnanlu"},{"n":"芥园西道","py":"jieyuanxidao","ini":"jyxd","x":195,"y":620,"en":"Jieyuanxidao"},{"n":"景荷道","py":"jinghedao","ini":"jhd","x":905,"y":1325,"en":"Jinghedao"},{"n":"京华东道","py":"jinghuadongdao","ini":"jhdd","x":450,"y":1270,"en":"Jinghuadongdao"},{"n":"靖江路","py":"jingjianglu","ini":"jjl","x":835,"y":620,"en":"Jingjianglu"},{"n":"景荔道","py":"jinglidao","ini":"jld","x":935,"y":1350,"en":"Jinglidao"},{"n":"精武","py":"jingwu","ini":"jw","x":440,"y":1320,"en":"Jingwu"},{"n":"金街","py":"jinjie","ini":"jj","x":550,"y":670,"en":"Jinjie"},{"n":"金贸产业园","py":"jinmaochanyeyuan","ini":"jmcyy","x":990,"y":840,"en":"Jinmaochanyeyuan"},{"n":"金狮桥","py":"jinshiqiao","ini":"jsq","x":670,"y":550,"en":"Jinshiqiao"},{"n":"津塘路","py":"jintanglu","ini":"jtl","x":835,"y":730,"en":"Jintanglu"},{"n":"津湾广场","py":"jinwanguangchang","ini":"jwgc","x":670,"y":670,"en":"Jinwanguangchang"},{"n":"金钟河大街","py":"jinzhonghedajie","ini":"jzhdj","x":835,"y":425,"en":"Jinzhonghedajie"},{"n":"金钟街","py":"jinzhongjie","ini":"jzj","x":980,"y":425,"en":"Jinzhongjie"},{"n":"军粮城","py":"junliangcheng","ini":"jlc","x":1215,"y":865,"en":"Junliangcheng"},{"n":"空港经济区","py":"konggangjingjiqu","ini":"kgjjq","x":1155,"y":620,"en":"Konggangjingjiqu"},{"n":"郎园","py":"langyuan","ini":"ly","x":345,"y":150,"en":"Langyuan"},{"n":"崂山道","py":"laoshandao","ini":"lsd","x":990,"y":650,"en":"Laoshandao"},{"n":"乐园道","py":"leyuandao","ini":"lyd","x":645,"y":990,"en":"Leyuandao"},{"n":"辽河北道","py":"liaohebeidao","ini":"lhbd","x":570,"y":325,"en":"Liaohebeidao"},{"n":"丽江道","py":"lijiangdao","ini":"ljd","x":500,"y":1145,"en":"Lijiangdao"},{"n":"李楼","py":"lilou","ini":"ll","x":1035,"y":1195,"en":"Lilou"},{"n":"凌宾路","py":"lingbinlu","ini":"lbl","x":450,"y":1080,"en":"Lingbinlu"},{"n":"李七庄南","py":"liqizhuangnan","ini":"lqzn","x":450,"y":1230,"en":"Liqizhuangnan"},{"n":"澧水道","py":"lishuidao","ini":"lsd","x":765,"y":1055,"en":"Lishuidao"},{"n":"柳林路","py":"liulinlu","ini":"lll","x":990,"y":1050,"en":"Liulinlu"},{"n":"柳滩","py":"liutan","ini":"lt","x":370,"y":370,"en":"Liutan"},{"n":"六纬路","py":"liuweilu","ini":"lwl","x":740,"y":735,"en":"Liuweilu"},{"n":"刘园","py":"liuyuan","ini":"ly","x":245,"y":235,"en":"Liuyuan"},{"n":"龙涵道","py":"longhandao","ini":"lhd","x":990,"y":910,"en":"Longhandao"},{"n":"芦北路","py":"lubeilu","ini":"lbl","x":500,"y":1385.2,"en":"Lubeilu"},{"n":"渌水道","py":"lushuidao","ini":"lsd","x":905,"y":1250,"en":"Lushuidao"},{"n":"玛钢厂","py":"magangchang","ini":"mgc","x":845,"y":1145,"en":"Magangchang"},{"n":"梅江道","py":"meijiangdao","ini":"mjd","x":680,"y":1100,"en":"Meijiangdao"},{"n":"梅江公园","py":"meijianggongyuan","ini":"mjgy","x":680,"y":1210,"en":"Meijianggongyuan"},{"n":"梅江会展中心","py":"meijianghuizhanzhongxin","ini":"mjhzzx","x":680,"y":1235,"en":"Meijianghuizhanzhongxin"},{"n":"梅江会展中心南","py":"meijianghuizhanzhongxinnan","ini":"mjhzzxn","x":500,"y":1240,"en":"Meijianghuizhanzhongxinnan"},{"n":"梅林路","py":"meilinlu","ini":"mll","x":870,"y":1250,"en":"Meilinlu"},{"n":"民航大学","py":"minhangdaxue","ini":"mhdx","x":1145,"y":750,"en":"Minhangdaxue"},{"n":"民权门","py":"minquanmen","ini":"mqm","x":790,"y":425,"en":"Minquanmen"},{"n":"南仓","py":"nancang","ini":"nc","x":345,"y":325,"en":"Nancang"},{"n":"南翠屏","py":"nancuiping","ini":"ncp","x":370,"y":995,"en":"Nancuiping"},{"n":"南何庄","py":"nanhezhuang","ini":"nhz","x":1125,"y":425,"en":"Nanhezhuang"},{"n":"南开大学八里台","py":"nankaidaxuebalitai","ini":"nkdxblt","x":500,"y":870,"en":"Nankaidaxuebalitai"},{"n":"南开大学津南校区","py":"nankaidaxuejinnanxiaoqu","ini":"nkdxjnxq","x":1100,"y":1350,"en":"Nankaidaxue (Jinnanxiaoqu)"},{"n":"南楼","py":"nanlou","ini":"nl","x":739.74,"y":879.74,"en":"Nanlou"},{"n":"南孙庄","py":"nansunzhuang","ini":"nsz","x":1195,"y":425,"en":"Nansunzhuang"},{"n":"南站","py":"nanzhan","ini":"nz","x":170,"y":1080,"en":"Nanzhan"},{"n":"南珠桥","py":"nanzhuqiao","ini":"nzq","x":765,"y":1145,"en":"Nanzhuqiao"},{"n":"内江路","py":"neijianglu","ini":"njl","x":800,"y":1055,"en":"Neijianglu"},{"n":"勤俭道","py":"qinjiandao","ini":"qjd","x":290,"y":485,"en":"Qinjiandao"},{"n":"人民医院","py":"renminyiyuan","ini":"rmyy","x":365,"y":560,"en":"Renminyiyuan"},{"n":"瑞景新苑","py":"ruijingxinyuan","ini":"rjxy","x":245,"y":300,"en":"Ruijingxinyuan"},{"n":"赛达路","py":"saidalu","ini":"sdl","x":500,"y":1410,"en":"Saidalu"},{"n":"沙柳南路","py":"shaliunanlu","ini":"slnl","x":990,"y":750,"en":"Shaliunanlu"},{"n":"市民广场","py":"shiminguangchang","ini":"smgc","x":1365,"y":865,"en":"Shiminguangchang"},{"n":"十一经路","py":"shiyijinglu","ini":"syjl","x":740,"y":690,"en":"Shiyijinglu"},{"n":"双港","py":"shuanggang","ini":"sg","x":905,"y":1290,"en":"Shuanggang"},{"n":"双街","py":"shuangjie","ini":"sj","x":345,"y":200,"en":"Shuangjie"},{"n":"双林","py":"shuanglin","ini":"sl","x":965,"y":1170,"en":"Shuanglin"},{"n":"双桥河","py":"shuangqiaohe","ini":"sqh","x":1485,"y":1195,"en":"Shuangqiaohe"},{"n":"水上公园东路","py":"shuishanggongyuandonglu","ini":"ssgydl","x":430,"y":995,"en":"Shuishanggongyuandonglu"},{"n":"水上公园西路","py":"shuishanggongyuanxilu","ini":"ssgyxl","x":405,"y":870,"en":"Shuishanggongyuanxilu"},{"n":"顺驰桥","py":"shunchiqiao","ini":"scq","x":790,"y":620,"en":"Shunchiqiao"},{"n":"思源路","py":"siyuanlu","ini":"syl","x":790,"y":325,"en":"Siyuanlu"},{"n":"泰昌路","py":"taichanglu","ini":"tcl","x":890,"y":700,"en":"Taichanglu"},{"n":"泰达","py":"taida","ini":"td","x":1335,"y":865,"en":"Taida"},{"n":"太湖路","py":"taihulu","ini":"thl","x":1395,"y":825,"en":"Taihulu"},{"n":"塘沽","py":"tanggu","ini":"tg","x":1305,"y":865,"en":"Tanggu"},{"n":"天津宾馆","py":"tianjinbinguan","ini":"tjbg","x":550,"y":995,"en":"Tianjinbinguan"},{"n":"天津大学北洋园校区","py":"tianjindaxuebeiyangyuanxiaoqu","ini":"tjdxbyyxq","x":1000,"y":1350,"en":"Tianjindaxue (Beiyangyuanxiaoqu)"},{"n":"天津大学六里台","py":"tianjindaxueliulitai","ini":"tjdxllt","x":500,"y":815,"en":"Tianjindaxueliulitai"},{"n":"天津站","py":"tianjinzhan","ini":"tjz","x":670,"y":620,"en":"Tianjinzhan"},{"n":"天穆","py":"tianmu","ini":"tm","x":345,"y":350,"en":"Tianmu"},{"n":"天士力","py":"tianshili","ini":"tsl","x":670,"y":225,"en":"Tianshili"},{"n":"天塔","py":"tianta","ini":"tt","x":500,"y":930,"en":"Tianta"},{"n":"天泰路","py":"tiantailu","ini":"ttl","x":550,"y":425,"en":"Tiantailu"},{"n":"天拖","py":"tiantuo","ini":"tt","x":335,"y":820,"en":"Tiantuo"},{"n":"铁东路","py":"tiedonglu","ini":"tdl","x":670,"y":370,"en":"Tiedonglu"},{"n":"体育中心","py":"tiyuzhongxin","ini":"tyzx","x":450,"y":1040,"en":"Tiyuzhongxin"},{"n":"同城商务区西于庄","py":"tongchengshangwuquxiyuzhuang","ini":"tcswqxyz","x":440,"y":440,"en":"Tongchengshangwuquxiyuzhuang"},{"n":"佟楼","py":"tonglou","ini":"tl","x":600,"y":915,"en":"Tonglou"},{"n":"团泊健康城","py":"tuanpojiankangcheng","ini":"tpjkc","x":425,"y":1355,"en":"Tuanbojiankangcheng"},{"n":"团泊医学园","py":"tuanpoyixueyuan","ini":"tpyxy","x":425,"y":1390,"en":"Tuanboyixueyuan"},{"n":"土城","py":"tucheng","ini":"tc","x":765,"y":905,"en":"Tucheng"},{"n":"外院附中","py":"waiyuanfuzhong","ini":"wyfz","x":595,"y":425,"en":"Waiyuanfuzhong"},{"n":"万东路","py":"wandonglu","ini":"wdl","x":910,"y":750,"en":"Wandonglu"},{"n":"王顶堤","py":"wangdingdi","ini":"wdd","x":290,"y":930,"en":"Wangdingdi"},{"n":"王兰庄","py":"wanglanzhuang","ini":"wlz","x":500,"y":1195,"en":"Wanglanzhuang"},{"n":"万山道","py":"wanshandao","ini":"wsd","x":990,"y":720,"en":"Wanshandao"},{"n":"微山路","py":"weishanlu","ini":"wsl","x":895,"y":1145,"en":"Weishanlu"},{"n":"文化中心","py":"wenhuazhongxin","ini":"whzx","x":600,"y":995,"en":"Wenhuazhongxin"},{"n":"吴家窑","py":"wujiayao","ini":"wjy","x":540,"y":870,"en":"Wujiayao"},{"n":"香山道","py":"xiangshandao","ini":"xsd","x":990,"y":685,"en":"Xiangshandao"},{"n":"咸水沽西","py":"xianshuiguxi","ini":"xsgx","x":1200,"y":1350,"en":"Xianshuiguxi"},{"n":"咸阳路","py":"xianyanglu","ini":"xyl","x":270,"y":620,"en":"Xianyanglu"},{"n":"小白楼","py":"xiaobailou","ini":"xbl","x":650,"y":790,"en":"Xiaobailou"},{"n":"小淀","py":"xiaodian","ini":"xd","x":940,"y":200,"en":"Xiaodian"},{"n":"小东庄","py":"xiaodongzhuang","ini":"xdz","x":1180,"y":865,"en":"Xiaodongzhuang"},{"n":"小街","py":"xiaojie","ini":"xj","x":345,"y":125,"en":"Xiaojie"},{"n":"下瓦房","py":"xiawafang","ini":"xwf","x":690,"y":830,"en":"Xiawafang"},{"n":"西北角","py":"xibeijiao","ini":"xbj","x":455,"y":550,"en":"Xibeijiao"},{"n":"西沽公园","py":"xigugongyuan","ini":"xggy","x":440,"y":405,"en":"Xigugongyuan"},{"n":"西康路","py":"xikanglu","ini":"xkl","x":559.6,"y":818.84,"en":"Xikanglu"},{"n":"西南角","py":"xinanjiao","ini":"xnj","x":455,"y":620,"en":"Xinanjiao"},{"n":"西南楼","py":"xinanlou","ini":"xnl","x":640,"y":920,"en":"Xi'Nanlou"},{"n":"幸福公园","py":"xingfugongyuan","ini":"xfgy","x":835,"y":545,"en":"Xingfugongyuan"},{"n":"兴华道","py":"xinghuadao","ini":"xhd","x":500,"y":1317.54,"en":"Xinghuadao"},{"n":"新开河","py":"xinkaihe","ini":"xkh","x":640,"y":425,"en":"Xinkaihe"},{"n":"新立","py":"xinli","ini":"xl","x":1105,"y":865,"en":"Xinli"},{"n":"新兴村","py":"xinxingcun","ini":"xxc","x":1175,"y":750,"en":"Xinxingcun"},{"n":"西站","py":"xizhan","ini":"xz","x":440,"y":485,"en":"Xizhan"},{"n":"西赵庄","py":"xizhaozhuang","ini":"xzz","x":345,"y":225,"en":"Xizhaozhuang"},{"n":"学府工业区","py":"xuefugongyequ","ini":"xfgyq","x":170,"y":1000,"en":"Xuefugongyequ"},{"n":"雪莲南路","py":"xueliannanlu","ini":"xlnl","x":1035,"y":975,"en":"Xueliannanlu"},{"n":"学苑北路","py":"xueyuanbeilu","ini":"xybl","x":920,"y":1020,"en":"Xueyuanbeilu"},{"n":"驯海路","py":"xunhailu","ini":"xhl","x":1155,"y":975,"en":"Xunhailu"},{"n":"徐州道","py":"xuzhoudao","ini":"xzd","x":690,"y":735,"en":"Xuzhoudao"},{"n":"徐庄子","py":"xuzhuangzi","ini":"xzz","x":905,"y":425,"en":"Xuzhuangzi"},{"n":"杨伍庄","py":"yangwuzhuang","ini":"ywz","x":170,"y":1040,"en":"Yangwuzhuang"},{"n":"延吉道","py":"yanjidao","ini":"yjd","x":345,"y":250,"en":"Yanjidao"},{"n":"瑶环路","py":"yaohuanlu","ini":"yhl","x":395,"y":1145,"en":"Yaohuanlu"},{"n":"宜宾道","py":"yibindao","ini":"ybd","x":335,"y":695,"en":"Yibindao"},{"n":"医大二院","py":"yidaeryuan","ini":"ydey","x":680,"y":1055,"en":"Yidaeryuan"},{"n":"一号桥","py":"yihaoqiao","ini":"yhq","x":945,"y":865,"en":"Yihaoqiao"},{"n":"迎宾馆","py":"yingbinguan","ini":"ybg","x":600,"y":945,"en":"Yingbinguan"},{"n":"迎风道","py":"yingfengdao","ini":"yfd","x":335,"y":970,"en":"Yingfengdao"},{"n":"营口道","py":"yingkoudao","ini":"ykd","x":610,"y":765,"en":"Yingkoudao"},{"n":"宜兴埠","py":"yixingbu","ini":"yxb","x":670,"y":270,"en":"Yixingfu"},{"n":"宜兴埠北","py":"yixingbubei","ini":"yxbb","x":625,"y":325,"en":"Yixingfubei"},{"n":"一中心医院","py":"yizhongxinyiyuan","ini":"yzxyy","x":335,"y":870,"en":"Yizhongxinyiyuan"},{"n":"友谊南路","py":"youyinanlu","ini":"yynl","x":640,"y":1145,"en":"Youyinanlu"},{"n":"远洋国际中心","py":"yuanyangguojizhongxin","ini":"yygjzx","x":745,"y":620,"en":"Yuanyangguojizhongxin"},{"n":"屿东城","py":"yudongcheng","ini":"ydc","x":990,"y":620,"en":"Yudongcheng"},{"n":"跃进北路","py":"yuejinbeilu","ini":"yjbl","x":1080,"y":750,"en":"Yuejinbeilu"},{"n":"月牙河","py":"yueyahe","ini":"yyh","x":835,"y":485,"en":"Yueyahe"},{"n":"于台","py":"yutai","ini":"yt","x":335,"y":1145,"en":"Yutai"},{"n":"张道口","py":"zhangdaokou","ini":"zdk","x":500,"y":1280,"en":"Zhangdaokou"},{"n":"张贵庄","py":"zhangguizhuang","ini":"zgz","x":1070,"y":865,"en":"Zhangguizhuang"},{"n":"张兴庄","py":"zhangxingzhuang","ini":"zxz","x":670,"y":325,"en":"Zhangxingzhuang"},{"n":"招远路","py":"zhaoyuanlu","ini":"zyl","x":1075,"y":975,"en":"Zhaoyuanlu"},{"n":"志成路","py":"zhichenglu","ini":"zcl","x":730,"y":325,"en":"Zhichenglu"},{"n":"直沽","py":"zhigu","ini":"zg","x":820,"y":770,"en":"Zhigu"},{"n":"职业大学","py":"zhiyedaxue","ini":"zydx","x":520,"y":255,"en":"Zhiyedaxue"},{"n":"肿瘤医院","py":"zhongliuyiyuan","ini":"zlyy","x":510,"y":995,"en":"Zhongliuyiyuan"},{"n":"中山路","py":"zhongshanlu","ini":"zsl","x":670,"y":500,"en":"Zhongshanlu"},{"n":"中山门","py":"zhongshanmen","ini":"zsm","x":895,"y":845,"en":"Zhongshanmen"},{"n":"中医一附院","py":"zhongyiyifuyuan","ini":"zyyfy","x":450,"y":1195,"en":"Zhongyiyifuyuan"},{"n":"周邓纪念馆","py":"zhoudengjinianguan","ini":"zdjng","x":415,"y":930,"en":"Zhoudengjinianguan"},{"n":"左江道","py":"zuojiangdao","ini":"zjd","x":680,"y":1180,"en":"Zuojiangdao"},{"n":"中北","py":"zhongbei","ini":"zb","x":0,"y":0},{"n":"福姜路","py":"fujianglu","ini":"fjl","x":0,"y":0},{"n":"南泥湾路","py":"nanniwanlu","ini":"nnwl","x":0,"y":0},{"n":"乐山道","py":"leshandao","ini":"lsd","x":0,"y":0},{"n":"绿水公园","py":"lushuigongyuan","ini":"lsgy","x":0,"y":0},{"n":"兰坪路","py":"lanpinglu","ini":"lpl","x":0,"y":0},{"n":"南丰路","py":"nanfenglu","ini":"nfl","x":0,"y":0},{"n":"成都道","py":"chengdudao","ini":"cdd","x":0,"y":0},{"n":"马场道","py":"machangdao","ini":"mcd","x":0,"y":0},{"n":"人民公园","py":"renmingongyuan","ini":"rmgy","x":0,"y":0},{"n":"湘江道","py":"xiangjiangdao","ini":"xjd","x":0,"y":0},{"n":"梅江道东","py":"meijiangdaodong","ini":"mjdd","x":0,"y":0},{"n":"沂山路","py":"yishanlu","ini":"ysl","x":0,"y":0},{"n":"长泰河东","py":"changtaihedong","ini":"cthd","x":0,"y":0}]
+[
+ {
+  "n": "鞍山道",
+  "py": "anshandao",
+  "ini": "asd",
+  "x": -190,
+  "y": -105,
+  "en": "Anshandao"
+ },
+ {
+  "n": "鞍山西道",
+  "py": "anshanxidao",
+  "ini": "asxd",
+  "x": -370,
+  "y": -60,
+  "en": "Anshanxidao"
+ },
+ {
+  "n": "白庙",
+  "py": "baimiao",
+  "ini": "bm",
+  "x": -345,
+  "y": -395,
+  "en": "Baimiao"
+ },
+ {
+  "n": "北仓",
+  "py": "beicang",
+  "ini": "bc",
+  "x": -370,
+  "y": -505,
+  "en": "Beicang"
+ },
+ {
+  "n": "北辰道",
+  "py": "beichendao",
+  "ini": "bcd",
+  "x": -225,
+  "y": -545,
+  "en": "Beichendao"
+ },
+ {
+  "n": "北辰科技园北",
+  "py": "beichenkejiyuanbei",
+  "ini": "bckjyb",
+  "x": -225,
+  "y": -625,
+  "en": "Beichenkejiyuanbei"
+ },
+ {
+  "n": "北宁公园",
+  "py": "beininggongyuan",
+  "ini": "bngy",
+  "x": -35,
+  "y": -365,
+  "en": "Beininggongyuan"
+ },
+ {
+  "n": "北洋桥",
+  "py": "beiyangqiao",
+  "ini": "byq",
+  "x": -315,
+  "y": -395,
+  "en": "Beiyangqiao"
+ },
+ {
+  "n": "北运河",
+  "py": "beiyunhe",
+  "ini": "byh",
+  "x": -255,
+  "y": -360,
+  "en": "Beiyunhe"
+ },
+ {
+  "n": "北站",
+  "py": "beizhan",
+  "ini": "bz",
+  "x": -90,
+  "y": -365,
+  "en": "Beizhan"
+ },
+ {
+  "n": "北竹林",
+  "py": "beizhulin",
+  "ini": "bzl",
+  "x": -280,
+  "y": -335,
+  "en": "Beizhulin"
+ },
+ {
+  "n": "本溪路",
+  "py": "benxilu",
+  "ini": "bxl",
+  "x": -470,
+  "y": -345,
+  "en": "Benxilu"
+ },
+ {
+  "n": "卞兴",
+  "py": "bianxing",
+  "ini": "bx",
+  "x": -500,
+  "y": -200,
+  "en": "Bianxing"
+ },
+ {
+  "n": "滨海国际机场",
+  "py": "binhaiguojijichang",
+  "ini": "bhgjjc",
+  "x": 325,
+  "y": -200,
+  "en": "Binhaiguojijichang"
+ },
+ {
+  "n": "财经大学",
+  "py": "caijingdaxue",
+  "ini": "cjdx",
+  "x": 145,
+  "y": 260,
+  "en": "Caijingdaxue"
+ },
+ {
+  "n": "曹庄",
+  "py": "caozhuang",
+  "ini": "cz",
+  "x": -540,
+  "y": -200,
+  "en": "Caozhuang"
+ },
+ {
+  "n": "柴楼",
+  "py": "chailou",
+  "ini": "cl",
+  "x": -370,
+  "y": -605,
+  "en": "Chailou"
+ },
+ {
+  "n": "长虹公园",
+  "py": "changhonggongyuan",
+  "ini": "chgy",
+  "x": -370,
+  "y": -200,
+  "en": "Changhonggongyuan"
+ },
+ {
+  "n": "昌凌路",
+  "py": "changlinglu",
+  "ini": "cll",
+  "x": -290,
+  "y": 260,
+  "en": "Changlinglu"
+ },
+ {
+  "n": "成林道",
+  "py": "chenglindao",
+  "ini": "cld",
+  "x": 60,
+  "y": -140,
+  "en": "Chenglindao"
+ },
+ {
+  "n": "陈塘",
+  "py": "chentang",
+  "ini": "ct",
+  "x": 10,
+  "y": 185,
+  "en": "Chentang"
+ },
+ {
+  "n": "陈塘庄",
+  "py": "chentangzhuang",
+  "ini": "ctz",
+  "x": 10,
+  "y": 125,
+  "en": "Chentangzhuang"
+ },
+ {
+  "n": "春海路",
+  "py": "chunhailu",
+  "ini": "chl",
+  "x": 5,
+  "y": 260,
+  "en": "Chunhailu"
+ },
+ {
+  "n": "翠阜新村",
+  "py": "cuifuxincun",
+  "ini": "cfxc",
+  "x": 110,
+  "y": -200,
+  "en": "Cuifuxincun"
+ },
+ {
+  "n": "大毕庄",
+  "py": "dabizhuang",
+  "ini": "dbz",
+  "x": 225,
+  "y": -365,
+  "en": "Dabizhuang"
+ },
+ {
+  "n": "丹河北道",
+  "py": "danhebeidao",
+  "ini": "dhbd",
+  "x": -225,
+  "y": -585,
+  "en": "Danhebeidao"
+ },
+ {
+  "n": "大王庄",
+  "py": "dawangzhuang",
+  "ini": "dwz",
+  "x": -55,
+  "y": -165,
+  "en": "Dawangzhuang"
+ },
+ {
+  "n": "大学城",
+  "py": "daxuecheng",
+  "ini": "dxc",
+  "x": -470,
+  "y": 75,
+  "en": "Daxuecheng"
+ },
+ {
+  "n": "登州路",
+  "py": "dengzhoulu",
+  "ini": "dzl",
+  "x": 200,
+  "y": -200,
+  "en": "Dengzhoulu"
+ },
+ {
+  "n": "登州南路",
+  "py": "dengzhounanlu",
+  "ini": "dznl",
+  "x": 195,
+  "y": -80,
+  "en": "Dengzhounanlu"
+ },
+ {
+  "n": "东沽路",
+  "py": "donggulu",
+  "ini": "dgl",
+  "x": 430,
+  "y": 275,
+  "en": "Donggulu"
+ },
+ {
+  "n": "东海路",
+  "py": "donghailu",
+  "ini": "dhl",
+  "x": 550,
+  "y": -95,
+  "en": "Donghailu"
+ },
+ {
+  "n": "东江道",
+  "py": "dongjiangdao",
+  "ini": "djd",
+  "x": 55,
+  "y": 185,
+  "en": "Dongjiangdao"
+ },
+ {
+  "n": "东丽开发区",
+  "py": "donglikaifaqu",
+  "ini": "dlkfq",
+  "x": 290,
+  "y": 15,
+  "en": "Donglikaifaqu"
+ },
+ {
+  "n": "东丽六经路",
+  "py": "dongliliujinglu",
+  "ini": "dlljl",
+  "x": 415,
+  "y": 100,
+  "en": "Dongliliujinglu"
+ },
+ {
+  "n": "东丽三经路",
+  "py": "donglisanjinglu",
+  "ini": "dlsjl",
+  "x": 375,
+  "y": 100,
+  "en": "Donglisanjinglu"
+ },
+ {
+  "n": "东丽文体中心",
+  "py": "dongliwentizhongxin",
+  "ini": "dlwtzx",
+  "x": 260,
+  "y": 100,
+  "en": "Dongliwentizhongxin"
+ },
+ {
+  "n": "东丽一经路",
+  "py": "dongliyijinglu",
+  "ini": "dlyjl",
+  "x": 335,
+  "y": 100,
+  "en": "Dongliyijinglu"
+ },
+ {
+  "n": "东南角",
+  "py": "dongnanjiao",
+  "ini": "dnj",
+  "x": -190,
+  "y": -200,
+  "en": "Dongnanjiao"
+ },
+ {
+  "n": "洞庭路",
+  "py": "dongtinglu",
+  "ini": "dtl",
+  "x": 5,
+  "y": 350,
+  "en": "Dongtinglu"
+ },
+ {
+  "n": "东兴路",
+  "py": "dongxinglu",
+  "ini": "dxl",
+  "x": 0,
+  "y": 0,
+  "en": "Dongxinglu"
+ },
+ {
+  "n": "二号桥",
+  "py": "erhaoqiao",
+  "ini": "ehq",
+  "x": 185,
+  "y": 15,
+  "en": "Erhaoqiao"
+ },
+ {
+  "n": "二纬路",
+  "py": "erweilu",
+  "ini": "ewl",
+  "x": -300,
+  "y": -155,
+  "en": "Erweilu"
+ },
+ {
+  "n": "方山道",
+  "py": "fangshandao",
+  "ini": "fsd",
+  "x": 160,
+  "y": -40,
+  "en": "Fangshandao"
+ },
+ {
+  "n": "丰产河",
+  "py": "fengchanhe",
+  "ini": "fch",
+  "x": 55,
+  "y": -580,
+  "en": "Fengchanhe"
+ },
+ {
+  "n": "福安大街",
+  "py": "fuandajie",
+  "ini": "fadj",
+  "x": -245,
+  "y": -155,
+  "en": "Fuandajie"
+ },
+ {
+  "n": "复兴路",
+  "py": "fuxinglu",
+  "ini": "fxl",
+  "x": -340,
+  "y": -275,
+  "en": "Fuxinglu"
+ },
+ {
+  "n": "复兴门",
+  "py": "fuxingmen",
+  "ini": "fxm",
+  "x": 30,
+  "y": 145,
+  "en": "Fuxingmen"
+ },
+ {
+  "n": "钢管公司",
+  "py": "gangguangongsi",
+  "ini": "gggs",
+  "x": 395,
+  "y": 15,
+  "en": "Gangguangongsi"
+ },
+ {
+  "n": "高新区",
+  "py": "gaoxinqu",
+  "ini": "gxq",
+  "x": -485,
+  "y": 105,
+  "en": "Gaoxinqu"
+ },
+ {
+  "n": "高庄子",
+  "py": "gaozhuangzi",
+  "ini": "gzz",
+  "x": 310,
+  "y": 275,
+  "en": "Gaozhuangzi"
+ },
+ {
+  "n": "广开四马路",
+  "py": "guangkaisimalu",
+  "ini": "gksml",
+  "x": -335,
+  "y": -200,
+  "en": "Guangkaisimalu"
+ },
+ {
+  "n": "鼓楼",
+  "py": "gulou",
+  "ini": "gl",
+  "x": -245,
+  "y": -200,
+  "en": "Gulou"
+ },
+ {
+  "n": "国家会展中心",
+  "py": "guojiahuizhanzhongxin",
+  "ini": "gjhzzx",
+  "x": 370,
+  "y": 275,
+  "en": "Guojiahuizhanzhongxin"
+ },
+ {
+  "n": "国瑞路",
+  "py": "guoruilu",
+  "ini": "grl",
+  "x": 400,
+  "y": 275,
+  "en": "Guoruilu"
+ },
+ {
+  "n": "国山路",
+  "py": "guoshanlu",
+  "ini": "gsl",
+  "x": 240,
+  "y": -200,
+  "en": "Guoshanlu"
+ },
+ {
+  "n": "果园南道",
+  "py": "guoyuannandao",
+  "ini": "gynd",
+  "x": -370,
+  "y": -480,
+  "en": "Guoyuannandao"
+ },
+ {
+  "n": "海光寺",
+  "py": "haiguangsi",
+  "ini": "hgs",
+  "x": -245,
+  "y": -105,
+  "en": "Haiguangsi"
+ },
+ {
+  "n": "海河东路",
+  "py": "haihedonglu",
+  "ini": "hhdl",
+  "x": 98.14,
+  "y": 103.14,
+  "en": "Haihedonglu"
+ },
+ {
+  "n": "海河教育园区",
+  "py": "haihejiaoyuyuanqu",
+  "ini": "hhjyyq",
+  "x": 235,
+  "y": 435,
+  "en": "Haihejiaoyuyuanqu"
+ },
+ {
+  "n": "航双路",
+  "py": "hangshuanglu",
+  "ini": "hsl",
+  "x": 255,
+  "y": -80,
+  "en": "Hangshuanglu"
+ },
+ {
+  "n": "和慧南路",
+  "py": "hehuinanlu",
+  "ini": "hhnl",
+  "x": 335,
+  "y": 435,
+  "en": "Hehuinanlu"
+ },
+ {
+  "n": "和平路",
+  "py": "hepinglu",
+  "ini": "hpl",
+  "x": -110,
+  "y": -140,
+  "en": "Hepinglu"
+ },
+ {
+  "n": "洪湖里",
+  "py": "honghuli",
+  "ini": "hhl",
+  "x": -380,
+  "y": -315,
+  "en": "Honghuli"
+ },
+ {
+  "n": "洪泥河东",
+  "py": "hongnihedong",
+  "ini": "hnhd",
+  "x": 280,
+  "y": 275,
+  "en": "Hongnihedong"
+ },
+ {
+  "n": "红旗南路",
+  "py": "hongqinanlu",
+  "ini": "hqnl",
+  "x": -370,
+  "y": 75,
+  "en": "Hongqi'Nanlu"
+ },
+ {
+  "n": "宏源道",
+  "py": "hongyuandao",
+  "ini": "hyd",
+  "x": -200,
+  "y": 430,
+  "en": "Hongyuandao"
+ },
+ {
+  "n": "华北集团",
+  "py": "huabeijituan",
+  "ini": "hbjt",
+  "x": -30,
+  "y": -580,
+  "en": "Huabeijituan"
+ },
+ {
+  "n": "淮河道",
+  "py": "huaihedao",
+  "ini": "hhd",
+  "x": -225,
+  "y": -465,
+  "en": "Huaihedao"
+ },
+ {
+  "n": "环宇道",
+  "py": "huanyudao",
+  "ini": "hyd",
+  "x": 160,
+  "y": 100,
+  "en": "Huanyudao"
+ },
+ {
+  "n": "华山里",
+  "py": "huashanli",
+  "ini": "hsl",
+  "x": 85,
+  "y": 200,
+  "en": "Huashanli"
+ },
+ {
+  "n": "华苑",
+  "py": "huayuan",
+  "ini": "hy",
+  "x": -435,
+  "y": 75,
+  "en": "Huayuan"
+ },
+ {
+  "n": "会展中心",
+  "py": "huizhanzhongxin",
+  "ini": "hzzx",
+  "x": 550,
+  "y": -50,
+  "en": "Huizhanzhongxin"
+ },
+ {
+  "n": "胡家园",
+  "py": "hujiayuan",
+  "ini": "hjy",
+  "x": 430,
+  "y": 15,
+  "en": "Hujiayuan"
+ },
+ {
+  "n": "建昌道",
+  "py": "jianchangdao",
+  "ini": "jcd",
+  "x": 60,
+  "y": -405,
+  "en": "Jianchangdao"
+ },
+ {
+  "n": "建国道意风区",
+  "py": "jianguodaoyifengqu",
+  "ini": "jgdyfq",
+  "x": -135,
+  "y": -200,
+  "en": "Jianguodaoyifengqu"
+ },
+ {
+  "n": "江湾二支路",
+  "py": "jiangwanerzhilu",
+  "ini": "jwezl",
+  "x": -170,
+  "y": 260,
+  "en": "Jiangwanerzhilu"
+ },
+ {
+  "n": "尖山路",
+  "py": "jianshanlu",
+  "ini": "jsl",
+  "x": -90,
+  "y": 150,
+  "en": "Jianshanlu"
+ },
+ {
+  "n": "佳园里",
+  "py": "jiayuanli",
+  "ini": "jyl",
+  "x": -470,
+  "y": -395,
+  "en": "Jiayuanli"
+ },
+ {
+  "n": "解放南路",
+  "py": "jiefangnanlu",
+  "ini": "jfnl",
+  "x": -40,
+  "y": 350,
+  "en": "Jiefangnanlu"
+ },
+ {
+  "n": "芥园西道",
+  "py": "jieyuanxidao",
+  "ini": "jyxd",
+  "x": -455,
+  "y": -200,
+  "en": "Jieyuanxidao"
+ },
+ {
+  "n": "景荷道",
+  "py": "jinghedao",
+  "ini": "jhd",
+  "x": 95,
+  "y": 415,
+  "en": "Jinghedao"
+ },
+ {
+  "n": "京华东道",
+  "py": "jinghuadongdao",
+  "ini": "jhdd",
+  "x": -365,
+  "y": 350,
+  "en": "Jinghuadongdao"
+ },
+ {
+  "n": "靖江路",
+  "py": "jingjianglu",
+  "ini": "jjl",
+  "x": 60,
+  "y": -200,
+  "en": "Jingjianglu"
+ },
+ {
+  "n": "景荔道",
+  "py": "jinglidao",
+  "ini": "jld",
+  "x": 130,
+  "y": 435,
+  "en": "Jinglidao"
+ },
+ {
+  "n": "精武",
+  "py": "jingwu",
+  "ini": "jw",
+  "x": -415,
+  "y": 390,
+  "en": "Jingwu"
+ },
+ {
+  "n": "金街",
+  "py": "jinjie",
+  "ini": "jj",
+  "x": -190,
+  "y": -155,
+  "en": "Jinjie"
+ },
+ {
+  "n": "金贸产业园",
+  "py": "jinmaochanyeyuan",
+  "ini": "jmcyy",
+  "x": 160,
+  "y": -10,
+  "en": "Jinmaochanyeyuan"
+ },
+ {
+  "n": "金狮桥",
+  "py": "jinshiqiao",
+  "ini": "jsq",
+  "x": -90,
+  "y": -250,
+  "en": "Jinshiqiao"
+ },
+ {
+  "n": "津塘路",
+  "py": "jintanglu",
+  "ini": "jtl",
+  "x": 50,
+  "y": -105,
+  "en": "Jintanglu"
+ },
+ {
+  "n": "津湾广场",
+  "py": "jinwanguangchang",
+  "ini": "jwgc",
+  "x": -90,
+  "y": -170,
+  "en": "Jinwanguangchang"
+ },
+ {
+  "n": "金钟河大街",
+  "py": "jinzhonghedajie",
+  "ini": "jzhdj",
+  "x": 60,
+  "y": -365,
+  "en": "Jinzhonghedajie"
+ },
+ {
+  "n": "金钟街",
+  "py": "jinzhongjie",
+  "ini": "jzj",
+  "x": 170,
+  "y": -365,
+  "en": "Jinzhongjie"
+ },
+ {
+  "n": "军粮城",
+  "py": "junliangcheng",
+  "ini": "jlc",
+  "x": 360,
+  "y": 15,
+  "en": "Junliangcheng"
+ },
+ {
+  "n": "空港经济区",
+  "py": "konggangjingjiqu",
+  "ini": "kgjjq",
+  "x": 280,
+  "y": -200,
+  "en": "Konggangjingjiqu"
+ },
+ {
+  "n": "郎园",
+  "py": "langyuan",
+  "ini": "ly",
+  "x": -370,
+  "y": -630,
+  "en": "Langyuan"
+ },
+ {
+  "n": "崂山道",
+  "py": "laoshandao",
+  "ini": "lsd",
+  "x": 160,
+  "y": -170,
+  "en": "Laoshandao"
+ },
+ {
+  "n": "乐园道",
+  "py": "leyuandao",
+  "ini": "lyd",
+  "x": -105,
+  "y": 132.5,
+  "en": "Leyuandao"
+ },
+ {
+  "n": "辽河北道",
+  "py": "liaohebeidao",
+  "ini": "lhbd",
+  "x": -185,
+  "y": -450,
+  "en": "Liaohebeidao"
+ },
+ {
+  "n": "丽江道",
+  "py": "lijiangdao",
+  "ini": "ljd",
+  "x": -245,
+  "y": 260,
+  "en": "Lijiangdao"
+ },
+ {
+  "n": "李楼",
+  "py": "lilou",
+  "ini": "ll",
+  "x": 220,
+  "y": 275,
+  "en": "Lilou"
+ },
+ {
+  "n": "凌宾路",
+  "py": "lingbinlu",
+  "ini": "lbl",
+  "x": -290,
+  "y": 210,
+  "en": "Lingbinlu"
+ },
+ {
+  "n": "李七庄南",
+  "py": "liqizhuangnan",
+  "ini": "lqzn",
+  "x": -315,
+  "y": 350,
+  "en": "Liqizhuangnan"
+ },
+ {
+  "n": "澧水道",
+  "py": "lishuidao",
+  "ini": "lsd",
+  "x": -40,
+  "y": 185,
+  "en": "Lishuidao"
+ },
+ {
+  "n": "柳林路",
+  "py": "liulinlu",
+  "ini": "lll",
+  "x": 160,
+  "y": 175,
+  "en": "Liulinlu"
+ },
+ {
+  "n": "柳滩",
+  "py": "liutan",
+  "ini": "lt",
+  "x": -370,
+  "y": -405,
+  "en": "Liutan"
+ },
+ {
+  "n": "六纬路",
+  "py": "liuweilu",
+  "ini": "lwl",
+  "x": -20,
+  "y": -90,
+  "en": "Liuweilu"
+ },
+ {
+  "n": "刘园",
+  "py": "liuyuan",
+  "ini": "ly",
+  "x": -470,
+  "y": -495,
+  "en": "Liuyuan"
+ },
+ {
+  "n": "龙涵道",
+  "py": "longhandao",
+  "ini": "lhd",
+  "x": 160,
+  "y": 45,
+  "en": "Longhandao"
+ },
+ {
+  "n": "芦北路",
+  "py": "lubeilu",
+  "ini": "lbl",
+  "x": -200,
+  "y": 460,
+  "en": "Lubeilu"
+ },
+ {
+  "n": "渌水道",
+  "py": "lushuidao",
+  "ini": "lsd",
+  "x": 95,
+  "y": 350,
+  "en": "Lushuidao"
+ },
+ {
+  "n": "玛钢厂",
+  "py": "magangchang",
+  "ini": "mgc",
+  "x": 50,
+  "y": 260,
+  "en": "Magangchang"
+ },
+ {
+  "n": "梅江道",
+  "py": "meijiangdao",
+  "ini": "mjd",
+  "x": -90,
+  "y": 220,
+  "en": "Meijiangdao"
+ },
+ {
+  "n": "梅江公园",
+  "py": "meijianggongyuan",
+  "ini": "mjgy",
+  "x": -90,
+  "y": 310,
+  "en": "Meijianggongyuan"
+ },
+ {
+  "n": "梅江会展中心",
+  "py": "meijianghuizhanzhongxin",
+  "ini": "mjhzzx",
+  "x": -90,
+  "y": 335,
+  "en": "Meijianghuizhanzhongxin"
+ },
+ {
+  "n": "梅江会展中心南",
+  "py": "meijianghuizhanzhongxinnan",
+  "ini": "mjhzzxn",
+  "x": -225,
+  "y": 350,
+  "en": "Meijianghuizhanzhongxinnan"
+ },
+ {
+  "n": "梅林路",
+  "py": "meilinlu",
+  "ini": "mll",
+  "x": 50,
+  "y": 350,
+  "en": "Meilinlu"
+ },
+ {
+  "n": "民航大学",
+  "py": "minhangdaxue",
+  "ini": "mhdx",
+  "x": 285,
+  "y": -80,
+  "en": "Minhangdaxue"
+ },
+ {
+  "n": "民权门",
+  "py": "minquanmen",
+  "ini": "mqm",
+  "x": 10,
+  "y": -365,
+  "en": "Minquanmen"
+ },
+ {
+  "n": "南仓",
+  "py": "nancang",
+  "ini": "nc",
+  "x": -370,
+  "y": -455,
+  "en": "Nancang"
+ },
+ {
+  "n": "南翠屏",
+  "py": "nancuiping",
+  "ini": "ncp",
+  "x": -350,
+  "y": 132.5,
+  "en": "Nancuiping"
+ },
+ {
+  "n": "南何庄",
+  "py": "nanhezhuang",
+  "ini": "nhz",
+  "x": 280,
+  "y": -365,
+  "en": "Nanhezhuang"
+ },
+ {
+  "n": "南开大学八里台",
+  "py": "nankaidaxuebalitai",
+  "ini": "nkdxblt",
+  "x": -245,
+  "y": 15,
+  "en": "Nankaidaxuebalitai"
+ },
+ {
+  "n": "南开大学津南校区",
+  "py": "nankaidaxuejinnanxiaoqu",
+  "ini": "nkdxjnxq",
+  "x": 285,
+  "y": 435,
+  "en": "Nankaidaxue (Jinnanxiaoqu)"
+ },
+ {
+  "n": "南楼",
+  "py": "nanlou",
+  "ini": "nl",
+  "x": -70,
+  "y": 65,
+  "en": "Nanlou"
+ },
+ {
+  "n": "南孙庄",
+  "py": "nansunzhuang",
+  "ini": "nsz",
+  "x": 335,
+  "y": -365,
+  "en": "Nansunzhuang"
+ },
+ {
+  "n": "南站",
+  "py": "nanzhan",
+  "ini": "nz",
+  "x": -485,
+  "y": 215,
+  "en": "Nanzhan"
+ },
+ {
+  "n": "南珠桥",
+  "py": "nanzhuqiao",
+  "ini": "nzq",
+  "x": -40,
+  "y": 260,
+  "en": "Nanzhuqiao"
+ },
+ {
+  "n": "内江路",
+  "py": "neijianglu",
+  "ini": "njl",
+  "x": -15,
+  "y": 185,
+  "en": "Neijianglu"
+ },
+ {
+  "n": "勤俭道",
+  "py": "qinjiandao",
+  "ini": "qjd",
+  "x": -425,
+  "y": -315,
+  "en": "Qinjiandao"
+ },
+ {
+  "n": "人民医院",
+  "py": "renminyiyuan",
+  "ini": "rmyy",
+  "x": -370,
+  "y": -235,
+  "en": "Renminyiyuan"
+ },
+ {
+  "n": "瑞景新苑",
+  "py": "ruijingxinyuan",
+  "ini": "rjxy",
+  "x": -470,
+  "y": -445,
+  "en": "Ruijingxinyuan"
+ },
+ {
+  "n": "赛达路",
+  "py": "saidalu",
+  "ini": "sdl",
+  "x": -200,
+  "y": 490,
+  "en": "Saidalu"
+ },
+ {
+  "n": "沙柳南路",
+  "py": "shaliunanlu",
+  "ini": "slnl",
+  "x": 160,
+  "y": -80,
+  "en": "Shaliunanlu"
+ },
+ {
+  "n": "市民广场",
+  "py": "shiminguangchang",
+  "ini": "smgc",
+  "x": 535,
+  "y": 15,
+  "en": "Shiminguangchang"
+ },
+ {
+  "n": "十一经路",
+  "py": "shiyijinglu",
+  "ini": "syjl",
+  "x": -25,
+  "y": -135,
+  "en": "Shiyijinglu"
+ },
+ {
+  "n": "双港",
+  "py": "shuanggang",
+  "ini": "sg",
+  "x": 95,
+  "y": 385,
+  "en": "Shuanggang"
+ },
+ {
+  "n": "双街",
+  "py": "shuangjie",
+  "ini": "sj",
+  "x": -370,
+  "y": -580,
+  "en": "Shuangjie"
+ },
+ {
+  "n": "双林",
+  "py": "shuanglin",
+  "ini": "sl",
+  "x": 190,
+  "y": 275,
+  "en": "Shuanglin"
+ },
+ {
+  "n": "双桥河",
+  "py": "shuangqiaohe",
+  "ini": "sqh",
+  "x": 490,
+  "y": 275,
+  "en": "Shuangqiaohe"
+ },
+ {
+  "n": "水上公园东路",
+  "py": "shuishanggongyuandonglu",
+  "ini": "ssgydl",
+  "x": -300,
+  "y": 132.5,
+  "en": "Shuishanggongyuandonglu"
+ },
+ {
+  "n": "水上公园西路",
+  "py": "shuishanggongyuanxilu",
+  "ini": "ssgyxl",
+  "x": -300,
+  "y": 15,
+  "en": "Shuishanggongyuanxilu"
+ },
+ {
+  "n": "顺驰桥",
+  "py": "shunchiqiao",
+  "ini": "scq",
+  "x": 10,
+  "y": -200,
+  "en": "Shunchiqiao"
+ },
+ {
+  "n": "思源路",
+  "py": "siyuanlu",
+  "ini": "syl",
+  "x": 25,
+  "y": -450,
+  "en": "Siyuanlu"
+ },
+ {
+  "n": "泰昌路",
+  "py": "taichanglu",
+  "ini": "tcl",
+  "x": 95,
+  "y": -120,
+  "en": "Taichanglu"
+ },
+ {
+  "n": "泰达",
+  "py": "taida",
+  "ini": "td",
+  "x": 500,
+  "y": 15,
+  "en": "Taida"
+ },
+ {
+  "n": "太湖路",
+  "py": "taihulu",
+  "ini": "thl",
+  "x": 550,
+  "y": -10,
+  "en": "Taihulu"
+ },
+ {
+  "n": "塘沽",
+  "py": "tanggu",
+  "ini": "tg",
+  "x": 465,
+  "y": 15,
+  "en": "Tanggu"
+ },
+ {
+  "n": "天津宾馆",
+  "py": "tianjinbinguan",
+  "ini": "tjbg",
+  "x": -200,
+  "y": 135,
+  "en": "Tianjinbinguan"
+ },
+ {
+  "n": "天津大学北洋园校区",
+  "py": "tianjindaxuebeiyangyuanxiaoqu",
+  "ini": "tjdxbyyxq",
+  "x": 185,
+  "y": 435,
+  "en": "Tianjindaxue (Beiyangyuanxiaoqu)"
+ },
+ {
+  "n": "天津大学六里台",
+  "py": "tianjindaxueliulitai",
+  "ini": "tjdxllt",
+  "x": -245,
+  "y": -60,
+  "en": "Tianjindaxueliulitai"
+ },
+ {
+  "n": "天津站",
+  "py": "tianjinzhan",
+  "ini": "tjz",
+  "x": -90,
+  "y": -200,
+  "en": "Tianjinzhan"
+ },
+ {
+  "n": "天穆",
+  "py": "tianmu",
+  "ini": "tm",
+  "x": -370,
+  "y": -430,
+  "en": "Tianmu"
+ },
+ {
+  "n": "天士力",
+  "py": "tianshili",
+  "ini": "tsl",
+  "x": -90,
+  "y": -550,
+  "en": "Tianshili"
+ },
+ {
+  "n": "天塔",
+  "py": "tianta",
+  "ini": "tt",
+  "x": -245,
+  "y": 75,
+  "en": "Tianta"
+ },
+ {
+  "n": "天泰路",
+  "py": "tiantailu",
+  "ini": "ttl",
+  "x": -215,
+  "y": -365,
+  "en": "Tiantailu"
+ },
+ {
+  "n": "天拖",
+  "py": "tiantuo",
+  "ini": "tt",
+  "x": -370,
+  "y": -15,
+  "en": "Tiantuo"
+ },
+ {
+  "n": "铁东路",
+  "py": "tiedonglu",
+  "ini": "tdl",
+  "x": -90,
+  "y": -410,
+  "en": "Tiedonglu"
+ },
+ {
+  "n": "体育中心",
+  "py": "tiyuzhongxin",
+  "ini": "tyzx",
+  "x": -290,
+  "y": 175,
+  "en": "Tiyuzhongxin"
+ },
+ {
+  "n": "同城商务区西于庄",
+  "py": "tongchengshangwuquxiyuzhuang",
+  "ini": "tcswqxyz",
+  "x": -300,
+  "y": -350,
+  "en": "Tongchengshangwuquxiyuzhuang"
+ },
+ {
+  "n": "佟楼",
+  "py": "tonglou",
+  "ini": "tl",
+  "x": -155,
+  "y": 50,
+  "en": "Tonglou"
+ },
+ {
+  "n": "团泊健康城",
+  "py": "tuanpojiankangcheng",
+  "ini": "tpjkc",
+  "x": -440,
+  "y": 465,
+  "en": "Tuanbojiankangcheng"
+ },
+ {
+  "n": "团泊医学园",
+  "py": "tuanpoyixueyuan",
+  "ini": "tpyxy",
+  "x": -440,
+  "y": 520,
+  "en": "Tuanboyixueyuan"
+ },
+ {
+  "n": "土城",
+  "py": "tucheng",
+  "ini": "tc",
+  "x": -40,
+  "y": 100,
+  "en": "Tucheng"
+ },
+ {
+  "n": "外院附中",
+  "py": "waiyuanfuzhong",
+  "ini": "wyfz",
+  "x": -170,
+  "y": -365,
+  "en": "Waiyuanfuzhong"
+ },
+ {
+  "n": "万东路",
+  "py": "wandonglu",
+  "ini": "wdl",
+  "x": 120,
+  "y": -80,
+  "en": "Wandonglu"
+ },
+ {
+  "n": "王顶堤",
+  "py": "wangdingdi",
+  "ini": "wdd",
+  "x": -400,
+  "y": 75,
+  "en": "Wangdingdi"
+ },
+ {
+  "n": "王兰庄",
+  "py": "wanglanzhuang",
+  "ini": "wlz",
+  "x": -245,
+  "y": 310,
+  "en": "Wanglanzhuang"
+ },
+ {
+  "n": "万山道",
+  "py": "wanshandao",
+  "ini": "wsd",
+  "x": 160,
+  "y": -110,
+  "en": "Wanshandao"
+ },
+ {
+  "n": "微山路",
+  "py": "weishanlu",
+  "ini": "wsl",
+  "x": 95,
+  "y": 260,
+  "en": "Weishanlu"
+ },
+ {
+  "n": "文化中心",
+  "py": "wenhuazhongxin",
+  "ini": "whzx",
+  "x": -155,
+  "y": 135,
+  "en": "Wenhuazhongxin"
+ },
+ {
+  "n": "吴家窑",
+  "py": "wujiayao",
+  "ini": "wjy",
+  "x": -190,
+  "y": 15,
+  "en": "Wujiayao"
+ },
+ {
+  "n": "香山道",
+  "py": "xiangshandao",
+  "ini": "xsd",
+  "x": 160,
+  "y": -140,
+  "en": "Xiangshandao"
+ },
+ {
+  "n": "咸水沽西",
+  "py": "xianshuiguxi",
+  "ini": "xsgx",
+  "x": 385,
+  "y": 435,
+  "en": "Xianshuiguxi"
+ },
+ {
+  "n": "咸阳路",
+  "py": "xianyanglu",
+  "ini": "xyl",
+  "x": -410,
+  "y": -200,
+  "en": "Xianyanglu"
+ },
+ {
+  "n": "小白楼",
+  "py": "xiaobailou",
+  "ini": "xbl",
+  "x": -70,
+  "y": -95,
+  "en": "Xiaobailou"
+ },
+ {
+  "n": "小淀",
+  "py": "xiaodian",
+  "ini": "xd",
+  "x": 130,
+  "y": -580,
+  "en": "Xiaodian"
+ },
+ {
+  "n": "小东庄",
+  "py": "xiaodongzhuang",
+  "ini": "xdz",
+  "x": 325,
+  "y": 15,
+  "en": "Xiaodongzhuang"
+ },
+ {
+  "n": "小街",
+  "py": "xiaojie",
+  "ini": "xj",
+  "x": -370,
+  "y": -655,
+  "en": "Xiaojie"
+ },
+ {
+  "n": "下瓦房",
+  "py": "xiawafang",
+  "ini": "xwf",
+  "x": -70,
+  "y": 15,
+  "en": "Xiawafang"
+ },
+ {
+  "n": "西北角",
+  "py": "xibeijiao",
+  "ini": "xbj",
+  "x": -300,
+  "y": -250,
+  "en": "Xibeijiao"
+ },
+ {
+  "n": "西沽公园",
+  "py": "xigugongyuan",
+  "ini": "xggy",
+  "x": -300,
+  "y": -375,
+  "en": "Xigugongyuan"
+ },
+ {
+  "n": "西康路",
+  "py": "xikanglu",
+  "ini": "xkl",
+  "x": -190,
+  "y": -60,
+  "en": "Xikanglu"
+ },
+ {
+  "n": "西南角",
+  "py": "xinanjiao",
+  "ini": "xnj",
+  "x": -300,
+  "y": -200,
+  "en": "Xinanjiao"
+ },
+ {
+  "n": "西南楼",
+  "py": "xinanlou",
+  "ini": "xnl",
+  "x": -125,
+  "y": 90,
+  "en": "Xi'Nanlou"
+ },
+ {
+  "n": "幸福公园",
+  "py": "xingfugongyuan",
+  "ini": "xfgy",
+  "x": 60,
+  "y": -265,
+  "en": "Xingfugongyuan"
+ },
+ {
+  "n": "兴华道",
+  "py": "xinghuadao",
+  "ini": "xhd",
+  "x": -200,
+  "y": 400,
+  "en": "Xinghuadao"
+ },
+ {
+  "n": "新开河",
+  "py": "xinkaihe",
+  "ini": "xkh",
+  "x": -125,
+  "y": -365,
+  "en": "Xinkaihe"
+ },
+ {
+  "n": "新立",
+  "py": "xinli",
+  "ini": "xl",
+  "x": 255,
+  "y": 15,
+  "en": "Xinli"
+ },
+ {
+  "n": "新兴村",
+  "py": "xinxingcun",
+  "ini": "xxc",
+  "x": 315,
+  "y": -80,
+  "en": "Xinxingcun"
+ },
+ {
+  "n": "西站",
+  "py": "xizhan",
+  "ini": "xz",
+  "x": -300,
+  "y": -315,
+  "en": "Xizhan"
+ },
+ {
+  "n": "西赵庄",
+  "py": "xizhaozhuang",
+  "ini": "xzz",
+  "x": -370,
+  "y": -555,
+  "en": "Xizhaozhuang"
+ },
+ {
+  "n": "学府工业区",
+  "py": "xuefugongyequ",
+  "ini": "xfgyq",
+  "x": -485,
+  "y": 140,
+  "en": "Xuefugongyequ"
+ },
+ {
+  "n": "雪莲南路",
+  "py": "xueliannanlu",
+  "ini": "xlnl",
+  "x": 195,
+  "y": 100,
+  "en": "Xueliannanlu"
+ },
+ {
+  "n": "学苑北路",
+  "py": "xueyuanbeilu",
+  "ini": "xybl",
+  "x": 95,
+  "y": 150,
+  "en": "Xueyuanbeilu"
+ },
+ {
+  "n": "驯海路",
+  "py": "xunhailu",
+  "ini": "xhl",
+  "x": 295,
+  "y": 100,
+  "en": "Xunhailu"
+ },
+ {
+  "n": "徐州道",
+  "py": "xuzhoudao",
+  "ini": "xzd",
+  "x": -55,
+  "y": -100,
+  "en": "Xuzhoudao"
+ },
+ {
+  "n": "徐庄子",
+  "py": "xuzhuangzi",
+  "ini": "xzz",
+  "x": 115,
+  "y": -365,
+  "en": "Xuzhuangzi"
+ },
+ {
+  "n": "杨伍庄",
+  "py": "yangwuzhuang",
+  "ini": "ywz",
+  "x": -485,
+  "y": 175,
+  "en": "Yangwuzhuang"
+ },
+ {
+  "n": "延吉道",
+  "py": "yanjidao",
+  "ini": "yjd",
+  "x": -370,
+  "y": -530,
+  "en": "Yanjidao"
+ },
+ {
+  "n": "瑶环路",
+  "py": "yaohuanlu",
+  "ini": "yhl",
+  "x": -340,
+  "y": 260,
+  "en": "Yaohuanlu"
+ },
+ {
+  "n": "宜宾道",
+  "py": "yibindao",
+  "ini": "ybd",
+  "x": -370,
+  "y": -135,
+  "en": "Yibindao"
+ },
+ {
+  "n": "医大二院",
+  "py": "yidaeryuan",
+  "ini": "ydey",
+  "x": -90,
+  "y": 185,
+  "en": "Yidaeryuan"
+ },
+ {
+  "n": "一号桥",
+  "py": "yihaoqiao",
+  "ini": "yhq",
+  "x": 130,
+  "y": 15,
+  "en": "Yihaoqiao"
+ },
+ {
+  "n": "迎宾馆",
+  "py": "yingbinguan",
+  "ini": "ybg",
+  "x": -155,
+  "y": 90,
+  "en": "Yingbinguan"
+ },
+ {
+  "n": "迎风道",
+  "py": "yingfengdao",
+  "ini": "yfd",
+  "x": -370,
+  "y": 115,
+  "en": "Yingfengdao"
+ },
+ {
+  "n": "营口道",
+  "py": "yingkoudao",
+  "ini": "ykd",
+  "x": -145,
+  "y": -105,
+  "en": "Yingkoudao"
+ },
+ {
+  "n": "宜兴埠",
+  "py": "yixingbu",
+  "ini": "yxb",
+  "x": -90,
+  "y": -500,
+  "en": "Yixingfu"
+ },
+ {
+  "n": "宜兴埠北",
+  "py": "yixingbubei",
+  "ini": "yxbb",
+  "x": -130,
+  "y": -450,
+  "en": "Yixingfubei"
+ },
+ {
+  "n": "一中心医院",
+  "py": "yizhongxinyiyuan",
+  "ini": "yzxyy",
+  "x": -370,
+  "y": 25,
+  "en": "Yizhongxinyiyuan"
+ },
+ {
+  "n": "友谊南路",
+  "py": "youyinanlu",
+  "ini": "yynl",
+  "x": -105,
+  "y": 260,
+  "en": "Youyinanlu"
+ },
+ {
+  "n": "远洋国际中心",
+  "py": "yuanyangguojizhongxin",
+  "ini": "yygjzx",
+  "x": -35,
+  "y": -200,
+  "en": "Yuanyangguojizhongxin"
+ },
+ {
+  "n": "屿东城",
+  "py": "yudongcheng",
+  "ini": "ydc",
+  "x": 160,
+  "y": -200,
+  "en": "Yudongcheng"
+ },
+ {
+  "n": "跃进北路",
+  "py": "yuejinbeilu",
+  "ini": "yjbl",
+  "x": 225,
+  "y": -80,
+  "en": "Yuejinbeilu"
+ },
+ {
+  "n": "月牙河",
+  "py": "yueyahe",
+  "ini": "yyh",
+  "x": 60,
+  "y": -315,
+  "en": "Yueyahe"
+ },
+ {
+  "n": "于台",
+  "py": "yutai",
+  "ini": "yt",
+  "x": -390,
+  "y": 260,
+  "en": "Yutai"
+ },
+ {
+  "n": "张道口",
+  "py": "zhangdaokou",
+  "ini": "zdk",
+  "x": -200,
+  "y": 370,
+  "en": "Zhangdaokou"
+ },
+ {
+  "n": "张贵庄",
+  "py": "zhangguizhuang",
+  "ini": "zgz",
+  "x": 220,
+  "y": 15,
+  "en": "Zhangguizhuang"
+ },
+ {
+  "n": "张兴庄",
+  "py": "zhangxingzhuang",
+  "ini": "zxz",
+  "x": -90,
+  "y": -450,
+  "en": "Zhangxingzhuang"
+ },
+ {
+  "n": "招远路",
+  "py": "zhaoyuanlu",
+  "ini": "zyl",
+  "x": 225,
+  "y": 100,
+  "en": "Zhaoyuanlu"
+ },
+ {
+  "n": "志成路",
+  "py": "zhichenglu",
+  "ini": "zcl",
+  "x": -30,
+  "y": -450,
+  "en": "Zhichenglu"
+ },
+ {
+  "n": "直沽",
+  "py": "zhigu",
+  "ini": "zg",
+  "x": 0,
+  "y": -55,
+  "en": "Zhigu"
+ },
+ {
+  "n": "职业大学",
+  "py": "zhiyedaxue",
+  "ini": "zydx",
+  "x": -225,
+  "y": -505,
+  "en": "Zhiyedaxue"
+ },
+ {
+  "n": "肿瘤医院",
+  "py": "zhongliuyiyuan",
+  "ini": "zlyy",
+  "x": -245,
+  "y": 135,
+  "en": "Zhongliuyiyuan"
+ },
+ {
+  "n": "中山路",
+  "py": "zhongshanlu",
+  "ini": "zsl",
+  "x": -90,
+  "y": -300,
+  "en": "Zhongshanlu"
+ },
+ {
+  "n": "中山门",
+  "py": "zhongshanmen",
+  "ini": "zsm",
+  "x": 70,
+  "y": 15,
+  "en": "Zhongshanmen"
+ },
+ {
+  "n": "中医一附院",
+  "py": "zhongyiyifuyuan",
+  "ini": "zyyfy",
+  "x": -290,
+  "y": 310,
+  "en": "Zhongyiyifuyuan"
+ },
+ {
+  "n": "周邓纪念馆",
+  "py": "zhoudengjinianguan",
+  "ini": "zdjng",
+  "x": -300,
+  "y": 75,
+  "en": "Zhoudengjinianguan"
+ },
+ {
+  "n": "左江道",
+  "py": "zuojiangdao",
+  "ini": "zjd",
+  "x": -90,
+  "y": 285,
+  "en": "Zuojiangdao"
+ },
+ {
+  "n": "中北",
+  "py": "zhongbei",
+  "ini": "zb",
+  "x": -540,
+  "y": -125
+ },
+ {
+  "n": "福姜路",
+  "py": "fujianglu",
+  "ini": "fjl",
+  "x": -505,
+  "y": -125
+ },
+ {
+  "n": "南泥湾路",
+  "py": "nanniwanlu",
+  "ini": "nnwl",
+  "x": -470,
+  "y": -115
+ },
+ {
+  "n": "乐山道",
+  "py": "leshandao",
+  "ini": "lsd",
+  "x": -450,
+  "y": -95
+ },
+ {
+  "n": "绿水公园",
+  "py": "lushuigongyuan",
+  "ini": "lsgy",
+  "x": -430,
+  "y": -75
+ },
+ {
+  "n": "兰坪路",
+  "py": "lanpinglu",
+  "ini": "lpl",
+  "x": -400,
+  "y": -60
+ },
+ {
+  "n": "南丰路",
+  "py": "nanfenglu",
+  "ini": "nfl",
+  "x": -300,
+  "y": -60
+ },
+ {
+  "n": "成都道",
+  "py": "chengdudao",
+  "ini": "cdd",
+  "x": -155,
+  "y": -60
+ },
+ {
+  "n": "马场道",
+  "py": "machangdao",
+  "ini": "mcd",
+  "x": -125,
+  "y": -40
+ },
+ {
+  "n": "人民公园",
+  "py": "renmingongyuan",
+  "ini": "rmgy",
+  "x": -125,
+  "y": -15
+ },
+ {
+  "n": "湘江道",
+  "py": "xiangjiangdao",
+  "ini": "xjd",
+  "x": -40,
+  "y": 50
+ },
+ {
+  "n": "梅江道东",
+  "py": "meijiangdaodong",
+  "ini": "mjdd",
+  "x": -40,
+  "y": 220
+ },
+ {
+  "n": "沂山路",
+  "py": "yishanlu",
+  "ini": "ysl",
+  "x": 5,
+  "y": 310
+ },
+ {
+  "n": "长泰河东",
+  "py": "changtaihedong",
+  "ini": "cthd",
+  "x": 50,
+  "y": 310
+ }
+]

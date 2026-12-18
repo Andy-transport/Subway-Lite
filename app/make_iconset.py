@@ -78,30 +78,32 @@ for src, filename, appearances in VARIANTS:
 # both orientations (centre crop, no letterbox, no stretch).
 # iPhone keeps the splash-st pair.
 # 2026-12-17 fix (user: iPad竖屏启动图bug, 竖屏iPhone图放大、
-# 横屏不变): the ipad idiom now carries ORIENTATION variants —
-# portrait = the iPhone splash-st pair (enlarged aspect-fill by
-# the storyboard, centre crop), landscape = the iPad poster
-# pair, unchanged. Previously one ipad entry (landscape poster)
-# served both orientations, so portrait cold start flashed the
-# landscape poster cropped until the native splash covered it.
-# Renamed 26A78 -> 26B08 -> 26B38 (2026-12-17 new user light/dark
-# posters + user iPad landscape pair) to bust the launch cache.
-splashset = OUT / "LaunchSplash26B38.imageset"
+# 横屏不变): the ipad idiom carries ORIENTATION variants.
+# 2026-12-18: portrait = the user's own iPad portrait pair
+# (splash-ipad-portrait / -dark, 1206x1609), replacing the
+# enlarged iPhone poster; landscape = the iPad poster pair,
+# unchanged. Duo inner portrait cannot be told apart here
+# (iphone idiom), so its first frame stays the splash-st pair
+# until the native splash covers it with the Duo pair.
+# Renamed 26A78 -> 26B08 -> 26B66 -> 26B66 (2026-12-18 iPad
+# portrait pair) to bust the launch cache.
+splashset = OUT / "LaunchSplash26B66.imageset"
 splashset.mkdir(parents=True, exist_ok=True)
 splash_images = []
 for src, filename, idiom, orientation, appearances in (
-        ("splash-st.b64", "LaunchSplash26B38.jpg", "iphone", None, None),
-        ("splash-st-dark.b64", "LaunchSplash26B38-dark.jpg", "iphone",
+        ("splash-st.b64", "LaunchSplash26B66.jpg", "iphone", None, None),
+        ("splash-st-dark.b64", "LaunchSplash26B66-dark.jpg", "iphone",
          None, [{"appearance": "luminosity", "value": "dark"}]),
-        ("splash-st.b64", "LaunchSplash26B38-ipad-portrait.jpg", "ipad",
+        ("splash-ipad-portrait.b64",
+         "LaunchSplash26B66-ipad-portrait.jpg", "ipad",
          "portrait", None),
-        ("splash-st-dark.b64",
-         "LaunchSplash26B38-ipad-portrait-dark.jpg", "ipad",
+        ("splash-ipad-portrait-dark.b64",
+         "LaunchSplash26B66-ipad-portrait-dark.jpg", "ipad",
          "portrait", [{"appearance": "luminosity", "value": "dark"}]),
-        ("splash-ipad.b64", "LaunchSplash26B38-ipad-landscape.jpg",
+        ("splash-ipad.b64", "LaunchSplash26B66-ipad-landscape.jpg",
          "ipad", "landscape", None),
         ("splash-ipad-dark.b64",
-         "LaunchSplash26B38-ipad-landscape-dark.jpg", "ipad",
+         "LaunchSplash26B66-ipad-landscape-dark.jpg", "ipad",
          "landscape", [{"appearance": "luminosity", "value": "dark"}])):
     raw = base64.b64decode((pathlib.Path(__file__).resolve().parent / src).read_text(encoding="utf-8").strip())
     if raw[:2] != b"\xff\xd8":

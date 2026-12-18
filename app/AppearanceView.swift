@@ -215,7 +215,7 @@ final class AppearanceView: UIView {
         contentView.addSubview(autoCaptionLabel)
         contentView.addSubview(glassRow)
 
-        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        let isPad = DuoLayout.usesTopBarChrome(traitCollection)
         let topInset: CGFloat = embeddedInNavigationStack ? 16 : (isPad ? 132 : 64) // Embedded: safe area already clears the system nav bar. Overlay iPad: the top tab bar + native header strip occupy ~106pt, so the title starts below them (user 2026-11-21).
         // iPad width cap (user 2026-12-04: the preview cards
         // filled the screen): the whole content column is

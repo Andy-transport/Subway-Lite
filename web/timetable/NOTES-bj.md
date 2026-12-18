@@ -621,3 +621,30 @@ legend exists (9 posters) but minutes not extracted; 13西直门→霍营
 15 weekend 马泉营 hollow + 6草房23:21 still blank; DAX Sunday
 23:00+ extension footnote not in weekend table. Fragments/scripts
 in ~/workspace/bj-timetable-harvest/special-marks/. Local only.
+
+## B63 首都机场线日型 / 亦庄T1真实14站 (2026-12-18)
+
+- 首都机场线 (AP) 海报只有两套表：`w` = 周五，`e` = 周一至周四+双休日
+  （海报表头实证），不是通用的工作日/双休日。选表、选班、缓存 key、
+  分段/pill/下一班条标签都必须按 AP bucket 走（B62 主链 + B63 AP-1/2/3
+  漏网修复）；改 AP 相关代码时勿把 bucket 改回通用 weekend 语义。
+- 3号航站楼往2号航站楼槽无海报：与3号航站楼往北新桥同车同分钟复制
+  （现 w90/e88 逐分钟相等），保留勿删；重解析/手修时两槽必须同步，
+  质量门 GEN-1 有两槽相等断言。
+- 2号航站楼往北新桥末班 23:10 两表已补（w90/e88，末班 1390）；
+  三元桥两方向异常分钟 22:08 已删（海报目视 2026-12-18：
+  周一至周四·双休日往机场 22 时行 10/22/34、周五往北新桥 09/22/35/48）。
+- 亦庄T1 改真实 14 站：定海园-定海园西-经海一路-亦创会展中心-荣昌东街-
+  亦庄同仁-鹿圈东-泰河路-九号村-四海庄-太和桥北-瑞合庄-融兴街-屈庄。
+  经海路/同济南路/荣京东街不是 T1 站（仅亦庄线）；九号村为运营站，
+  不再标暂缓开通；老观里维持不显示（deferred 条目保留，map-line.svg
+  源图已绘老观里一事待真机确认渲染源，勿擅自改源图）。
+- 九号村首末班为泰河路/四海庄间按站距内插的估算（往定海园
+  06:20/22:20、往屈庄 06:34/22:34，bj.json `est:true`），非官方；
+  latlng [39.7537972, 116.502756] 为中文维基公开坐标（博兴路与泰河二街口，
+  非运营方官方；与 OSM 轨道折线距离 2.4m、到泰河/四海端点 607m/991m
+  与公开站距吻合）。T1 其余 12 站 latlng 仍缺失（批3，待 OSM stop 节点
+  提取；禁止拿 track 段端点冒充站坐标）。
+- 禁止重跑 convert_bj_full.py / gen_stations.py / gen_routes.py /
+  finalize_routes.py 覆盖定点修复（convert 已加防覆盖断言；finalize
+  的 LINES 与 routes.json 其他线路已漂移，重跑前须逐线对齐）。
