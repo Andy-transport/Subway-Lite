@@ -150,7 +150,7 @@ enum SettingsStrings {
         "map.planHasUpdate": ["有更新", "有更新", "Updated"],
         "map.planUpdated": ["更新：{d}", "更新：{d}", "Updated: {d}"],
         "map.planAuthor": ["作者：{a}", "作者：{a}", "Author: {a}"],
-        "map.planAuthorFold": ["作者", "作者", "Author"],
+        "map.planAuthorFold": ["创作", "創作", "Credits"],
         "map.planTeam": ["团队：{t}", "團隊：{t}", "Team: {t}"],
         "map.exportDesc": ["点「下载」生成图片文件，在系统分享中选择「存储到文件」保存；仅建设图与远期规划建设图带水印。", "點「下載」生成圖片檔案，在系統分享中選擇「儲存到檔案」保存；僅建設圖與遠期規劃建設圖帶水印。", "Tap Download to create an image file, then choose Save to Files in the system share sheet. Only the construction map and the long-term construction plan are watermarked."],
         "map.exportGenerating": ["生成中…", "生成中…", "Creating…"],

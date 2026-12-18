@@ -1122,6 +1122,13 @@ struct PlanMapCityView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 16)
         }
+        .refreshable {
+            // 下拉刷新 manifest（作者/卡片），失败保留旧数据。
+            if let m = await PlanMapStore.refreshManifest() {
+                manifest = m
+                PlanMapStore.markSeen(city, manifest: m)
+            }
+        }
         .padContentColumn(background: nil)
         .background(Color(uiColor: .systemBackground))
         .navigationTitle(cityName)
