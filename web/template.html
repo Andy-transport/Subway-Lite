@@ -3285,6 +3285,7 @@
 									<div class="more-train-model">{{ tr.model }}</div>
 									<div class="more-train-meta">{{ tr.maker }} · {{ tr.line }}</div>
 									<div class="more-train-spec" v-if="tr.spec">{{ tr.spec }}</div>
+									<div class="more-train-spec" v-if="tr.note">{{ tr.note }}</div>
 								</div>
 							</div>
 						</template>
@@ -4386,6 +4387,7 @@ var I18N = {
   'more.trains.site': ['{name}地铁官网', '{name}地鐵官網', '{name} Metro official site'],
   'more.trains.nodata': ['暂无数据', '暫無數據', 'No data available'],
   'more.trains.f.maker': ['制造商', '製造商', 'Manufacturer'],
+  'more.trains.order': ['订单信息', '訂單資訊', 'Order'],
   'more.trains.f.line': ['所属线路', '所屬線路', 'Line'],
   'more.trains.f.speed': ['设计速度', '設計速度', 'Design speed'],
   'more.trains.f.type': ['列车类型', '列車類型', 'Train type'],
@@ -10628,7 +10630,7 @@ function titlePy(py) {
 							if (asDestination) {
 								var sq = function(stroke, w, opacity) {
 									var r = document.createElementNS(NS, 'rect');
-									var half = 16 * v;
+									var half = 10 * v;
 									r.setAttribute('x', st.x - half); r.setAttribute('y', st.y - half);
 									r.setAttribute('width', half * 2); r.setAttribute('height', half * 2);
 									r.setAttribute('rx', 4 * v);
@@ -10641,8 +10643,8 @@ function titlePy(py) {
 								sq(this.darkNow ? '#000000' : '#ffffff', 5 * v, '0.85');
 								sq('#30d158', 2.5 * v, null);
 							} else {
-								ring(16 * v, this.darkNow ? '#000000' : '#ffffff', 5 * v, '0.85');
-								ring(16 * v, '#0a84ff', 2.5 * v, null);
+								ring(10 * v, this.darkNow ? '#000000' : '#ffffff', 4 * v, '0.85');
+								ring(10 * v, '#0a84ff', 2 * v, null);
 							}
 							var zh = this.stName(st);
 							var en = String(st.en || '').replace(/\s+/g, ' ').replace(/\(\s*\)/g, '').trim();
@@ -10652,10 +10654,10 @@ function titlePy(py) {
 								for (var i = 0; i < t.length; i++) w += (t.charCodeAt(i) > 255 ? fs : fs * 0.55);
 								return w;
 							};
-							var zhFs = 14 * v, enFs = 8.5 * v;
+							var zhFs = 11 * v, enFs = 7 * v;
 							var lw = Math.max(textW(zh, zhFs), en ? textW(en, enFs) : 0) + 18 * v;
-							var lh = (en ? 34 : 22) * v;
-							var lx = st.x - lw / 2, ly = st.y - 20 * v - lh;
+							var lh = (en ? 27 : 18) * v;
+							var lx = st.x - lw / 2, ly = st.y - 14 * v - lh;
 							var labelHandler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mapLabelFrame;
 							if (labelHandler) {
 								// Native glass chip: hand the label rect
@@ -10683,8 +10685,8 @@ function titlePy(py) {
 									el.textContent = t;
 									g.appendChild(el);
 								};
-								mkText(zh, ly + 15 * v, zhFs, '600', this.darkNow ? '#ffffff' : '#111111');
-								if (en) mkText(en, ly + 27 * v, enFs, '500', this.darkNow ? 'rgba(255,255,255,0.72)' : 'rgba(0,0,0,0.58)');
+								mkText(zh, ly + 12 * v, zhFs, '600', this.darkNow ? '#ffffff' : '#111111');
+								if (en) mkText(en, ly + 22 * v, enFs, '500', this.darkNow ? 'rgba(255,255,255,0.72)' : 'rgba(0,0,0,0.58)');
 							}
 							var vp = svg.querySelector('.svg-pan-zoom_viewport') || svg;
 							vp.appendChild(g);
