@@ -99,9 +99,15 @@ struct LiveActivityWidget: Widget {
                         .font(.caption2)
                         .fixedSize()
                 } else {
-                    TripLineBadge(name: context.state.lineName,
-                                  hex: context.state.themeHex,
-                                  font: .caption2)
+                    // B97 (user 2026-12-18): compact badge is
+                    // a circle in the line colour, white text,
+                    // first character only — the number for
+                    // numbered lines (2号线 -> 2, 10号线 -> 10),
+                    // the first character for named lines
+                    // (昌平线 -> 昌). Same in every city.
+                    TripCompactCircleBadge(
+                        name: context.state.lineName,
+                        hex: context.state.themeHex)
                         .fixedSize()
                 }
             } compactTrailing: {
@@ -127,7 +133,13 @@ struct LiveActivityWidget: Widget {
                         .truncationMode(.tail)
                 }
             } minimal: {
-                Image(systemName: "tram.fill")
+                if context.state.lineName.isEmpty {
+                    Image(systemName: "tram.fill")
+                } else {
+                    TripCompactCircleBadge(
+                        name: context.state.lineName,
+                        hex: context.state.themeHex)
+                }
             }
         }
     }
@@ -162,6 +174,32 @@ func textFloorWidth(_ text: String, style: UIFont.TextStyle, factor: CGFloat) ->
         .map { UIFont(descriptor: $0, size: 0) } ?? base
     let w = (text as NSString).size(withAttributes: [.font: font]).width
     return ceil(w * factor) + 2
+}
+
+
+/// Circular compact/minimal island badge (B97): line-colour
+/// disc, white bold text, only the leading number for
+/// numbered lines or the first character for named lines.
+struct TripCompactCircleBadge: View {
+    let name: String
+    let hex: String
+
+    private var shortText: String {
+        let digits = name.prefix { $0.isNumber }
+        if !digits.isEmpty { return String(digits) }
+        return String(name.prefix(1))
+    }
+
+    var body: some View {
+        Text(shortText)
+            .font(.system(size: shortText.count > 1 ? 10 : 12,
+                          weight: .bold, design: .rounded))
+            .foregroundColor(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(width: 22, height: 22)
+            .background(Circle().fill(colorFromHex(hex)))
+    }
 }
 
 // Line badge in the official rectangular plate style (user
