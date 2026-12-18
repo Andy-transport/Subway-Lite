@@ -2473,7 +2473,7 @@ struct StationsFullDayTimetableView: View {
                         .frame(maxWidth: .infinity,
                                alignment: .leading)
                         .padding(16)
-                        .adjustableGlass(in: RoundedRectangle(cornerRadius: 18))
+                        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18)) // B85 timetable white card
                 } else if let table = table {
                     summaryCard(table: table, weekend: weekend)
                     // Next-train bar: below the summary, above the
@@ -2504,7 +2504,7 @@ struct StationsFullDayTimetableView: View {
                         .foregroundColor(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        .adjustableGlass(in: RoundedRectangle(cornerRadius: 18))
+                        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18)) // B85 timetable white card
                 } else if !dirHasFullTable {
                     // No full-day table for this direction
                     // at all (19号线 / 大兴机场线 / 西郊线 /
@@ -2528,7 +2528,7 @@ struct StationsFullDayTimetableView: View {
                         .foregroundColor(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        .adjustableGlass(in: RoundedRectangle(cornerRadius: 18))
+                        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18)) // B85 timetable white card
                 }
             }
             .padding(.horizontal, 16)
@@ -2536,7 +2536,8 @@ struct StationsFullDayTimetableView: View {
             .padding(.bottom, 16)
         }
         .padContentColumn(background: nil)
-        .background(Color(uiColor: .systemBackground))
+        // B85: timetable base white in light, black in dark.
+        .background(colorScheme == .dark ? Color.black : Color.white)
         .navigationTitle(t("tt.timetable"))
         .navigationBarTitleDisplayMode(.inline)
         // No top-right calendar button (user 2026-12-17).
@@ -2728,7 +2729,7 @@ struct StationsFullDayTimetableView: View {
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 4)
-        .adjustableGlass(in: RoundedRectangle(cornerRadius: 18))
+        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18)) // B85 timetable white card
     }
 
     private func summaryCell(title: String, value: String) -> some View {
@@ -2839,7 +2840,7 @@ struct StationsFullDayTimetableView: View {
             }
             .padding(.vertical, 14)
             .padding(.horizontal, 4)
-            .adjustableGlass(in: RoundedRectangle(cornerRadius: 18))
+            .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 18)) // B85 timetable white card
             if let shortLast = d.shortLast, let shortDir = d.shortDir {
                 Text("\(t("tt.shortRouteTerminus", ["s": engine.dirStationStr(shortDir)])) \(shortLast)")
                     .font(.footnote)
@@ -2885,7 +2886,7 @@ struct StationsFullDayTimetableView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .adjustableGlass(in: RoundedRectangle(cornerRadius: 14))
+            .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 14)) // B85 timetable white card
         }
     }
 
@@ -2944,7 +2945,7 @@ struct StationsFullDayTimetableView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
-        .adjustableGlass(in: RoundedRectangle(cornerRadius: 20))
+        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 20)) // B85 timetable white card
     }
 
     private func fullHourRow(row: (hour: Int, minutes: [Int]),
@@ -3232,7 +3233,7 @@ struct StationsFullDayTimetableView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 16)
         .frame(minHeight: 68)
-        .adjustableGlass(in: RoundedRectangle(cornerRadius: 16))
+        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : Color.white, in: RoundedRectangle(cornerRadius: 16)) // B85 timetable white card
     }
 
     /// Next-train bar wording: with the train's current
