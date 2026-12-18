@@ -768,7 +768,7 @@ struct MeetingPointView: View {
             }
             .buttonStyle(.plain)
             .disabled(computing)
-            .modifier(MeetCard())
+            .modifier(HistoryGlassCard(cornerRadius: 24))
             Button {
                 deleteHistory(entry)
             } label: {

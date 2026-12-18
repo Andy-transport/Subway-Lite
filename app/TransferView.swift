@@ -2084,6 +2084,25 @@ struct TransferBadgeRows: View {
 /// Covers every card on the transfer page family: fields
 /// card, suggestion panel, nearby/smart/history cards,
 /// route cards, detail summary/timeline cards.
+/// Search-history card (B97, user 2026-12-18): system
+/// native single-layer Liquid Glass, no backing fill;
+/// glass off / below iOS 26 = the solid card colour.
+struct HistoryGlassCard: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
+    var cornerRadius: CGFloat = 16
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius,
+                                     style: .continuous)
+        if #available(iOS 26.0, *), glass.enabled {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(
+                Color(uiColor: .secondarySystemGroupedBackground),
+                in: shape)
+        }
+    }
+}
+
 struct TransferSolidCard: ViewModifier {
     func body(content: Content) -> some View {
         content
@@ -3690,7 +3709,7 @@ struct TransferHomeView: View {
                 }
             }
         }
-        .modifier(TransferSolidCard())
+        .modifier(HistoryGlassCard())
     }
 }
 
