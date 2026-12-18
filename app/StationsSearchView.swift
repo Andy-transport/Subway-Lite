@@ -2576,11 +2576,6 @@ struct LineOperatingBadge: View {
             if let running = engine.lineOperatingStatus(
                 lineKey: lineKey, stations: stations, now: context.date) {
                 let dark = colorScheme == .dark
-                    : (dark
-                        ? Color(red: 220.0 / 255.0, green: 60.0 / 255.0,
-                                blue: 60.0 / 255.0).opacity(0.25)
-                        : Color(red: 253.0 / 255.0, green: 236.0 / 255.0,
-                                blue: 234.0 / 255.0))
                 let fg: Color = running
                     ? (dark
                         ? Color(red: 126.0 / 255.0, green: 226.0 / 255.0,
