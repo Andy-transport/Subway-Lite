@@ -541,27 +541,30 @@ struct StationEndpointButtons: View {
     let onFrom: () -> Void
     let onTo: () -> Void
 
-    // B97 (user 2026-12-18): the endpoint action area is
-    // system single-layer Liquid Glass capsules (shared by
-    // line-map / construction / real-map cards alike);
-    // below iOS 26 the system bordered style. Icons and
-    // titles unchanged (blue ring / green square).
+    // 26C04 (user 2026-12-19 平时应该就在玻璃上 /
+    // 阴影按钮方形 / 按钮上面加线): whole card is glass
+    // and the two endpoint buttons are square-ish glass
+    // at rest too (not solid capsules, shadow not only
+    // on press), with a divider line above them.
     var body: some View {
-        HStack(spacing: 8) {
-            endpointButton(title: fromTitle, action: onFrom) {
-                Circle()
-                    .stroke(Color.blue, lineWidth: 3)
-                    .frame(width: 18, height: 18)
-                    .allowsHitTesting(false)
-            }
-            endpointButton(title: toTitle, action: onTo) {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .stroke(Color(red: 0x30 / 255,
-                                  green: 0xD1 / 255,
-                                  blue: 0x58 / 255),
-                            lineWidth: 3)
-                    .frame(width: 17, height: 17)
-                    .allowsHitTesting(false)
+        VStack(spacing: 8) {
+            Divider()
+            HStack(spacing: 8) {
+                endpointButton(title: fromTitle, action: onFrom) {
+                    Circle()
+                        .stroke(Color.blue, lineWidth: 3)
+                        .frame(width: 18, height: 18)
+                        .allowsHitTesting(false)
+                }
+                endpointButton(title: toTitle, action: onTo) {
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .stroke(Color(red: 0x30 / 255,
+                                      green: 0xD1 / 255,
+                                      blue: 0x58 / 255),
+                                lineWidth: 3)
+                        .frame(width: 17, height: 17)
+                        .allowsHitTesting(false)
+                }
             }
         }
         .padding(.top, 2)
@@ -571,57 +574,63 @@ struct StationEndpointButtons: View {
     private func endpointButton<Icon: View>(
         title: String, action: @escaping () -> Void,
         @ViewBuilder icon: () -> Icon) -> some View {
-        let label = HStack(spacing: 8) {
-            icon()
-            Text(title)
-                .font(.body.weight(.semibold))
-                .foregroundColor(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+        Button(action: action) {
+            HStack(spacing: 8) {
+                icon()
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
+            .frame(height: 44)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, alignment: .center)
-        .frame(height: 44)
-        .contentShape(Rectangle())
-        if #available(iOS 26.0, *) {
-            // B99 定案 (user 2026-12-18 不要玻璃按钮，
-            // 按钮放卡片上，点击有阴影): whole card is
-            // glass, the two buttons are solid capsules
-            // sitting on the card; pressed shows a shadow
-            // as tap feedback, released it is gone.
-            Button(action: action) { label }
-                .buttonStyle(EndpointSolidButtonStyle())
-                .frame(maxWidth: .infinity)
-        } else {
-            Button(action: action) { label }
-                .buttonStyle(EndpointSolidButtonStyle())
-                .frame(maxWidth: .infinity)
-        }
+        .buttonStyle(EndpointSquareGlassButtonStyle())
+        .frame(maxWidth: .infinity)
     }
 }
 
-/// Endpoint capsule: solid fill on the glass card (not a
-/// glass button), pressed shadow feedback only while
-/// pressed (user 2026-12-18 定案).
-private struct EndpointSolidButtonStyle: ButtonStyle {
+/// Square glass endpoint button sitting on the glass
+/// card at rest: system single-layer Liquid Glass in a
+/// rounded-rectangle (square) shape, always visible;
+/// shadow only while pressed, which also scales a
+/// touch. Glass off / below iOS 26: regularMaterial
+/// in the same square shape.
+private struct EndpointSquareGlassButtonStyle: ButtonStyle {
+    @ObservedObject private var glass = GlassTintModel.shared
+    @Environment(\.colorScheme) private var colorScheme
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(
-                Capsule().fill(Color(uiColor: UIColor {
-                    $0.userInterfaceStyle == .dark
-                        ? UIColor(red: 44 / 255, green: 44 / 255,
-                                  blue: 46 / 255, alpha: 1)
-                        : UIColor(red: 233 / 255, green: 233 / 255,
-                                  blue: 234 / 255, alpha: 1)
-                })))
-            .shadow(color: .black.opacity(
-                        configuration.isPressed ? 0.35 : 0),
-                    radius: configuration.isPressed ? 10 : 0,
-                    x: 0,
-                    y: configuration.isPressed ? 4 : 0)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .opacity(configuration.isPressed ? 0.92 : 1)
-            .animation(.easeOut(duration: 0.15),
-                       value: configuration.isPressed)
+        let shape = RoundedRectangle(cornerRadius: 12,
+                                     style: .continuous)
+        Group {
+            if #available(iOS 26.0, *), glass.enabled {
+                configuration.label
+                    .glassEffect(
+                        .regular.tint(colorScheme == .dark
+                                      ? Color.white.opacity(0.08)
+                                      : Color.black.opacity(0.04))
+                            .interactive(),
+                        in: shape)
+            } else {
+                configuration.label
+                    .background(.regularMaterial, in: shape)
+            }
+        }
+        // Shadow only while pressed (user 2026-12-19
+        // 阴影平时不显示，按下去才显示); the square
+        // glass itself is always visible.
+        .shadow(color: .black.opacity(
+                    configuration.isPressed ? 0.35 : 0),
+                radius: configuration.isPressed ? 10 : 0,
+                x: 0,
+                y: configuration.isPressed ? 4 : 0)
+        .scaleEffect(configuration.isPressed ? 0.98 : 1)
+        .opacity(configuration.isPressed ? 0.92 : 1)
+        .animation(.easeOut(duration: 0.15),
+                   value: configuration.isPressed)
     }
 }
 
