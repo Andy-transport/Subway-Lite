@@ -2704,10 +2704,16 @@ struct WhatsNewView: View {
 
     @ViewBuilder private func row(_ row: Row) -> some View {
         HStack(alignment: .top, spacing: 18) {
+            // B91 (user 2026-12-18 图2): every feature
+            // icon is the same pink rounded square with
+            // a dark line symbol, same size down the
+            // page, replacing the orange bare symbols.
             Image(systemName: row.icon)
-                .font(.system(size: 30, weight: .regular))
-                .foregroundColor(.orange)
-                .frame(width: 44, alignment: .center)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundColor(Color(hex: "#102A43"))
+                .frame(width: 44, height: 44)
+                .background(Color(hex: "#F6CBD3"),
+                            in: RoundedRectangle(cornerRadius: 10))
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.title)
