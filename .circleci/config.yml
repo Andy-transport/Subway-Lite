@@ -1,29 +1,27 @@
-version: 2
+version: 2.1
 jobs:
   build:
     macos:
       xcode: 27.3.0
     environment:
-    - METRO_XCODE_VERSION: '27.3'
+      METRO_XCODE_VERSION: '27.3'
     steps:
-    - checkout
-    - run:
-        name: Checkout native-26h
-        command: |
-          git fetch origin native-26h
-          git checkout -B native-26h origin/native-26h
-    - run:
-        name: Build IPA
-        command: |
-          chmod +x ./build.sh
-          ./build.sh
-        no_output_timeout: 30m
-    - store_artifacts:
-        path: build/Subway Tools.ipa
-        destination: Subway-Tools.ipa
+      - checkout
+      - run:
+          name: Checkout native-26h
+          command: |
+            git fetch origin native-26h
+            git checkout -B native-26h origin/native-26h
+      - run:
+          name: Build IPA
+          command: |
+            chmod +x ./build.sh
+            ./build.sh
+          no_output_timeout: 30m
+      - store_artifacts:
+          path: build/Subway Tools.ipa
+          destination: Subway-Tools.ipa
 workflows:
   build-ipa:
     jobs:
-    - build
-  version: 2
-# trigger 26B77
+      - build
