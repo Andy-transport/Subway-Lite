@@ -2587,18 +2587,16 @@ struct TransferHomeView: View {
         Group {
             if tiledLayout && secondaryOpen {
                 HStack(spacing: 0) {
-                    // B89 iPad adjacent-level navigation
-                    // (user 2026-12-18): after searching a
-                    // route the left pane shows the
-                    // current page and the right pane the
-                    // next level; entering the detail
-                    // shifts left=results, right=detail,
-                    // so the two panes are always
-                    // neighbouring levels. iPad only —
-                    // Duo keeps home+secondary tiling.
-                    if DuoLayout.isWideColumnLayout(
-                        contentWidth: pageWidth)
-                        && store.detailOpen && store.resultsOpen {
+                    // B89/B91 adjacent-level navigation
+                    // (user 2026-12-18, iPad then Duo
+                    // unfolded same rule): after
+                    // searching a route the left pane
+                    // shows the current page and the
+                    // right pane the next level; entering
+                    // the detail shifts left=results,
+                    // right=detail, so the two panes are
+                    // always neighbouring levels.
+                    if store.detailOpen && store.resultsOpen {
                         NavigationStack {
                             RouteResultsView(tiled: true)
                                 .toolbar(.hidden,
