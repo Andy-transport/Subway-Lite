@@ -159,13 +159,16 @@ struct SetIcon: View {
 struct TrainsSettingsIcon: View {
     @ObservedObject private var favorites = FavoriteLinesStore.shared
     var body: some View {
-        // Deep-blue tile sampled from the user's chart
-        // (#0A2E52); the train lines take the most recent
-        // favourite line's colour, white when none.
+        // B99 (user 2026-12-18 列车样式被改了，恢复原
+        // 样式): original glyph at its original full
+        // 28pt tile size, shape untouched; only the tile
+        // colour (deep blue #0A2E52 from the user's
+        // chart) and the line colour (most recent
+        // favourite, white when none) change.
         if let img = UIImage(named: "SettingsIconTrains") {
             Image(uiImage: img).renderingMode(.template)
                 .resizable().scaledToFit()
-                .frame(width: 20, height: 20)
+                .frame(width: 28, height: 28)
                 .foregroundColor(favorites.items.first.map {
                     Color(hex: $0.colorHex)
                 } ?? .white)
