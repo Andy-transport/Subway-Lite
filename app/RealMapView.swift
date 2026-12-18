@@ -2845,16 +2845,10 @@ struct NativeGlassCardBackground: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius,
                                      style: .continuous)
-        Group {
-            if #available(iOS 26.0, *), glass.enabled {
-                // 系统原生一层（2026-12-17 玻璃审计）：去掉
-                // systemBackground 0.72 衬底，站卡/备忘卡/
-                // 选中站标签不再玻璃套实色。
-                content.glassEffect(.regular, in: shape)
-            } else {
-                content.background(.regularMaterial, in: shape)
-            }
-        }
+        // 2026-12-18 用户定案：按钮与时刻表分钟保留玻璃，
+        // 其余大卡去掉玻璃改系统实色（站卡/备忘卡/标签）。
+        content.background(Color(uiColor: .secondarySystemGroupedBackground),
+                           in: shape)
     }
 }
 

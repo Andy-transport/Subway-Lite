@@ -94,7 +94,8 @@ final class PrivacyGate: NSObject {
         page.backgroundColor = UIColor.black.withAlphaComponent(0.45)
         page.overrideUserInterfaceStyle = dark ? .dark : .light
 
-        let card = UIVisualEffectView(effect: Self.glassEffect())
+        let card = UIVisualEffectView(effect: nil)
+        card.backgroundColor = .secondarySystemGroupedBackground
         card.translatesAutoresizingMaskIntoConstraints = false
         card.layer.cornerRadius = 32
         card.clipsToBounds = true
@@ -499,7 +500,8 @@ final class PrivacyGate: NSObject {
         func makeRow(icon: String, color: UIColor, titleKey: String,
                      descKey: String, action: Selector)
             -> (UIView, UILabel, UIButton) {
-            let card = UIVisualEffectView(effect: Self.glassEffect())
+            let card = UIVisualEffectView(effect: nil)
+        card.backgroundColor = .secondarySystemGroupedBackground
             card.translatesAutoresizingMaskIntoConstraints = false
             card.layer.cornerRadius = 24
             card.clipsToBounds = true

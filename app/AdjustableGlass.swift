@@ -55,14 +55,13 @@ struct AdjustableGlass<S: Shape>: ViewModifier {
 
     func body(content: Content) -> some View {
         Group {
-            if #available(iOS 26.0, *), model.enabled {
-                if interactive {
-                    content.glassEffect(.regular.interactive(), in: shape)
-                } else {
-                    content.glassEffect(.regular, in: shape)
-                }
+            if interactive, #available(iOS 26.0, *), model.enabled {
+                // 按钮保留系统原生玻璃（2026-12-18 定案）。
+                content.glassEffect(.regular.interactive(), in: shape)
             } else {
-                content.background(.regularMaterial, in: shape)
+                // 非按钮大卡去玻璃改系统实色。
+                content.background(Color(uiColor: .secondarySystemGroupedBackground),
+                                   in: shape)
             }
         }
     }
