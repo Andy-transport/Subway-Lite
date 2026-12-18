@@ -303,6 +303,12 @@ struct FullDirTimes {
     var terminusWeekend: [Int: String] = [:]
     /// Colour legend for display: (hex "#RRGGBB", terminus).
     var legend: [(color: String, terminus: String)] = []
+    /// B62: per-day legends (bj-full lgw/lge). nil = field
+    /// absent (fall back to legend); [] = that day truly has
+    /// no legend. Line 7 swaps colours between weekday and
+    /// weekend posters, so one shared legend cannot be right.
+    var legendWeekday: [(color: String, terminus: String)]? = nil
+    var legendWeekend: [(color: String, terminus: String)]? = nil
     /// Express （快车/通过不停车） pattern text per departure
     /// minute (bj-full xw/xe; Beijing 6号线 hollow rings,
     /// 2026-12-17). Empty where the source has no express.
@@ -317,6 +323,10 @@ struct FullDirTimes {
     var originWeekend: [Int: String] = [:]
     /// Origin colour legend (hex, official text), bj-full ol.
     var originLegend: [(color: String, terminus: String)] = []
+    /// B62: per-day origin legends (bj-full olw/ole), same
+    /// nil-vs-empty rule as legendWeekday/legendWeekend.
+    var originLegendWeekday: [(color: String, terminus: String)]? = nil
+    var originLegendWeekend: [(color: String, terminus: String)]? = nil
     /// Temporary-dwell marks per departure minute (bj-full
     /// dw/de; 6号线 dashed boxes), official text verbatim.
     var dwellWeekday: [Int: String] = [:]
@@ -612,6 +622,14 @@ enum TransferDataLoader {
                             }
                             return out
                         }
+                        // B62: optional per-day legend; nil
+                        // when the key is absent, [] when the
+                        // poster day truly has no legend.
+                        func legendOpt(_ k: String)
+                            -> [(color: String, terminus: String)]? {
+                            guard tv[k] != nil else { return nil }
+                            return legendOf(k)
+                        }
                         let expressLegend = legendOf("xl")
                         byDir[dir] = FullDirTimes(
                             weekday: mins("w"), weekend: mins("e"),
@@ -620,12 +638,16 @@ enum TransferDataLoader {
                             terminusWeekday: terms("tw"),
                             terminusWeekend: terms("te"),
                             legend: legend,
+                            legendWeekday: legendOpt("lgw"),
+                            legendWeekend: legendOpt("lge"),
                             expressWeekday: terms("xw"),
                             expressWeekend: terms("xe"),
                             expressLegend: expressLegend,
                             originWeekday: terms("ow"),
                             originWeekend: terms("oe"),
                             originLegend: legendOf("ol"),
+                            originLegendWeekday: legendOpt("olw"),
+                            originLegendWeekend: legendOpt("ole"),
                             dwellWeekday: terms("dw"),
                             dwellWeekend: terms("de"),
                             dwellLegend: legendOf("dl"))
