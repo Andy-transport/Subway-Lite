@@ -6063,11 +6063,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func mapLabelGlassEffect() -> UIVisualEffect {
         if #available(iOS 26.0, *), GlassSettings.enabled {
+            // B97: single-layer system glass, light tint only —
+            // the old 0.55 black tint read as a solid black plate.
             let glass = UIGlassEffect(style: .regular)
             glass.tintColor = UIColor {
                 $0.userInterfaceStyle == .dark
-                    ? UIColor(white: 0, alpha: 0.55)
-                    : UIColor(white: 1, alpha: 0.62)
+                    ? UIColor(white: 0, alpha: 0.22)
+                    : UIColor(white: 1, alpha: 0.30)
             }
             return glass
         }
@@ -6127,22 +6129,28 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         } else {
             view.bringSubviewToFront(glass)
         }
-        glass.frame = CGRect(x: x, y: y, width: w, height: h)
-        glass.layer.cornerRadius = min(
-            (dict["r"] as? NSNumber)?.doubleValue ?? 8, h / 2)
+        // B97 (user 2026-12-18 站名牌还是太大): cap the chip
+        // at a readable screen size however deep the map is
+        // zoomed — shrink around the bottom-centre anchor so
+        // it stays above the station ring.
+        let capScale = min(1, 168 / w, 52 / h)
+        let cw = w * capScale, ch = h * capScale
+        glass.frame = CGRect(x: x + (w - cw) / 2,
+                             y: y + h - ch, width: cw, height: ch)
+        glass.layer.cornerRadius = min(14, ch / 2)
         let en = dict["en"] as? String ?? ""
         zhLabel.text = dict["zh"] as? String ?? ""
         enLabel.text = en
         enLabel.isHidden = en.isEmpty
         let zhFs = (dict["zhFs"] as? NSNumber)?.doubleValue ?? 14
         let enFs = (dict["enFs"] as? NSNumber)?.doubleValue ?? 8.5
-        zhLabel.font = .systemFont(ofSize: max(zhFs, 6), weight: .semibold)
-        enLabel.font = .systemFont(ofSize: max(enFs, 5), weight: .medium)
-        // Same zh/en split as the old SVG label (15/34, 27/34
-        // baselines): zh block top ~56%, en below it.
-        let zhH = en.isEmpty ? h : h * 0.56
-        zhLabel.frame = CGRect(x: 0, y: 0, width: w, height: zhH)
-        enLabel.frame = CGRect(x: 0, y: zhH, width: w, height: h - zhH)
+        zhLabel.font = .systemFont(
+            ofSize: min(max(zhFs * capScale, 6), 17), weight: .semibold)
+        enLabel.font = .systemFont(
+            ofSize: min(max(enFs * capScale, 5), 11), weight: .medium)
+        let zhH = en.isEmpty ? ch : ch * 0.56
+        zhLabel.frame = CGRect(x: 0, y: 0, width: cw, height: zhH)
+        enLabel.frame = CGRect(x: 0, y: zhH, width: cw, height: ch - zhH)
         glass.isHidden = false
     }
 
@@ -7783,6 +7791,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     @objc func tripCancelTapped() {
+        // B97: hide instantly, no press/layout bounce.
+        if let btn = tripCancelButton {
+            btn.layer.removeAllAnimations()
+            UIView.performWithoutAnimation {
+                btn.isHidden = true
+                btn.alpha = 1
+                btn.transform = .identity
+            }
+        }
         // Same semantics as the route-detail 退出行程 button
         // (TransferView trip.exit): ends the trip, which
         // clears the line-map route trace and ends the Live

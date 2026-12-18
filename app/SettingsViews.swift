@@ -3844,6 +3844,11 @@ struct TrainDetailView: View {
                     }
                 }
             }
+            if let note = train.note, !note.isEmpty {
+                Section(store.t("more.trains.order")) {
+                    Text(note).font(.subheadline)
+                }
+            }
         }
         .navigationTitle(train.model)
         .navigationBarTitleDisplayMode(.inline)

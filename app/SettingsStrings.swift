@@ -489,6 +489,7 @@ enum SettingsStrings {
         "more.trains.f.goa": ["自动化等级", "自動化等級", "Automation level"],
         "more.trains.f.line": ["所属线路", "所屬線路", "Line"],
         "more.trains.f.maker": ["制造商", "製造商", "Manufacturer"],
+        "more.trains.order": ["订单信息", "訂單資訊", "Order"],
         "more.trains.f.speed": ["设计速度", "設計速度", "Design speed"],
         "more.trains.f.type": ["列车类型", "列車類型", "Train type"],
         "more.trains.f.years": ["制造年份", "製造年份", "Built"],

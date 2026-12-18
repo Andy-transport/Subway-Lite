@@ -1238,9 +1238,9 @@ extension TransferEngine {
     /// Headway from the Beijing full timetable around the
     /// search base where available; elsewhere the assumed
     /// 6-minute grid the app already labels 预估.
-    func routeDurationRangeText(_ r: RouteOption) -> String {
+    func routeDurationRange(_ r: RouteOption) -> (Int, Int)? {
         let tm = routeTiming(r)
-        guard tm.rank <= 1, tm.rideMin > 0 else { return "" }
+        guard tm.rank <= 1, tm.rideMin > 0 else { return nil }
         var headway = 6
         if city == "bj",
            let seg = r.segments.first(where: { !$0.virtual }),
@@ -1263,12 +1263,16 @@ extension TransferEngine {
             }
             if let best { headway = best }
         }
+        return (tm.rideMin, tm.rideMin + headway)
+    }
+
+    func routeDurationRangeText(_ r: RouteOption) -> String {
+        guard let range = routeDurationRange(r) else { return "" }
         return li(["预估耗时约{a}–{b}分钟（刚好赶上–刚错过一班，含停站）",
                    "預估耗時約{a}–{b}分鐘（剛好趕上–剛錯過一班，含停站）",
                    "Estimated {a}–{b} min (just catch it – just miss it, incl. stops)"])
-            .replacingOccurrences(of: "{a}", with: String(tm.rideMin))
-            .replacingOccurrences(of: "{b}",
-                                  with: String(tm.rideMin + headway))
+            .replacingOccurrences(of: "{a}", with: String(range.0))
+            .replacingOccurrences(of: "{b}", with: String(range.1))
     }
 
     func routeTimingBreakdownText(_ r: RouteOption) -> String {

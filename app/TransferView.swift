@@ -1283,8 +1283,15 @@ final class TransferStore: ObservableObject {
     }
 
     func exitPageTrip() {
-        pageTripIdx = nil
-        endTrip()
+        // B97 (user 2026-12-18 点击取消还是会弹一下): end the
+        // trip with animations disabled so the trip bar /
+        // cancel button removal does not bounce the layout.
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            pageTripIdx = nil
+            endTrip()
+        }
     }
 
     func startTrip() {
@@ -4745,6 +4752,7 @@ struct RouteDetailView: View {
             if let r = store.routeResult, let e = store.engine {
                 VStack(alignment: .leading, spacing: 14) {
                     summary(r, e)
+                    estimateCard(r, e)
                     tripBar(r, e)
                     detailHead(r, e)
                     timeline(r, e)
@@ -4824,12 +4832,6 @@ struct RouteDetailView: View {
                 let breakdown = summaryBreakdownText(r, e)
                 if !breakdown.isEmpty {
                     Text(breakdown)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                }
-                let rangeText = e.routeDurationRangeText(r)
-                if !rangeText.isEmpty {
-                    Text(rangeText)
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
@@ -5112,6 +5114,37 @@ struct RouteDetailView: View {
 
     // Trip start / trip bar (web .trd-trip-start / .trd-tripbar).
     @ViewBuilder
+    // B97 (user 2026-12-18): 预估耗时单独成卡, the minute
+    // figure itself big and prominent — not squeezed under
+    // the summary time.
+    @ViewBuilder
+    private func estimateCard(_ r: RouteOption, _ e: TransferEngine) -> some View {
+        if let range = e.routeDurationRange(r) {
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(e.li(["预估耗时", "預估耗時", "Estimated time"]))
+                        .font(.subheadline.weight(.semibold))
+                    Text(e.li(["刚好赶上–刚错过一班，含停站",
+                               "剛好趕上–剛錯過一班，含停站",
+                               "Just catch it – just miss it, incl. stops"]))
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                Spacer()
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(range.0)–\(range.1)")
+                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                    Text(e.li(["分钟", "分鐘", "min"]))
+                        .font(.headline)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .padding(14)
+            .modifier(TransferSolidCard())
+        }
+    }
+
     private func tripBar(_ r: RouteOption, _ e: TransferEngine) -> some View {
         // Walk-only same-station transfer: nothing to ride,
         // no 开始行程.
