@@ -91,9 +91,15 @@ extension TransferEngine {
             // station off 雄安 in the DAX station list.
             if k == "JXB" { continue }
             guard let l = data.lines[k] else { continue }
+            // DAX display stations (2026-12-19 user: 丽泽商务区
+            // added back, 京雄快线/昝岗 stay removed): exactly
+            // 丽泽商务区—草桥—大兴新城—大兴机场 in ordinary and
+            // construction data alike, so line-list termini,
+            // station count and the diagram all agree.
+            let stations = k == "DAX" ? BjPlanData.displayedDaxStations : l.stations
             out.append(TtLineInfo(key: k, name: l.name, color: l.color,
                                   text: lineTextColor(l.color, k),
-                                  stations: l.stations, loop: l.loop))
+                                  stations: stations, loop: l.loop))
         }
         if city == "sh" {
             out.append(TtLineInfo(key: "MAG", name: "磁浮线", color: "009944",

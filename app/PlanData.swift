@@ -41,6 +41,16 @@ enum BjPlanData {
     /// user 2026-12-13 「不显示」), even if a page still holds
     /// the augmented data set from before the switch closed.
     static let operatingDaxStations: Set<String> = ["草桥", "大兴新城", "大兴机场"]
+    /// DAX as displayed on the real map and the line
+    /// diagram (user 2026-12-19 「把丽泽商务区大兴机场线的
+    /// 加回来」, reversing the 26C03 removal of the
+    /// 草桥—丽泽商务区 segment only): the deferred north
+    /// end 丽泽商务区 is back, 京雄快线 beyond 大兴机场 and
+    /// the 昝岗 branch stay removed. Display only — badge
+    /// gating / search / routing keep using
+    /// operatingDaxStations above.
+    static let displayedDaxStations: [String] = ["丽泽商务区", "草桥", "大兴新城", "大兴机场"]
+    static let displayedDaxStationSet: Set<String> = Set(displayedDaxStations)
     /// Stations that exist only in construction mode: the
     /// 22号线/京雄快线 stations plus construction insertions
     /// into operating lines （红庙→14号线 etc.), minus the

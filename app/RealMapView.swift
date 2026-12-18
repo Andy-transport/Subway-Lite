@@ -906,7 +906,7 @@ final class RealMapStore: ObservableObject {
             if k == "JXB" || (planInactive && k == "22") { continue }
             for name in l.stations {
                 if k == "DAX",
-                   !BjPlanData.operatingDaxStations.contains(name) {
+                   !BjPlanData.displayedDaxStationSet.contains(name) {
                     continue
                 }
                 if linesByStation[name]?.contains(k) != true {
@@ -1298,6 +1298,13 @@ final class RealMapStore: ObservableObject {
             if k == "JXB" || (!planOverlay && k == "22") { continue }
             var pairs: [(String, String)] = Array(
                 zip(l.stations, l.stations.dropFirst()))
+            // Ordinary data carries only the operating DAX
+            // stations; the restored 丽泽商务区—草桥 segment
+            // (2026-12-19 user) is prepended for display.
+            // Construction data already lists 丽泽商务区 first.
+            if k == "DAX", !l.stations.contains("丽泽商务区") {
+                pairs.insert(("丽泽商务区", "草桥"), at: 0)
+            }
             // Loop lines close back to the first station.
             // Shanghai 4号线 has no loop flag in routes.json, so
             // a closing track segment also counts as a loop.
@@ -1328,17 +1335,15 @@ final class RealMapStore: ObservableObject {
                 prevCoord = nil
             }
             for (a, b) in pairs {
-                // Ordinary map: 大兴机场线 draws only its
-                // operating segments （草桥—大兴新城—大兴机场）.
-                // The construction extensions （丽泽商务区 side
-                // and 京雄快线 beyond 大兴机场） exist only in
-                // augmented data and draw only on the 建设地图，
-                // where the whole merged line self-draws. A
-                // dropped segment breaks the polyline into
-                // separate runs so no curve bridges across it.
+                // 大兴机场线 draws 丽泽商务区—草桥—大兴新城—
+                // 大兴机场 (丽泽 segment restored 2026-12-19).
+                // 京雄快线 beyond 大兴机场 stays removed even
+                // on the 建设地图. A dropped segment breaks
+                // the polyline into separate runs so no curve
+                // bridges across it.
                 if k == "DAX",
-                   (!BjPlanData.operatingDaxStations.contains(a)
-                    || !BjPlanData.operatingDaxStations.contains(b)) {
+                   (!BjPlanData.displayedDaxStationSet.contains(a)
+                    || !BjPlanData.displayedDaxStationSet.contains(b)) {
                     flushRun()
                     continue
                 }
@@ -1498,7 +1503,7 @@ final class RealMapStore: ObservableObject {
                 text: e.lineTextColor(l.color, k))
             for name in l.stations {
                 if k == "DAX",
-                   !BjPlanData.operatingDaxStations.contains(name) {
+                   !BjPlanData.displayedDaxStationSet.contains(name) {
                     continue
                 }
                 if badgesByStation[name]?.contains(
@@ -1507,6 +1512,16 @@ final class RealMapStore: ObservableObject {
                 }
                 badgesByStation[name, default: []].append(badge)
             }
+        }
+        // Ordinary data has no 丽泽商务区 on DAX; the pin
+        // still carries the 大兴机场线 badge for the restored
+        // segment (construction data adds it in the loop).
+        if e.city == "bj",
+           let dax = e.data.lines["DAX"],
+           !(badgesByStation["丽泽商务区"]?.contains { $0.key == "DAX" } ?? false) {
+            badgesByStation["丽泽商务区", default: []].append(LineBadgeInfo(
+                key: "DAX", name: "大兴机场线", color: dax.color,
+                text: e.lineTextColor(dax.color, "DAX")))
         }
         return e.data.stations.compactMap { st in
             // stationDisplayCoord applies the track snap, so
@@ -2983,9 +2998,24 @@ struct RealMapStationCard: View {
     /// (effectiveDir applies Fri/Sat extended last where
     /// one exists; deferred lines labelled, estimated
     /// rows carry 预估）. No data = empty = 暂无数据.
+    /// Badges for this card: stationLines plus the restored
+    /// 大兴机场线 at 丽泽商务区 in ordinary data (where DAX
+    /// does not list it yet), matching the drawn segment.
+    private var cardLines: [LineBadgeInfo] {
+        var lines = engine.stationLines(name)
+        if name == "丽泽商务区", engine.city == "bj",
+           !lines.contains(where: { $0.key == "DAX" }),
+           let dax = engine.data.lines["DAX"] {
+            lines.append(LineBadgeInfo(
+                key: "DAX", name: "大兴机场线", color: dax.color,
+                text: engine.lineTextColor(dax.color, "DAX")))
+        }
+        return lines
+    }
+
     private var firstLastItems: [String] {
         var out: [String] = []
-        for line in engine.stationLines(name) {
+        for line in cardLines {
             if engine.isDeferred(station: name, lineKey: line.key) {
                 out.append(engine.lineName(line.name, line.key) + " "
                     + store.t(engine.isConstructionClosed(
@@ -3020,7 +3050,7 @@ struct RealMapStationCard: View {
         // three summary rows opening a secondary page,
         // endpoint bar fused into the card glass. Single
         // native glass layer, no backing.
-        let lines = engine.stationLines(name)
+        let lines = cardLines
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 StationCardTitle(

@@ -541,11 +541,11 @@ struct StationEndpointButtons: View {
     let onFrom: () -> Void
     let onTo: () -> Void
 
-    // 26C04 定案更正 (user 2026-12-19 按钮不要玻璃，
-    // 就放玻璃卡片上): whole card is glass, the two
-    // endpoint buttons are solid square-ish plates
-    // sitting on the glass card (not glass themselves),
-    // shadow only while pressed, divider line above.
+    // 26C05 定案 (user 2026-12-19 06:35, replacing the
+    // 26C04 solid square plates): icon + text sit
+    // directly on the glass card with no button plate
+    // at all, divider line above, shadow only while
+    // pressed.
     var body: some View {
         VStack(spacing: 8) {
             Divider()
@@ -587,36 +587,26 @@ struct StationEndpointButtons: View {
             .frame(height: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(EndpointSquareSolidButtonStyle())
+        .buttonStyle(EndpointOnGlassButtonStyle())
         .frame(maxWidth: .infinity)
     }
 }
 
-/// Solid square endpoint button on the glass card
-/// (user 2026-12-19 定案更正 按钮不要玻璃): solid
-/// rounded-rectangle plate, shadow only while pressed.
-private struct EndpointSquareSolidButtonStyle: ButtonStyle {
+/// Endpoint entry directly on the glass card
+/// (user 2026-12-19 06:35 就在玻璃上、不显示为按钮):
+/// no plate, no fill, no border — icon + text only.
+/// Shadow/feedback appears only while pressed
+/// (按下才显示阴影，平时无阴影).
+private struct EndpointOnGlassButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(
-                RoundedRectangle(cornerRadius: 12,
-                                 style: .continuous)
-                    .fill(Color(uiColor: UIColor {
-                        $0.userInterfaceStyle == .dark
-                            ? UIColor(red: 44 / 255, green: 44 / 255,
-                                      blue: 46 / 255, alpha: 1)
-                            : UIColor(red: 233 / 255, green: 233 / 255,
-                                      blue: 234 / 255, alpha: 1)
-                    })))
-            // Shadow only while pressed (user 2026-12-19
-            // 阴影平时不显示，按下去才显示).
             .shadow(color: .black.opacity(
-                        configuration.isPressed ? 0.35 : 0),
-                    radius: configuration.isPressed ? 10 : 0,
+                        configuration.isPressed ? 0.45 : 0),
+                    radius: configuration.isPressed ? 6 : 0,
                     x: 0,
-                    y: configuration.isPressed ? 4 : 0)
+                    y: configuration.isPressed ? 2 : 0)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .opacity(configuration.isPressed ? 0.92 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
             .animation(.easeOut(duration: 0.15),
                        value: configuration.isPressed)
     }
