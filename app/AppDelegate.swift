@@ -639,6 +639,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var locateButton: UIButton!
     var resetZoomButton: UIButton!
     var searchPill: UIButton!
+    // Duo only (user 2026-12-18): the three map tools fold
+    // into ONE ellipsis button below the right status bar,
+    // opening a system menu (定位/复位/搜索); non-Duo keeps
+    // the three-button capsule. Toggled in syncMapToolsLayout.
+    var mapToolsMoreButton: UIButton!
     // B23 (user 2026-12-17 「去掉」): no download button in
     // the map tools capsule; saving a map as a PNG file
     // stays in Settings → 通用 → 规划图.
@@ -1461,6 +1466,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "map.type.plan": ["建设图", "建設圖", "Construction Map"],
         "map.type.planmap": ["建设地图", "建設地圖", "Construction Map (Geo)"],
         "map.type.geo": ["地图", "地圖", "Map"],
+        "map.tool.locate": ["定位", "定位", "Locate"],
+        "map.tool.reset": ["复位", "復位", "Reset View"],
+        "map.tool.search": ["搜索", "搜尋", "Search"],
+        "map.tool.more": ["更多", "更多", "More"],
         "map.planLongTerm": ["远期规划2050+", "遠期規劃2050+", "Long-term plan 2050+"],
         "map.downloadFailed": ["线路图下载失败，请检查网络后重试", "線路圖下載失敗，請檢查網絡後重試", "Line map download failed — check the network and retry"],
         "tab.timetable": ["时刻表", "時刻表", "Timetable"],
@@ -2337,6 +2346,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if abs(s.width - lastSideBarLayoutSize.width) > 0.5 || abs(s.height - lastSideBarLayoutSize.height) > 0.5 {
             lastSideBarLayoutSize = s
             updateSideBarLayout()
+            // Duo fold/unfold: the system side bar kept its
+            // capsule but stopped rendering the item glyphs
+            // after unfolding, and folding back did not
+            // restore them (run #16, 26B91 screenshots).
+            // Force the items to redraw on every real size
+            // change; see refreshTabBarItemImages.
+            refreshTabBarItemImages()
             // Width class changed (fold/unfold, rotation) while the
             // splash is up: re-evaluate fill vs fit (26C101).
             refreshSplashImage()
@@ -2379,6 +2395,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         mapToolsFallbackTop?.constant = vertical ? 56 : 10
         mapToolsPadTop?.constant = vertical ? 56 : 10
         mapToolsGlassContainer?.layer.cornerRadius = vertical ? 22 : 18
+        // Duo: single ellipsis menu button; else three tools.
+        mapToolsMoreButton?.isHidden = !vertical
+        locateButton?.isHidden = vertical
+        resetZoomButton?.isHidden = vertical
+        searchPill?.isHidden = vertical
+        for d in mapToolsDividers { d.isHidden = vertical }
     }
 
     // Swap the shell chrome's trailing anchors between the
@@ -3518,6 +3540,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         resetZoomButton.translatesAutoresizingMaskIntoConstraints = false
         resetZoomButton.setImage(UIImage(systemName: "arrow.counterclockwise"), for: .normal)
         resetZoomButton.addTarget(self, action: #selector(resetMapZoom), for: .touchUpInside)
+        mapToolsMoreButton = UIButton(type: .system)
+        mapToolsMoreButton.translatesAutoresizingMaskIntoConstraints = false
+        mapToolsMoreButton.setImage(UIImage(systemName: "ellipsis"), for: .normal)
+        mapToolsMoreButton.accessibilityLabel = L("map.tool.more")
+        mapToolsMoreButton.menu = mapToolsMoreMenu()
+        mapToolsMoreButton.showsMenuAsPrimaryAction = true
+        mapToolsMoreButton.isHidden = true
         let divider2 = UIView()
         divider2.translatesAutoresizingMaskIntoConstraints = false
         divider2.backgroundColor = .separator // 26F130 (fold-in 3): visible on the solid pill in both modes
@@ -3556,6 +3585,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         toolsHost.addSubview(resetZoomButton)
         toolsHost.addSubview(divider2)
         toolsHost.addSubview(searchPill)
+        toolsHost.addSubview(mapToolsMoreButton)
+        NSLayoutConstraint.activate([
+            mapToolsMoreButton.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
+            mapToolsMoreButton.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
+            mapToolsMoreButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
+            mapToolsMoreButton.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
+        ])
         cityPill.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(cityPill)
         view.addSubview(mapToolsPill)
@@ -3622,7 +3658,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // constraint sets for the same three buttons.
         mapToolsVerticalConstraints = [
             mapToolsPill.widthAnchor.constraint(equalToConstant: 44),
-            mapToolsPill.heightAnchor.constraint(equalToConstant: 142),
+            mapToolsPill.heightAnchor.constraint(equalToConstant: 44),
             locateButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor, constant: 4),
             locateButton.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
             locateButton.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
@@ -4008,6 +4044,25 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         cityPill.showsMenuAsPrimaryAction = true
     }
 
+    // Duo map-tools menu: same three actions/handlers as
+    // the capsule buttons, nothing else changes.
+    func mapToolsMoreMenu() -> UIMenu {
+        UIMenu(children: [
+            UIAction(title: L("map.tool.locate"),
+                     image: UIImage(systemName: "location.fill")) { [weak self] _ in
+                self?.centerOnMyLocation()
+            },
+            UIAction(title: L("map.tool.reset"),
+                     image: UIImage(systemName: "arrow.counterclockwise")) { [weak self] _ in
+                self?.resetMapZoom()
+            },
+            UIAction(title: L("map.tool.search"),
+                     image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in
+                self?.openStationSearch()
+            },
+        ])
+    }
+
     func updateSearchPill() {
         // Native toolbar glass (user 2026-12-13 「改原生」):
         // one system UIGlassEffect capsule (setupNativePills)
@@ -4026,10 +4081,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // system appearances differ.
         mapToolsPill.overrideUserInterfaceStyle =
             effectiveDarkResolved() ? .dark : .light
+        mapToolsMoreButton?.configuration = nil
+        mapToolsMoreButton?.setImage(UIImage(systemName: "ellipsis"), for: .normal)
+        mapToolsMoreButton?.tintColor = accentColor()
+        mapToolsMoreButton?.accessibilityLabel = L("map.tool.more")
+        mapToolsMoreButton?.menu = mapToolsMoreMenu()
         if #available(iOS 26.0, *) {
             mapToolsPill.backgroundColor = .clear
             mapToolsPill.clipsToBounds = false
-            for d in mapToolsDividers { d.isHidden = false }
+            for d in mapToolsDividers { d.isHidden = mapToolsIsVertical == true }
             for (btn, img) in [(locateButton, locateImg),
                                (resetZoomButton, resetImg),
                                (searchPill, searchImg)] {
@@ -4042,7 +4102,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             mapToolsPill.backgroundColor = solidCardColor()
             mapToolsPill.applyAppleCorner(radius: mapToolsIsVertical == true ? 22 : 18)
             mapToolsPill.clipsToBounds = true
-            for d in mapToolsDividers { d.isHidden = false }
+            for d in mapToolsDividers { d.isHidden = mapToolsIsVertical == true }
             for (btn, img) in [(locateButton, locateImg),
                                (resetZoomButton, resetImg),
                                (searchPill, searchImg)] {
@@ -9372,6 +9432,34 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     //  * iPad scroll-down chrome hide (setTopChromeHidden).
     // A sub-page flag only hides the bar while its own tab is
     // current, so leaving the tab always restores the bar.
+    //
+    // Duo sidebar glyphs (run #16, 26B91): folded at launch the
+    // five icons render; after unfolding the system side-bar
+    // capsule stays but the glyphs do not render, and folding
+    // back does not restore them. Nothing in the app clears the
+    // item images — the system bar simply does not redraw them
+    // across the posture change. Re-assigning fresh item images
+    // (and the bar appearance) on every real window-size change
+    // forces the redraw. Called only from the size-moved branch
+    // of viewDidLayoutSubviews, never per layout pass. The iPad
+    // top bar stays text-only (usesTopBarChrome -> nil image,
+    // user 2026-12-03); a Duo window always gets glyphs because
+    // usesTopBarChrome is false there.
+    func refreshTabBarItemImages() {
+        guard tabBar != nil, let tbc = rootTabBarController,
+              let navs = tbc.viewControllers else { return }
+        let padTextOnly = DuoLayout.usesTopBarChrome(traitCollection)
+        let images = tabImages()
+        for (i, vc) in navs.enumerated() where i < images.count {
+            vc.tabBarItem.image = padTextOnly ? nil : tabBarItemImage(images[i])
+        }
+        if let ap = tabAppearance {
+            tabBar.standardAppearance = ap
+            tabBar.scrollEdgeAppearance = ap
+        }
+        tabBar.setNeedsLayout()
+    }
+
     func updateSideBarLayout() {
         guard tabBar != nil else { return }
         // B30 tiled layout (unfolded Duo / iPad): main and
