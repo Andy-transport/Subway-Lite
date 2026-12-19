@@ -255,6 +255,7 @@ struct TrafficFunctionView: View {
                     ForEach(SettingsData.cities, id: \.key) { c in
                         Text(c.nameHans).tag(c.key)
                     }
+                    .pickerStyle(.navigationLink)
                 }
                 if engine == nil {
                     HStack { ProgressView(); Text("加载\(cityName)数据…") }
@@ -263,11 +264,13 @@ struct TrafficFunctionView: View {
                         ForEach(lines, id: \.key) { l in
                             Text(engine?.lineName(l.name, l.key) ?? l.name).tag(l.key)
                         }
+                        .pickerStyle(.navigationLink)
                     }
                     if let line {
                         Picker("车站", selection: $station) {
                             ForEach(line.stations, id: \.self) { s in Text(s).tag(s) }
                         }
+                        .pickerStyle(.navigationLink)
                     }
                     Picker("方向", selection: $dir) {
                         ForEach(dirs, id: \.dir) { d in Text("开往" + d.dir).tag(d.dir) }

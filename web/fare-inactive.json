@@ -1,0 +1,729 @@
+{
+  "_meta": {
+    "enabled": false,
+    "status": "inactive-prep-only",
+    "source": "用户图 483B05CF（小红书水印图）转录，未核官方，不得据此启用计价",
+    "instruction": "写入不起用：仅备料存档，不进 UI、不进票价引擎；启用前须核官方计次票规则并经用户确认范围",
+    "transcribed": "2026-12-19",
+    "rows": 35,
+    "notes": "原价公里价列未转录（可由 baseFare/km 推导）；空白计次档表示图中无此档；站名照图（雄安航站楼/第五组团/草桥/丽泽等与 App 站名口径可能不一致，启用前对齐）"
+  },
+  "rows": [
+    {
+      "category": "京雄快线（R1线）雄安内部段",
+      "segment": "雄安航站楼-金融岛",
+      "km": 1.36,
+      "baseFare": 3,
+      "passes": {
+        "20": {
+          "price": 51,
+          "perRide": 2.55,
+          "discountPct": 15,
+          "perKm": 1.88
+        },
+        "30": {
+          "price": 67.5,
+          "perRide": 2.25,
+          "discountPct": 25,
+          "perKm": 1.65
+        },
+        "45": {
+          "price": 87.75,
+          "perRide": 1.95,
+          "discountPct": 35,
+          "perKm": 1.43
+        }
+      }
+    },
+    {
+      "category": "京雄快线（R1线）雄安内部段",
+      "segment": "雄安航站楼-第五组团",
+      "km": 4.71,
+      "baseFare": 4,
+      "passes": {
+        "20": {
+          "price": 68,
+          "perRide": 3.4,
+          "discountPct": 15,
+          "perKm": 0.72
+        },
+        "30": {
+          "price": 90,
+          "perRide": 3,
+          "discountPct": 25,
+          "perKm": 0.64
+        },
+        "45": {
+          "price": 117,
+          "perRide": 2.6,
+          "discountPct": 35,
+          "perKm": 0.55
+        }
+      }
+    },
+    {
+      "category": "京雄快线（R1线）雄安内部段",
+      "segment": "雄安航站楼-雄州站",
+      "km": 13.88,
+      "baseFare": 6,
+      "passes": {
+        "20": {
+          "price": 102,
+          "perRide": 5.1,
+          "discountPct": 15,
+          "perKm": 0.37
+        },
+        "30": {
+          "price": 135,
+          "perRide": 4.5,
+          "discountPct": 25,
+          "perKm": 0.32
+        },
+        "45": {
+          "price": 175.5,
+          "perRide": 3.9,
+          "discountPct": 35,
+          "perKm": 0.28
+        }
+      }
+    },
+    {
+      "category": "京雄快线（R1线）雄安内部段",
+      "segment": "雄安航站楼-雄安站",
+      "km": 21.43,
+      "baseFare": 7,
+      "passes": {
+        "20": {
+          "price": 119,
+          "perRide": 5.95,
+          "discountPct": 15,
+          "perKm": 0.28
+        },
+        "30": {
+          "price": 157.5,
+          "perRide": 5.25,
+          "discountPct": 25,
+          "perKm": 0.24
+        },
+        "45": {
+          "price": 204.8,
+          "perRide": 4.55,
+          "discountPct": 35,
+          "perKm": 0.21
+        }
+      }
+    },
+    {
+      "category": "京雄快线（R1线）雄安内部段",
+      "segment": "雄安航站楼-昝岗站",
+      "km": 42.43,
+      "baseFare": 8,
+      "passes": {
+        "20": {
+          "price": 136,
+          "perRide": 6.8,
+          "discountPct": 15,
+          "perKm": 0.16
+        },
+        "30": {
+          "price": 180,
+          "perRide": 6,
+          "discountPct": 25,
+          "perKm": 0.14
+        },
+        "45": {
+          "price": 234,
+          "perRide": 5.2,
+          "discountPct": 35,
+          "perKm": 0.12
+        }
+      }
+    },
+    {
+      "category": "京雄快线（R1线）雄安外部段",
+      "segment": "大兴机场-永清临空",
+      "km": 21,
+      "baseFare": 17,
+      "passes": {
+        "20": {
+          "price": 290,
+          "perRide": 14.5,
+          "discountPct": 14.71,
+          "perKm": 0.69
+        },
+        "30": {
+          "price": 380,
+          "perRide": 12.67,
+          "discountPct": 25.47,
+          "perKm": 0.6
+        },
+        "45": {
+          "price": 500,
+          "perRide": 11.11,
+          "discountPct": 34.65,
+          "perKm": 0.53
+        }
+      }
+    },
+    {
+      "category": "京雄快线（R1线）雄安外部段",
+      "segment": "大兴机场-霸州开发区",
+      "km": 43,
+      "baseFare": 34,
+      "passes": {
+        "20": {
+          "price": 580,
+          "perRide": 29,
+          "discountPct": 14.71,
+          "perKm": 0.67
+        },
+        "30": {
+          "price": 770,
+          "perRide": 25.67,
+          "discountPct": 24.5,
+          "perKm": 0.6
+        },
+        "45": {
+          "price": 990,
+          "perRide": 22,
+          "discountPct": 35.29,
+          "perKm": 0.51
+        }
+      }
+    },
+    {
+      "category": "京雄快线（R1线）雄安外部段",
+      "segment": "大兴机场-雄安站",
+      "km": 64,
+      "baseFare": 51,
+      "passes": {
+        "20": {
+          "price": 870,
+          "perRide": 43.5,
+          "discountPct": 14.71,
+          "perKm": 0.68
+        },
+        "30": {
+          "price": 1150,
+          "perRide": 38.33,
+          "discountPct": 24.84,
+          "perKm": 0.6
+        },
+        "45": {
+          "price": 1490,
+          "perRide": 33.11,
+          "discountPct": 35.08,
+          "perKm": 0.52
+        }
+      }
+    },
+    {
+      "category": "京雄快线（R1线）雄安外部段",
+      "segment": "大兴机场-雄安航站楼",
+      "km": 86,
+      "baseFare": 58,
+      "passes": {
+        "20": {
+          "price": 990,
+          "perRide": 49.5,
+          "discountPct": 14.66,
+          "perKm": 0.58
+        },
+        "30": {
+          "price": 1310,
+          "perRide": 43.67,
+          "discountPct": 24.71,
+          "perKm": 0.51
+        },
+        "45": {
+          "price": 1700,
+          "perRide": 37.78,
+          "discountPct": 34.86,
+          "perKm": 0.44
+        }
+      }
+    },
+    {
+      "category": "京雄快线+大兴机场线",
+      "segment": "草桥/丽泽-永清临空",
+      "km": 62,
+      "baseFare": 52,
+      "passes": {
+        "20": {
+          "price": 675,
+          "perRide": 33.75,
+          "discountPct": 35.1,
+          "perKm": 0.54
+        },
+        "30": {
+          "price": 850,
+          "perRide": 28.33,
+          "discountPct": 45.52,
+          "perKm": 0.46
+        },
+        "45": {
+          "price": 1050,
+          "perRide": 23.33,
+          "discountPct": 55.13,
+          "perKm": 0.38
+        }
+      }
+    },
+    {
+      "category": "京雄快线+大兴机场线",
+      "segment": "草桥/丽泽-霸州开发区",
+      "km": 84,
+      "baseFare": 69,
+      "passes": {
+        "20": {
+          "price": 965,
+          "perRide": 48.25,
+          "discountPct": 30.07,
+          "perKm": 0.57
+        },
+        "30": {
+          "price": 1240,
+          "perRide": 41.33,
+          "discountPct": 40.1,
+          "perKm": 0.49
+        },
+        "45": {
+          "price": 1540,
+          "perRide": 34.22,
+          "discountPct": 50.41,
+          "perKm": 0.41
+        }
+      }
+    },
+    {
+      "category": "京雄快线+大兴机场线",
+      "segment": "草桥/丽泽-雄安站",
+      "km": 105,
+      "baseFare": 86,
+      "passes": {
+        "20": {
+          "price": 1255,
+          "perRide": 62.75,
+          "discountPct": 27.03,
+          "perKm": 0.6
+        },
+        "30": {
+          "price": 1620,
+          "perRide": 54,
+          "discountPct": 37.21,
+          "perKm": 0.51
+        },
+        "45": {
+          "price": 2040,
+          "perRide": 45.33,
+          "discountPct": 47.29,
+          "perKm": 0.43
+        }
+      }
+    },
+    {
+      "category": "京雄快线+大兴机场线",
+      "segment": "草桥/丽泽-雄安航站楼",
+      "km": 127,
+      "baseFare": 93,
+      "passes": {
+        "20": {
+          "price": 1375,
+          "perRide": 68.75,
+          "discountPct": 26.08,
+          "perKm": 0.54
+        },
+        "30": {
+          "price": 1780,
+          "perRide": 59.33,
+          "discountPct": 36.2,
+          "perKm": 0.47
+        },
+        "45": {
+          "price": 2250,
+          "perRide": 50,
+          "discountPct": 46.24,
+          "perKm": 0.39
+        }
+      }
+    },
+    {
+      "category": "大兴机场线",
+      "segment": "草桥/丽泽-大兴新城",
+      "km": 16,
+      "baseFare": 10,
+      "passes": {
+        "20": {
+          "price": 180,
+          "perRide": 9,
+          "discountPct": 10,
+          "perKm": 0.56
+        },
+        "30": {
+          "price": 260,
+          "perRide": 8.67,
+          "discountPct": 13.3,
+          "perKm": 0.54
+        },
+        "45": {
+          "price": 360,
+          "perRide": 8,
+          "discountPct": 20,
+          "perKm": 0.5
+        }
+      }
+    },
+    {
+      "category": "大兴机场线",
+      "segment": "大兴新城-大兴机场",
+      "km": 25,
+      "baseFare": 25,
+      "passes": {
+        "20": {
+          "price": 300,
+          "perRide": 15,
+          "discountPct": 40,
+          "perKm": 0.6
+        },
+        "30": {
+          "price": 375,
+          "perRide": 12.5,
+          "discountPct": 50,
+          "perKm": 0.5
+        },
+        "45": {
+          "price": 450,
+          "perRide": 10,
+          "discountPct": 60,
+          "perKm": 0.4
+        }
+      }
+    },
+    {
+      "category": "大兴机场线",
+      "segment": "草桥/丽泽-大兴机场",
+      "km": 41,
+      "baseFare": 35,
+      "passes": {
+        "20": {
+          "price": 385,
+          "perRide": 19.25,
+          "discountPct": 45,
+          "perKm": 0.47
+        },
+        "30": {
+          "price": 470,
+          "perRide": 15.67,
+          "discountPct": 55.23,
+          "perKm": 0.38
+        },
+        "45": {
+          "price": 550,
+          "perRide": 12.22,
+          "discountPct": 65.09,
+          "perKm": 0.3
+        }
+      }
+    },
+    {
+      "category": "首都机场线",
+      "segment": "北新桥-望京南",
+      "km": 8,
+      "baseFare": 10,
+      "passes": {}
+    },
+    {
+      "category": "首都机场线",
+      "segment": "北新桥-首都机场平均",
+      "km": 31.42,
+      "baseFare": 25,
+      "passes": {
+        "10": {
+          "price": 200,
+          "perRide": 20,
+          "discountPct": 20,
+          "perKm": 0.64
+        },
+        "20": {
+          "price": 300,
+          "perRide": 15,
+          "discountPct": 40,
+          "perKm": 0.48
+        },
+        "30": {
+          "price": 375,
+          "perRide": 12.5,
+          "discountPct": 50,
+          "perKm": 0.4
+        },
+        "50": {
+          "price": 500,
+          "perRide": 10,
+          "discountPct": 60,
+          "perKm": 0.32
+        }
+      }
+    },
+    {
+      "category": "高铁",
+      "segment": "北京南-天津（西）",
+      "km": 120,
+      "baseFare": 54.5,
+      "passes": {
+        "10": {
+          "price": 507,
+          "perRide": 50.7,
+          "discountPct": 6.97,
+          "perKm": 0.42
+        },
+        "20": {
+          "price": 959,
+          "perRide": 47.95,
+          "discountPct": 12.02,
+          "perKm": 0.4
+        },
+        "30": {
+          "price": 1357,
+          "perRide": 45.23,
+          "discountPct": 17.01,
+          "perKm": 0.38
+        },
+        "50": {
+          "price": 1989,
+          "perRide": 39.78,
+          "discountPct": 27.01,
+          "perKm": 0.33
+        }
+      }
+    },
+    {
+      "category": "高铁",
+      "segment": "北京西-大兴机场",
+      "km": 47,
+      "baseFare": 30,
+      "passes": {
+        "10": {
+          "price": 196,
+          "perRide": 19.6,
+          "discountPct": 34.67,
+          "perKm": 0.42
+        },
+        "20": {
+          "price": 368,
+          "perRide": 18.4,
+          "discountPct": 38.67,
+          "perKm": 0.39
+        },
+        "30": {
+          "price": 518,
+          "perRide": 17.27,
+          "discountPct": 42.43,
+          "perKm": 0.37
+        },
+        "50": {
+          "price": 748,
+          "perRide": 14.96,
+          "discountPct": 50.13,
+          "perKm": 0.32
+        }
+      }
+    },
+    {
+      "category": "高铁",
+      "segment": "大兴机场-雄安",
+      "km": 59,
+      "baseFare": 38,
+      "passes": {
+        "10": {
+          "price": 255,
+          "perRide": 25.5,
+          "discountPct": 32.89,
+          "perKm": 0.43
+        },
+        "20": {
+          "price": 480,
+          "perRide": 24,
+          "discountPct": 36.84,
+          "perKm": 0.41
+        },
+        "30": {
+          "price": 675,
+          "perRide": 22.5,
+          "discountPct": 40.79,
+          "perKm": 0.38
+        },
+        "50": {
+          "price": 975,
+          "perRide": 19.5,
+          "discountPct": 48.68,
+          "perKm": 0.33
+        }
+      }
+    },
+    {
+      "category": "高铁",
+      "segment": "北京西-雄安",
+      "km": 106,
+      "baseFare": 68,
+      "passes": {
+        "10": {
+          "price": 468,
+          "perRide": 46.8,
+          "discountPct": 31.18,
+          "perKm": 0.44
+        },
+        "20": {
+          "price": 880,
+          "perRide": 44,
+          "discountPct": 35.29,
+          "perKm": 0.42
+        },
+        "30": {
+          "price": 1238,
+          "perRide": 41.27,
+          "discountPct": 39.31,
+          "perKm": 0.39
+        },
+        "50": {
+          "price": 1788,
+          "perRide": 35.76,
+          "discountPct": 47.41,
+          "perKm": 0.34
+        }
+      }
+    },
+    {
+      "category": "上海轨道市域快线",
+      "segment": "虹桥2号航站楼-中春路",
+      "km": 10.2,
+      "baseFare": 4,
+      "passes": {
+        "20": {
+          "price": 60,
+          "perRide": 3,
+          "discountPct": 25,
+          "perKm": 0.29
+        }
+      }
+    },
+    {
+      "category": "上海轨道市域快线",
+      "segment": "虹桥2号航站楼-景洪路",
+      "km": 15.8,
+      "baseFare": 9,
+      "passes": {
+        "20": {
+          "price": 126,
+          "perRide": 6.3,
+          "discountPct": 30,
+          "perKm": 0.4
+        }
+      }
+    },
+    {
+      "category": "上海轨道市域快线",
+      "segment": "虹桥2号航站楼-三林南",
+      "km": 24.5,
+      "baseFare": 11,
+      "passes": {
+        "20": {
+          "price": 154,
+          "perRide": 7.7,
+          "discountPct": 30,
+          "perKm": 0.31
+        }
+      }
+    },
+    {
+      "category": "上海轨道市域快线",
+      "segment": "虹桥2号航站楼-康桥东",
+      "km": 32.1,
+      "baseFare": 15,
+      "passes": {
+        "20": {
+          "price": 210,
+          "perRide": 10.5,
+          "discountPct": 30,
+          "perKm": 0.33
+        }
+      }
+    },
+    {
+      "category": "上海轨道市域快线",
+      "segment": "虹桥2号航站楼-上海国际旅游度假区",
+      "km": 40.5,
+      "baseFare": 19,
+      "passes": {
+        "20": {
+          "price": 266,
+          "perRide": 13.3,
+          "discountPct": 30,
+          "perKm": 0.33
+        }
+      }
+    },
+    {
+      "category": "上海轨道市域快线",
+      "segment": "虹桥2号航站楼-浦东1号2号航站楼",
+      "km": 59.1,
+      "baseFare": 26,
+      "passes": {
+        "20": {
+          "price": 364,
+          "perRide": 18.2,
+          "discountPct": 30,
+          "perKm": 0.31
+        }
+      }
+    },
+    {
+      "category": "广州地铁市域快线（18号线）",
+      "segment": "冼村-磨碟沙",
+      "km": 2.5,
+      "baseFare": 2,
+      "passes": {}
+    },
+    {
+      "category": "广州地铁市域快线（18号线）",
+      "segment": "冼村-龙潭",
+      "km": 4.2,
+      "baseFare": 3,
+      "passes": {}
+    },
+    {
+      "category": "广州地铁市域快线（18号线）",
+      "segment": "冼村-沙溪",
+      "km": 7.8,
+      "baseFare": 4,
+      "passes": {}
+    },
+    {
+      "category": "广州地铁市域快线（18号线）",
+      "segment": "冼村-南村万博",
+      "km": 12.3,
+      "baseFare": 5,
+      "passes": {}
+    },
+    {
+      "category": "广州地铁市域快线（18号线）",
+      "segment": "冼村-番禺广场",
+      "km": 17.5,
+      "baseFare": 6,
+      "passes": {}
+    },
+    {
+      "category": "广州地铁市域快线（18号线）",
+      "segment": "冼村-横沥",
+      "km": 47.2,
+      "baseFare": 10,
+      "passes": {}
+    },
+    {
+      "category": "广州地铁市域快线（18号线）",
+      "segment": "冼村-万顷沙",
+      "km": 58.3,
+      "baseFare": 11,
+      "passes": {}
+    }
+  ]
+}

@@ -3571,7 +3571,7 @@ struct TransferHomeView: View {
             // tracks both glass shapes across the instant
             // layout shift instead of dropping the plain
             // Cancel capsule.
-            SearchRowGlassContainer {
+            Group { // 26C29 iOS26.5崩溃防御：撤GlassEffectContainer
             HStack(spacing: 12) {
                 Button {
                     withTransaction(Transaction(animation: nil)) {
@@ -3586,7 +3586,6 @@ struct TransferHomeView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: rowH)
                         .modifier(SearchRowGlassCapsule(prominentBlue: true, tint: CityLogoTint.color(for: store.city)))
-                        .modifier(SearchRowGlassID(id: "search", namespace: searchRowGlassNS))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -3609,7 +3608,6 @@ struct TransferHomeView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: rowH)
                         .modifier(SearchRowGlassCapsule(prominentBlue: false))
-                        .modifier(SearchRowGlassID(id: "cancel", namespace: searchRowGlassNS))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -5267,8 +5265,7 @@ struct RouteDetailView: View {
                 // no separate big card, range on one line.
                 if let range = e.routeDurationRange(r) {
                     Divider()
-                    HStack(alignment: .center, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 2) {
                             Text(e.li(["预估耗时", "預估耗時", "Estimated time"]))
                                 .font(.subheadline.weight(.semibold))
                             Text(e.li(["刚好赶上–刚错过一班，含停站",
@@ -5277,8 +5274,14 @@ struct RouteDetailView: View {
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                                 .lineLimit(2)
+                        // 26C29 大数字移到左侧
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("\(range.0)–\(range.1)")
+                                .font(.system(size: 34, weight: .bold, design: .rounded))
+                                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                            Text(e.li(["分钟", "分鐘", "min"])).font(.headline).foregroundColor(.secondary).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                         }
-                        Spacer(minLength: 8)
+                        if false {
                         // Run #21 耗时单位裁切 (竖屏右栏 /
                         // 半展横): the number's fixedSize
                         // left the unit no width and 分钟
@@ -5300,6 +5303,7 @@ struct RouteDetailView: View {
                                            vertical: false)
                         }
                         .layoutPriority(1)
+                        }
                     }
                 }
                 let warn = e.routeOpWarning(r)

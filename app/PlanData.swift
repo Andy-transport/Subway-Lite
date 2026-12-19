@@ -544,77 +544,7 @@ enum BjPlanData {
                 d.edges.append((line22[i], line22[i + 1], "22"))
             }
         }
-        // 22号线 first/last per station, transcribed from
-        // the user's table images 2026-12-17 (红庙—高楼,
-        // both directions; columns 首班/末班 × 红庙方向/
-        // 平谷方向). Transcribed as shown, including
-        // 红庙平谷方向首班 05:20 sitting after 慈云寺
-        // 05:15. 高楼平谷方向首班 is covered by the
-        // image subtitle, and 齐心庄—国农港 are past the
-        // image edge: those continue the table's exact
-        // 5-minute spacing and stay flagged estimated
-        // （预估）. 平谷红庙方向 05:10/22:10 is the
-        // terminus row the user gave 2026-12-17 (not in
-        // the images). 燕郊区间末班 keeps the existing
-        // 红庙 23:00 basis, stepped by the same 5 minutes
-        // at intermediate stations west of 燕郊.
-        // (eastFirst, eastLast, westFirst, westLast,
-        //  eastEstimated, westEstimated), aligned to line22.
-        let line22FirstLast: [(String?, String?, String?,
-                               String?, Bool, Bool)] = [
-            ("05:20", "22:10", nil, nil, false, false), // 红庙,
-            ("05:15", "22:15", "06:40", "23:45", false, false), // 慈云寺,
-            ("05:20", "22:20", "06:35", "23:40", false, false), // 甘露园,
-            ("05:37", "22:07", "05:50", "23:05", false, false), // 定福庄 (photo 2026-12-19; east last full-route, short to 潞源东 23:07 below),
-            ("05:30", "22:30", "06:25", "23:30", false, false), // 管庄,
-            ("05:35", "22:35", "06:20", "23:25", false, false), // 永顺,
-            ("05:40", "22:40", "06:15", "23:20", false, false), // 运河商务区,
-            ("05:45", "22:45", "06:10", "23:15", false, false), // 芙蓉西路,
-            ("05:50", "22:50", "06:05", "23:10", false, false), // 北运河东,
-            ("05:57", "22:27", "05:31", "22:46", false, false), // 潞源 (photo 2026-12-19; short to 潞源东 23:27 below),
-            ("06:00", "23:00", "05:55", "23:00", false, false), // 潞源东,
-            ("05:30", "22:36", "06:07", "22:37", false, false), // 燕郊 (photo 2026-12-19),
-            ("06:10", "23:10", "05:45", "22:50", false, false), // 神威大街,
-            ("06:15", "23:15", "05:40", "22:45", false, false), // 潮白大街,
-            ("06:20", "23:20", "05:35", "22:40", true, false), // 高楼,
-            ("06:25", "23:25", "05:30", "22:35", true, true), // 齐心庄,
-            ("05:53", "23:01", "05:42", "22:12", false, false), // 马坊物流港 (photo 2026-12-19),
-            ("06:35", "23:35", "05:20", "22:25", true, true), // 马昌营,
-            ("06:40", "23:40", "05:15", "22:20", true, true), // 国农港,
-            (nil, nil, "05:10", "22:10", false, false), // 平谷
-        ]
-        for (i, station) in line22.enumerated() {
-            let r = line22FirstLast[i]
-            var dirs: [TimetableDir] = []
-            if r.0 != nil || r.1 != nil {
-                var eastDir = TimetableDir(
-                    dir: "平谷", first: r.0, last: r.1,
-                    estimated: r.4)
-                if let yj = line22.firstIndex(of: "燕郊"),
-                   i < yj {
-                    eastDir.shortDir = "燕郊"
-                    eastDir.shortLast = hhmm(1380 + 5 * i)
-                }
-                // Station sign photos 2026-12-19: short
-                // workings terminate at 潞源东 from these.
-                if station == "定福庄" {
-                    eastDir.shortDir = "潞源东"
-                    eastDir.shortLast = "23:07"
-                } else if station == "潞源" {
-                    eastDir.shortDir = "潞源东"
-                    eastDir.shortLast = "23:27"
-                }
-                dirs.append(eastDir)
-            }
-            if r.2 != nil || r.3 != nil {
-                dirs.append(TimetableDir(
-                    dir: "红庙", first: r.2, last: r.3,
-                    estimated: r.5))
-            }
-            var byLine = d.timetable[station] ?? [:]
-            byLine["22"] = dirs
-            d.timetable[station] = byLine
-        }
+        // 26C29: 22号线所有时刻表取消（含四站首末牌/建设图），只保留线路本体。
         // 大兴机场线 + 京雄快线合二为一 (user 2026-12-12):
         // construction mode only — the 京雄快线 stations extend
         // the operating 大兴机场线 (DAX) into one through line

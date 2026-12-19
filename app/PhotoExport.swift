@@ -34,6 +34,7 @@ enum PhotoRecordStore {
     }
 
     static func save(_ data: Data, key: String) {
+        // 26C29: atomic write so a killed app cannot leave a partial file
         let name = String(Int(Date().timeIntervalSince1970 * 1000))
             + "-" + UUID().uuidString.prefix(8) + ".jpg"
         try? data.write(to: directory(for: key)
@@ -127,6 +128,7 @@ struct PhotoRecordsView: View {
         // 2026-12-19 右侧截断）: full-width column with
         // horizontal padding, buttons trailing inside it.
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
         .padding(.horizontal, 16)
         .onAppear { reload() }
         .onChange(of: picked) { items in

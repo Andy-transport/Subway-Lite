@@ -1563,6 +1563,7 @@ final class TrainHistoryStore: ObservableObject {
 struct TrainEntry: Decodable, Hashable {
     let model: String; let maker: String; let line: String; let spec: String?; let img: String?; let color: String?; let note: String?
     let motor: String?; let signalling: String?; let mt: String?; let power: String?; let opSpeed: String?; let desc: String?; let fleet: String?
+    let tractionSystem: String?; let powerSupply: String?; let currentCollection: String?; let gauge: String?; let formationLength: String?; let carWidth: String?; let carHeight: String?; let doorsPerCar: String?; let ratedCapacity: String?; let fixedCapacity: String?; let maxCapacity: String?; let formationDetail: String?; let operatorName: String?
 
     // Tolerant decode (26C28 fix): research data wrote some
     // opSpeed values as bare numbers (80 instead of "80 km/h"),
@@ -1584,6 +1585,7 @@ struct TrainEntry: Decodable, Hashable {
         spec = flex(.spec); img = flex(.img); color = flex(.color); note = flex(.note)
         motor = flex(.motor); signalling = flex(.signalling); mt = flex(.mt)
         power = flex(.power); desc = flex(.desc); fleet = flex(.fleet)
+        tractionSystem = flex(.tractionSystem); powerSupply = flex(.powerSupply); currentCollection = flex(.currentCollection); gauge = flex(.gauge); formationLength = flex(.formationLength); carWidth = flex(.carWidth); carHeight = flex(.carHeight); doorsPerCar = flex(.doorsPerCar); ratedCapacity = flex(.ratedCapacity); fixedCapacity = flex(.fixedCapacity); maxCapacity = flex(.maxCapacity); formationDetail = flex(.formationDetail); operatorName = flex(.operator)
         if let v = flex(.opSpeed) {
             opSpeed = v.contains("km/h") ? v : v + " km/h"
         } else { opSpeed = nil }
@@ -1591,6 +1593,7 @@ struct TrainEntry: Decodable, Hashable {
     private enum CodingKeys: String, CodingKey {
         case model, maker, line, spec, img, color, note
         case motor, signalling, mt, power, opSpeed, desc, fleet
+        case tractionSystem, powerSupply, currentCollection, gauge, formationLength, carWidth, carHeight, doorsPerCar, ratedCapacity, fixedCapacity, maxCapacity, formationDetail, `operator`
     }
 }
 struct TrainCity: Decodable, Hashable {

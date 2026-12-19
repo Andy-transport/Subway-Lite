@@ -3792,7 +3792,7 @@ struct TrainsView: View {
                 if TrainFrontIcon.hasIcon(tr) {
                     TrainFrontIcon(entry: tr)
                 }
-                TrainLineBadge(entry: tr, cityKey: cityKey, lang: store.effectiveLanguage)
+                TrainLineBadge(entry: tr, cityKey: cityKey, lang: store.effectiveLanguage).scaleEffect(0.72).frame(width: 62, height: 34)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tr.model).font(.headline)
                     Text("\(tr.maker) · \(tr.line)").font(.subheadline).foregroundColor(.secondary)
@@ -3958,6 +3958,21 @@ struct TrainDetailView: View {
         if let v = train.power, !v.isEmpty { out.append(("受电方式", v)) }
         if let v = train.opSpeed, !v.isEmpty { out.append(("运营速度", v)) }
         if let v = train.fleet, !v.isEmpty { out.append(("列车编号", v)) }
+        // 26C29 new fields (48-city fill, '-' when unverified)
+        func row(_ label: String, _ v: String?) { out.append((label, (v?.isEmpty == false) ? v! : "-")) }
+        row("运营公司", train.operatorName)
+        row("牵引系统", train.tractionSystem)
+        row("供电制式", train.powerSupply)
+        row("受电方式", train.currentCollection)
+        row("轨距", train.gauge)
+        row("编组形式明细", train.formationDetail)
+        row("列车编组长度", train.formationLength)
+        row("车体宽度", train.carWidth)
+        row("车体高度", train.carHeight)
+        row("每节车厢车门", train.doorsPerCar)
+        row("额定载客量", train.ratedCapacity)
+        row("固定载客量", train.fixedCapacity)
+        row("最大载客量", train.maxCapacity)
         return out
     }
 
@@ -3972,9 +3987,9 @@ struct TrainDetailView: View {
             Section {
                 HStack(spacing: 10) {
                     if TrainFrontIcon.hasIcon(train) {
-                        TrainFrontIcon(entry: train, size: 64)
+                        TrainFrontIcon(entry: train, size: 96)
                     }
-                    TrainLineBadge(entry: train, cityKey: cityKey, lang: store.effectiveLanguage)
+                    TrainLineBadge(entry: train, cityKey: cityKey, lang: store.effectiveLanguage).scaleEffect(0.72).frame(width: 62, height: 34)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(train.model).font(.title3.bold())
                         if let cityName {

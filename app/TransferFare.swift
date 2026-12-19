@@ -232,7 +232,7 @@ extension TransferEngine {
             else if km <= 12 { f = 2 + Int(ceil((km - 4) / 4)) }
             else if km <= 24 { f = 4 + Int(ceil((km - 12) / 6)) }
             else { f = 6 + Int(ceil((km - 24) / 8)) }
-            return min(f, 14)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 14)
         case "cd":
             guard let km = sumKm(r) else { return nil }
             var f: Int
@@ -242,7 +242,7 @@ extension TransferEngine {
             else if km <= 40 { f = 6 + Int(ceil((km - 24) / 8)) }
             else if km <= 50 { f = 8 + Int(ceil((km - 40) / 10)) }
             else { f = 9 + Int(ceil((km - 50) / 20)) }
-            return min(f, 13)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 13)
         case "qd":
             guard let km = sumKm(r) else { return nil }
             if km <= 5 { return 2 }
@@ -267,7 +267,7 @@ extension TransferEngine {
             else if km <= 15 { f = 2 + Int(ceil((km - 5) / 5)) }
             else if km <= 29 { f = 4 + Int(ceil((km - 15) / 7)) }
             else { f = 6 + Int(ceil((km - 29) / 9)) }
-            return min(f, 10)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 10)
         case "ly":
             guard let km = sumKm(r) else { return nil }
             var f: Int
@@ -275,7 +275,7 @@ extension TransferEngine {
             else if km <= 14 { f = 3 }
             else if km <= 22 { f = 4 }
             else { f = 4 + Int(ceil((km - 22) / 9)) }
-            return min(f, 5)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 5)
         case "dg":
             guard let km = sumKm(r) else { return nil }
             var f: Int
@@ -283,7 +283,7 @@ extension TransferEngine {
             else if km <= 12 { f = 2 + Int(ceil((km - 4) / 4)) }
             else if km <= 24 { f = 4 + Int(ceil((km - 12) / 6)) }
             else { f = 6 + Int(ceil((km - 24) / 8)) }
-            return min(f, 11)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 11)
         case "ty":
             guard let km = sumKm(r) else { return nil }
             var f: Int
@@ -305,7 +305,7 @@ extension TransferEngine {
             else if km <= 30 { f = 6 }
             else if km <= 45 { f = 7 }
             else { f = 7 + Int(ceil((km - 45) / 20)) }
-            return min(f, 7)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 7)
         case "lz":
             guard let km = sumKm(r) else { return nil }
             var f: Int
@@ -381,7 +381,7 @@ extension TransferEngine {
             else if km <= 34 { f = 6 }
             else if km <= 44 { f = 7 }
             else { f = 7 + Int(ceil((km - 44) / 10.0)) }
-            return min(f, 7)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 7)
         case "nb":
             guard let km = sumKm(r) else { return nil }
             var f: Int
@@ -399,7 +399,7 @@ extension TransferEngine {
             else if km <= 92 { f = 13 }
             else if km <= 101 { f = 14 }
             else { f = 14 + Int(ceil((km - 101) / 9.0)) }
-            return min(f, 14)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 14)
         case "sx":
             guard let km = sumKm(r) else { return nil }
             var f: Int
@@ -466,7 +466,7 @@ extension TransferEngine {
             else if km <= 43 { f = 7 }
             else if km <= 63 { f = 8 }
             else { f = 8 + Int(ceil((km - 63) / 20.0)) }
-            return min(f, 8)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 8)
         case "xz":
             guard let km = sumKm(r) else { return nil }
             var f: Int
@@ -503,7 +503,7 @@ extension TransferEngine {
             else if km <= 48 { f = 8 }
             else if km <= 61 { f = 9 }
             else { f = 9 + Int(ceil((km - 61) / 15)) }
-            return min(f, 15)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 15)
         case "wh":
             guard let km = sumKm(r, skipVirtual: true) else { return nil }
             var f: Int
@@ -513,7 +513,7 @@ extension TransferEngine {
             else if km <= 40 { f = 6 + Int(ceil((km - 24) / 8)) }
             else if km <= 50 { f = 8 + Int(ceil((km - 40) / 10)) }
             else { f = 9 + Int(ceil((km - 50) / 20)) }
-            return min(f, 12)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 12)
         case "hz":
             guard let km = sumKm(r, skipVirtual: true) else { return nil }
             if km <= 4 { return 2 }
@@ -527,7 +527,7 @@ extension TransferEngine {
             else if km <= 13 { f = 3 }
             else if km <= 21 { f = 4 }
             else { f = 4 + Int(ceil((km - 21) / 9)) }
-            return min(f, 12)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 12)
         case "xa":
             var kmXa = 0.0, xhFare = 0
             for seg in r.segments {
@@ -556,7 +556,7 @@ extension TransferEngine {
             else if km <= 23 { f = 5 }
             else if km <= 30 { f = 6 }
             else { f = 6 + Int(ceil((km - 30) / 9)) }
-            return min(f, 13)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 13)
         case "hf":
             guard let km = sumKm(r, skipVirtual: true) else { return nil }
             var f: Int
@@ -565,7 +565,7 @@ extension TransferEngine {
             else if km <= 21 { f = 4 }
             else if km <= 29 { f = 5 }
             else { f = 5 + Int(ceil((km - 29) / 9)) }
-            return min(f, 9)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 9)
         case "jn":
             guard let km = sumKm(r, skipVirtual: true) else { return nil }
             var f: Int
@@ -577,7 +577,7 @@ extension TransferEngine {
             else if km <= 38 { f = 7 }
             else if km <= 47 { f = 8 }
             else { f = 8 + Int(ceil((km - 47) / 9)) }
-            return min(f, 12)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 12)
         case "cs":
             var kmCs = 0.0, s2Fare = 0
             let s2Chain = data.lines["S2"]?.stations ?? []
@@ -616,7 +616,7 @@ extension TransferEngine {
             else if km <= 34 { f = 7 }
             else if km <= 43 { f = 8 }
             else { f = 8 + Int(ceil((km - 43) / 10)) }
-            return min(f, 9)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 9)
         case "nc":
             guard let km = sumKm(r, skipVirtual: true) else { return nil }
             var f: Int
@@ -625,7 +625,7 @@ extension TransferEngine {
             else if km <= 20 { f = 4 }
             else if km <= 28 { f = 5 }
             else { f = 5 + Int(ceil((km - 28) / 10)) }
-            return min(f, 8)
+            return f // 26C29 cap removed (network max, not rule cap) was min(f, 8)
         default:
             return genericFare(r)
         }

@@ -438,6 +438,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var subViewEdgePan: UIScreenEdgePanGestureRecognizer?
     var subBackLeadingConstraint: NSLayoutConstraint?
     var cityPillLeadingConstraint: NSLayoutConstraint?
+    var cityPillTrailingConstraint: NSLayoutConstraint? // 26C29 Duo right side
     var subBackTopConstraint: NSLayoutConstraint?
     var subHeaderGlass: UIVisualEffectView!
     var subDragSolid = false // 26G142: strip glass swapped to solid while a swipe-back drag translates it (see setSubDragOffset).
@@ -2439,8 +2440,17 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
             mapToolsFallbackTrailing?.constant =
                 view.safeAreaInsets.right + gapRight - 20
+            // 26C29: city button right side above 更多，
+            // icon only, same axis; 更多 moves down one slot.
+            cityPillLeadingConstraint?.isActive = false
+            cityPillTrailingConstraint?.constant =
+                view.safeAreaInsets.right + gapRight - 20
+            cityPillTrailingConstraint?.isActive = true
+            mapToolsFallbackTop?.constant = pillTop + 56
         } else {
             mapToolsFallbackTrailing?.constant = -12
+            cityPillTrailingConstraint?.isActive = false
+            cityPillLeadingConstraint?.isActive = true
         }
         // City pill home leading follows the same spec
         // (left 20 on Duo, 12 elsewhere); the back/exit
@@ -3689,6 +3699,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Pills sit at the top safe area on iPhone. On iPad the tab bar
         // floats at the top (build 74), so the pills sit below it.
         cityPillLeadingConstraint = cityPill.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: DuoLayout.isDuoWindow ? 20 : 12)
+        cityPillTrailingConstraint = cityPill.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20)
         // Trailing follows the webView (Duo sidebar avoidance);
         // activates lazily via syncWebAnchoredChrome — the
         // safe-area fallback holds the same inset until the map
@@ -4086,7 +4097,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         name = L("city." + currentCity)
         if #available(iOS 26.0, *) {
             var config = metroGlassButtonConfiguration()
-            config.title = name + "  ▾"
+            config.title = DuoLayout.isDuoWindow ? nil : name + "  ▾" // 26C29 Duo只留图
             config.image = cityPillLogoImage()?.withRenderingMode(.alwaysOriginal)
             config.imagePlacement = .leading
             config.imagePadding = 6

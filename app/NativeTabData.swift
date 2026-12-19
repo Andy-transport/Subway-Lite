@@ -89,7 +89,7 @@ extension TransferEngine {
             // for display (user 2026-12-12 合二为一）: the line
             // list shows one line; 昝岗 appears as the branch
             // station off 雄安 in the DAX station list.
-            if k == "JXB" { continue }
+            if k == "JXB" || k == "22" { continue } // 26C29 22时刻表取消
             guard let l = data.lines[k] else { continue }
             // DAX display stations (2026-12-19 user: 丽泽商务区
             // added back, 京雄快线/昝岗 stay removed): exactly
@@ -807,6 +807,7 @@ extension TransferEngine {
     /// no entry at this station (澳门 intermediate
     /// stations etc.). Synthesised rows are estimated.
     func dirsFor(station: String, line: String) -> [TimetableDir] {
+        if line == "22" { return [] } // 26C29
         let real = data.timetable[station]?[line] ?? []
         if !real.isEmpty { return real }
         // Branch keys whose timetable lives under the

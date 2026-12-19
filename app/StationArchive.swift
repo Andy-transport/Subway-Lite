@@ -213,7 +213,7 @@ struct StationArchiveListView: View {
     @State private var failed = false
 
     var body: some View {
-        let docs = StationArchiveStore.currentManifest().docs
+        let docs = StationArchiveStore.currentManifest().docs.filter { $0.city == store.city } // 26C29 和城市走
         List {
             Section {
                 if docs.isEmpty {
