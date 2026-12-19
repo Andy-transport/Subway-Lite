@@ -359,6 +359,12 @@ struct SettingsHomeView: View {
             .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
         }
         .navigationTitle(store.t("app.name"))
+        // C31 iPad: tiled sidebar title inline so
+        // 「轻地铁」 sits up by the tab capsule
+        // instead of a large-title drop (user
+        // 2026-12-19 标题往上一点/整体上移).
+        .navigationBarTitleDisplayMode(
+            onSelect == nil ? .large : .inline)
         .scrollContentBackground(onSelect == nil ? .automatic : .hidden)
         .background(onSelect == nil ? Color.clear
                     : Color(uiColor: .secondarySystemGroupedBackground))

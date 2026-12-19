@@ -127,6 +127,11 @@ struct SettingsRootView: View {
     /// NavigationStack. Before, the detail column had
     /// no stack/destination, so nested rows were dead.
     @State private var selectedRoute: SettingsRoute? = nil
+    /// C31 iPad: detail list scroll offset drives
+    /// the header card collapse so the whole right
+    /// pane scrolls up together (user 2026-12-19
+    /// 右边整体可向上滑动）.
+    @State private var detailScrollY: CGFloat = 0
     @State private var detailPath: [SettingsRoute] = []
     private let seededRoute: Bool
 
@@ -190,8 +195,16 @@ struct SettingsRootView: View {
                     contentWidth: pageWidth) {
                     detailHeaderCard(
                         selectedRoute ?? .general)
+                        .frame(height: max(
+                            0, 104 - max(0, detailScrollY)),
+                            alignment: .top)
+                        .clipped()
+                        .opacity(detailScrollY > 72
+                            ? 0 : 1)
                 }
                 routeView(selectedRoute ?? .general)
+                    .modifier(DetailScrollOffsetModifier(
+                        offset: $detailScrollY))
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationDestination(for: SettingsRoute.self) { route in
@@ -199,6 +212,9 @@ struct SettingsRootView: View {
             }
         }
         .id(selectedRoute)
+        .onChange(of: selectedRoute) { _ in
+            detailScrollY = 0
+        }
     }
 
     var body: some View {
@@ -246,6 +262,13 @@ struct SettingsRootView: View {
                     settingsDetail
                 }
                 .navigationSplitViewStyle(.balanced)
+                // C31 iPad: page sat too low under
+                // the top tab capsule's safe area;
+                // titles move up beside it (user
+                // 2026-12-19 整体页面太靠下整体上移）.
+                .modifier(TiledTopSafeAreaModifier(
+                    ignore: DuoLayout.isWideColumnLayout(
+                        contentWidth: pageWidth)))
                 .environment(\.tiledPane, true)
                 .id(detailResetToken)
             } else {
@@ -353,7 +376,7 @@ struct SettingsRootView: View {
         .background(Color(uiColor: .secondarySystemGroupedBackground),
                     in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .padding(.horizontal, 20)
-        .padding(.top, 16)
+        .padding(.top, 28)
         .padding(.bottom, 4)
     }
 
@@ -417,6 +440,38 @@ struct SettingsRootView: View {
                 selectedRoute = .general
                 detailResetToken += 1
             }))
+    }
+}
+
+/// Reports the detail list's scroll offset
+/// (iOS 18+; older systems keep the header fixed).
+private struct DetailScrollOffsetModifier: ViewModifier {
+    @Binding var offset: CGFloat
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(
+                for: CGFloat.self
+            ) { geo in
+                geo.contentOffset.y
+                    + geo.contentInsets.top
+            } action: { _, newValue in
+                offset = newValue
+            }
+        } else {
+            content
+        }
+    }
+}
+
+private struct TiledTopSafeAreaModifier: ViewModifier {
+    let ignore: Bool
+    func body(content: Content) -> some View {
+        if ignore {
+            content.ignoresSafeArea(
+                .container, edges: .top)
+        } else {
+            content
+        }
     }
 }
 
