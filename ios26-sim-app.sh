@@ -1,5 +1,5 @@
 #!/bin/bash
-# iOS 26 simulator test: 轻地铁 26C07 on iPhone 16 Pro Max / iOS 26.x.
+# iOS 26 simulator test: 轻地铁 26C10 on iPhone 16 Pro Max / iOS 26.x.
 # User 2026-12-19: 「跑一个iOS26模拟器」「iPhone16promax」「轻地铁」.
 # Runs on GitHub Actions cloud Mac (branch ios26-sim-test only).
 # Adapted from ipad-sim-app.sh (442 lines, proven) + duo-sim-app.sh
@@ -28,8 +28,26 @@
 # IS available. NEVER fall back to iOS 27 and call it iOS 26.
 # Compile toolchain stays Xcode 27.3 (same as the device build):
 # this tests the 27.3-built package running on iOS 26.
-# Code pinned to native-26h 9808b45 = 26C07; Info.plist
+# Code pinned to native-26h afbe1dc = 26C10 (latest delivered /
+# installable build at run #3 time; C11+ were still in progress
+# in another thread, not delivered, so not pinned); Info.plist
 # MetroTrainBuild verified, mismatch stops the run.
+# Run history: run #1 (historical, 26C07) failed compiling at the
+# 16.0 target; run #2 (historical, 26C07) succeeded on iOS 26.5
+# and shot 01/02, then CoreSimulator connection interrupted
+# (code 53) and 03-08 were unshot. Run #3 adds disconnect
+# self-healing (health check before each page, reboot/recreate
+# + relaunch + retry current page, max 2 heals) and 25s simctl
+# timeouts, and adds 01b-glass-off: the iOS-26-only partial
+# Liquid Glass offer page (C10 source: dismissWhatsNewPage ->
+# wasWelcome && GlassSettings.isIOS26 &&
+# !metro-glass-partial-asked -> showPartialGlassPage). The
+# natural path needs tapping through privacy + welcome, which
+# simctl cannot do, and the reportWhatsNew-off sim patch
+# bypasses the welcome page (hence the glass page) entirely;
+# so 01b is forced via a simulator-only deeplink host that
+# calls the real showPartialGlassPage() -- it verifies the
+# page renders on iOS 26, NOT the natural first-install flow.
 set -u
 set -o pipefail
 ROOT="$PWD"
@@ -39,8 +57,8 @@ SUMMARY="$ART/summary.txt"
 : > "$SUMMARY"
 log() { echo "[ios26] $*"; echo "$*" >> "$SUMMARY"; }
 APP_ID="com.SubwayLite.Au"
-PIN_SHA="9808b4562abe71f4426999efadbb7f932be316f4"
-PIN_BUILD="26C07"
+PIN_SHA="afbe1dc14beff63e73ece195c9f9d55525658cfb"
+PIN_BUILD="26C10"
 export TZ="Asia/Shanghai"
 export SIMCTL_CHILD_TZ="Asia/Shanghai"
 SCRIPT_START=$(date +%s)
@@ -54,10 +72,123 @@ run_to() { # run_to <sec> <label> <cmd...>: hard timeout, log+continue
   if [ "$rc" -ge 128 ]; then log "WARN timeout/killed (${sec}s): $label"; return 124; fi
   return "$rc"
 }
-# Every simctl call capped (default 60s; SIMCTL_TO overrides, e.g. install).
-xcrun() { run_to "${SIMCTL_TO:-60}" "xcrun $*" command xcrun "$@"; }
+# Every simctl call capped (default 25s since run #3: run #2's
+# CoreSimulator disconnect burned 60s per call per page;
+# SIMCTL_TO overrides, e.g. install/health checks).
+xcrun() { run_to "${SIMCTL_TO:-25}" "xcrun $*" command xcrun "$@"; }
 
-shot() { # shot <name> : PNG + pixel size (16 Pro Max expected 1320x2868)
+# --- Disconnect self-healing (run #3) ---
+# Run #2 evidence: after 02-home-ride, CoreSimulatorService
+# connection interrupted (NSPOSIXErrorDomain code 53) and every
+# later simctl call timed out; app had launched fine twice, no
+# crash evidence. Heal = reboot same UDID, else recreate the
+# device (same type+runtime), reinstall the built bundle,
+# re-seed, relaunch, retry the current page once. Max 2 heals
+# per run; beyond that remaining pages are marked unshot.
+HEAL_COUNT=0
+HEAL_MAX=2
+APP_READY=0
+CONSENT_SEEDED=0
+health_check() { # 15s device-connection probe
+  if SIMCTL_TO=15 xcrun simctl spawn "$UDID" launchctl list >/dev/null 2>&1; then
+    log "health_check ok udid=$UDID"
+    return 0
+  fi
+  log "WARN health_check FAILED udid=$UDID (CoreSimulator connection?)"
+  return 1
+}
+reapply_device_settings() {
+  xcrun simctl ui "$UDID" appearance light >/dev/null 2>&1 || true
+  pin_status_bar
+  xcrun simctl privacy "$UDID" grant all "$APP_ID" >/dev/null 2>&1 || true
+  xcrun simctl location "$UDID" set 39.9401,116.3556 >/dev/null 2>&1 || true
+}
+relaunch_app() {
+  xcrun simctl terminate "$UDID" "$APP_ID" >/dev/null 2>&1 || true
+  if xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1; then
+    sleep 12; pin_status_bar; return 0
+  fi
+  log "WARN relaunch_app failed udid=$UDID"
+  return 1
+}
+heal_simulator() { # heal_simulator <reason>
+  if [ "$APP_READY" != "1" ]; then
+    log "heal_skipped reason=$1 (app bundle not ready yet)"
+    return 1
+  fi
+  if [ "$HEAL_COUNT" -ge "$HEAL_MAX" ]; then
+    log "heal_exhausted reason=$1 count=$HEAL_COUNT max=$HEAL_MAX; remaining pages unshot"
+    return 1
+  fi
+  HEAL_COUNT=$((HEAL_COUNT + 1))
+  log "heal_attempt $HEAL_COUNT/$HEAL_MAX reason=$1 udid=$UDID"
+  # Step 1: reboot the same device (data/defaults survive).
+  xcrun simctl shutdown "$UDID" >> "$ART/boot.log" 2>&1 || true
+  sleep 5
+  xcrun simctl boot "$UDID" >> "$ART/boot.log" 2>&1 || true
+  if boot_poll "heal$HEAL_COUNT" 300; then
+    reapply_device_settings
+    if relaunch_app && health_check; then
+      log "heal_result ok attempt=$HEAL_COUNT mode=reboot_same_udid udid=$UDID"
+      return 0
+    fi
+    log "WARN heal reboot_same_udid booted but relaunch/health failed; recreating"
+  else
+    log "WARN heal reboot_same_udid did not reach home screen; recreating"
+  fi
+  # Step 2: delete + recreate (same device type + runtime),
+  # reinstall the already-built bundle, re-seed, relaunch.
+  xcrun simctl shutdown "$UDID" >> "$ART/boot.log" 2>&1 || true
+  xcrun simctl delete "$UDID" >> "$ART/boot.log" 2>&1 || true
+  local new_udid
+  new_udid=$(xcrun simctl create "iPhone-16-Pro-Max-iOS26-QA-heal$HEAL_COUNT" "$DEVICE_TYPE" "$RUNTIME") || {
+    log "heal_result FAILED attempt=$HEAL_COUNT mode=recreate create_failed"
+    return 1
+  }
+  UDID="$new_udid"
+  log "heal_recreated udid=$UDID"
+  xcrun simctl boot "$UDID" >> "$ART/boot.log" 2>&1 || true
+  boot_poll "heal$HEAL_COUNT-new" 300 || {
+    log "heal_result FAILED attempt=$HEAL_COUNT mode=recreate boot_failed"
+    return 1
+  }
+  xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array "zh-Hans" || true
+  xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale -string "zh_CN" || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" AppleLanguages -array "zh-Hans" || true
+  xcrun simctl shutdown "$UDID" >> "$ART/boot.log" 2>&1 || true
+  sleep 5
+  xcrun simctl boot "$UDID" >> "$ART/boot.log" 2>&1 || true
+  boot_poll "heal$HEAL_COUNT-zh" 300 || {
+    log "heal_result FAILED attempt=$HEAL_COUNT mode=recreate zh_boot_failed"
+    return 1
+  }
+  if ! SIMCTL_TO=300 xcrun simctl install "$UDID" "$APP" >> "$ART/install.log" 2>&1; then
+    log "heal_result FAILED attempt=$HEAL_COUNT mode=recreate install_failed"
+    return 1
+  fi
+  log "heal_reinstall=ok"
+  reapply_device_settings
+  if [ "$CONSENT_SEEDED" = "1" ]; then
+    xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-privacyPolicyVersion "$PRIVACY_VERSION" || true
+    xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-welcomeSeen -bool true || true
+    log "heal_reseeded consent=$PRIVACY_VERSION welcomeSeen=true"
+  fi
+  if relaunch_app && health_check; then
+    log "heal_result ok attempt=$HEAL_COUNT mode=recreate udid=$UDID"
+    return 0
+  fi
+  log "heal_result FAILED attempt=$HEAL_COUNT mode=recreate relaunch_or_health_failed"
+  return 1
+}
+ensure_healthy() { # ensure_healthy <page>: heal once if disconnected
+  if health_check; then return 0; fi
+  log "health_fail_before_page page=$1"
+  if heal_simulator "before_$1"; then return 0; fi
+  log "page_unshot $1 (simulator unhealthy, heal failed/exhausted; not faked)"
+  return 1
+}
+
+shot_once() { # shot_once <name>
   if xcrun simctl io "$UDID" screenshot --mask=black "$ART/$1.png" 2>/dev/null; then
     local w h
     w=$(sips -g pixelWidth  "$ART/$1.png" | awk '/pixelWidth/  {print $2}')
@@ -66,9 +197,20 @@ shot() { # shot <name> : PNG + pixel size (16 Pro Max expected 1320x2868)
     if [ "${w}x${h}" != "1320x2868" ]; then
       log "WARN shot $1 size ${w}x${h} != expected 1320x2868 (recorded as-is)"
     fi
-  else
-    log "WARN shot $1 failed (page unshot, not faked)"
+    return 0
   fi
+  return 1
+}
+shot() { # shot <name> : one retry, then unshot (never faked)
+  if shot_once "$1"; then return 0; fi
+  log "WARN shot $1 failed once; retrying"
+  sleep 3
+  if shot_once "$1"; then
+    log "shot $1 ok_on_retry"
+    return 0
+  fi
+  log "WARN shot $1 failed (page unshot, not faked)"
+  return 1
 }
 
 is_boot_or_black() {
@@ -194,15 +336,17 @@ RUNTIME_LINE=$(pick_ios26_runtime)
 if [ -n "$RUNTIME_LINE" ]; then
   log "ios26_runtime_preinstalled=$RUNTIME_LINE"
 else
-  log "no iOS 26.x runtime preinstalled; trying xcodebuild -downloadPlatform iOS -buildVersion <26.x> (newest first)"
+  log "no iOS 26.x runtime preinstalled; trying xcodebuild -downloadPlatform iOS -buildVersion <26.x> (26.5 first)"
   # -buildVersion takes the marketing version (Apple doc example:
-  # -buildVersion 18.0). Which 26.x is latest is unknown from here,
-  # so try newest-plausible first; a nonexistent version should
-  # error out, the first success is the newest obtainable 26.x.
+  # -buildVersion 18.0). Run #1/#2 evidence: 26.6 is not
+  # available for download, 26.5 downloads and works, so 26.5
+  # goes first; older 26.x follow, 26.6 last as a fallback in
+  # case it appears later. Major=26 check below still applies;
+  # never falls back to iOS 27.
   # Total download budget capped so the 90-min job keeps room for
   # build + boot + shots.
   DL_START=$(date +%s)
-  for VER in 26.6 26.5 26.4 26.3 26.2 26.1 26.0; do
+  for VER in 26.5 26.4 26.3 26.2 26.1 26.0 26.6; do
     if [ $(( $(date +%s) - DL_START )) -ge 2400 ]; then
       log "WARN runtime download budget (2400s) exhausted before $VER"
       break
@@ -255,8 +399,9 @@ if ! grep -q "$PIN_BUILD" "$BUILD_DIR/app/Info.plist"; then
   ls -la "$ART"; cat "$SUMMARY"; exit 10
 fi
 log "version_pinned=$PIN_BUILD verified in Info.plist"
-# Privacy consent version from source (parent verified 2026-12-08 at
-# C07; re-extract here so a source change is caught, not assumed).
+# Privacy consent version from source (verified 2026-12-08 at
+# C10 PrivacyGate.swift:23; re-extract here so a source change
+# is caught, not assumed).
 PRIVACY_VERSION=$(grep -o 'policyVersion = "[^"]*"' "$BUILD_DIR/app/PrivacyGate.swift" 2>/dev/null \
   | head -1 | sed 's/.*"\([^"]*\)"/\1/')
 if [ -z "$PRIVACY_VERSION" ]; then
@@ -314,8 +459,13 @@ sed -i '' 's/reportWhatsNew() {/reportWhatsNew() { return; \/\/ simulator-screen
   web/template.html web/offline/index.html 2>/dev/null || true
 log "reportWhatsNew_patch_hits=$(grep -c simulator-screenshots web/template.html web/offline/index.html 2>/dev/null | tr '\n' ' ')"
 # Simulator-only page mechanisms (Duo core batch, anchors verified
-# present in C07 source by parent): tab/sim-time deep-link hosts,
+# present in C10 source afbe1dc by parent 2026-12-19: tab-host
+# anchor x1, metro-payment sim-clock anchor x1, showPartialGlassPage
+# x1, privacy 2026-12-08): tab/sim-time/glass deep-link hosts,
 # metro-sim-clock departTime pin, notification-prompt suppression.
+# The glass host calls the real showPartialGlassPage() (see header:
+# natural first-install flow needs taps simctl cannot do, and the
+# reportWhatsNew-off patch bypasses welcome -> glass).
 # Every patch records its hit count; a 0-hit patch means the pages
 # depending on it are marked unshot below, never faked.
 python3 - <<'PYEOF' >> "$SUMMARY" 2>&1
@@ -328,7 +478,10 @@ a4 = '''        default:
     }
 
     override func observeValue'''
-b4 = '''        case "tab":
+b4 = '''        case "glass":
+            whatsNewShowing = true
+            showPartialGlassPage()
+        case "tab":
             setWebTab(index: Int(q("index") ?? "0") ?? 0)
         case "sim-time":
             setWebTab(index: 0)
@@ -342,8 +495,10 @@ b4 = '''        case "tab":
 
     override func observeValue'''
 n = ad.count(a4)
-print("sim patch tab/time hosts x%d" % n)
+print("sim patch tab/time/glass hosts x%d" % n)
 flags['tab_host'] = n
+flags['glass'] = n if 'func showPartialGlassPage()' in ad else 0
+print("sim patch glass host x%d (showPartialGlassPage present=%s)" % (flags['glass'], 'func showPartialGlassPage()' in ad))
 ad = ad.replace(a4, b4, 1)
 open('app/AppDelegate.swift', 'w').write(ad)
 
@@ -378,7 +533,8 @@ with open('.sim-patch-flags', 'w') as f:
 PYEOF
 TAB_HOST_OK=$(grep -c '^tab_host=[1-9]' "$BUILD_DIR/.sim-patch-flags" 2>/dev/null || echo 0)
 SIM_CLOCK_OK=$(grep -c '^sim_clock=[1-9]' "$BUILD_DIR/.sim-patch-flags" 2>/dev/null || echo 0)
-log "sim_patch_flags tab_host_ok=$TAB_HOST_OK sim_clock_ok=$SIM_CLOCK_OK"
+GLASS_OK=$(grep -c '^glass=[1-9]' "$BUILD_DIR/.sim-patch-flags" 2>/dev/null || echo 0)
+log "sim_patch_flags tab_host_ok=$TAB_HOST_OK sim_clock_ok=$SIM_CLOCK_OK glass_ok=$GLASS_OK"
 if run_to 2700 "build.sh" bash build.sh > "$ART/build.log" 2>&1; then
   log "simulator_build=ok"
 else
@@ -476,6 +632,7 @@ PYEOF
 codesign -f -s - --entitlements "$BUILD_DIR/app/SubwayTools.entitlements" "$APP" || {
   log "FAIL codesign app bundle"; exit 8; }
 log "codesign=ok (ad-hoc, simulator copy)"
+APP_READY=1
 
 echo "== Install + first launch (privacy/welcome as shipped) =="
 xcrun simctl privacy "$UDID" grant all "$APP_ID" 2>/dev/null || true
@@ -498,13 +655,15 @@ sleep 12; pin_status_bar; shot 01-first-launch
 sleep 10; shot 01-first-launch-22s
 
 echo "== Seed consent (test setup only) + relaunch to home =="
+ensure_healthy 02-home-ride || true
 xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
 xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-privacyPolicyVersion "$PRIVACY_VERSION" \
-  && log "seeded_privacy_consent=$PRIVACY_VERSION" || log "WARN seeding consent failed"
+  && { CONSENT_SEEDED=1; log "seeded_privacy_consent=$PRIVACY_VERSION"; } \
+  || log "WARN seeding consent failed"
 xcrun simctl launch "$UDID" "$APP_ID" 2>&1 | tee -a "$ART/launch.log"
 sleep 15; pin_status_bar; shot 02-home-ride
 
-deeplink() { # deeplink <name> <url> <wait-sec>
+deeplink_once() { # deeplink_once <name> <url> <wait-sec>
   log "deeplink $1 $2"
   xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
   xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-pending-deeplink "$2" \
@@ -515,6 +674,27 @@ deeplink() { # deeplink <name> <url> <wait-sec>
   pin_status_bar
   shot "$1"
 }
+deeplink() { # deeplink <name> <url> <wait-sec>: health-check first;
+  # on disconnect heal and retry the current page once.
+  ensure_healthy "$1" || return 0
+  if deeplink_once "$1" "$2" "${3:-12}"; then return 0; fi
+  if health_check; then
+    log "page_unshot $1 (shot failed but simulator healthy; not faked)"
+    return 0
+  fi
+  log "disconnect_detected page=$1; healing then retrying page once"
+  if heal_simulator "after_$1"; then
+    # Heal relaunched the app; re-apply this page's deeplink.
+    if [ "$1" = "08-route-xizhimen-guomao" ] && [ "$SIM_CLOCK_OK" = "1" ]; then
+      xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-clock -string "10:00" || true
+    fi
+    deeplink_once "$1" "$2" "${3:-12}" \
+      || log "page_unshot $1 (retry after heal still failed; not faked)"
+  else
+    log "page_unshot $1 (heal failed/exhausted; not faked)"
+  fi
+  return 0
+}
 urlenc() { python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))" "$1"; }
 tab_page() { # tab_page <name> <index> <wait> : needs tab-host sim patch
   if [ "$TAB_HOST_OK" != "1" ]; then
@@ -523,6 +703,17 @@ tab_page() { # tab_page <name> <index> <wait> : needs tab-host sim patch
   fi
   deeplink "$1" "subwaymotion://tab?index=$2" "${3:-12}"
 }
+
+echo "== 01b: iOS 26 partial Liquid Glass offer page (forced) =="
+# Real showPartialGlassPage() via sim-only deeplink host; natural
+# flow (privacy -> welcome -> glass) needs taps and is bypassed
+# by the reportWhatsNew-off patch, so this verifies rendering
+# on iOS 26 only, not the first-install sequence.
+if [ "$GLASS_OK" = "1" ]; then
+  deeplink 01b-glass-off "subwaymotion://glass" 12
+else
+  log "page_unshot 01b-glass-off (glass sim patch missed on $PIN_BUILD source; not faked)"
+fi
 
 echo "== Core pages =="
 tab_page 03-station-search 2 12
@@ -544,8 +735,13 @@ deeplink 08-route-xizhimen-guomao "subwaymotion://route?from=$(urlenc 西直门)
 xcrun simctl spawn "$UDID" defaults delete "$APP_ID" metro-sim-clock 2>/dev/null || true
 xcrun simctl spawn "$UDID" defaults delete "$APP_ID" metro-pending-deeplink 2>/dev/null || true
 
-xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
-  || log "WARN app process not found at end (crash on iOS $RUNTIME_VERSION?)"
+if health_check; then
+  xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
+    || log "WARN app process not found at end with simulator healthy (possible crash on iOS $RUNTIME_VERSION)"
+else
+  log "WARN simulator connection lost at end (heals_used=$HEAL_COUNT); app crash NOT established"
+fi
+log "heals_used=$HEAL_COUNT/$HEAL_MAX"
 echo "== Shot sizes =="
 for f in "$ART"/*.png; do
   [ -f "$f" ] || continue
