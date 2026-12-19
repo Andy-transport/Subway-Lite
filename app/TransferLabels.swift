@@ -1758,14 +1758,14 @@ extension TransferEngine {
                                   shortTerminus: est.isShort ? est.terminus : nil,
                                   isShort: est.isShort)
         }
-        // 进站提前 1 分钟说 (user 2026-12-17): est.mins
-        // counts to the departure minute; the train enters
-        // about a minute before it, so every 约{n}分钟进站
-        // sentence below says one minute less, and
-        // 列车进站 starts a minute before departure.
-        // est.mins itself is unchanged (Live Activity
-        // countdown / nextTrainDate still use it).
-        let arriveMins = max(0, est.mins - 1)
+        // Departure wording (user 2026-12-19: 官方时刻表
+        // 是发车时间）: est.mins already counts to the
+        // departure minute, so 约{n}分钟后发车 uses it
+        // as-is — no invented dwell/arrival offset, and
+        // 即将发车 starts in the departure minute itself.
+        // Live Activity countdown / nextTrainDate use the
+        // same departure minute.
+        let arriveMins = max(0, est.mins)
         switch est.kind {
         case .beforeFirst:
             if arriveMins == 0 {
@@ -1782,7 +1782,7 @@ extension TransferEngine {
         case .running:
             var s: String
             if arriveMins == 0 {
-                // Arrival minute: 列车到站 (trip.nextTrainSoon*),
+                // Departure minute: 即将发车 (trip.nextTrainSoon*),
                 // never 约 0 分钟后到站 — including when that
                 // train is the last one, which keeps its marker.
                 // A last train's time is the real last time even

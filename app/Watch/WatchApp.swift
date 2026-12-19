@@ -630,16 +630,16 @@ struct DirRow: View {
             return "首班 \(e.timeText) · 还有 \(e.waitMinutes) 分钟"
         case .lastTrain:
             return e.waitMinutes == 0
-                ? "末班 \(e.timeText) · 列车到站"
+                ? "末班 \(e.timeText) · 即将发车"
                 : "末班 \(e.timeText) · 还有 \(e.waitMinutes) 分钟"
         case .scheduled:
             return (e.waitMinutes == 0
-                    ? "下一班 \(e.timeText) · 列车到站"
+                    ? "下一班 \(e.timeText) · 即将发车"
                     : "下一班 \(e.timeText) · 还有 \(e.waitMinutes) 分钟")
                 + (e.isShort ? " · 区间车" : "")
         case .estimated:
             return e.waitMinutes == 0
-                ? "下一班约 \(e.timeText) · 列车到站（预估）"
+                ? "下一班约 \(e.timeText) · 即将发车（预估）"
                 : "下一班约 \(e.timeText) · 约 \(e.waitMinutes) 分钟（预估）"
         }
     }

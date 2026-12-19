@@ -2787,6 +2787,14 @@ struct StationsFullDayTimetableView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
+                // Departure-time + reference-only note
+                // (user 2026-12-19), in the scroll flow
+                // under the header — never over the grid.
+                Text(t("tt.departureNote"))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity,
+                           alignment: .leading)
                 if engine.timetableHiddenReason(
                     station: station, lineKey: lineKey) == nil {
                     dayTypeControl(dayType: dayType)
@@ -3616,7 +3624,7 @@ struct StationsFullDayTimetableView: View {
     /// Next-train bar wording: with the train's current
     /// station inferred from the full-timetable chain when
     /// possible (user 2026-12-17 「目前已到达YY站」, 约
-    /// kept), otherwise the 即将进站 sentence. 以{d}为终点
+    /// kept), otherwise the 下一班发车 sentence. 以{d}为终点
     /// names the train's actual terminus (short-route
     /// terminus when this departure is one); loop
     /// next-station naming takes the .loop direction
@@ -3634,14 +3642,11 @@ struct StationsFullDayTimetableView: View {
                                     shortTerminus: isShort ? term : nil,
                                     isShort: isShort)
         }
-        // 进站提前 1 分钟说 (user 2026-12-17): the table
-        // minute is the departure minute, the train enters
-        // the station about a minute before it — so the
-        // 进站 countdown runs one minute ahead of the
-        // departure countdown, and 列车进站 is said once
-        // the departure is a minute away, not only in
+        // Departure wording (user 2026-12-19): the table
+        // minute is the departure minute, so the countdown
+        // runs to departure as-is and 即将发车 is said in
         // the departure minute itself.
-        let arriveMins = max(0, next.mins - 1)
+        let arriveMins = max(0, next.mins)
         if arriveMins == 0 {
             let x = wording(table.estimated
                             ? "trip.nextTrainSoon"

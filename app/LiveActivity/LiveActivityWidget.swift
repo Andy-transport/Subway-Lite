@@ -350,7 +350,7 @@ struct TripLockScreenView: View {
                                         .minimumScaleFactor(0.7)
                                 }
                             } else {
-                                Text(attrs.trainArrivedLabel ?? "列车到站")
+                                Text(attrs.trainArrivedLabel ?? "即将发车")
                                     .font(.subheadline).fontWeight(.semibold)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.7)
@@ -520,7 +520,7 @@ struct TripIslandBottom: View {
                             // Arrival minute: 列车到站 in the
                             // countdown slot (user 2026-12-16),
                             // until the next trip update clears it.
-                            Text(context.attributes.trainArrivedLabel ?? "列车到站")
+                            Text(context.attributes.trainArrivedLabel ?? "即将发车")
                                 .font(.title3).fontWeight(.bold)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)

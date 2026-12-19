@@ -1023,7 +1023,7 @@ enum SubwayTimetable {
                 parts.append("开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向末班车已过（\(last)）")
             } else if let firstDate, now < firstDate, let first = d.first {
                 let mins = max(1, Int(firstDate.timeIntervalSince(now) / 60))
-                parts.append("开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向首班车还没到站，首班\(first)，还有约\(mins)分钟")
+                parts.append("开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向首班车还没发车，首班发车\(first)，还有约\(mins)分钟发车")
             } else if city == "bj",
                       let buckets = bjFull[matchedStation]?[lineKey]?[d.dir],
                       let full = fullNextDeparture(buckets: buckets,
@@ -1034,7 +1034,7 @@ enum SubwayTimetable {
                                                    officialLast: effLast) {
                 // Beijing full-day table (bj-full.json): real
                 // departure, no 预估 label; 区间车 flagged.
-                var seg = "\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation, forceDirection: full.isShort))还有约\(full.mins)分钟（\(full.timeText)"
+                var seg = "\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation, forceDirection: full.isShort))还有约\(full.mins)分钟发车（\(full.timeText)"
                 if full.isLast { seg += "，末班车" }
                 if full.isShort { seg += "，区间车" }
                 seg += "）"
@@ -1086,7 +1086,7 @@ enum SubwayTimetable {
                     let hh = cal.component(.hour, from: expressNext)
                     let mm = cal.component(.minute, from: expressNext)
                     let timeText = String(format: "%02d:%02d", hh, mm)
-                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation, forceDirection: true))还有约\(mins)分钟（\(timeText)，直达车）")
+                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation, forceDirection: true))还有约\(mins)分钟发车（\(timeText)，直达车）")
                     continue
                 }
                 let mins = max(1, Int((next.timeIntervalSince(now) / 60).rounded(.up)))
@@ -1094,9 +1094,9 @@ enum SubwayTimetable {
                 let mm = cal.component(.minute, from: next)
                 let timeText = String(format: "%02d:%02d", hh, mm)
                 if isRealLast {
-                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))还有约\(mins)分钟（\(timeText)，末班车）")
+                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))还有约\(mins)分钟发车（\(timeText)，末班车）")
                 } else {
-                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))还有约\(mins)分钟（\(timeText)，预估）")
+                    parts.append("\(nextTrainSubject(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))还有约\(mins)分钟发车（\(timeText)，预估）")
                 }
             } else if d.first != nil || effLast != nil {
                 var seg = "开往\(dirStationName(city: city, dir: d.dir, lineKey: lineKey, station: matchedStation))方向正在运营"
@@ -2123,7 +2123,7 @@ struct LastTrainAlertIntent: AppIntent {
 // service window instead of an invented countdown.
 struct NextTrainArrivalIntent: AppIntent {
     static var title: LocalizedStringResource = "列车还有多久到站"
-    static var description = IntentDescription("用轻地铁内置时刻表数据，报出所选线路在所选车站各方向的下一班到站情况")
+    static var description = IntentDescription("用轻地铁内置时刻表数据，报出所选线路在所选车站各方向的下一班发车情况")
 
     @available(iOS 26.0, *)
     static let supportedModes: IntentModes = .background

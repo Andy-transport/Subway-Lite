@@ -1665,7 +1665,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "live.from": ["起始站", "起始站", "Origin"],
         "live.to": ["终到站", "終到站", "Destination"],
         "live.remain": ["剩余", "剩餘", "Remaining"],
-        "live.trainArrived": ["列车到站", "列車到站", "Train arriving"],
+        "live.trainArrived": ["即将发车", "即將發車", "Departing"],
         "live.notifyBody": ["{from} → {to}，下一站 {next}", "{from} → {to}，下一站 {next}", "{from} → {to} — next stop {next}"],
     ]
     // System per-app language (iOS Settings > Subway Tools > Language).

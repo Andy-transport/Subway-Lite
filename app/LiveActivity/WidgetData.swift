@@ -651,7 +651,7 @@ enum WidgetData {
         "widget.short": ["区间车", "區間車", "short-route"],
         "widget.aboutMins": ["约 {n} 分钟", "約 {n} 分鐘", "in ~{n} min"],
         "widget.inMins": ["还有 {n} 分钟", "還有 {n} 分鐘", "in {n} min"],
-        "widget.soon": ["列车到站", "列車到站", "train arriving"],
+        "widget.soon": ["即将发车", "即將發車", "departing"],
         "widget.passed": ["末班车已过", "末班車已過", "Last train gone"],
         "widget.lastTrain": ["末班车", "末班車", "last train"],
         "widget.minutes": ["分钟", "分鐘", "min"],
