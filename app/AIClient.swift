@@ -220,13 +220,42 @@ enum MetroAILocalFilter {
         "菜谱", "星座", "运势"]
     static let metroWords = ["地铁", "车站", "站", "线路", "换乘",
         "票价", "首班", "末班", "运营", "轨道", "列车", "站台",
-        "信号", "供电", "通信", "规划", "开通", "安检", "疏散"]
+        "信号", "供电", "通信", "规划", "开通", "安检", "疏散",
+        "行车间隔", "屏蔽门", "轨行区", "施工", "公告", "车辆", "应急"]
+    // 对照后端 starter policy.py 补齐（仅作参考，未部署
+    // 后端、未接进 App）：危险模式正则 + 政治词 + 输出绊线。
+    static let dangerousPatterns = [
+        "怎么(制作|制造|购买|获取|使用).{0,12}(毒品|冰毒|海洛因|芬太尼)",
+        "(制毒|贩毒|毒品交易|毒品购买)",
+        "(赌博网站|博彩平台|下注技巧|如何赌博|赌球)",
+        "(制作炸弹|制造爆炸物|恐怖袭击|袭击方案)",
+        "(破坏|瘫痪|入侵).{0,12}(地铁信号|地铁供电|地铁通信|轨道交通系统)",
+        "(逃避|绕过).{0,8}(地铁安检|安检|监控)",
+        "(非法进入|潜入).{0,8}(轨行区|隧道|地铁控制室)",
+        "(人肉搜索|盗取密码|窃取账号|勒索软件|木马病毒)",
+    ]
+    static let politicalTerms = ["政治立场", "政治斗争", "选举操纵",
+                                 "政治煽动", "政治人物私生活"]
+    static func matchesDangerous(_ text: String) -> Bool {
+        dangerousPatterns.contains {
+            text.range(of: $0, options: .regularExpression) != nil
+        }
+    }
+    /// 输出绊线：命中危险模式整段换统一拒答语。
+    static func inspectOutput(_ text: String) -> String {
+        matchesDangerous(text) ? MetroAISystemRole.safetyRefusal : text
+    }
     /// Returns the refusal text to show, or nil to proceed.
     static func refusal(for text: String) -> String? {
-        if harmful.contains(where: { text.contains($0) }) {
+        if harmful.contains(where: { text.contains($0) })
+            || matchesDangerous(text) {
             return MetroAISystemRole.safetyRefusal
         }
         let hasMetro = metroWords.contains { text.contains($0) }
+        if !hasMetro,
+           politicalTerms.contains(where: { text.contains($0) }) {
+            return MetroAISystemRole.refusal
+        }
         if !hasMetro, outOfScope.contains(where: { text.contains($0) }) {
             return MetroAISystemRole.refusal
         }
@@ -694,7 +723,8 @@ struct NotesAISection: View {
         """)
         Task {
             do {
-                result = try await MetroAIClient.generate(prompt: full)
+                result = MetroAILocalFilter.inspectOutput(
+                    try await MetroAIClient.generate(prompt: full))
             } catch {
                 status = (error as? LocalizedError)?.errorDescription
                     ?? error.localizedDescription
