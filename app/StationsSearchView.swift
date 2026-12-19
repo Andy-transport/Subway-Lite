@@ -2163,23 +2163,23 @@ private struct DetailEndpointGlass: ViewModifier {
 // picked from the blended glass luminance, so digits stay
 // clear in both schemes.
 enum ShortRoutePalette {
-    // B96 light-mode 30 colours (user chart 2026-12-18, verbatim)
+    // Light-mode 30 colours (user chart 2026-12-19, verbatim)
     static let hexes: [String] = [
-        "#5AC8FA", "#007AFF", "#00C7BE", "#7EE3C1", "#4DD0E1",
-        "#FF6B9D", "#FF7EB6", "#C084FC", "#8B5CF6", "#D1B3FF",
-        "#FFE066", "#FFC107", "#FFD8A8", "#FFB74D", "#FF7043",
-        "#FF9EC7", "#EC407A", "#BA68C8", "#5C6BC0", "#3F51B5",
-        "#4CAF50", "#66BB6A", "#8BC34A", "#AED581", "#B2DFDB",
-        "#E6D5B8", "#D7CCC8", "#90CAF9", "#B0BEC5", "#B3E5FC",
+        "#007AFF", "#FF9500", "#34C759", "#FFD60A", "#0A84FF",
+        "#FF6B6B", "#AF52DE", "#FF69B4", "#00C7BE", "#FF8C00",
+        "#98FB98", "#5AC8FA", "#66BB6A", "#FFE066", "#B388FF",
+        "#5E6AD2", "#26C6DA", "#FFB347", "#90CAF9", "#FF6F91",
+        "#9C7EDB", "#AED581", "#FDD835", "#A5D6A7", "#4DD0E1",
+        "#CE93D8", "#81D4FA", "#FB8C00", "#00BFA5", "#F48FB1",
     ]
-    // B96 dark-mode 30 colours (user chart 2026-12-18, verbatim)
+    // Dark-mode 30 colours (user chart 2026-12-19, verbatim)
     static let darkHexes: [String] = [
-        "#56B4E9", "#E69F00", "#009E73", "#F0E442", "#0072B2",
-        "#D55E00", "#CC79A7", "#F781BF", "#80B1D3", "#FDB462",
-        "#B3DE69", "#BC80BD", "#8DD3C7", "#FB8072", "#BEBADA",
-        "#FCCDE5", "#A6D854", "#FFD92F", "#E5C494", "#A1D99B",
-        "#17BECF", "#FCAE91", "#9467BD", "#8C564B", "#E377C2",
-        "#7F7F7F", "#AEC7E8", "#FFBB78", "#2CA02C", "#C5B0D5",
+        "#00BFFF", "#FF9500", "#00C853", "#FFD700", "#007AFF",
+        "#FF3B30", "#AF52DE", "#FF69B4", "#1E90FF", "#FF8C00",
+        "#32D74B", "#8A2BE2", "#00E5FF", "#FFA500", "#DA70D6",
+        "#00CED1", "#FFD60A", "#00D084", "#B19CD9", "#FF6F61",
+        "#40E0D0", "#9ACD32", "#1F75FE", "#FF1493", "#BA55D3",
+        "#00B894", "#9370DB", "#FFD166", "#48D1CC", "#FFB6C1",
     ]
     static func palette(dark: Bool) -> [String] {
         dark ? darkHexes : hexes
