@@ -1,8 +1,8 @@
 {
   "cities": {
     "bj": {
-      "dailyWan": 1060.74,
-      "date": "2026-12-16",
+      "dailyWan": 1062.18,
+      "date": "2026-12-17",
       "history": [
         {
           "dailyWan": 1148.94,
@@ -1561,47 +1561,165 @@
               "line": "大兴机场线"
             }
           ]
+        },
+        {
+          "dailyWan": 1062.18,
+          "date": "2026-12-17",
+          "lines": [
+            {
+              "dailyWan": 87.5,
+              "line": "1-八通线"
+            },
+            {
+              "dailyWan": 55.35,
+              "line": "2号线"
+            },
+            {
+              "dailyWan": 13.56,
+              "line": "3号线"
+            },
+            {
+              "dailyWan": 86.27,
+              "line": "4-大兴线"
+            },
+            {
+              "dailyWan": 66.07,
+              "line": "5号线"
+            },
+            {
+              "dailyWan": 87.64,
+              "line": "6号线"
+            },
+            {
+              "dailyWan": 48.63,
+              "line": "7号线"
+            },
+            {
+              "dailyWan": 58.54,
+              "line": "8号线"
+            },
+            {
+              "dailyWan": 36.44,
+              "line": "9号线"
+            },
+            {
+              "dailyWan": 148.89,
+              "line": "10号线"
+            },
+            {
+              "dailyWan": 0.65,
+              "line": "11号线"
+            },
+            {
+              "dailyWan": 25.13,
+              "line": "12号线"
+            },
+            {
+              "dailyWan": 36.94,
+              "line": "13号线"
+            },
+            {
+              "dailyWan": 73.62,
+              "line": "14号线"
+            },
+            {
+              "dailyWan": 35.88,
+              "line": "15号线"
+            },
+            {
+              "dailyWan": 34.97,
+              "line": "16号线"
+            },
+            {
+              "dailyWan": 35.85,
+              "line": "17号线"
+            },
+            {
+              "dailyWan": 11.12,
+              "line": "18号线"
+            },
+            {
+              "dailyWan": 22.49,
+              "line": "19号线"
+            },
+            {
+              "dailyWan": 37.74,
+              "line": "昌平线"
+            },
+            {
+              "dailyWan": 25.33,
+              "line": "房山线"
+            },
+            {
+              "dailyWan": 18.13,
+              "line": "亦庄线"
+            },
+            {
+              "dailyWan": 2.48,
+              "line": "燕房线"
+            },
+            {
+              "dailyWan": 5.45,
+              "line": "S1线"
+            },
+            {
+              "dailyWan": 0.16,
+              "line": "亦庄T1线"
+            },
+            {
+              "dailyWan": 1.04,
+              "line": "西郊线"
+            },
+            {
+              "dailyWan": 2.15,
+              "line": "首都机场线"
+            },
+            {
+              "dailyWan": 4.15,
+              "line": "大兴机场线"
+            }
+          ]
         }
       ],
       "lines": [
         {
-          "dailyWan": 87.29,
+          "dailyWan": 87.5,
           "line": "1-八通线"
         },
         {
-          "dailyWan": 55.11,
+          "dailyWan": 55.35,
           "line": "2号线"
         },
         {
-          "dailyWan": 13.55,
+          "dailyWan": 13.56,
           "line": "3号线"
         },
         {
-          "dailyWan": 85.5,
+          "dailyWan": 86.27,
           "line": "4-大兴线"
         },
         {
-          "dailyWan": 66.02,
+          "dailyWan": 66.07,
           "line": "5号线"
         },
         {
-          "dailyWan": 87.76,
+          "dailyWan": 87.64,
           "line": "6号线"
         },
         {
-          "dailyWan": 47.97,
+          "dailyWan": 48.63,
           "line": "7号线"
         },
         {
-          "dailyWan": 58.04,
+          "dailyWan": 58.54,
           "line": "8号线"
         },
         {
-          "dailyWan": 36.3,
+          "dailyWan": 36.44,
           "line": "9号线"
         },
         {
-          "dailyWan": 149.0,
+          "dailyWan": 148.89,
           "line": "10号线"
         },
         {
@@ -1609,71 +1727,71 @@
           "line": "11号线"
         },
         {
-          "dailyWan": 25.24,
+          "dailyWan": 25.13,
           "line": "12号线"
         },
         {
-          "dailyWan": 37.52,
+          "dailyWan": 36.94,
           "line": "13号线"
         },
         {
-          "dailyWan": 73.66,
+          "dailyWan": 73.62,
           "line": "14号线"
         },
         {
-          "dailyWan": 35.95,
+          "dailyWan": 35.88,
           "line": "15号线"
         },
         {
-          "dailyWan": 35.07,
+          "dailyWan": 34.97,
           "line": "16号线"
         },
         {
-          "dailyWan": 35.82,
+          "dailyWan": 35.85,
           "line": "17号线"
         },
         {
-          "dailyWan": 11.16,
+          "dailyWan": 11.12,
           "line": "18号线"
         },
         {
-          "dailyWan": 22.45,
+          "dailyWan": 22.49,
           "line": "19号线"
         },
         {
-          "dailyWan": 37.95,
+          "dailyWan": 37.74,
           "line": "昌平线"
         },
         {
-          "dailyWan": 25.4,
+          "dailyWan": 25.33,
           "line": "房山线"
         },
         {
-          "dailyWan": 18.26,
+          "dailyWan": 18.13,
           "line": "亦庄线"
         },
         {
-          "dailyWan": 2.49,
+          "dailyWan": 2.48,
           "line": "燕房线"
         },
         {
-          "dailyWan": 5.47,
+          "dailyWan": 5.45,
           "line": "S1线"
         },
         {
-          "dailyWan": 0.15,
+          "dailyWan": 0.16,
           "line": "亦庄T1线"
         },
         {
-          "dailyWan": 0.99,
+          "dailyWan": 1.04,
           "line": "西郊线"
         },
         {
-          "dailyWan": 2.02,
+          "dailyWan": 2.15,
           "line": "首都机场线"
         },
         {
-          "dailyWan": 3.94,
+          "dailyWan": 4.15,
           "line": "大兴机场线"
         }
       ],
@@ -1719,8 +1837,8 @@
       "source": "长春晚报2026-09-30（长春轨道交通集团，5号线开通首日）"
     },
     "cd": {
-      "dailyWan": 664.61,
-      "date": "2026-12-17",
+      "dailyWan": 752.73,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 581.08,
@@ -1801,13 +1919,17 @@
         {
           "dailyWan": 664.61,
           "date": "2026-12-17"
+        },
+        {
+          "dailyWan": 752.73,
+          "date": "2026-12-18"
         }
       ],
       "source": "成都地铁运营微博（地铁+市域+有轨合计）"
     },
     "cq": {
-      "dailyWan": 388.0,
-      "date": "2026-12-17",
+      "dailyWan": 449.9,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 422.4,
@@ -2642,63 +2764,125 @@
               "line": "璧铜线"
             }
           ]
+        },
+        {
+          "dailyWan": 449.9,
+          "date": "2026-12-18",
+          "lines": [
+            {
+              "dailyWan": 63.4,
+              "line": "环线"
+            },
+            {
+              "dailyWan": 54.9,
+              "line": "1号线"
+            },
+            {
+              "dailyWan": 30.3,
+              "line": "2号线"
+            },
+            {
+              "dailyWan": 69.6,
+              "line": "3号线"
+            },
+            {
+              "dailyWan": 15.5,
+              "line": "4号线"
+            },
+            {
+              "dailyWan": 40.9,
+              "line": "5号线"
+            },
+            {
+              "dailyWan": 79.6,
+              "line": "6号线"
+            },
+            {
+              "dailyWan": 4.7,
+              "line": "国博线"
+            },
+            {
+              "dailyWan": 36.1,
+              "line": "9号线"
+            },
+            {
+              "dailyWan": 32.8,
+              "line": "10号线"
+            },
+            {
+              "dailyWan": 7.3,
+              "line": "15号线"
+            },
+            {
+              "dailyWan": 8.5,
+              "line": "18号线"
+            },
+            {
+              "dailyWan": 4.2,
+              "line": "江跳线"
+            },
+            {
+              "dailyWan": 2.1,
+              "line": "璧铜线"
+            }
+          ]
         }
       ],
       "lines": [
         {
-          "dailyWan": 51.7,
+          "dailyWan": 63.4,
           "line": "环线"
         },
         {
-          "dailyWan": 46.4,
+          "dailyWan": 54.9,
           "line": "1号线"
         },
         {
-          "dailyWan": 27.2,
+          "dailyWan": 30.3,
           "line": "2号线"
         },
         {
-          "dailyWan": 60.9,
+          "dailyWan": 69.6,
           "line": "3号线"
         },
         {
-          "dailyWan": 12.7,
+          "dailyWan": 15.5,
           "line": "4号线"
         },
         {
-          "dailyWan": 36.2,
+          "dailyWan": 40.9,
           "line": "5号线"
         },
         {
-          "dailyWan": 70.7,
+          "dailyWan": 79.6,
           "line": "6号线"
         },
         {
-          "dailyWan": 4.4,
+          "dailyWan": 4.7,
           "line": "国博线"
         },
         {
-          "dailyWan": 31.5,
+          "dailyWan": 36.1,
           "line": "9号线"
         },
         {
-          "dailyWan": 28.9,
+          "dailyWan": 32.8,
           "line": "10号线"
         },
         {
-          "dailyWan": 5.9,
+          "dailyWan": 7.3,
           "line": "15号线"
         },
         {
-          "dailyWan": 7.3,
+          "dailyWan": 8.5,
           "line": "18号线"
         },
         {
-          "dailyWan": 2.8,
+          "dailyWan": 4.2,
           "line": "江跳线"
         },
         {
-          "dailyWan": 1.4,
+          "dailyWan": 2.1,
           "line": "璧铜线"
         }
       ],
@@ -2710,8 +2894,8 @@
       "source": "新京报2026-01-01（官方公开信息，跨年夜历史新高）"
     },
     "dl": {
-      "dailyWan": 66.53,
-      "date": "2026-12-16",
+      "dailyWan": 67.45,
+      "date": "2026-12-17",
       "history": [
         {
           "dailyWan": 57.97,
@@ -2892,31 +3076,61 @@
               "line": "13号线"
             }
           ]
+        },
+        {
+          "dailyWan": 67.45,
+          "date": "2026-12-17",
+          "lines": [
+            {
+              "dailyWan": 21.29,
+              "line": "1号线"
+            },
+            {
+              "dailyWan": 22.93,
+              "line": "2号线"
+            },
+            {
+              "dailyWan": 10.5,
+              "line": "3号线"
+            },
+            {
+              "dailyWan": 8.87,
+              "line": "5号线"
+            },
+            {
+              "dailyWan": 2.95,
+              "line": "12号线"
+            },
+            {
+              "dailyWan": 0.91,
+              "line": "13号线"
+            }
+          ]
         }
       ],
       "lines": [
         {
-          "dailyWan": 21.07,
+          "dailyWan": 21.29,
           "line": "1号线"
         },
         {
-          "dailyWan": 22.88,
+          "dailyWan": 22.93,
           "line": "2号线"
         },
         {
-          "dailyWan": 10.16,
+          "dailyWan": 10.5,
           "line": "3号线"
         },
         {
-          "dailyWan": 8.64,
+          "dailyWan": 8.87,
           "line": "5号线"
         },
         {
-          "dailyWan": 2.91,
+          "dailyWan": 2.95,
           "line": "12号线"
         },
         {
-          "dailyWan": 0.87,
+          "dailyWan": 0.91,
           "line": "13号线"
         }
       ],
@@ -2928,8 +3142,8 @@
       "source": "福建省交通运输厅/中新网2026-05-03（五一单日纪录）"
     },
     "gz": {
-      "dailyWan": 968.1,
-      "date": "2026-12-17",
+      "dailyWan": 1115.5,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 1045.1,
@@ -3010,13 +3224,17 @@
         {
           "dailyWan": 968.1,
           "date": "2026-12-17"
+        },
+        {
+          "dailyWan": 1115.5,
+          "date": "2026-12-18"
         }
       ],
       "source": "广州地铁微博"
     },
     "hf": {
-      "dailyWan": 221.75,
-      "date": "2026-12-17",
+      "dailyWan": 258.52,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 230.0,
@@ -3629,43 +3847,85 @@
               "line": "S1号线"
             }
           ]
+        },
+        {
+          "dailyWan": 258.52,
+          "date": "2026-12-18",
+          "lines": [
+            {
+              "dailyWan": 30.96,
+              "line": "1号线"
+            },
+            {
+              "dailyWan": 50.3,
+              "line": "2号线"
+            },
+            {
+              "dailyWan": 49.47,
+              "line": "3号线"
+            },
+            {
+              "dailyWan": 35.97,
+              "line": "4号线"
+            },
+            {
+              "dailyWan": 38.57,
+              "line": "5号线"
+            },
+            {
+              "dailyWan": 28.44,
+              "line": "6号线"
+            },
+            {
+              "dailyWan": 9.69,
+              "line": "7号线"
+            },
+            {
+              "dailyWan": 12.72,
+              "line": "8号线"
+            },
+            {
+              "dailyWan": 2.41,
+              "line": "S1号线"
+            }
+          ]
         }
       ],
       "lines": [
         {
-          "dailyWan": 25.93,
+          "dailyWan": 30.96,
           "line": "1号线"
         },
         {
-          "dailyWan": 45.89,
+          "dailyWan": 50.3,
           "line": "2号线"
         },
         {
-          "dailyWan": 40.81,
+          "dailyWan": 49.47,
           "line": "3号线"
         },
         {
-          "dailyWan": 30.67,
+          "dailyWan": 35.97,
           "line": "4号线"
         },
         {
-          "dailyWan": 32.45,
+          "dailyWan": 38.57,
           "line": "5号线"
         },
         {
-          "dailyWan": 24.71,
+          "dailyWan": 28.44,
           "line": "6号线"
         },
         {
-          "dailyWan": 7.75,
+          "dailyWan": 9.69,
           "line": "7号线"
         },
         {
-          "dailyWan": 11.82,
+          "dailyWan": 12.72,
           "line": "8号线"
         },
         {
-          "dailyWan": 1.73,
+          "dailyWan": 2.41,
           "line": "S1号线"
         }
       ],
@@ -3697,8 +3957,8 @@
       "source": "江西日报2026-10-09（国庆首日历史新高）"
     },
     "nj": {
-      "dailyWan": 353.23,
-      "date": "2026-12-17",
+      "dailyWan": 396.51,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 441.41,
@@ -4585,67 +4845,133 @@
               "line": "S9号线"
             }
           ]
+        },
+        {
+          "dailyWan": 396.51,
+          "date": "2026-12-18",
+          "lines": [
+            {
+              "dailyWan": 78.34,
+              "line": "1号线"
+            },
+            {
+              "dailyWan": 65.63,
+              "line": "2号线"
+            },
+            {
+              "dailyWan": 58.75,
+              "line": "3号线"
+            },
+            {
+              "dailyWan": 21.31,
+              "line": "4号线"
+            },
+            {
+              "dailyWan": 43.03,
+              "line": "5号线"
+            },
+            {
+              "dailyWan": 23.93,
+              "line": "6号线"
+            },
+            {
+              "dailyWan": 33.55,
+              "line": "7号线"
+            },
+            {
+              "dailyWan": 22.34,
+              "line": "10号线"
+            },
+            {
+              "dailyWan": 12.31,
+              "line": "S1号线"
+            },
+            {
+              "dailyWan": 3.77,
+              "line": "S2号线"
+            },
+            {
+              "dailyWan": 11.99,
+              "line": "S3号线"
+            },
+            {
+              "dailyWan": 5.79,
+              "line": "S6号线"
+            },
+            {
+              "dailyWan": 1.63,
+              "line": "S7号线"
+            },
+            {
+              "dailyWan": 11.07,
+              "line": "S8号线"
+            },
+            {
+              "dailyWan": 3.08,
+              "line": "S9号线"
+            }
+          ]
         }
       ],
       "lines": [
         {
-          "dailyWan": 67.34,
+          "dailyWan": 78.34,
           "line": "1号线"
         },
         {
-          "dailyWan": 61.05,
+          "dailyWan": 65.63,
           "line": "2号线"
         },
         {
-          "dailyWan": 51.74,
+          "dailyWan": 58.75,
           "line": "3号线"
         },
         {
-          "dailyWan": 20.43,
+          "dailyWan": 21.31,
           "line": "4号线"
         },
         {
-          "dailyWan": 38.13,
+          "dailyWan": 43.03,
           "line": "5号线"
         },
         {
-          "dailyWan": 20.98,
+          "dailyWan": 23.93,
           "line": "6号线"
         },
         {
-          "dailyWan": 31.93,
+          "dailyWan": 33.55,
           "line": "7号线"
         },
         {
-          "dailyWan": 19.9,
+          "dailyWan": 22.34,
           "line": "10号线"
         },
         {
-          "dailyWan": 9.91,
+          "dailyWan": 12.31,
           "line": "S1号线"
         },
         {
-          "dailyWan": 3.53,
+          "dailyWan": 3.77,
           "line": "S2号线"
         },
         {
-          "dailyWan": 9.93,
+          "dailyWan": 11.99,
           "line": "S3号线"
         },
         {
-          "dailyWan": 5.29,
+          "dailyWan": 5.79,
           "line": "S6号线"
         },
         {
-          "dailyWan": 1.36,
+          "dailyWan": 1.63,
           "line": "S7号线"
         },
         {
-          "dailyWan": 9.74,
+          "dailyWan": 11.07,
           "line": "S8号线"
         },
         {
-          "dailyWan": 1.97,
+          "dailyWan": 3.08,
           "line": "S9号线"
         }
       ],
@@ -4657,8 +4983,8 @@
       "source": "青岛日报2026-10-09（国庆假期单日最高）"
     },
     "sh": {
-      "dailyWan": 1135,
-      "date": "2026-12-17",
+      "dailyWan": 1185,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 841,
@@ -4739,13 +5065,17 @@
         {
           "dailyWan": 1135,
           "date": "2026-12-17"
+        },
+        {
+          "dailyWan": 1185,
+          "date": "2026-12-18"
         }
       ],
       "source": "上海地铁shmetro微博"
     },
     "su": {
-      "dailyWan": 205.3,
-      "date": "2026-12-17",
+      "dailyWan": 208.3,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 233.1,
@@ -4826,13 +5156,17 @@
         {
           "dailyWan": 205.3,
           "date": "2026-12-17"
+        },
+        {
+          "dailyWan": 208.3,
+          "date": "2026-12-18"
         }
       ],
       "source": "苏州地铁微博"
     },
     "sy": {
-      "dailyWan": 213.19,
-      "date": "2026-12-17",
+      "dailyWan": 234.59,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 187.01,
@@ -5069,13 +5403,17 @@
         {
           "dailyWan": 213.19,
           "date": "2026-12-17"
+        },
+        {
+          "dailyWan": 234.59,
+          "date": "2026-12-18"
         }
       ],
       "source": "沈阳地铁运营微博"
     },
     "sz": {
-      "dailyWan": 886.36,
-      "date": "2026-12-17",
+      "dailyWan": 980.05,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 920.41,
@@ -5772,67 +6110,133 @@
               "line": "20号线"
             }
           ]
+        },
+        {
+          "dailyWan": 980.05,
+          "date": "2026-12-18",
+          "lines": [
+            {
+              "dailyWan": 109.45,
+              "line": "1号线"
+            },
+            {
+              "dailyWan": 70.15,
+              "line": "2号线"
+            },
+            {
+              "dailyWan": 95.78,
+              "line": "3号线"
+            },
+            {
+              "dailyWan": 159.83,
+              "line": "5号线"
+            },
+            {
+              "dailyWan": 61.54,
+              "line": "6号线"
+            },
+            {
+              "dailyWan": 3.97,
+              "line": "6号线支线"
+            },
+            {
+              "dailyWan": 67.56,
+              "line": "7号线"
+            },
+            {
+              "dailyWan": 12.0,
+              "line": "8号线"
+            },
+            {
+              "dailyWan": 63.56,
+              "line": "9号线"
+            },
+            {
+              "dailyWan": 56.69,
+              "line": "10号线"
+            },
+            {
+              "dailyWan": 116.67,
+              "line": "11号线"
+            },
+            {
+              "dailyWan": 64.48,
+              "line": "12号线"
+            },
+            {
+              "dailyWan": 68.89,
+              "line": "14号线"
+            },
+            {
+              "dailyWan": 28.08,
+              "line": "16号线"
+            },
+            {
+              "dailyWan": 1.4,
+              "line": "20号线"
+            }
+          ]
         }
       ],
       "lines": [
         {
-          "dailyWan": 101.47,
+          "dailyWan": 109.45,
           "line": "1号线"
         },
         {
-          "dailyWan": 65.04,
+          "dailyWan": 70.15,
           "line": "2号线"
         },
         {
-          "dailyWan": 87.25,
+          "dailyWan": 95.78,
           "line": "3号线"
         },
         {
-          "dailyWan": 142.25,
+          "dailyWan": 159.83,
           "line": "5号线"
         },
         {
-          "dailyWan": 53.65,
+          "dailyWan": 61.54,
           "line": "6号线"
         },
         {
-          "dailyWan": 3.26,
+          "dailyWan": 3.97,
           "line": "6号线支线"
         },
         {
-          "dailyWan": 62.56,
+          "dailyWan": 67.56,
           "line": "7号线"
         },
         {
-          "dailyWan": 11.06,
+          "dailyWan": 12.0,
           "line": "8号线"
         },
         {
-          "dailyWan": 59.56,
+          "dailyWan": 63.56,
           "line": "9号线"
         },
         {
-          "dailyWan": 52.56,
+          "dailyWan": 56.69,
           "line": "10号线"
         },
         {
-          "dailyWan": 106.08,
+          "dailyWan": 116.67,
           "line": "11号线"
         },
         {
-          "dailyWan": 58.04,
+          "dailyWan": 64.48,
           "line": "12号线"
         },
         {
-          "dailyWan": 59.81,
+          "dailyWan": 68.89,
           "line": "14号线"
         },
         {
-          "dailyWan": 22.5,
+          "dailyWan": 28.08,
           "line": "16号线"
         },
         {
-          "dailyWan": 1.27,
+          "dailyWan": 1.4,
           "line": "20号线"
         }
       ],
@@ -5844,8 +6248,8 @@
       "source": "今晚报2026-10-09（天津轨道交通国庆统计，日最高）"
     },
     "wh": {
-      "dailyWan": 438.44,
-      "date": "2026-12-17",
+      "dailyWan": 462.5,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 471.18,
@@ -5926,6 +6330,10 @@
         {
           "dailyWan": 438.44,
           "date": "2026-12-17"
+        },
+        {
+          "dailyWan": 462.5,
+          "date": "2026-12-18"
         }
       ],
       "source": "武汉地铁运营微博（含换乘）"
@@ -5936,8 +6344,8 @@
       "source": "交汇点新闻/中国江苏网2026-10-02（国庆首日）"
     },
     "xa": {
-      "dailyWan": 406.2,
-      "date": "2026-12-17",
+      "dailyWan": 503.2,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 425.1,
@@ -6720,67 +7128,125 @@
               "line": "西户线"
             }
           ]
+        },
+        {
+          "dailyWan": 503.2,
+          "date": "2026-12-18",
+          "lines": [
+            {
+              "dailyWan": 64.8,
+              "line": "1号线"
+            },
+            {
+              "dailyWan": 94.4,
+              "line": "2号线"
+            },
+            {
+              "dailyWan": 61.5,
+              "line": "3号线"
+            },
+            {
+              "dailyWan": 59.7,
+              "line": "4号线"
+            },
+            {
+              "dailyWan": 42.3,
+              "line": "5号线"
+            },
+            {
+              "dailyWan": 60.7,
+              "line": "6号线"
+            },
+            {
+              "dailyWan": 71.9,
+              "line": "8（环）号线"
+            },
+            {
+              "dailyWan": 9.2,
+              "line": "9号线"
+            },
+            {
+              "dailyWan": 10,
+              "line": "10号线"
+            },
+            {
+              "dailyWan": 8.8,
+              "line": "14号线"
+            },
+            {
+              "dailyWan": 16.4,
+              "line": "15号线"
+            },
+            {
+              "dailyWan": 2.8,
+              "line": "16号线"
+            },
+            {
+              "dailyWan": 0.7,
+              "line": "西户线"
+            }
+          ]
         }
       ],
       "lines": [
         {
-          "dailyWan": 54.6,
+          "dailyWan": 64.8,
           "line": "1号线"
         },
         {
-          "dailyWan": 73,
+          "dailyWan": 94.4,
           "line": "2号线"
         },
         {
-          "dailyWan": 50.8,
+          "dailyWan": 61.5,
           "line": "3号线"
         },
         {
-          "dailyWan": 49.2,
+          "dailyWan": 59.7,
           "line": "4号线"
         },
         {
-          "dailyWan": 33.7,
+          "dailyWan": 42.3,
           "line": "5号线"
         },
         {
-          "dailyWan": 49.8,
+          "dailyWan": 60.7,
           "line": "6号线"
         },
         {
-          "dailyWan": 58.8,
+          "dailyWan": 71.9,
           "line": "8（环）号线"
         },
         {
-          "dailyWan": 6.9,
+          "dailyWan": 9.2,
           "line": "9号线"
         },
         {
-          "dailyWan": 7.6,
+          "dailyWan": 10,
           "line": "10号线"
         },
         {
-          "dailyWan": 7.3,
+          "dailyWan": 8.8,
           "line": "14号线"
         },
         {
-          "dailyWan": 11.8,
+          "dailyWan": 16.4,
           "line": "15号线"
         },
         {
-          "dailyWan": 2.3,
+          "dailyWan": 2.8,
           "line": "16号线"
         },
         {
-          "dailyWan": 0.4,
+          "dailyWan": 0.7,
           "line": "西户线"
         }
       ],
       "source": "西安地铁运营分公司微博"
     },
     "zz": {
-      "dailyWan": 234.0,
-      "date": "2026-12-17",
+      "dailyWan": 291.26,
+      "date": "2026-12-18",
       "history": [
         {
           "dailyWan": 280.44,
@@ -7617,64 +8083,122 @@
               "line": "城郊线"
             }
           ]
+        },
+        {
+          "dailyWan": 291.26,
+          "date": "2026-12-18",
+          "lines": [
+            {
+              "dailyWan": 48.34,
+              "line": "1号线"
+            },
+            {
+              "dailyWan": 41.57,
+              "line": "2号线"
+            },
+            {
+              "dailyWan": 30.39,
+              "line": "3号线"
+            },
+            {
+              "dailyWan": 16.28,
+              "line": "4号线"
+            },
+            {
+              "dailyWan": 51.82,
+              "line": "5号线"
+            },
+            {
+              "dailyWan": 14.42,
+              "line": "6号线"
+            },
+            {
+              "dailyWan": 21.8,
+              "line": "7号线"
+            },
+            {
+              "dailyWan": 28.2,
+              "line": "8号线"
+            },
+            {
+              "dailyWan": 11.28,
+              "line": "10号线"
+            },
+            {
+              "dailyWan": 6.67,
+              "line": "12号线"
+            },
+            {
+              "dailyWan": 1.86,
+              "line": "14号线"
+            },
+            {
+              "dailyWan": 4.37,
+              "line": "郑许线"
+            },
+            {
+              "dailyWan": 14.26,
+              "line": "城郊线"
+            }
+          ]
         }
       ],
       "lines": [
         {
-          "dailyWan": 38.09,
+          "dailyWan": 48.34,
           "line": "1号线"
         },
         {
-          "dailyWan": 32.88,
+          "dailyWan": 41.57,
           "line": "2号线"
         },
         {
-          "dailyWan": 25.01,
+          "dailyWan": 30.39,
           "line": "3号线"
         },
         {
-          "dailyWan": 14.03,
+          "dailyWan": 16.28,
           "line": "4号线"
         },
         {
-          "dailyWan": 44.79,
+          "dailyWan": 51.82,
           "line": "5号线"
         },
         {
-          "dailyWan": 12.11,
+          "dailyWan": 14.42,
           "line": "6号线"
         },
         {
-          "dailyWan": 17.61,
+          "dailyWan": 21.8,
           "line": "7号线"
         },
         {
-          "dailyWan": 22.7,
+          "dailyWan": 28.2,
           "line": "8号线"
         },
         {
-          "dailyWan": 8.23,
+          "dailyWan": 11.28,
           "line": "10号线"
         },
         {
-          "dailyWan": 5.42,
+          "dailyWan": 6.67,
           "line": "12号线"
         },
         {
-          "dailyWan": 1.32,
+          "dailyWan": 1.86,
           "line": "14号线"
         },
         {
-          "dailyWan": 2.38,
+          "dailyWan": 4.37,
           "line": "郑许线"
         },
         {
-          "dailyWan": 9.43,
+          "dailyWan": 14.26,
           "line": "城郊线"
         }
       ],
       "source": "郑州地铁微博"
     }
   },
-  "updated": "2026-12-18"
+  "updated": "2026-12-19"
 }
