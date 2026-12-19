@@ -421,6 +421,20 @@ enum DuoLayout {
             || isWideColumnLayout(contentWidth: contentWidth)
     }
 
+    /// Bottom clearance for scrollable content under
+    /// the floating bottom tab bar (run #21: 全展竖 /
+    /// 半展竖 669x951 底栏压末行/末卡 — the bar floats
+    /// over the page and the pages' 24-28pt bottom
+    /// padding left the last row under it). Only the
+    /// unfolded-portrait posture has a bottom bar;
+    /// landscape / folded keep the right/left sidebar
+    /// and need none. Bar height ~64pt (run #21
+    /// screenshots) + 34pt breathing room; pages take
+    /// max(their own padding, this).
+    static var bottomTabBarClearance: CGFloat {
+        isUnfoldedPortrait ? 64 + 34 : 0
+    }
+
     static func centerLeadingPadding(contentWidth: CGFloat) -> CGFloat {
         isUnfolded(contentWidth: contentWidth) ? stripWidth : 0
     }

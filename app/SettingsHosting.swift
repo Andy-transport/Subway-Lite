@@ -251,6 +251,19 @@ struct SettingsRootView: View {
             } else {
                 NavigationStack(path: pathBinding) {
                     SettingsHomeView()
+                        // Folded left-landscape (run #21
+                        // tab-settings 顶部大空白): the
+                        // large title reserves an empty
+                        // inline bar row above it, wasting
+                        // ~90pt of the 466pt-tall window
+                        // before the first card. Inline
+                        // title in that posture only
+                        // (sidebar/status column on the
+                        // left); folded portrait keeps
+                        // the settled large title.
+                        .navigationBarTitleDisplayMode(
+                            DuoLayout.homeSideStack == .leading
+                                ? .inline : .large)
                         .navigationDestination(for: SettingsRoute.self) { route in
                             routeView(route)
                         }
@@ -430,7 +443,38 @@ private struct SettingsTiledExitModifier: ViewModifier {
     let close: () -> Void
 
     func body(content: Content) -> some View {
-        if tiledPane {
+        if tiledPane && DuoLayout.isUnfoldedPortrait {
+            // Unfolded portrait (run #21 half-portrait
+            // tab-settings ×未落右列): the toolbar
+            // xmark shares the top status row, so the
+            // system parks it left of the time / Wi-Fi
+            // (~119pt from the window edge), outside
+            // the right column. Drop it below the
+            // status row instead, like the station
+            // detail tiled header: reserve a 52pt band
+            // above the detail list and put the round
+            // exit button in it at trailing 20pt
+            // (right-column axis, under the Wi-Fi).
+            // Landscape / iPad keep the toolbar item,
+            // which already lands in the right 84pt
+            // reserve column there.
+            content
+                .padding(.top, 52)
+                .overlay(alignment: .topTrailing) {
+                    Button(role: .cancel, action: close) {
+                        Image(systemName: "xmark")
+                            .font(.body.weight(.semibold))
+                            .frame(width: 30, height: 30)
+                    }
+                    .modifier(NativeGlassCircleButtonStyle())
+                    .frame(width: DuoLayout.toolButtonSize,
+                           height: DuoLayout.toolButtonSize)
+                    .foregroundColor(.primary)
+                    .padding(.trailing,
+                             DuoLayout.contentLeadingDistance)
+                    .accessibilityLabel(label)
+                }
+        } else if tiledPane {
             content.toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(role: .cancel, action: close) {
@@ -543,7 +587,20 @@ final class SettingsHostingController: UIViewController {
             hc.view.topAnchor.constraint(equalTo: view.topAnchor),
             hc.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ]
-        hc.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: -view.duoExcessRightInset)
+        // Unfolded portrait (run #21 tab-settings
+        // 底栏压行, full/half portrait): the floating
+        // bottom tab bar overlays both tiled columns
+        // and the system safe area does not account
+        // for it, so the last sidebar/detail rows
+        // could not scroll clear. Hand the bar's
+        // clearance back as a bottom safe-area inset
+        // (88pt: bar top sits ~84pt above the window
+        // bottom) in that posture only; landscape
+        // sidebar postures keep 0.
+        hc.additionalSafeAreaInsets = UIEdgeInsets(
+            top: 0, left: 0,
+            bottom: DuoLayout.isUnfoldedPortrait ? 88 : 0,
+            right: -view.duoExcessRightInset)
         activeConstraints = constraints
         NSLayoutConstraint.activate(constraints)
     }

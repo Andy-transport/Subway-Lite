@@ -1146,6 +1146,16 @@ struct NotesRootView: View {
             && DuoLayout.windowSize.width
                 > DuoLayout.windowSize.height
     }
+    /// Sidebar leading padding: unfolded landscape
+    /// sidebar sits flush with the window's left
+    /// edge, so the city title （北京） / search bar /
+    /// gallery cards take the spec's left 20pt there
+    /// (run #21 full-landscape notes/memo 北京贴左缘
+    /// at the old 16pt). Other postures keep 16pt.
+    private var sidebarLeadingPadding: CGFloat {
+        duoLandscapeReserve
+            ? DuoLayout.contentLeadingDistance : 16
+    }
     /// Result-page share sheet payload (保存为图片）; non-nil
     /// presents the system share sheet via .sheet(item:).
     @State private var sharePayload: NotesSharePayload?
@@ -1748,7 +1758,8 @@ struct NotesRootView: View {
                 .foregroundColor(.primary)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, sidebarLeadingPadding)
+        .padding(.trailing, 16)
         .padding(.top, 12)
         .padding(.bottom, 8)
     }
@@ -1795,7 +1806,8 @@ struct NotesRootView: View {
             .foregroundColor(.primary)
             .accessibilityLabel(store.t("native.cancel"))
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, sidebarLeadingPadding)
+        .padding(.trailing, 16)
         .padding(.top, 12)
         .padding(.bottom, 8)
         .onAppear {
@@ -1902,7 +1914,8 @@ struct NotesRootView: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.leading, sidebarLeadingPadding)
+            .padding(.trailing, 16)
             .padding(.top, 4)
             .padding(.bottom, 96)
             .background(
@@ -2031,6 +2044,10 @@ struct NotesRootView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        // Align list rows with the city title's
+        // left 20pt in unfolded landscape (see
+        // sidebarLeadingPadding); 0 elsewhere.
+        .padding(.leading, sidebarLeadingPadding - 16)
     }
 
     @ViewBuilder

@@ -2526,11 +2526,36 @@ struct TransferHomeView: View {
         // keeps its own width; folded Duo / iPhone stay
         // full width. Page background still spans the
         // full width under the floating sidebar.
-        let pad = DuoLayout.isWideColumnLayout(
+        // Run #21 (居中窄栏未平铺下半空白, tab-ride /
+        // from/to-picker 全展半展): the unfolded-Duo
+        // 65% centred column left ~1/3 of the width
+        // and the whole lower half blank, and squeezed
+        // the suggestion rows (badges stacked vertical,
+        // English truncated). Unfolded Duo now fills
+        // to the design spec instead — left safe 20pt
+        // (homeColumn's 16+4), content stops at the
+        // right 84pt reserve column where the round
+        // tool buttons live. Landscape pageWidth
+        // already excludes the reserve (hosting safe
+        // area), portrait does not, hence the
+        // conditional 84. iPad keeps its centred 65%
+        // column; folded Duo / iPhone full width.
+        if DuoLayout.isUnfolded(contentWidth: pageWidth) {
+            return max(320, pageWidth
+                - (DuoLayout.hasRightReserveColumn
+                   ? 0 : DuoLayout.reserveColumnWidth))
+        }
+        guard DuoLayout.isWideColumnLayout(
             contentWidth: pageWidth)
-        guard pad || DuoLayout.isUnfolded(contentWidth: pageWidth)
         else { return .infinity }
         return pageWidth * 0.65
+    }
+    /// Unfolded-Duo home column anchors leading (left
+    /// 20 / right 84 spec above) instead of centring;
+    /// iPad's 65% column stays centred.
+    private var homeColumnAlignment: Alignment {
+        DuoLayout.isUnfolded(contentWidth: pageWidth)
+            ? .leading : .center
     }
     private var tightHeight: Bool { pageHeight > 0 && pageHeight < 650 }
     private var foldChrome: Bool {
@@ -2739,7 +2764,8 @@ struct TransferHomeView: View {
             } else {
                 homeColumn
                     .frame(maxWidth: padColumnWidth)
-                    .frame(maxWidth: .infinity, alignment: .center)
+                    .frame(maxWidth: .infinity,
+                           alignment: homeColumnAlignment)
             }
         }
         // Fold/unfold flip rebuilds the page (state lives
@@ -2895,7 +2921,13 @@ struct TransferHomeView: View {
                 ScrollView {
                     scrollContent
                         .padding(.horizontal, 16)
-                        .padding(.bottom, compactHeight ? 12 : 24)
+                        // Run #21 竖屏底栏压内容: last
+                        // card clears the floating bottom
+                        // bar (bar height + 34, see
+                        // DuoLayout.bottomTabBarClearance).
+                        .padding(.bottom, max(
+                            compactHeight ? 12 : 24,
+                            DuoLayout.bottomTabBarClearance))
                         .id("transferTop")
                 }
                 // Search-history card must not be draggable
@@ -2946,37 +2978,32 @@ struct TransferHomeView: View {
     private var duoHomeSideStack: some View {
         if let side = DuoLayout.homeSideStack,
            !secondaryOpen {
-            Group {
-                if side == .topTrailing {
-                    HStack(spacing: 10) {
-                        if let dt = store.departLabel {
-                            Text(dt)
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                        }
-                        duoCityButton
-                        historyButton
-                        duoWalkButton
-                    }
-                } else {
-                    VStack(spacing: 12) {
-                        duoCityButton
-                        historyButton
-                        duoWalkButton
-                        if let dt = store.departLabel {
-                            Text(dt)
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                                .multilineTextAlignment(.center)
-                                .frame(width: 72)
-                        }
-                    }
+            // Run #21: inner portrait used a horizontal
+            // row at the top-right, which collided with
+            // the widened home column (content now
+            // stops at the right 84pt reserve). Every
+            // posture stacks the round buttons
+            // vertically in its reserve column (left 20
+            // / right 84 spec, 44pt button centred in
+            // the column = 20pt from the edge). Order
+            // city / walk / history keeps the walk
+            // (query-time) button in its pre-history
+            // second slot in every posture.
+            VStack(spacing: 12) {
+                duoCityButton
+                duoWalkButton
+                historyButton
+                if let dt = store.departLabel {
+                    Text(dt)
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(width: 72)
                 }
             }
             .padding(.top, DuoLayout.homeSideStackTop)
             .padding(.leading, side == .leading ? 20 : 0)
-            .padding(.trailing, side == .trailing ? 20
-                     : side == .topTrailing ? 16 : 0)
+            .padding(.trailing, side == .leading ? 0 : 20)
             .frame(maxWidth: .infinity,
                    alignment: side == .leading
                        ? .topLeading : .topTrailing)
@@ -3403,7 +3430,15 @@ struct TransferHomeView: View {
         let widest = widths.max() ?? 0
         let total = widths.reduce(0, +)
             + CGFloat(max(0, widths.count - 1)) * 6
-        let stacked = widest > 150 || total > 190
+        // Run #21 选站竖屏徽章竖排: a two-badge group
+        // (~186pt estimated, e.g. 西单 1+4号线） stayed
+        // in the one-line row, where the badge column
+        // was squeezed to one badge wide and packed
+        // vertically. Groups over 170pt stack (badges
+        // full-width on line 2, horizontal); narrower
+        // groups get their estimated width pinned so
+        // the column can never squeeze below one row.
+        let stacked = widest > 150 || total > 170
         return Group {
             if stacked {
                 VStack(alignment: .leading, spacing: 6) {
@@ -3411,6 +3446,8 @@ struct TransferHomeView: View {
                         suggestionName(sug, width: nameColWidth)
                         Spacer(minLength: 4)
                         suggestionSubtitle(sug)
+                            .frame(maxWidth: 240,
+                                   alignment: .trailing)
                     }
                     suggestionBadges(sug)
                 }
@@ -3418,9 +3455,18 @@ struct TransferHomeView: View {
                 HStack(spacing: 8) {
                     suggestionName(sug, width: nameColWidth)
                     suggestionBadges(sug)
+                        .frame(width: total + 8,
+                               alignment: .leading)
                     Spacer(minLength: 4)
+                    // English subtitle: was capped at
+                    // 120pt (run #21 英文截断, e.g.
+                    // Zhongguo Meishuguan (Na...); the
+                    // widened panel + pinned badge width
+                    // leave it up to 240pt, truncating
+                    // only when the row truly runs out.
                     suggestionSubtitle(sug)
-                        .frame(maxWidth: 120, alignment: .trailing)
+                        .frame(maxWidth: 240, alignment: .trailing)
+                        .layoutPriority(1)
                 }
             }
         }
@@ -3467,7 +3513,14 @@ struct TransferHomeView: View {
                     .onChange(of: g.size.height) { suggestContentHeight = $0 }
             })
         }
-        .frame(height: min(suggestContentHeight, 300))
+        // Run #21 下拉卡底裁: the fixed 300pt cap cut
+        // the last visible row mid-badge even with
+        // half the tall unfolded page empty below.
+        // Cap by page height instead (keyboard shrinks
+        // pageHeight, so the cap follows it); short
+        // pages keep the old 300pt floor.
+        .frame(height: min(suggestContentHeight,
+                           max(300, pageHeight * 0.62)))
         .modifier(TransferFieldsGlassCard())
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: Color.black.opacity(0.18), radius: 12, y: 4)
@@ -4109,6 +4162,15 @@ struct RouteResultsView: View {
                         .font(.headline)
                         .lineLimit(1)
                     Spacer()
+                    // Run #21 route-detail 双× (全展竖 /
+                    // 半展竖): with the detail open this
+                    // results list is the LEFT pane and
+                    // the detail pane carries its own ×;
+                    // two × on one screen (landscape hid
+                    // this one past the pane edge via the
+                    // +80 reserve shift). Keep only the
+                    // detail's ×, which returns here.
+                    if !store.detailOpen {
                     Button {
                         var txn = Transaction(animation: nil)
                         txn.disablesAnimations = true
@@ -4123,6 +4185,7 @@ struct RouteResultsView: View {
                     .foregroundColor(.primary)
                     .offset(x: DuoLayout.tiledExitTrailingShift)
                     .accessibilityLabel(store.t("search.cancel"))
+                    }
                 }
             }
             if wide { wideSummaryHeader } else { summaryHeader }
@@ -4154,7 +4217,10 @@ struct RouteResultsView: View {
         .padding(.trailing, wide ? 0 : tiled ? 16 : 12)
         .padding(.top, (wide ? 14 : 8)
             + (tiled ? DuoLayout.tiledHeaderTopInset : 0))
-        .padding(.bottom, 24)
+        // Run #21: last route card clears the
+        // portrait floating bottom bar.
+        .padding(.bottom, max(24,
+                              DuoLayout.bottomTabBarClearance))
     }
 
     private var wideSummaryHeader: some View {
@@ -4432,6 +4498,12 @@ struct TransferCityPickerView: View {
             pollTimer?.invalidate(); pollTimer = nil
             bjPlanExpanded = false
         }
+        }
+        // Run #21: last city row clears the portrait
+        // floating bottom bar (0 in other postures).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(
+                height: DuoLayout.bottomTabBarClearance)
         }
         // 切换城市也铺满 (2026-12-18): full width on
         // Duo and iPad, sidebar/top bar floats over.
@@ -5108,7 +5180,10 @@ struct RouteDetailView: View {
                          ? 20 : 16)
                 .padding(.trailing, 16)
                 .padding(.top, 10)
-                .padding(.bottom, 28)
+                // Run #21: timeline end clears the
+                // portrait floating bottom bar.
+                .padding(.bottom, max(28,
+                    DuoLayout.bottomTabBarClearance))
             }
         }
         }
@@ -5200,18 +5275,27 @@ struct RouteDetailView: View {
                                 .lineLimit(2)
                         }
                         Spacer(minLength: 8)
+                        // Run #21 耗时单位裁切 (竖屏右栏 /
+                        // 半展横): the number's fixedSize
+                        // left the unit no width and 分钟
+                        // clipped at the card edge. Unit is
+                        // fixed now, the number may scale
+                        // down, and the group keeps priority
+                        // over the caption text beside it.
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text("\(range.0)–\(range.1)")
                                 .font(.system(size: 34, weight: .bold, design: .rounded))
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.5)
-                                .fixedSize(horizontal: true, vertical: false)
                             Text(e.li(["分钟", "分鐘", "min"]))
                                 .font(.headline)
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
+                                .fixedSize(horizontal: true,
+                                           vertical: false)
                         }
+                        .layoutPriority(1)
                     }
                 }
                 let warn = e.routeOpWarning(r)

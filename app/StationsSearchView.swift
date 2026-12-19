@@ -423,19 +423,32 @@ struct StationsSearchHomeView: View {
     private var padColumnWidth: CGFloat {
         // Tiled secondary pane fills its pane (B30).
         if tiled && secondaryOpen { return .infinity }
-        // Search page centred column (user 2026-12-18
-        // Duo landscape screenshot 「居中显示」): wide
-        // windows (iPad and unfolded Duo landscape)
-        // centre the search content in a 65% column
-        // instead of hugging the left edge; narrow
-        // iPhone windows stay full width. Only this
-        // search home page — other pages keep their
-        // settled full-bleed layout.
-        let win = DuoLayout.windowSize
-        guard pageWidth >= 700,
-              min(win.width, win.height) >= 600
+        // Centred 65% column is iPad-only. Duo run #21
+        // (full/half landscape tab-stations): the old
+        // guard also caught unfolded Duo, leaving the
+        // search home a centred narrow column with a
+        // blank right side instead of tiling full
+        // width. Duo fills the safe-area width (left
+        // 20pt, right 84pt reserve column holding the
+        // exit xmark / sidebar, per the 2026-12-19
+        // spec); isWideColumnLayout already excludes
+        // Duo. Narrow iPhone windows stay full width.
+        guard DuoLayout.isWideColumnLayout(
+                contentWidth: pageWidth)
         else { return .infinity }
         return pageWidth * 0.65
+    }
+
+    /// Bottom scroll clearance: unfolded Duo portrait
+    /// keeps the floating bottom tab bar over the
+    /// tiled columns (run #21: it pressed the last
+    /// list rows / detail buttons / timetable rows),
+    /// so scroll content ends 112pt above the window
+    /// bottom there and the last row can scroll clear
+    /// of the bar. Other postures keep the settled
+    /// 24pt tail (side sidebar / hidden bar).
+    private var scrollBottomClearance: CGFloat {
+        DuoLayout.isUnfoldedPortrait ? 112 : 24
     }
     private var pageBackground: Color {
         colorScheme == .dark ? .black : .white
@@ -621,7 +634,20 @@ struct StationsSearchHomeView: View {
                 searchExitButton
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, 16)
+        // Inner portrait (run #21 tab-stations): the
+        // exit xmark overlays the top-right below the
+        // status bar (duoSearchSideStack .topTrailing),
+        // but the search field ran full width under
+        // it. Reserve the right 84pt column for the
+        // xmark there so the field stops at the
+        // column's leading edge (left 20 / right 84
+        // spec). Landscape / folded postures already
+        // stop at the safe-area reserve; non-Duo keeps
+        // the settled 16pt.
+        .padding(.trailing,
+                 DuoLayout.homeSideStack == .topTrailing
+                     ? DuoLayout.reserveColumnWidth : 16)
         .padding(.top, 8)
         .padding(.bottom, 8)
     }
@@ -741,7 +767,7 @@ struct StationsSearchHomeView: View {
                         .id("all-\(ln.key)")
                 }
             }
-            .padding(.bottom, 24)
+            .padding(.bottom, scrollBottomClearance)
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -806,14 +832,18 @@ struct StationsSearchHomeView: View {
         // Top bar like Settings (user 2026-12-12: 按钮不在
         // 安全区那个地方 / 把这个的效果做成和设置一样）: the
         // system navigation bar owns the back button and the
-        // title in the top safe area — 线路名称 · 开往哪里
-        // （内环/外环 for loop lines) in diagram mode, the
-        // line name in list mode — exactly like a Settings
-        // sub-page (navigationTitle + inline display mode,
-        // system back button, content scrolling beneath the
-        // bar). No custom back/title row in the scroll
-        // content and no floating title capsule any more;
-        // the title follows the direction picker. Bottom
+        // title in the top safe area — the line name only,
+        // in both modes (Duo run #21: 内环 showed four
+        // times on one screen — nav title, direction
+        // segmented picker, banner and the ring's own
+        // top/bottom labels; the direction now lives only
+        // in the segmented picker + banner, so the nav
+        // title no longer repeats 开往哪里 / 内环·外环） —
+        // exactly like a Settings sub-page
+        // (navigationTitle + inline display mode, system
+        // back button, content scrolling beneath the bar).
+        // No custom back/title row in the scroll content
+        // and no floating title capsule any more. Bottom
         // stays full-bleed via ignoresSafeArea below.
         return ScrollView {
         VStack(spacing: 0) {
@@ -951,6 +981,16 @@ struct StationsSearchHomeView: View {
             }
             if store.lineViewMode == .diagram && !lineSearching {
                 LineDiagramContentView(lineKey: lineKey)
+                    // Same end-of-scroll clearance as the
+                    // list branch below (Duo run #21
+                    // 全展竖/半展竖通长底栏压注）: unfolded
+                    // portrait's floating bottom tab bar
+                    // pressed the ring's bottom labels at
+                    // the end of the scroll; the diagram
+                    // branch had no bottom clearance at
+                    // all. 112pt there, 24pt elsewhere,
+                    // on top of the diagram's own 16pt.
+                    .padding(.bottom, scrollBottomClearance)
             } else {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(shownStations, id: \.n) { st in
@@ -974,7 +1014,7 @@ struct StationsSearchHomeView: View {
                                 .padding(.vertical, 24)
                         }
                     }
-                    .padding(.bottom, 24)
+                    .padding(.bottom, scrollBottomClearance)
             }
         }
         // iPad centred column (user 2026-12-17 线路车站
@@ -1005,7 +1045,7 @@ struct StationsSearchHomeView: View {
         // System nav bar, same as Settings sub-pages: back
         // button + title in the top safe area, swipe-back
         // from the system interactive pop gesture.
-        .navigationTitle(lineNavTitle(engine: e, info: info, diagramLine: diagramLine))
+        .navigationTitle(lineNavTitle(engine: e, info: info))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -1032,29 +1072,20 @@ struct StationsSearchHomeView: View {
     }
 
     /// Navigation-bar title for the line page, Settings
-    /// style (user 2026-12-12: 安全区写对应的线路名称和
-    /// 开往哪里 / 把这个的效果做成和设置一样）: diagram
-    /// mode names the line and where it is heading —
-    /// 内环/外环 for loop lines, 开往<终点> otherwise,
-    /// following the direction picker (same source as the
-    /// banner); list mode is just the line name. No line
-    /// badge (user 2026-12-12: 通长标题徽章去掉）.
+    /// style: the line name only, both modes. The
+    /// direction （开往<终点> / 内环·外环） used to follow
+    /// the name here (user 2026-12-12), but Duo run #21
+    /// showed 内环 four times on one screen — this
+    /// title, the direction segmented picker, the
+    /// banner and the ring diagram's top/bottom labels.
+    /// Direction now lives only in the segmented picker
+    /// + banner (the ring labels are gone too, see
+    /// LineDiagramView.ringDiagram). No line badge
+    /// (user 2026-12-12: 通长标题徽章去掉）.
     private func lineNavTitle(engine e: TransferEngine,
-                              info: TransferEngine.TtLineInfo?,
-                              diagramLine: TransferEngine.TtLineInfo?) -> String {
+                              info: TransferEngine.TtLineInfo?) -> String {
         guard let info = info else { return "" }
-        let name = e.lineName(info.name, info.key)
-        guard store.lineViewMode == .diagram, let dline = diagramLine else {
-            return name
-        }
-        let direction: String
-        if dline.loop {
-            direction = lineDiagramStore.t(lineDiagramStore.reversed ? "ld.outer" : "ld.inner")
-        } else {
-            direction = lineDiagramStore.t("ld.to", [
-                "name": lineDiagramStore.terminusLabel(lineDiagramStore.destination(dline))])
-        }
-        return "\(name) · \(direction)"
+        return e.lineName(info.name, info.key)
     }
 
     /// Line-page operating-status pill (see
@@ -1120,7 +1151,18 @@ struct StationsSearchHomeView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
-        .background(transferColor(fromHex: line.color)) // auto line colour
+        // ignoresSafeAreaEdges: [] (Duo run #21): a plain
+        // Color background auto-extends into the safe
+        // area, so the banner bled across the right 84pt
+        // reserve column to the window edge (folded
+        // portrait / tiled landscape, under the back /
+        // star / exit column) and off-screen in folded
+        // left-landscape. The banner now ends at its
+        // own frame — the content column's safe-area
+        // edge — on both sides (left column checked:
+        // no bleed into the left 84pt column either).
+        .background(transferColor(fromHex: line.color),
+                    ignoresSafeAreaEdges: []) // auto line colour
     }
 
     // MARK: Cross-line station search (query non-empty)
@@ -1160,7 +1202,7 @@ struct StationsSearchHomeView: View {
                             .padding(.vertical, 24)
                     }
             }
-            .padding(.bottom, 24)
+            .padding(.bottom, scrollBottomClearance)
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -1434,8 +1476,21 @@ struct StationsStationDetailView: View {
     // windows keep the equal-width row but at a
     // slimmer 32pt height. Label font drops to
     // footnote in both button builders below.
+    /// Tiled portrait right pane is only ~328pt wide
+    /// (669 - 340 home column - divider): four pills
+    /// in one row get ~68pt each and 时刻表 / 运行图
+    /// truncated to 时… / 运… (run #21 station
+    /// detail, full/half portrait). Below 460pt pane
+    /// width the four pills go 2x2 instead (see
+    /// stationLineBlock), each ~144pt, labels whole.
+    /// Landscape tiled pane (~486pt) and push layout
+    /// keep the settled single row.
+    private var narrowDetailButtonGrid: Bool {
+        tiledPane && pageWidth > 0 && pageWidth < 460
+    }
     private var detailButtonMaxWidth: CGFloat {
-        isWideColumn ? 140 : .infinity
+        if narrowDetailButtonGrid { return .infinity }
+        return isWideColumn ? 140 : .infinity
     }
     private var detailButtonHeight: CGFloat {
         isWideColumn ? 30 : 32
@@ -1570,7 +1625,8 @@ struct StationsStationDetailView: View {
                     widgetStationButton
                     noteText
                 }
-                .padding(.bottom, 24)
+                .padding(.bottom,
+                         DuoLayout.isUnfoldedPortrait ? 112 : 24)
                 // Duo left safe 20pt total (user
                 // 2026-12-19): content pads 16pt, main
                 // container adds 4pt on Duo in push
@@ -1743,13 +1799,35 @@ struct StationsStationDetailView: View {
             // under the line badge when the line has a
             // full-day table; lines without one show only
             // 出发 / 到达, still equal width.
-            HStack(spacing: 8) {
-                detailEndpointButton(which: "from")
-                detailEndpointButton(which: "to")
-                if engine.hasFullTimetable(line: ln.key) {
-                    lineTimetableButton(line: ln, dirs: dirs, now: now)
+            if narrowDetailButtonGrid {
+                // 2x2 in the narrow tiled portrait pane
+                // (see narrowDetailButtonGrid): labels
+                // stay whole instead of truncating.
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        detailEndpointButton(which: "from")
+                        detailEndpointButton(which: "to")
+                    }
+                    HStack(spacing: 8) {
+                        if engine.hasFullTimetable(line: ln.key) {
+                            lineTimetableButton(line: ln, dirs: dirs, now: now)
+                        } else {
+                            Color.clear
+                                .frame(maxWidth: .infinity,
+                                       minHeight: detailButtonHeight)
+                        }
+                        runningDiagramButton(line: ln)
+                    }
                 }
-                runningDiagramButton(line: ln)
+            } else {
+                HStack(spacing: 8) {
+                    detailEndpointButton(which: "from")
+                    detailEndpointButton(which: "to")
+                    if engine.hasFullTimetable(line: ln.key) {
+                        lineTimetableButton(line: ln, dirs: dirs, now: now)
+                    }
+                    runningDiagramButton(line: ln)
+                }
             }
             if let hidden = engine.timetableHiddenReason(
                 station: station, lineKey: ln.key) {
@@ -2962,7 +3040,13 @@ struct StationsFullDayTimetableView: View {
             // tiled headers (user 2026-12-19 spec).
             .padding(.trailing, 16)
             .padding(.top, 8)
-            .padding(.bottom, 16)
+            // Unfolded portrait: floating bottom tab
+            // bar stays over the tiled pane (run #21
+            // timetable bottom rows pressed); end the
+            // scroll 112pt above the window bottom so
+            // the last grid row scrolls clear of it.
+            .padding(.bottom,
+                     DuoLayout.isUnfoldedPortrait ? 112 : 16)
         }
         .padContentColumn(background: nil)
         // B86: grouped grey page so the pure-white timetable
@@ -3271,9 +3355,19 @@ struct StationsFullDayTimetableView: View {
                 .foregroundColor(.secondary)
             Text(value)
                 .font(.title2.weight(.bold).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Tiled portrait pane (~292pt card): three
+        // equal cells left the status pill ~80pt and
+        // 正常运营 truncated to 正常… (run #21).
+        // Cap the first/last cells at 88pt there
+        // (time needs ~76pt incl. leading padding)
+        // so the status cell takes the remainder.
+        // Wider cards keep equal thirds.
         .padding(.leading, 14)
+        .frame(maxWidth: DuoLayout.isUnfoldedPortrait
+               ? 88 : .infinity, alignment: .leading)
     }
 
     /// Status from the selected table at `now`, claimed
@@ -3307,17 +3401,21 @@ struct StationsFullDayTimetableView: View {
         let label = info.label
         let color: Color = info.running ? .green
             : (info.ended ? .red : .secondary)
-        return HStack(spacing: 6) {
+        // Footnote + tighter padding so 正常运营
+        // fits the narrow tiled-portrait status
+        // cell whole (run #21 正常… truncation);
+        // see summaryCell's cell-width cap.
+        return HStack(spacing: 5) {
             Circle()
                 .fill(Color.white)
-                .frame(width: 8, height: 8)
+                .frame(width: 7, height: 7)
             Text(label)
-                .font(.subheadline.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.7)
         }
         .foregroundColor(.white)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
         .frame(height: 30)
         .modifier(OpStatusGlass(tint: color))
     }
@@ -3352,18 +3450,18 @@ struct StationsFullDayTimetableView: View {
                             && status.label == t("tr.op.over")
                         let color: Color = running ? .green
                             : (ended ? .red : .secondary)
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             Circle()
                                 .fill(Color.white)
-                                .frame(width: 8, height: 8)
+                                .frame(width: 7, height: 7)
                             Text(ended ? t("tt.ended")
                                        : status.label)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                                .minimumScaleFactor(0.7)
                         }
                         .foregroundColor(.white)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 8)
                         .frame(height: 30)
                         .modifier(OpStatusGlass(tint: color))
                     }
