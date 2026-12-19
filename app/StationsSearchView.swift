@@ -1716,6 +1716,7 @@ struct StationsStationDetailView: View {
                 if engine.hasFullTimetable(line: ln.key) {
                     lineTimetableButton(line: ln, dirs: dirs, now: now)
                 }
+                runningDiagramButton(line: ln)
             }
             if let hidden = engine.timetableHiddenReason(
                 station: station, lineKey: ln.key) {
@@ -1763,6 +1764,33 @@ struct StationsStationDetailView: View {
     /// missing its own table on a covered line still
     /// enters here and the page falls back
     /// to real first/last and labelled estimates.
+    private func runningDiagramButton(line ln: LineBadgeInfo) -> some View {
+        NavigationLink {
+            RunningDiagramView(translate: { store.t($0, $1) },
+                               engine: engine,
+                               lineKey: ln.key,
+                               lineName: engine.lineName(ln.name, ln.key),
+                               colorHex: ln.color)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "chart.xyaxis.line")
+                Text(store.t("tt.runningDiagram"))
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundColor(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: detailButtonHeight)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .modifier(BlueGreyGlassCapsule())
+        .frame(maxWidth: detailButtonMaxWidth)
+    }
+
     @ViewBuilder
     private func lineTimetableButton(line ln: LineBadgeInfo,
                                      dirs: [TimetableDir],
@@ -2038,7 +2066,7 @@ private struct OpStatusGlass: ViewModifier {
         if #available(iOS 26.0, *), glass.enabled {
             content.glassEffect(.regular.tint(tint), in: Capsule())
         } else {
-            content.background(tint.opacity(0.18), in: Capsule())
+            content.background(tint, in: Capsule())
         }
     }
 }
@@ -2486,26 +2514,14 @@ struct StationsDirRow: View {
 
     // Same operating-badge colours as the former timetable page.
     private func opColors(_ s: TransferEngine.OpStatus) -> (bg: Color, fg: Color) {
-        let dark = colorScheme == .dark
+        // White text on solid colour (user 2026-12-19).
         if s.last {
-            return dark
-                ? (Color(red: 1.0, green: 159.0 / 255.0, blue: 10.0 / 255.0).opacity(0.28),
-                   Color(red: 1.0, green: 179.0 / 255.0, blue: 64.0 / 255.0))
-                : (Color(red: 1.0, green: 241.0 / 255.0, blue: 222.0 / 255.0),
-                   Color(red: 178.0 / 255.0, green: 94.0 / 255.0, blue: 0.0))
+            return (Color(red: 178.0 / 255.0, green: 94.0 / 255.0, blue: 0.0), .white)
         }
         if s.running == true {
-            return dark
-                ? (Color(red: 46.0 / 255.0, green: 160.0 / 255.0, blue: 67.0 / 255.0).opacity(0.25),
-                   Color(red: 126.0 / 255.0, green: 226.0 / 255.0, blue: 160.0 / 255.0))
-                : (Color(red: 230.0 / 255.0, green: 244.0 / 255.0, blue: 234.0 / 255.0),
-                   Color(red: 26.0 / 255.0, green: 127.0 / 255.0, blue: 55.0 / 255.0))
+            return (Color(red: 26.0 / 255.0, green: 127.0 / 255.0, blue: 55.0 / 255.0), .white)
         }
-        return dark
-            ? (Color(red: 220.0 / 255.0, green: 60.0 / 255.0, blue: 60.0 / 255.0).opacity(0.25),
-               Color(red: 1.0, green: 138.0 / 255.0, blue: 149.0 / 255.0))
-            : (Color(red: 253.0 / 255.0, green: 236.0 / 255.0, blue: 234.0 / 255.0),
-               Color(red: 204.0 / 255.0, green: 0.0, blue: 0.0))
+        return (Color(red: 204.0 / 255.0, green: 0.0, blue: 0.0), .white)
     }
 
     private func nextText(_ nt: TransferEngine.NextTrainsResult) -> String {
@@ -2578,16 +2594,7 @@ struct LineOperatingBadge: View {
             if let running = engine.lineOperatingStatus(
                 lineKey: lineKey, stations: stations, now: context.date) {
                 let dark = colorScheme == .dark
-                let fg: Color = running
-                    ? (dark
-                        ? Color(red: 126.0 / 255.0, green: 226.0 / 255.0,
-                                blue: 160.0 / 255.0)
-                        : Color(red: 26.0 / 255.0, green: 127.0 / 255.0,
-                                blue: 55.0 / 255.0))
-                    : (dark
-                        ? Color(red: 1.0, green: 138.0 / 255.0,
-                                blue: 149.0 / 255.0)
-                        : Color(red: 204.0 / 255.0, green: 0.0, blue: 0.0))
+                let fg: Color = .white
                 HStack(spacing: 5) {
                     Circle()
                         .fill(fg)
@@ -3203,14 +3210,14 @@ struct StationsFullDayTimetableView: View {
             : (info.ended ? .red : .secondary)
         return HStack(spacing: 6) {
             Circle()
-                .fill(color)
+                .fill(Color.white)
                 .frame(width: 8, height: 8)
             Text(label)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .foregroundColor(color)
+        .foregroundColor(.white)
         .padding(.horizontal, 10)
         .frame(height: 30)
         .modifier(OpStatusGlass(tint: color))
@@ -3248,7 +3255,7 @@ struct StationsFullDayTimetableView: View {
                             : (ended ? .red : .secondary)
                         HStack(spacing: 6) {
                             Circle()
-                                .fill(color)
+                                .fill(Color.white)
                                 .frame(width: 8, height: 8)
                             Text(ended ? t("tt.ended")
                                        : status.label)
@@ -3256,7 +3263,7 @@ struct StationsFullDayTimetableView: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                         }
-                        .foregroundColor(color)
+                        .foregroundColor(.white)
                         .padding(.horizontal, 10)
                         .frame(height: 30)
                         .modifier(OpStatusGlass(tint: color))
@@ -3863,5 +3870,255 @@ struct ShHeadwaySection: View {
             "\(engine.t("tt.to", ["d": engine.dirStationStr(dir, lineKey: lineKey, station: station)])) \(engine.t("tt.headwayEvery", ["n": TransferEngine.jsNum(hw)]))"
         }
         return "\(range) · " + parts.joined(separator: " · ")
+    }
+}
+
+// MARK: Running diagram （运行图， user 2026-12-19)
+//
+// Time-space diagram in the national-rail style （途行
+// 运行图）: horizontal time axis, vertical station axis,
+// one slanted line per train chained from the official
+// departure timetable, direction/terminus labels.
+// Lines without a full-day table use the first/last +
+// headway estimated table and are labelled 预估 —
+// no invented trains beyond that estimate.
+struct RunningDiagramView: View {
+    let translate: (String, [String: String]) -> String
+    let engine: TransferEngine
+    let lineKey: String
+    let lineName: String
+    let colorHex: String
+    @State private var weekend: Bool? = nil
+    @State private var scale: CGFloat = 1
+
+    private func t(_ k: String) -> String { translate(k, [:]) }
+
+    struct TrainLine: Identifiable {
+        let id = UUID()
+        var points: [(stationIdx: Int, svcMin: Int)] = []
+        var label: String = ""
+        var down: Bool = true
+        var short: Bool = false
+    }
+
+    private var stations: [String] {
+        engine.data.lines[lineKey]?.stations ?? []
+    }
+    private var isWeekend: Bool {
+        weekend ?? engine.fullIsWeekend(line: lineKey)
+    }
+
+    private func svc(_ clock: Int) -> Int {
+        clock < 240 ? clock + 1440 : clock
+    }
+
+    /// All directions named anywhere on this line.
+    private var directions: [String] {
+        var out: [String] = []
+        for st in stations {
+            for d in engine.dirsFor(station: st, line: lineKey)
+            where !out.contains(d.dir) { out.append(d.dir) }
+        }
+        return out
+    }
+
+    private func orderedStations(dir: String) -> [String] {
+        let sts = stations
+        guard sts.count >= 2 else { return sts }
+        if dir == "内环" || dir == "外环" {
+            let plusIsInner = lineKey == "10"
+            let forward = (dir == "内环") == plusIsInner
+            return forward ? sts : Array(sts.reversed())
+        }
+        if let ti = sts.firstIndex(of: dir) {
+            return ti >= sts.count / 2 ? sts : Array(sts.reversed())
+        }
+        return sts
+    }
+
+    private func buildTrains() -> (trains: [TrainLine], estimated: Bool) {
+        var trains: [TrainLine] = []
+        var estimated = false
+        let dirs = directions
+        for (di, dir) in dirs.enumerated() {
+            let order = orderedStations(dir: dir)
+            // Departures per station (service-day minutes).
+            var deps: [[Int]] = []
+            var termAt: [[Int: String]] = []
+            var shortAt: [Set<Int>] = []
+            for st in order {
+                if let table = engine.fullDayTable(
+                    station: st, line: lineKey, dir: dir,
+                    weekend: isWeekend) {
+                    if table.estimated { estimated = true }
+                    let all = table.byHour.flatMap {
+                        row in row.minutes.map { svc(row.hour * 60 + $0) }
+                    }.sorted()
+                    deps.append(all)
+                    var tm: [Int: String] = [:]
+                    for (k, v) in table.terminus { tm[svc(k)] = v }
+                    termAt.append(tm)
+                    shortAt.append(Set(table.short.map(svc)))
+                } else {
+                    deps.append([]); termAt.append([:]); shortAt.append([])
+                }
+            }
+            guard deps.contains(where: { !$0.isEmpty }) else { continue }
+            // Typical gap between consecutive stations.
+            func typicalGap(_ i: Int) -> Int {
+                var gaps: [Int] = []
+                var j = 0
+                let a = deps[i], b = deps[i + 1]
+                for d in a {
+                    while j < b.count && b[j] <= d { j += 1 }
+                    if j < b.count && b[j] - d <= 15 { gaps.append(b[j] - d) }
+                }
+                return gaps.isEmpty ? 2 : gaps.sorted()[gaps.count / 2]
+            }
+            var used: [Set<Int>] = Array(repeating: [], count: order.count)
+            func chain(from startIdx: Int, dep: Int) -> TrainLine {
+                var train = TrainLine(down: di % 2 == 0)
+                var cur = dep
+                var label = termAt[startIdx][dep] ?? dir
+                train.short = shortAt[startIdx].contains(dep)
+                for i in startIdx..<order.count {
+                    train.points.append((stationIdx: stations.firstIndex(of: order[i]) ?? i,
+                                         svcMin: cur))
+                    used[i].insert(cur)
+                    if let term = termAt[i][cur] { label = term }
+                    if order[i] == label && i > startIdx { break }
+                    guard i + 1 < order.count, !deps[i + 1].isEmpty else { break }
+                    let target = cur + typicalGap(i)
+                    guard let nxt = deps[i + 1]
+                        .filter({ $0 > cur && $0 <= cur + 15 && !used[i + 1].contains($0) })
+                        .min(by: { abs($0 - target) < abs($1 - target) })
+                    else { break }
+                    cur = nxt
+                }
+                train.label = label
+                return train
+            }
+            // Trains from the first station with departures,
+            // then mid-line short/origin workings still unused.
+            let firstIdx = deps.firstIndex(where: { !$0.isEmpty }) ?? 0
+            for dep in deps[firstIdx] where !used[firstIdx].contains(dep) {
+                let tr = chain(from: firstIdx, dep: dep)
+                if tr.points.count >= 2 { trains.append(tr) }
+            }
+            for i in order.indices where i != firstIdx {
+                for dep in deps[i] where !used[i].contains(dep)
+                    && (shortAt[i].contains(dep) || termAt[i][dep] != nil) {
+                    let tr = chain(from: i, dep: dep)
+                    if tr.points.count >= 2 { trains.append(tr) }
+                }
+            }
+        }
+        return (trains, estimated)
+    }
+
+    var body: some View {
+        let built = buildTrains()
+        let sts = stations
+        let rowH: CGFloat = 30
+        let leftW: CGFloat = 96
+        let pxPerMin: CGFloat = 2.6 * scale
+        let startMin = 240, endMin = 28 * 60
+        let width = leftW + CGFloat(endMin - startMin) * pxPerMin + 40
+        let height = CGFloat(max(sts.count, 1)) * rowH + 56
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(lineName).font(.headline)
+                if built.estimated {
+                    Text(t("tt.est"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.orange)
+                }
+                Spacer()
+                Button(t("tt.weekday")) { weekend = false }
+                    .font(.subheadline.weight(isWeekend ? .regular : .semibold))
+                Button(t("tt.weekend")) { weekend = true }
+                    .font(.subheadline.weight(isWeekend ? .semibold : .regular))
+            }
+            .padding(.horizontal, 16)
+            Text(t("tt.departureNote"))
+                .font(.footnote).foregroundColor(.secondary)
+                .padding(.horizontal, 16)
+            if built.trains.isEmpty {
+                Text(t("tt.nodata"))
+                    .foregroundColor(.secondary)
+                    .padding(16)
+                Spacer()
+            } else {
+                ScrollView([.horizontal, .vertical]) {
+                    Canvas { ctx, _ in
+                        func x(_ svcMin: Int) -> CGFloat {
+                            leftW + CGFloat(svcMin - startMin) * pxPerMin
+                        }
+                        func y(_ idx: Int) -> CGFloat {
+                            36 + CGFloat(idx) * rowH
+                        }
+                        // Hour grid + time axis.
+                        for h in stride(from: 4, through: 28, by: 1) {
+                            let gx = x(h * 60)
+                            var p = Path()
+                            p.move(to: CGPoint(x: gx, y: 28))
+                            p.addLine(to: CGPoint(x: gx, y: height - 12))
+                            ctx.stroke(p, with: .color(.secondary.opacity(h % 2 == 0 ? 0.35 : 0.15)),
+                                       lineWidth: 0.5)
+                            ctx.draw(Text(String(format: "%02d:00", h % 24))
+                                        .font(.caption2).foregroundColor(.secondary),
+                                     at: CGPoint(x: gx, y: 16), anchor: .center)
+                        }
+                        // Station axis.
+                        for (i, st) in sts.enumerated() {
+                            var p = Path()
+                            p.move(to: CGPoint(x: leftW, y: y(i)))
+                            p.addLine(to: CGPoint(x: width - 20, y: y(i)))
+                            ctx.stroke(p, with: .color(.secondary.opacity(0.18)),
+                                       lineWidth: 0.5)
+                            ctx.draw(Text(engine.stNameStr(st))
+                                        .font(.caption).foregroundColor(.primary),
+                                     at: CGPoint(x: leftW - 6, y: y(i)),
+                                     anchor: .trailing)
+                        }
+                        // Now line.
+                        let cal = Calendar.current
+                        let nowM = cal.component(.hour, from: Date()) * 60
+                            + cal.component(.minute, from: Date())
+                        let nowSvc = nowM < 240 ? nowM + 1440 : nowM
+                        var np = Path()
+                        np.move(to: CGPoint(x: x(nowSvc), y: 28))
+                        np.addLine(to: CGPoint(x: x(nowSvc), y: height - 12))
+                        ctx.stroke(np, with: .color(.red.opacity(0.7)), lineWidth: 1)
+                        // Train lines.
+                        let lineColor = Color(hex: colorHex)
+                        for tr in built.trains {
+                            var p = Path()
+                            for (j, pt) in tr.points.enumerated() {
+                                let c = CGPoint(x: x(pt.svcMin), y: y(pt.stationIdx))
+                                if j == 0 { p.move(to: c) } else { p.addLine(to: c) }
+                            }
+                            ctx.stroke(p, with: .color(tr.down ? lineColor : .orange),
+                                       lineWidth: tr.short ? 1 : 1.4)
+                            if let first = tr.points.first {
+                                ctx.draw(Text(tr.label)
+                                            .font(.system(size: 9))
+                                            .foregroundColor(tr.down ? lineColor : .orange),
+                                         at: CGPoint(x: x(first.svcMin) + 3,
+                                                     y: y(first.stationIdx) - 7),
+                                         anchor: .leading)
+                            }
+                        }
+                    }
+                    .frame(width: width, height: height)
+                }
+                .gesture(MagnificationGesture()
+                    .onEnded { v in
+                        scale = min(3, max(0.5, scale * v))
+                    })
+            }
+        }
+        .navigationTitle(t("tt.runningDiagram"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

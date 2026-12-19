@@ -1026,6 +1026,7 @@ enum SettingsStrings {
         "tt.foundLines": ["找到 {n} 条", "找到 {n} 條", "{n} lines found"],
         "tt.fullTable": ["全天时刻表", "全天時刻表", "Full-day timetable"],
         "tt.timetable": ["时刻表", "時刻表", "Timetable"],
+        "tt.runningDiagram": ["运行图", "運行圖", "Running diagram"],
         "tt.adjust": ["调整", "調整", "Adjust"],
         "tt.adjustTitle": ["发车时间调整", "發車時間調整", "Departure time adjustment"],
         "tt.adjustNote": ["时刻表为发车时间，误差约1分钟。如本站实际发车与时刻表有固定偏差，可在此调整，下一班/即将发车估算按调整后计算；时刻表分钟本身不改。", "時刻表為發車時間，誤差約1分鐘。如本站實際發車與時刻表有固定偏差，可在此調整，下一班/即將發車估算按調整後計算；時刻表分鐘本身不改。", "Times are departure times, accurate to about 1 minute. If actual departures here differ by a fixed offset, adjust it here — next-departure estimates use the adjusted value; timetable minutes themselves are unchanged."],
