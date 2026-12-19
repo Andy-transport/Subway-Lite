@@ -2572,15 +2572,29 @@ struct StationsDirRow: View {
                     // Label above carries it; no times.
                     EmptyView()
                 } else if effDir.first != nil || effDir.last != nil {
-                    Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.dirStationStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
+                    // C31: interval last-train note
+                    // wraps onto its own line instead
+                    // of squeezing the operating badge
+                    // (user screenshot 747A6FB0).
+                    Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true,
+                                   vertical: false)
                     opBadge
                 } else {
                     Text(store.t("tt.terminus"))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }
+            }
+            if let shortLast = effDir.shortLast,
+               engine.timetableHiddenReason(station: station,
+                                            lineKey: lineKey) == nil {
+                Text("（\(store.t("tt.shortRouteTerminus", ["s": engine.dirStationStr(effDir.shortDir ?? "")])) \(shortLast)）")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
             }
             if let nt = engine.nextTrains(station: station, line: lineKey,
                                           dir: effDir, now: now) {
@@ -2640,6 +2654,8 @@ struct StationsDirRow: View {
         if !s.label.isEmpty {
             Text(s.label)
                 .font(.caption2.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundColor(opColors(s).fg)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
