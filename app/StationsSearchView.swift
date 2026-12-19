@@ -719,6 +719,11 @@ struct StationsSearchHomeView: View {
 
     private func lineList(engine e: TransferEngine) -> some View {
         let lines = e.ttLineList()
+        // No favourite-line pinned section (user
+        // 2026-12-19): favourites keep only the star
+        // beside the line in the full list below.
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 Text(store.t("tt.totalLines", ["n": String(lines.count)]))
                     .font(.footnote)
                     .foregroundColor(.secondary)
