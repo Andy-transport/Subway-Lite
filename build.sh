@@ -737,6 +737,11 @@ for pair in dkz4g:TrainIconDKZ4G sfm01b:TrainIconSFM01B sfm02b:TrainIconSFM02B s
   python3 -c "import base64,sys; open('build/Payload/Subway Tools.app/'+sys.argv[2]+'.png','wb').write(base64.b64decode(open('app/train-icon-'+sys.argv[1]+'.b64').read()))" "${pair%%:*}" "${pair##*:}"
   test -s "build/Payload/Subway Tools.app/${pair##*:}.png" || { echo "ERROR: ${pair##*:}.png missing/empty" >&2; exit 1; }
 done
+# 26C30: BDK07 replacement front + small train spec icon (template).
+python3 -c "import base64; open('build/Payload/Subway Tools.app/TrainIconC30_bdk07.png','wb').write(base64.b64decode(open('app/train-icon-c30-bdk07.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/TrainSpecIcon.png','wb').write(base64.b64decode(open('app/train-spec-icon.b64').read()))"
+test -s "build/Payload/Subway Tools.app/TrainIconC30_bdk07.png" || { echo "ERROR: TrainIconC30_bdk07.png missing/empty" >&2; exit 1; }
+test -s "build/Payload/Subway Tools.app/TrainSpecIcon.png" || { echo "ERROR: TrainSpecIcon.png missing/empty" >&2; exit 1; }
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDark.jpg','wb').write(base64.b64decode(open('app/splash-dark.b64').read()))"
 # Universal launch splash (26D100): ONE pair for the whole app —
 # user-supplied 'Subway Tools' posters, picked by dark/light only.

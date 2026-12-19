@@ -138,7 +138,7 @@ struct TrafficFunctionView: View {
     @State private var sectionFlow: Double = 18000 // 高峰断面客流 人/小时
 
     private var lines: [TransferEngine.TtLineInfo] {
-        (engine?.ttLineList() ?? []).filter { $0.stations.count >= 2 }
+        (engine?.ttLineList() ?? []).filter { $0.stations.count >= 2 && $0.key != "22" } // 26C30 交通函数不加22（无时刻表）
     }
     private var line: TransferEngine.TtLineInfo? {
         lines.first { $0.key == lineKey } ?? lines.first
@@ -490,7 +490,7 @@ struct TrafficFunctionView: View {
                                    lang: store.effectiveLanguage)
             engine = e
             weekend = e.fullIsWeekend()
-            let ls = e.ttLineList().filter { $0.stations.count >= 2 }
+            let ls = e.ttLineList().filter { $0.stations.count >= 2 && $0.key != "22" }
             if let first = ls.first(where: { $0.name.contains("1号线") }) ?? ls.first {
                 lineKey = first.key
                 station = first.stations[first.stations.count / 2]

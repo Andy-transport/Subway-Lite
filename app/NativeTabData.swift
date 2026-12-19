@@ -84,12 +84,17 @@ extension TransferEngine {
     /// Data order itself is untouched.
     func ttLineList() -> [TtLineInfo] {
         var out: [TtLineInfo] = []
+        let planInactive = city == "bj" && !BjPlanData.isActive(city: city)
         for k in data.lineOrder {
             // JXB （昝岗支线） is merged into 大兴机场线-京雄快线
             // for display (user 2026-12-12 合二为一）: the line
             // list shows one line; 昝岗 appears as the branch
             // station off 雄安 in the DAX station list.
-            if k == "JXB" || k == "22" { continue } // 26C29 22时刻表取消
+            // 26C30: 22号线线路加回（取消的只是时刻表）;
+            // construction gating unchanged — ordinary mode
+            // hides it, 建设图 mode lists it. Timetable stays
+            // cancelled via dirsFor below.
+            if k == "JXB" || (planInactive && k == "22") { continue }
             guard let l = data.lines[k] else { continue }
             // DAX display stations (2026-12-19 user: 丽泽商务区
             // added back, 京雄快线/昝岗 stay removed): exactly

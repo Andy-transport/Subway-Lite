@@ -33,12 +33,22 @@ enum PhotoRecordStore {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
-    static func save(_ data: Data, key: String) {
-        // 26C29: atomic write so a killed app cannot leave a partial file
+    @discardableResult
+    static func save(_ data: Data, key: String) -> Bool {
+        // 26C30: actually atomic (26C29 comment claimed it,
+        // code did not) + verify the file landed with the
+        // full byte count before reporting success.
         let name = String(Int(Date().timeIntervalSince1970 * 1000))
             + "-" + UUID().uuidString.prefix(8) + ".jpg"
-        try? data.write(to: directory(for: key)
-            .appendingPathComponent(name))
+        let url = directory(for: key).appendingPathComponent(name)
+        do {
+            try data.write(to: url, options: [.atomic])
+            let size = (try? FileManager.default
+                .attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
+            return size == data.count
+        } catch {
+            return false
+        }
     }
 
     static func delete(_ url: URL) {

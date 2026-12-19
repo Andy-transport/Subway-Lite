@@ -3715,9 +3715,21 @@ struct TrainsView: View {
             } else {
                 ForEach(currentCityGroups.indices, id: \.self) { gi in
                     let group = currentCityGroups[gi]
-                    Section(group.line) {
+                    Section {
                         ForEach(group.trains.indices, id: \.self) { ti in
                             trainRow(group.trains[ti], cityName: nil, cityKey: store.city)
+                        }
+                    } header: {
+                        // 26C30 reference layout: line-colour
+                        // vertical bar + group name.
+                        HStack(spacing: 8) {
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(Color(hex: group.trains.first?.color ?? "#888888"))
+                                .frame(width: 4, height: 18)
+                            Text(group.line)
+                                .font(.headline)
+                                .foregroundColor(.primary)
+                                .textCase(nil)
                         }
                     }
                 }
@@ -3728,7 +3740,7 @@ struct TrainsView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            SettingsSearchBar(text: $query, prompt: "")
+            SettingsSearchBar(text: $query, prompt: "搜索车型型号 / 线路")
                 .background(.bar)
         }
         .navigationTitle(store.t("more.trains"))
@@ -3792,12 +3804,17 @@ struct TrainsView: View {
                 if TrainFrontIcon.hasIcon(tr) {
                     TrainFrontIcon(entry: tr)
                 }
-                TrainLineBadge(entry: tr, cityKey: cityKey, lang: store.effectiveLanguage).scaleEffect(0.72).frame(width: 62, height: 34)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(tr.model).font(.headline)
+                    // 26C30 reference layout: model + small
+                    // badge beside it; train image and card
+                    // unchanged.
+                    HStack(spacing: 6) {
+                        Text(tr.model).font(.headline)
+                        TrainLineBadge(entry: tr, cityKey: cityKey, lang: store.effectiveLanguage).scaleEffect(0.66).frame(width: 80, height: 24, alignment: .leading)
+                    }
                     Text("\(tr.maker) · \(tr.line)").font(.subheadline).foregroundColor(.secondary)
                     if let spec = tr.spec {
-                        Text(spec).font(.footnote).foregroundColor(.secondary)
+                        TrainSpecLine(spec: spec)
                     }
                 }
                 .padding(.vertical, 2)
@@ -3814,6 +3831,62 @@ struct TrainsView: View {
 /// and text colour mirror TransferEngine.badgeParts /
 /// lineTextColor. Falls back to the plain colour dot when the
 /// entry carries no line name or colour.
+/// Spec line with icons (26C30 reference): gauge + speed,
+/// small train icon + formation, calendar + count/years.
+/// Unparseable specs fall back to plain text.
+struct TrainSpecLine: View {
+    let spec: String
+    private var parts: [String] { spec.components(separatedBy: " · ").filter { !$0.isEmpty } }
+    private func formation(_ s: String) -> String {
+        // 6准B -> 6编 B, 8A -> 8编 A
+        let digits = s.prefix(while: { $0.isNumber })
+        let rest = String(s.dropFirst(digits.count)).replacingOccurrences(of: "准", with: "")
+        if !digits.isEmpty, rest.count == 1, rest.first?.isLetter == true {
+            return "\(digits)编 \(rest)"
+        }
+        return s
+    }
+    var body: some View {
+        let speed = parts.first(where: { $0.contains("km/h") })
+        let count = parts.first(where: { $0.hasSuffix("组") })
+        let years = parts.first(where: { $0.hasSuffix("造") })
+        let rest = parts.filter { $0 != speed && $0 != count && $0 != years }
+        if speed == nil && count == nil {
+            Text(spec).font(.footnote).foregroundColor(.secondary)
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    if let speed {
+                        Image(systemName: "gauge.with.dots.needle.33percent")
+                        Text(speed)
+                        Text("·")
+                    }
+                    if let first = rest.first {
+                        if let ui = UIImage(named: "TrainSpecIcon.png") {
+                            Image(uiImage: ui).renderingMode(.template)
+                                .resizable().scaledToFit().frame(width: 16, height: 16)
+                        } else {
+                            Image(systemName: "tram.fill")
+                        }
+                        Text(formation(first))
+                    }
+                    ForEach(Array(rest.dropFirst().enumerated()), id: \.offset) { _, part in
+                        Text("·")
+                        Text(part)
+                    }
+                }
+                if count != nil || years != nil {
+                    HStack(spacing: 4) {
+                        Image(systemName: "calendar")
+                        Text([count, years].compactMap { $0 }.joined(separator: " · "))
+                    }
+                }
+            }
+            .font(.footnote).foregroundColor(.secondary)
+        }
+    }
+}
+
 /// Bundled train front illustration (26C28, user cut-outs)
 /// when the entry carries an img; nil otherwise.
 struct TrainFrontIcon: View {
@@ -3841,6 +3914,7 @@ struct TrainLineBadge: View {
     private var mainLine: String {
         var name = entry.line
         if let slash = name.firstIndex(of: "/") { name = String(name[..<slash]) }
+        if let comma = name.firstIndex(where: { $0 == "，" || $0 == "," }) { name = String(name[..<comma]) }
         if let p = name.firstIndex(where: { $0 == "（" || $0 == "(" }) { name = String(name[..<p]) }
         return name.trimmingCharacters(in: .whitespaces)
     }
@@ -3989,7 +4063,7 @@ struct TrainDetailView: View {
                     if TrainFrontIcon.hasIcon(train) {
                         TrainFrontIcon(entry: train, size: 96)
                     }
-                    TrainLineBadge(entry: train, cityKey: cityKey, lang: store.effectiveLanguage).scaleEffect(0.72).frame(width: 62, height: 34)
+                    TrainLineBadge(entry: train, cityKey: cityKey, lang: store.effectiveLanguage).scaleEffect(0.72).frame(width: 84, height: 34, alignment: .leading)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(train.model).font(.title3.bold())
                         if let cityName {

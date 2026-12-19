@@ -944,6 +944,17 @@ struct StationsSearchHomeView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
+                if lineKey == "22" {
+                    // 26C30 交路结构 only (user diagram
+                    // 2026-12-19; minutes NOT recorded —
+                    // 22号线时刻表已取消）.
+                    Text("交路：常规 红庙—平谷 · 小交路1 红庙—潞源东 · 小交路2 红庙—高楼 · 快车停靠 红庙/北运河东/潞源/神威大街/平谷（下行另停管庄/运河商务区/潞源东/燕郊/国农港）")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+                }
                 // 列表 / 通长 toggle (user 2026-12-03: 车站通长融入
                 // 搜索） — the diagram is the former standalone tab's
                 // content, embedded here; the mode is remembered.
