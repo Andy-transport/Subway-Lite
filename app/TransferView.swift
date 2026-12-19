@@ -2160,7 +2160,7 @@ struct TransferFieldsGlassCard: ViewModifier {
             content.glassEffect(.regular, in: shape)
         } else if liquidGlass {
             // Glass off / below iOS 26: system material.
-            content.background(.regularMaterial, in: shape)
+            content.background(Color.metroWhiteCard, in: shape)
         } else {
             // 2026-12-18：大卡去玻璃改实色，按钮/分钟圈保留。
             content.background(Color(uiColor: .secondarySystemGroupedBackground),
@@ -2290,7 +2290,7 @@ private struct SearchRowGlassCapsule: ViewModifier {
         } else if prominentBlue {
             content.background(tint, in: Capsule())
         } else {
-            content.background(.regularMaterial, in: Capsule())
+            content.background(Color.metroWhiteCard, in: Capsule())
         }
     }
 }

@@ -2201,7 +2201,7 @@ private struct CardFaceGlassCircle: ViewModifier {
         if #available(iOS 26.0, *), glass.enabled {
             content.glassEffect(.regular.interactive(), in: Circle())
         } else {
-            content.background(.regularMaterial, in: Circle())
+            content.background(Color.metroWhiteCard, in: Circle())
         }
     }
 }
@@ -3618,7 +3618,7 @@ private struct SearchBarGlassBackground<S: Shape>: ViewModifier {
         if #available(iOS 26.0, *), glass.enabled {
             content.glassEffect(.regular, in: shape)
         } else {
-            content.background(.regularMaterial, in: shape)
+            content.background(Color.metroWhiteCard, in: shape)
         }
     }
 }

@@ -6495,16 +6495,28 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             tabBar.standardAppearance = ap
             tabBar.scrollEdgeAppearance = ap
         }
-        for v in generalGlassViews {
-            // Selected-station label keeps its more-solid
-            // tinted glass (mapLabelGlassEffect), not plain.
-            v.effect = v === mapLabelGlass
-                ? mapLabelGlassEffect()
-                : v === mapCardGlassView
-                    ? mapCardGlassEffect()
-                    : tintedGlassEffect(clear: false, opacity: glassGeneral)
+        // Glass off = white card (user 2026-12-19): solid
+        // white / dark card colour, no grey material.
+        for v in generalGlassViews + queryGlassViews {
+            if GlassSettings.enabled {
+                v.backgroundColor = nil
+            } else {
+                v.effect = nil
+                v.backgroundColor = metroWhiteCardColor
+            }
         }
-        for v in queryGlassViews { v.effect = tintedGlassEffect(clear: true, opacity: glassQuery) }
+        if GlassSettings.enabled {
+            for v in generalGlassViews {
+                // Selected-station label keeps its more-solid
+                // tinted glass (mapLabelGlassEffect), not plain.
+                v.effect = v === mapLabelGlass
+                    ? mapLabelGlassEffect()
+                    : v === mapCardGlassView
+                        ? mapCardGlassEffect()
+                        : tintedGlassEffect(clear: false, opacity: glassGeneral)
+            }
+            for v in queryGlassViews { v.effect = tintedGlassEffect(clear: true, opacity: glassQuery) }
+        }
         if let g = subHeaderGlass { subHeaderEffect = g.effect }
         applySubScrollState(animated: false)
     }
@@ -6567,7 +6579,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         applyGlassSettings()
         if cityPill != nil { updateCityPill() }
         if mapToolsPill != nil { updateSearchPill() }
-        mapToolsGlassContainer?.effect = metroGlassEffect()
+        if GlassSettings.enabled {
+            mapToolsGlassContainer?.backgroundColor = nil
+            mapToolsGlassContainer?.effect = metroGlassEffect()
+        } else {
+            mapToolsGlassContainer?.effect = nil
+            mapToolsGlassContainer?.backgroundColor = metroWhiteCardColor
+        }
         updateMapExitButton()
         updateTripCancelButton()
         // One-time-configured glass circles (back / sub-view

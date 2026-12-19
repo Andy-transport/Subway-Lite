@@ -125,7 +125,7 @@ func metroGlassButtonConfiguration() -> UIButton.Configuration {
         return UIButton.Configuration.glass()
     }
     var cfg = UIButton.Configuration.filled()
-    cfg.baseBackgroundColor = .secondarySystemBackground
+    cfg.baseBackgroundColor = metroWhiteCardColor
     cfg.baseForegroundColor = .label
     return cfg
 }
@@ -146,6 +146,15 @@ func metroLabelGlassEffect() -> UIVisualEffect {
         return glass
     }
     return UIBlurEffect(style: .systemThickMaterial)
+}
+
+/// Glass-off white card colour (user 2026-12-19): white
+/// in light, system dark card in dark.
+var metroWhiteCardColor: UIColor {
+    UIColor {
+        $0.userInterfaceStyle == .dark
+            ? .secondarySystemGroupedBackground : .white
+    }
 }
 
 func metroGlassEffect(clear: Bool = false) -> UIVisualEffect {
@@ -203,11 +212,14 @@ final class GlassBackgroundView: UIVisualEffectView {
 
     private func apply(animated: Bool) {
         if !GlassSettings.enabled {
-            // Glass off: ordinary material, no tint layer.
-            effect = UIBlurEffect(style: .systemMaterial)
+            // Glass off: white card (user 2026-12-19),
+            // no grey material.
+            effect = nil
+            backgroundColor = metroWhiteCardColor
             contentView.backgroundColor = nil
             return
         }
+        backgroundColor = nil
         if !followsSlider {
             // System native glass, untinted, fixed — the
             // slider does not touch real UI any more

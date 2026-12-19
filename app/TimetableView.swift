@@ -205,7 +205,7 @@ struct NativeGlassSearchFieldBackground: ViewModifier {
             if #available(iOS 26.0, *), glass.enabled {
                 content.glassEffect(.regular, in: shape)
             } else {
-                content.background(.regularMaterial, in: shape)
+                content.background(Color.metroWhiteCard, in: shape)
             }
         }
     }
@@ -225,7 +225,7 @@ struct NativeGlassCapsuleSurface: ViewModifier {
             if #available(iOS 26.0, *), glass.enabled {
                 content.glassEffect(.regular, in: Capsule())
             } else {
-                content.background(.regularMaterial, in: Capsule())
+                content.background(Color.metroWhiteCard, in: Capsule())
             }
         }
     }

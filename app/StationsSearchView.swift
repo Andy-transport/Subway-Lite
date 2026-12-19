@@ -393,6 +393,7 @@ struct StationsSearchHomeView: View {
     @EnvironmentObject var store: StationsSearchStore
     @EnvironmentObject var lineDiagramStore: LineDiagramStore
     @ObservedObject private var favorites = FavoriteLinesStore.shared
+    @ObservedObject private var favoriteStations = FavoriteStationsStore.shared
     @Environment(\.colorScheme) private var colorScheme
     @FocusState private var searchFocused: Bool
     /// Line-page station search (user 2026-12-06): filters
@@ -718,27 +719,6 @@ struct StationsSearchHomeView: View {
 
     private func lineList(engine e: TransferEngine) -> some View {
         let lines = e.ttLineList()
-        let favs = favorites.items(forCity: store.city)
-            .compactMap { fav in lines.first { $0.key == fav.lineKey } }
-        return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if !favs.isEmpty {
-                    HStack(spacing: 5) {
-                        Image(systemName: "star.fill")
-                            .foregroundColor(.yellow)
-                        Text(store.t("fav.lines"))
-                            .font(.footnote.weight(.semibold))
-                            .foregroundColor(.secondary)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-                    .padding(.bottom, 2)
-                    ForEach(favs, id: \.key) { ln in
-                        lineRow(engine: e, ln: ln)
-                            .id("fav-\(ln.key)")
-                    }
-                    Divider().padding(.leading, 16)
-                }
                 Text(store.t("tt.totalLines", ["n": String(lines.count)]))
                     .font(.footnote)
                     .foregroundColor(.secondary)
@@ -1292,6 +1272,23 @@ struct StationsSearchHomeView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // Favourite-station star (user 2026-12-19):
+            // beside the station, toggles in place, no
+            // pinned section.
+            Button {
+                favoriteStations.toggle(city: store.city, name: st.n)
+            } label: {
+                Image(systemName: favoriteStations.isFavorite(
+                        city: store.city, name: st.n)
+                      ? "star.fill" : "star")
+                    .font(.body)
+                    .foregroundColor(favoriteStations.isFavorite(
+                        city: store.city, name: st.n)
+                      ? .yellow : .secondary)
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             // No 出发/到达 buttons on the list rows (user

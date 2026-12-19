@@ -2937,7 +2937,7 @@ struct NativeGlassCardBackground: ViewModifier {
                               : Color.white.opacity(0.35)),
                 in: shape)
         } else if liquidGlass {
-            content.background(.regularMaterial, in: shape)
+            content.background(Color.metroWhiteCard, in: shape)
         } else {
             // 2026-12-18 用户定案：按钮与时刻表分钟保留玻璃，
             // 其余大卡去掉玻璃改系统实色（备忘卡/标签）。

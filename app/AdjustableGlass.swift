@@ -70,10 +70,22 @@ struct AdjustableGlass<S: Shape>: ViewModifier {
                 content.glassEffect(.regular.interactive(), in: shape)
             } else {
                 // 非按钮大卡去玻璃改系统实色。
-                content.background(Color(uiColor: .secondarySystemGroupedBackground),
-                                   in: shape)
+                content.background(Color.metroWhiteCard, in: shape)
             }
         }
+    }
+}
+
+extension Color {
+    /// Glass-off white card (user 2026-12-19 「关闭玻璃
+    /// 之后，把玻璃切换为白色卡片」): pure white in
+    /// light mode, system dark card colour in dark —
+    /// never the grey material wash.
+    static var metroWhiteCard: Color {
+        Color(uiColor: UIColor {
+            $0.userInterfaceStyle == .dark
+                ? .secondarySystemGroupedBackground : .white
+        })
     }
 }
 

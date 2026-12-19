@@ -1484,6 +1484,42 @@ final class FavoriteLinesStore: ObservableObject {
     }
 }
 
+/// Favourite stations (user 2026-12-19): star beside the
+/// station in search results / station lists, no pinned
+/// section. Local only, keyed city + station name.
+struct FavoriteStation: Codable, Identifiable {
+    let city: String
+    let name: String
+    var id: String { city + "|" + name }
+}
+
+@MainActor
+final class FavoriteStationsStore: ObservableObject {
+    static let shared = FavoriteStationsStore()
+    @Published private(set) var items: [FavoriteStation] = []
+    private let key = "metro-favorite-stations"
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: key),
+           let decoded = try? JSONDecoder().decode(
+               [FavoriteStation].self, from: data) {
+            items = decoded
+        }
+    }
+    func isFavorite(city: String, name: String) -> Bool {
+        items.contains { $0.city == city && $0.name == name }
+    }
+    func toggle(city: String, name: String) {
+        if isFavorite(city: city, name: name) {
+            items.removeAll { $0.city == city && $0.name == name }
+        } else {
+            items.insert(FavoriteStation(city: city, name: name), at: 0)
+        }
+        if let data = try? JSONEncoder().encode(items) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+}
+
 /// Train search history (B98, user 2026-12-18): recently
 /// viewed train models, newest first, capped at 20,
 /// stored locally only; clearable from the history sheet.
