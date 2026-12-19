@@ -1846,6 +1846,17 @@ struct GeneralView: View {
                 // General; original icon, same ReservedView.
                 // Grey BETA badge removed 2026-12-15 (user:
                 // 预留检索BETA去掉).
+                // 交通函数 (2026-12-19, user): 时刻/票价/舒适度/
+                // 运行图与发车间隔/客流与排队/基本图/BPR/广义
+                // 费用/调度函数族, one entry with sub-items;
+                // icon is the user's calculator tile, cut out
+                // by the assistant (web/seticon-trafficfunction.b64).
+                NavigationLink(value: SettingsRoute.trafficFunction) {
+                    HStack(spacing: 12) {
+                        SetIcon(name: "SetIconTrafficFunction")
+                        Text("交通函数").foregroundColor(.primary)
+                    }
+                }
                 NavigationLink(value: SettingsRoute.reserved) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconReserved", darkName: "SetIconReservedDark")
@@ -2863,7 +2874,7 @@ struct UpcomingView: View {
     /// English, English names from the localized titles).
     private func badgeParts(for line: SettingsData.UpcomingLine) -> BadgeParts {
         let b = line.badge
-        if line.key == "bj1z" { var top = "支线"; if store.effectiveLanguage == .zhHant { top = transferToHant(top) }; return BadgeParts(left: "1", top: top, bottom: "Branch", named: false) }
+        if line.key == "bj1z" { var top = "号线"; if store.effectiveLanguage == .zhHant { top = transferToHant(top) }; return BadgeParts(left: "1", top: top, bottom: "Line 1", named: false) }
         if !b.isEmpty, b.allSatisfy({ $0.isNumber }) {
             var top = "号线"
             if store.effectiveLanguage == .zhHant { top = transferToHant(top) }

@@ -1107,7 +1107,7 @@ enum SettingsStrings {
         "upcoming.gz13": ["广州13号线二期西段", "廣州13號線二期西段", "Guangzhou Line 13 Phase 2 (west section)"],
         "upcoming.meta.interchanges": ["{n} 座换乘站", "{n} 座換乘站", "{n} transfer stations"],
         "upcoming.meta.stations": ["{n} 座车站", "{n} 座車站", "{n} stations"],
-        "upcoming.note.bjjx": ["京雄快线（一期）注：雄州站缓建；“1 座换乘站”仅计地铁换乘（大兴机场站）——雄安站另接京雄城际、京港高铁，不计入此口径。", "京雄快線（一期）註：雄州站緩建；「1 座換乘站」僅計地鐵換乘（大興機場站）——雄安站另接京雄城際、京港高鐵，不計入此口徑。", "Jingxiong Express (Phase 1) note: Xiongzhou station is deferred. The “1 interchange station” counts metro transfers only (Daxing Airport station); Xiong’an station also connects to the Beijing–Xiong’an intercity railway and the Beijing–Hong Kong high-speed railway, which are not counted here."],
+        "upcoming.note.bjjx": ["京雄快线（一期）注：雄州站验收不通过；“1 座换乘站”仅计地铁换乘（大兴机场站）——雄安站另接京雄城际、京港高铁，不计入此口径。", "京雄快線（一期）註：雄州站驗收不通過；「1 座換乘站」僅計地鐵換乘（大興機場站）——雄安站另接京雄城際、京港高鐵，不計入此口徑。", "Jingxiong Express (Phase 1) note: Xiongzhou station has not passed acceptance. The “1 interchange station” counts metro transfers only (Daxing Airport station); Xiong’an station also connects to the Beijing–Xiong’an intercity railway and the Beijing–Hong Kong high-speed railway, which are not counted here."],
         "upcoming.note.sh22": ["上海22号线另有消息称2029年开通，日期尚未确认。", "上海22號線另有消息稱2029年開通，日期尚未確認。", "Another source gives 2029 for Shanghai Line 22; the date is unconfirmed."],
         "upcoming.sh22": ["上海22号线", "上海22號線", "Shanghai Line 22"],
         "upcoming.sy6": ["沈阳6号线", "瀋陽6號線", "Shenyang Line 6"],

@@ -2088,18 +2088,14 @@ struct TransferBadgeRows: View {
 /// native single-layer Liquid Glass, no backing fill;
 /// glass off / below iOS 26 = the solid card colour.
 struct HistoryGlassCard: ViewModifier {
-    @ObservedObject private var glass = GlassTintModel.shared
     var cornerRadius: CGFloat = 16
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius,
-                                     style: .continuous)
-        if #available(iOS 26.0, *), glass.enabled {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content.background(
-                Color(uiColor: .secondarySystemGroupedBackground),
-                in: shape)
-        }
+        // 2026-12-19 (user): 乘车页仅按钮保留玻璃 — search
+        // history card is a white solid card now.
+        content.background(
+            Color.metroWhiteCard,
+            in: RoundedRectangle(cornerRadius: cornerRadius,
+                                 style: .continuous))
     }
 }
 
@@ -2154,12 +2150,10 @@ struct TransferFieldsGlassCard: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if liquidGlass, #available(iOS 26.0, *), glass.enabled {
-            // System native single-layer Liquid Glass, no
-            // backing fill / border / shadow under it.
-            content.glassEffect(.regular, in: shape)
-        } else if liquidGlass {
-            // Glass off / below iOS 26: system material.
+        if liquidGlass {
+            // 2026-12-19 (user): 乘车页仅按钮保留玻璃 —
+            // from/to card + four-entry card are white solid
+            // cards; buttons on/around them keep glass.
             content.background(Color.metroWhiteCard, in: shape)
         } else {
             // 2026-12-18：大卡去玻璃改实色，按钮/分钟圈保留。
