@@ -3966,6 +3966,7 @@ struct RunningDiagramView: View {
     let colorHex: String
     @State private var weekend: Bool? = nil
     @State private var scale: CGFloat = 1
+    @State private var trainQuery: String = ""
 
     private func t(_ k: String) -> String { translate(k, [:]) }
 
@@ -4092,6 +4093,28 @@ struct RunningDiagramView: View {
         return (trains, estimated)
     }
 
+
+    private func clockText(_ svcMin: Int) -> String {
+        String(format: "%02d:%02d", (svcMin / 60) % 24, svcMin % 60)
+    }
+
+    /// Trains matching the search text: terminus contains
+    /// the text, or any station departure clock equals /
+    /// starts with the typed time (HH:mm or HHmm).
+    private func matchingTrains(_ trains: [TrainLine]) -> [TrainLine] {
+        let q = trainQuery.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return [] }
+        let digits = q.filter { $0.isNumber }
+        return trains.filter { tr in
+            if tr.label.contains(q) { return true }
+            guard digits.count >= 3 else { return false }
+            return tr.points.contains { pt in
+                let c = clockText(pt.svcMin)
+                return c == q || c.replacingOccurrences(of: ":", with: "") == digits
+                    || c.hasPrefix(q)
+            }
+        }
+    }
 
     /// Terminus-label thinning (user 2026-12-19 标签重叠成
     /// 一片): label only the first/last train of each
@@ -4240,6 +4263,34 @@ struct RunningDiagramView: View {
             Text(t("tt.departureNote"))
                 .font(.footnote).foregroundColor(.secondary)
                 .padding(.horizontal, 16)
+            // Search a working by departure time / terminus
+            // (user 2026-12-19): matching lines highlight,
+            // others dim; summary lists the matches.
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(.secondary)
+                TextField("搜索班次：发车时间或终点，如 08:30 / 环球度假区",
+                          text: $trainQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                if !trainQuery.isEmpty {
+                    Button("清除") { trainQuery = "" }
+                        .font(.subheadline)
+                }
+            }
+            .padding(.horizontal, 16)
+            if !trainQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                let matches = matchingTrains(built.trains)
+                Text(matches.isEmpty
+                     ? "没有匹配的班次"
+                     : "匹配 \(matches.count) 班：" + matches.prefix(6).map {
+                         "\(clockText($0.points.first?.svcMin ?? 0)) 开往\($0.label)"
+                       }.joined(separator: "；")
+                       + (matches.count > 6 ? "…" : ""))
+                    .font(.footnote)
+                    .foregroundColor(matches.isEmpty ? .secondary : .primary)
+                    .padding(.horizontal, 16)
+            }
             if built.trains.isEmpty {
                 Text(t("tt.nodata"))
                     .foregroundColor(.secondary)
@@ -4291,15 +4342,24 @@ struct RunningDiagramView: View {
                         let lineColor = Color(hex: colorHex)
                         let showLabels = labelIndices(built.trains,
                                                       pxPerMin: pxPerMin)
+                        let matchIDs = Set(matchingTrains(built.trains)
+                            .map { $0.id })
+                        let searching = !trainQuery
+                            .trimmingCharacters(in: .whitespaces).isEmpty
                         for (ti, tr) in built.trains.enumerated() {
                             var p = Path()
                             for (j, pt) in tr.points.enumerated() {
                                 let c = CGPoint(x: x(pt.svcMin), y: y(pt.stationIdx))
                                 if j == 0 { p.move(to: c) } else { p.addLine(to: c) }
                             }
-                            ctx.stroke(p, with: .color(tr.down ? lineColor : .orange),
-                                       lineWidth: tr.short ? 1 : 1.4)
-                            if showLabels.contains(ti),
+                            let isMatch = matchIDs.contains(tr.id)
+                            ctx.stroke(p, with: .color(
+                                (tr.down ? lineColor : .orange)
+                                    .opacity(searching && !isMatch ? 0.12 : 1)),
+                                       lineWidth: searching && isMatch
+                                           ? 3 : (tr.short ? 1 : 1.4))
+                            if showLabels.contains(ti)
+                                || (searching && isMatch),
                                let first = tr.points.first {
                                 // Slanted terminus label, thinned
                                 // above so they never pile up.
