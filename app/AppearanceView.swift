@@ -14,45 +14,6 @@ import UIKit
 // (.systemBackground); the two preview cards are FIXED light/dark so
 // they show what each mode looks like.
 
-/// 护眼模式 BETA (user 2026-12-19): warm palette applied
-/// app-wide, light scheme only — page #F7F3E8, card/row
-/// #FAF4E3, dark scheme untouched. Applied at launch from
-/// UserDefaults (startup must not depend on the web
-/// localStorage copy) and on every toggle; appearance
-/// proxies cover SwiftUI List rows (collection cells) and
-/// UIKit tables per-row.
-enum EyeCare {
-    static var enabled: Bool {
-        UserDefaults.standard.bool(forKey: "metro-eye-care")
-    }
-    static func apply() {
-        let on = enabled
-        let page = UIColor { trait in
-            on && trait.userInterfaceStyle != .dark
-                ? UIColor(red: 0xF7 / 255.0, green: 0xF3 / 255.0,
-                          blue: 0xE8 / 255.0, alpha: 1)
-                : .systemGroupedBackground
-        }
-        let card = UIColor { trait in
-            on && trait.userInterfaceStyle != .dark
-                ? UIColor(red: 0xFA / 255.0, green: 0xF4 / 255.0,
-                          blue: 0xE3 / 255.0, alpha: 1)
-                : .secondarySystemGroupedBackground
-        }
-        UITableView.appearance().backgroundColor = page
-        UITableViewCell.appearance().backgroundColor = card
-        UICollectionView.appearance().backgroundColor = page
-        UICollectionViewCell.appearance().backgroundColor = card
-        // Refresh already-visible hierarchies.
-        for scene in UIApplication.shared.connectedScenes {
-            guard let ws = scene as? UIWindowScene else { continue }
-            for win in ws.windows {
-                win.backgroundColor = page
-                win.subviews.forEach { $0.setNeedsLayout() }
-            }
-        }
-    }
-}
 
 final class AppearanceView: UIView {
 
@@ -72,7 +33,6 @@ final class AppearanceView: UIView {
     // SwiftUI row under the picker it overlapped the caption
     // at the scroll fold (user screenshot 2026-12-17).
     var onLiquidGlassTap: (() -> Void)?
-    var onEyeCareChange: ((Bool) -> Void)?
 
     private var autoMode: Bool = true
     private var autoFlavor: String = "system" // "system" | "sunset" | "schedule"
@@ -107,10 +67,6 @@ final class AppearanceView: UIView {
     private let glassRow = UIView()
     private let glassLabel = UILabel()
     private let glassChevron = UILabel()
-    private let eyeRow = UIView()
-    private let eyeLabel = UILabel()
-    private let eyeBeta = UILabel()
-    private let eyeSwitch = UISwitch()
     private var autoDescText: String = ""
     private var systemDescText: String = ""
     // 26H06: inner pages. Options page redesigned 2026-11-30
@@ -235,25 +191,6 @@ final class AppearanceView: UIView {
         glassChevron.font = UIFont.systemFont(ofSize: 20, weight: .regular)
         glassChevron.textColor = .tertiaryLabel
         glassRow.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(glassRowTapped)))
-        // 护眼模式 BETA (user 2026-12-19): optional warm
-        // palette, page #F7F3E8 / card #FAF4E3 in light
-        // scheme; dark scheme is not forced.
-        eyeRow.backgroundColor = .secondarySystemBackground
-        eyeRow.applyAppleCorner(radius: 16)
-        eyeRow.clipsToBounds = true
-        eyeLabel.text = "护眼模式"
-        eyeLabel.font = UIFont.systemFont(ofSize: 17, weight: .regular)
-        eyeLabel.textColor = .label
-        eyeBeta.text = "BETA"
-        eyeBeta.font = UIFont.systemFont(ofSize: 10, weight: .bold)
-        eyeBeta.textColor = .white
-        eyeBeta.backgroundColor = .systemOrange
-        eyeBeta.textAlignment = .center
-        eyeBeta.layer.cornerRadius = 4
-        eyeBeta.clipsToBounds = true
-        eyeSwitch.onTintColor = .systemGreen
-        eyeSwitch.isOn = UserDefaults.standard.bool(forKey: "metro-eye-care")
-        eyeSwitch.addTarget(self, action: #selector(eyeSwitchChanged), for: .valueChanged)
 
         lightColumn.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(lightColumnTapped)))
         darkColumn.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(darkColumnTapped)))
@@ -268,8 +205,6 @@ final class AppearanceView: UIView {
         for v in [glassRow, glassLabel, glassChevron] { v.translatesAutoresizingMaskIntoConstraints = false }
         glassRow.addSubview(glassLabel)
         glassRow.addSubview(glassChevron)
-        for v in [eyeRow, eyeLabel, eyeBeta, eyeSwitch] { v.translatesAutoresizingMaskIntoConstraints = false }
-        eyeRow.addSubview(eyeLabel); eyeRow.addSubview(eyeBeta); eyeRow.addSubview(eyeSwitch)
 
         // 26H05: scroll-view hierarchy first, so the constraint
         // block below installs against a real ancestor chain.
@@ -281,7 +216,6 @@ final class AppearanceView: UIView {
         contentView.addSubview(cardView)
         contentView.addSubview(autoCaptionLabel)
         contentView.addSubview(glassRow)
-        contentView.addSubview(eyeRow)
 
         let isPad = DuoLayout.usesTopBarChrome(traitCollection)
         let topInset: CGFloat = embeddedInNavigationStack ? 16 : (isPad ? 132 : 64) // Embedded: safe area already clears the system nav bar. Overlay iPad: the top tab bar + native header strip occupy ~106pt, so the title starts below them (user 2026-11-21).
@@ -396,18 +330,6 @@ final class AppearanceView: UIView {
             glassLabel.centerYAnchor.constraint(equalTo: glassRow.centerYAnchor),
             glassChevron.trailingAnchor.constraint(equalTo: glassRow.trailingAnchor, constant: -16),
             glassChevron.centerYAnchor.constraint(equalTo: glassRow.centerYAnchor),
-            eyeRow.topAnchor.constraint(equalTo: glassRow.bottomAnchor, constant: 12),
-            eyeRow.leadingAnchor.constraint(equalTo: cardView.leadingAnchor),
-            eyeRow.trailingAnchor.constraint(equalTo: cardView.trailingAnchor),
-            eyeRow.heightAnchor.constraint(equalToConstant: 52),
-            eyeLabel.leadingAnchor.constraint(equalTo: eyeRow.leadingAnchor, constant: 16),
-            eyeLabel.centerYAnchor.constraint(equalTo: eyeRow.centerYAnchor),
-            eyeBeta.leadingAnchor.constraint(equalTo: eyeLabel.trailingAnchor, constant: 8),
-            eyeBeta.centerYAnchor.constraint(equalTo: eyeRow.centerYAnchor),
-            eyeBeta.widthAnchor.constraint(equalToConstant: 38),
-            eyeBeta.heightAnchor.constraint(equalToConstant: 16),
-            eyeSwitch.trailingAnchor.constraint(equalTo: eyeRow.trailingAnchor, constant: -16),
-            eyeSwitch.centerYAnchor.constraint(equalTo: eyeRow.centerYAnchor),
 
         ])
 
@@ -569,7 +491,6 @@ final class AppearanceView: UIView {
             contentView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
             contentView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
             contentView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            eyeRow.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -24),
         ])
 
         // Duo unfolded: centred cards sit on the screen axis
@@ -644,7 +565,6 @@ final class AppearanceView: UIView {
 
     @objc private func optionsRowTapped() { showPage("options") }
     @objc private func glassRowTapped() { onLiquidGlassTap?() }
-    @objc private func eyeSwitchChanged() { onEyeCareChange?(eyeSwitch.isOn) }
 
     @objc private func sunsetRowTapped() {
         autoFlavor = "sunset"

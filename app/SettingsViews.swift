@@ -3986,24 +3986,38 @@ struct TrainDetailView: View {
             }
             Section {
                 ForEach(fields.indices, id: \.self) { i in
-                    HStack {
+                    HStack(alignment: .top, spacing: 12) {
                         Text(fields[i].label).foregroundColor(.secondary)
-                        Spacer()
+                            .fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 12)
                         Text(fields[i].value).multilineTextAlignment(.trailing)
                     }
                 }
             }
             if let desc = train.desc, !desc.isEmpty {
-                Section("列车说明") {
-                    Text(desc).font(.subheadline)
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("列车说明").font(.headline)
+                        Text(desc).font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 2)
                 }
             }
             if let note = train.note, !note.isEmpty {
-                Section(store.t("more.trains.order")) {
-                    Text(note).font(.subheadline)
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(store.t("more.trains.order")).font(.headline)
+                        Text(note).font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 2)
                 }
             }
         }
+        .listStyle(.insetGrouped)
         .navigationTitle(train.model)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

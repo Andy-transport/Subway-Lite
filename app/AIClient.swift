@@ -643,6 +643,7 @@ struct AISettingsView: View {
                 }
             }
         }
+        .listStyle(.insetGrouped)
         .navigationTitle("人工智能")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { reload() }
@@ -803,9 +804,10 @@ struct NotesAISection: View {
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }
-            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
             .background(Color(uiColor: .secondarySystemGroupedBackground),
-                        in: RoundedRectangle(cornerRadius: 16,
+                        in: RoundedRectangle(cornerRadius: 20,
                                              style: .continuous))
         }
     }
@@ -1059,9 +1061,10 @@ struct NotesAIModeSection: View {
                     .font(.footnote).foregroundColor(.secondary)
             }
         }
-        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
         .background(Color(uiColor: .secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 16,
+                    in: RoundedRectangle(cornerRadius: 20,
                                          style: .continuous))
     }
 
@@ -1142,7 +1145,7 @@ struct NotesAIPage: View {
                         }
                     }
                     .background(Color.metroWhiteCard,
-                                in: RoundedRectangle(cornerRadius: 16,
+                                in: RoundedRectangle(cornerRadius: 20,
                                                      style: .continuous))
                     NotesAIModeSection(
                         editorText: $editorText,
