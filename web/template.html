@@ -19226,14 +19226,23 @@ function titlePy(py) {
 				if (H >= W) {
 					if (W < 550) right = 84;
 					else bottom = Math.max(12, Math.min(120, window._metroBarClearance || 0));
-				} else if (W >= 900) {
-					right = 84;
 				} else {
-					left = 84;
+					// Landscape is height-limited for the
+					// near-square sheets (run #21: 图小留白）:
+					// the 12pt top/bottom margins were pure
+					// loss, so the sheet now fits to 4pt of
+					// the window edges — still complete, no
+					// crop, ~2.5% larger unfolded. The title
+					// sits top-left, clear of the right
+					// status column; the 说明 box ends above
+					// the bottom edge, left of the sidebar.
+					top = 4; bottom = 4;
+					if (W >= 900) right = 84;
+					else left = 84;
 				}
 				var w = W - left - right, h = H - top - bottom;
 				if (w < 120 || h < 120) return null;
-				return { x: left, y: top, w: w, h: h };
+				return { x: left, y: top, w: w, h: h, winW: W, winH: H };
 			}
 
 			// Initial view / reset button. Duo: fit the whole
@@ -19254,9 +19263,57 @@ function titlePy(py) {
 						panzoom.zoom(rz / fitRz);
 						var dele = document.getElementById("svg8");
 						var drzoom = panzoom.getSizes().realZoom;
+						var sheetW = vb.width * drzoom;
+						var sheetH = vb.height * drzoom;
+						var sx = duo.x + (duo.w - sheetW) / 2;
+						var sy = duo.y + (duo.h - sheetH) / 2;
+						// Run #21 group B: the native city pill
+						// (top-left, below the status stack) sat
+						// ON the sheet — folded portrait over the
+						// title, folded-left / unfolded landscape
+						// over the legend, inner portrait over the
+						// title bar — because the sheet centred in
+						// the full-height rect. Mirror the native
+						// pill row (DuoLayout.homeSideStackTop +
+						// the 44pt tool row; pill left 20, or
+						// 84 + 20 in folded-left where the reserve
+						// column is on the left; width padded to
+						// 120 for longer city names) and slide the
+						// fitted sheet clear of it WITHOUT
+						// shrinking or cropping: portrait centres
+						// in the area below the pill row when the
+						// sheet fits there (folded portrait is
+						// width-limited at left 20 / right 84, so
+						// it does), landscape shifts right inside
+						// the rect, clamped at the rect's right
+						// edge (folded-left: legend ends just
+						// right of the pill). A sheet too tall
+						// for the below-pill area drops as low as
+						// the rect allows instead.
+						var pillTop = duo.winH >= duo.winW
+							? (duo.winW < 550 ? 186 : 94)
+							: (duo.winW >= 900 ? 136 : 94);
+						var pillLeft = duo.x >= 84 ? 104 : 20;
+						var pillRight = pillLeft + 120;
+						var pillBottom = pillTop + 44;
+						if (sx < pillRight + 8 && sx + sheetW > pillLeft
+							&& sy < pillBottom + 8 && sy + sheetH > pillTop) {
+							if (duo.h >= duo.w) {
+								var areaTop = pillBottom + 8;
+								var areaBottom = duo.y + duo.h;
+								if (sheetH <= areaBottom - areaTop) {
+									sy = areaTop + (areaBottom - areaTop - sheetH) / 2;
+								} else {
+									sy = Math.max(sy, Math.min(areaTop, areaBottom - sheetH));
+								}
+							} else {
+								sx = Math.min(pillRight + 8, duo.x + duo.w - sheetW);
+								if (sx < duo.x) sx = duo.x;
+							}
+						}
 						panzoom.pan({
-							x: duo.x + (duo.w - vb.width * drzoom) / 2 - vb.x * drzoom,
-							y: duo.y + (duo.h - vb.height * drzoom) / 2 - vb.y * drzoom
+							x: sx - vb.x * drzoom,
+							y: sy - vb.y * drzoom
 						});
 						coord.curr[2] = panzoom.getZoom();
 						coord.curr[0] = (panzoom.getPan().x - dele.clientWidth / 2) / drzoom;
