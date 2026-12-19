@@ -26,8 +26,6 @@ workflows:
     jobs:
       - build
 
-# trigger 26C28 final
+# trigger 26C10b
 
-# trigger 26C28 duo+icons 1306
-
-# trigger 26C29 final
+# trigger 26C29-final 1797676667
