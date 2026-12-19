@@ -4120,6 +4120,7 @@ struct ConstructionProgressView: View {
         }
         .navigationTitle("建设进度")
         .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await refresh() }
         .onAppear { load() }
         .padContentColumn()
     }
@@ -4146,6 +4147,27 @@ struct ConstructionProgressView: View {
             }.resume()
         }
         tryNext(0)
+    }
+    /// Pull-to-refresh (user 2026-12-19): re-fetch the cloud
+    /// JSON bypassing the on-device cache.
+    private func refresh() async {
+        let urls = [
+            "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Lite@test/structure/construction-progress.json",
+            "https://fastly.jsdelivr.net/gh/Andy-transport/Subway-Lite@test/structure/construction-progress.json",
+            "https://raw.githubusercontent.com/Andy-transport/Subway-Lite/test/structure/construction-progress.json",
+        ]
+        for str in urls {
+            guard let u = URL(string: str) else { continue }
+            var req = URLRequest(url: u)
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            if let (data, _) = try? await URLSession.shared.data(for: req),
+               let list = try? JSONDecoder().decode([ConstructionEntry].self, from: data) {
+                entries = list; loaded = true
+                UserDefaults.standard.set(data, forKey: "metro-construction-json")
+                return
+            }
+        }
+        loaded = true
     }
 }
 
