@@ -161,18 +161,18 @@ rm -rf "$BUILD_DIR"; mkdir -p "$BUILD_DIR"
 # duo-sim-test (snapshot pushes made the branches conflict). Fetch
 # native-26h and archive it into the build copy; fall back to the
 # duo-sim-test tree only if the fetch fails (logged, version noted).
-PIN_SHA=b7d4ef408a88efddbdf1ef5f10082b5a04d6d1ad
+PIN_SHA=25b94e8362c9909f2a493470de4141ea6e4c182c
 if git fetch --depth 1 origin "$PIN_SHA" >> "$ART/fetch-native.log" 2>&1 \
    && git archive FETCH_HEAD | tar -x -C "$BUILD_DIR"; then
-  log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26B98"
+  log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26C16"
   grep -A1 MetroTrainBuild "$BUILD_DIR/app/Info.plist" | tail -1 >> "$SUMMARY" || true
-  if ! grep -q "26B98" "$BUILD_DIR/app/Info.plist"; then
-    log "FAIL pinned code is not 26B98; stopping, not testing another build as B98"
+  if ! grep -q "26C16" "$BUILD_DIR/app/Info.plist"; then
+    log "FAIL pinned code is not 26C16; stopping, not testing another build as C16"
     exit 10
   fi
-  log "version_pinned=26B98 verified in Info.plist"
+  log "version_pinned=26C16 verified in Info.plist"
 else
-  log "FAIL fetch pinned B98 commit failed; stopping (no fallback build)"
+  log "FAIL fetch pinned C16 commit failed; stopping (no fallback build)"
   exit 10
 fi
 if false; then
@@ -259,7 +259,7 @@ b2 = a2 + """
                 if let first = self.sortedRoutes.first { self.pickSortedRoute(first) }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
                     self?.startPageTrip()
-                    UserDefaults.standard.set(self?.tripActive ?? false, forKey: "metro-sim-trip-started")
+                    UserDefaults.standard.set(self?.tripActive ?? false, forKey: "metro-sim-trip-started"); UserDefaults.standard.synchronize()
                 }
             }
         }"""
@@ -345,7 +345,7 @@ b6='''        if UserDefaults.standard.bool(forKey: "metro-sim-route-detail") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
                 guard let self = self else { return }
                 if let first = self.sortedRoutes.first { self.pickSortedRoute(first) }
-                UserDefaults.standard.set(true, forKey: "metro-sim-route-detail-opened")
+                UserDefaults.standard.set(true, forKey: "metro-sim-route-detail-opened"); UserDefaults.standard.synchronize()
             }
         }
 '''+a6
@@ -364,6 +364,20 @@ subs=[
                     StationsStationDetailView(engine: e, station: name)
                 case .timetable:
                     StationsFullDayTimetableView(translate: { store.t($0, $1) }, engine: e, station: "西直门", lineKey: "2", dirName: e.dirsFor(station: "西直门", line: "2").first?.dir ?? "", now: Date())"""),
+ # iter17 (run20 group5): tiled layout (inner 4 forms) uses
+ # NavigationStack WITHOUT pathBinding, secondaryPane renders
+ # station detail directly, so the .timetable path entry above
+ # never executes there and timetable shots stayed on detail.
+ # Render the timetable as the secondary pane root instead
+ # (real flow pushes it via NavigationLink inside detail).
+ ("""                    if let name = store.station {
+                        StationsStationDetailView(engine: e, station: name)""",
+  """                    if let name = store.station {
+                        if UserDefaults.standard.bool(forKey: "metro-sim-timetable") {
+                            StationsFullDayTimetableView(translate: { store.t($0, $1) }, engine: e, station: "西直门", lineKey: "2", dirName: e.dirsFor(station: "西直门", line: "2").first?.dir ?? "", now: Date())
+                        } else {
+                            StationsStationDetailView(engine: e, station: name)
+                        }"""),
 ]
 for a,b in subs:
     print("sim patch timetable x%d: %s" % (ss.count(a), a[:40])); ss=ss.replace(a,b,1)
@@ -597,14 +611,14 @@ sleep 10; shot main-home
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found in launchctl list"
 
-# == Core batch matrix (iter15, user 2026-12-18): 26B98 pinned ==
+# == Core batch matrix (iter15, user 2026-12-18): 26C16 pinned ==
 # 6 reachable forms x core items. half-landscape-split NOT reached
 # in gate batch: that column is unverified, no shots faked.
 # Inner-screen orient mapping is SWAPPED vs hinge names (gate
 # evidence): landscape-left -> portrait picture, portrait ->
 # landscape picture. Forms below use the swapped mapping and each
 # form first re-shoots ride home + pixel dims before its matrix.
-echo "== Core batch: 26B98, 6 forms x core items =="
+echo "== Core batch: 26C16, 6 forms x core items =="
 # iter16: run19 brew install hinge hit 240s timeout, hinge never
 # installed, all six forms silently stayed folded-portrait.
 # Retry with longer timeout; if hinge is still missing, FAIL the
@@ -639,6 +653,64 @@ deeplink() { # deeplink <name> <url> <wait-sec>
   sleep "${3:-9}"
   shot "$1"
 }
+# iter17 (run20 group5): cold-launch route deeplink race in the
+# APP (folded-portrait route-options + full-portrait island-route
+# stuck on ride home, endpoints empty; other forms same script
+# fine): applyDeepLinkRoute can run before the engine loads
+# (sets queries, guard engine fails), then syncFromShell ->
+# cityDidChange clears fromQuery/toQuery and the deeplink is
+# lost. Reported as app bug; harness workaround only: warm the
+# app first (engine ready), background it, then the pending
+# deeplink is consumed on didBecomeActive. Route cells only.
+deeplink_warm() { # deeplink_warm <name> <url> <wait-sec>
+  deldef metro-pending-deeplink
+  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 \
+    || log "WARN warm launch failed for $1"
+  sleep 9
+  xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
+  sleep 3
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-pending-deeplink "$2" \
+    || log "WARN pending-deeplink write failed for $1"
+  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 \
+    || log "WARN warm relaunch failed for $1"
+  sleep "${3:-9}"
+  shot "$1"
+}
+# iter17 (run20 group5): full-portrait island-backgrounded was a
+# blank white page (Settings never rendered; normal Settings
+# shots are <=0.65 near-white, blank page 0.99). Detect + retry
+# the Preferences launch once instead of shipping the blank.
+is_mostly_white() { # is_mostly_white <png>: near-white frac > 0.92
+  local bmp="$ART/.probe.bmp"
+  sips -s format bmp "$1" --out "$bmp" >/dev/null 2>&1 || return 1
+  python3 - "$bmp" <<'PY'
+import struct, sys
+d = open(sys.argv[1], 'rb').read()
+off = struct.unpack_from('<I', d, 10)[0]
+w, h = struct.unpack_from('<ii', d, 18)
+bpp = struct.unpack_from('<H', d, 28)[0] // 8
+if bpp < 3 or w == 0 or h == 0:
+    sys.exit(1)
+h = abs(h)
+row = ((w * bpp + 3) // 4) * 4
+white = total = 0
+for y in range(0, h, 8):
+    base = off + y * row
+    for x in range(0, w, 8):
+        p = base + x * bpp
+        if p + 2 >= len(d):
+            continue
+        b, g, r = d[p], d[p+1], d[p+2]
+        total += 1
+        if r > 245 and g > 245 and b > 245:
+            white += 1
+if total == 0:
+    sys.exit(1)
+print("whitefrac=%.3f" % (white / total))
+sys.exit(0 if white / total > 0.92 else 1)
+PY
+}
 setdef() { xcrun simctl spawn "$UDID" defaults write "$APP_ID" "$1" $2 2>/dev/null || log "WARN setdef $1 failed"; }
 deldef() { xcrun simctl spawn "$UDID" defaults delete "$APP_ID" "$1" 2>/dev/null || true; }
 reset_sim_defs() {
@@ -666,9 +738,9 @@ core_items() {
   cell to-picker;       deeplink "core-$FORM-to-picker" "subwaymotion://tab?index=0" 11
   reset_sim_defs
   cell query-time;      deeplink "core-$FORM-query-time" "subwaymotion://sim-time" 10
-  cell route-options;   deeplink "core-$FORM-route-options" "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 16
+  cell route-options;   deeplink_warm "core-$FORM-route-options" "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 16
   reset_sim_defs; setdef metro-sim-route-detail "-bool YES"
-  cell route-detail;    deeplink "core-$FORM-route-detail" "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 16
+  cell route-detail;    deeplink_warm "core-$FORM-route-detail" "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 16
   log "core_${FORM}_route_detail_opened=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-route-detail-opened 2>/dev/null || echo unread)"
   reset_sim_defs; setdef metro-sim-city-picker "-bool YES"
   cell city-picker;     deeplink "core-$FORM-city-picker" "subwaymotion://tab?index=0" 11
@@ -686,10 +758,20 @@ core_items() {
   reset_sim_defs
   cell memo;            deeplink "core-$FORM-memo" "subwaymotion://tab?index=3" 10
   reset_sim_defs; setdef metro-sim-autostart-trip "-bool YES"
-  cell island;          deeplink "core-$FORM-island-route" "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
+  cell island;          deeplink_warm "core-$FORM-island-route" "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
   log "core_${FORM}_trip_started=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-sim-trip-started 2>/dev/null || echo unread) la=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" laLastResult 2>/dev/null || echo unread)"
   xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
   sleep 8; shot "core-$FORM-island-backgrounded"
+  case "$FORM" in folded*) BG_ACTIVE="$ART/core-$FORM-island-backgrounded-outer.png" ;;
+    *) BG_ACTIVE="$ART/core-$FORM-island-backgrounded-inner.png" ;; esac
+  if is_mostly_white "$BG_ACTIVE" >> "$SUMMARY" 2>&1; then
+    log "WARN island-backgrounded blank white ($FORM); retrying Preferences launch once"
+    xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
+    sleep 8; shot "core-$FORM-island-backgrounded"
+    is_mostly_white "$BG_ACTIVE" >> "$SUMMARY" 2>&1 \
+      && log "WARN island-backgrounded still blank white after retry ($FORM)" \
+      || log "island-backgrounded white-retry recovered ($FORM)"
+  fi
   reset_sim_defs
 }
 run_form() { # run_form <name> <orient> <angle-cmd> <target-pt>
