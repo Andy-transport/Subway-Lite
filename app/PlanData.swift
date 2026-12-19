@@ -565,20 +565,20 @@ enum BjPlanData {
             ("05:20", "22:10", nil, nil, false, false), // 红庙,
             ("05:15", "22:15", "06:40", "23:45", false, false), // 慈云寺,
             ("05:20", "22:20", "06:35", "23:40", false, false), // 甘露园,
-            ("05:25", "22:25", "06:30", "23:35", false, false), // 定福庄,
+            ("05:37", "22:07", "05:50", "23:05", false, false), // 定福庄 (photo 2026-12-19; east last full-route, short to 潞源东 23:07 below),
             ("05:30", "22:30", "06:25", "23:30", false, false), // 管庄,
             ("05:35", "22:35", "06:20", "23:25", false, false), // 永顺,
             ("05:40", "22:40", "06:15", "23:20", false, false), // 运河商务区,
             ("05:45", "22:45", "06:10", "23:15", false, false), // 芙蓉西路,
             ("05:50", "22:50", "06:05", "23:10", false, false), // 北运河东,
-            ("05:55", "22:55", "06:00", "23:05", false, false), // 潞源,
+            ("05:57", "22:27", "05:31", "22:46", false, false), // 潞源 (photo 2026-12-19; short to 潞源东 23:27 below),
             ("06:00", "23:00", "05:55", "23:00", false, false), // 潞源东,
-            ("06:05", "23:05", "05:50", "22:55", false, false), // 燕郊,
+            ("05:30", "22:36", "06:07", "22:37", false, false), // 燕郊 (photo 2026-12-19),
             ("06:10", "23:10", "05:45", "22:50", false, false), // 神威大街,
             ("06:15", "23:15", "05:40", "22:45", false, false), // 潮白大街,
             ("06:20", "23:20", "05:35", "22:40", true, false), // 高楼,
             ("06:25", "23:25", "05:30", "22:35", true, true), // 齐心庄,
-            ("06:30", "23:30", "05:25", "22:30", true, true), // 马坊物流港,
+            ("05:53", "23:01", "05:42", "22:12", false, false), // 马坊物流港 (photo 2026-12-19),
             ("06:35", "23:35", "05:20", "22:25", true, true), // 马昌营,
             ("06:40", "23:40", "05:15", "22:20", true, true), // 国农港,
             (nil, nil, "05:10", "22:10", false, false), // 平谷
@@ -594,6 +594,15 @@ enum BjPlanData {
                    i < yj {
                     eastDir.shortDir = "燕郊"
                     eastDir.shortLast = hhmm(1380 + 5 * i)
+                }
+                // Station sign photos 2026-12-19: short
+                // workings terminate at 潞源东 from these.
+                if station == "定福庄" {
+                    eastDir.shortDir = "潞源东"
+                    eastDir.shortLast = "23:07"
+                } else if station == "潞源" {
+                    eastDir.shortDir = "潞源东"
+                    eastDir.shortLast = "23:27"
                 }
                 dirs.append(eastDir)
             }
