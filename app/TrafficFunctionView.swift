@@ -104,6 +104,13 @@ struct TrafficFunctionView: View {
     @State private var station: String = ""
     @State private var dir: String = ""
     @State private var weekend: Bool = false
+    // Cached departure-derived series (2026-12-19 滑杆卡顿):
+    // recomputed only when line/station/dir/weekend changes,
+    // never on slider drags.
+    @State private var cachedDeps: (mins: [Int], estimated: Bool) = ([], false)
+    @State private var cachedHeadways: [(Double, Double)] = []
+    @State private var cachedPerHour: [(Double, Double)] = []
+    @State private var cachedMedian: Double = 5
 
     // Adjustable parameters (defaults are the textbook /
     // reference values named on each card).
@@ -144,40 +151,59 @@ struct TrafficFunctionView: View {
     }
 
     /// Official departure minutes (service-day) for the pick.
-    private var departures: (mins: [Int], estimated: Bool) {
+    private var departures: (mins: [Int], estimated: Bool) { cachedDeps }
+    private var headways: [(Double, Double)] { cachedHeadways }
+    private var perHour: [(Double, Double)] { cachedPerHour }
+
+    private func refreshCache() {
         guard let engine, let line, !station.isEmpty, !dir.isEmpty,
               let table = engine.fullDayTable(station: station, line: line.key,
                                               dir: dir, weekend: weekend)
-        else { return ([], false) }
+        else {
+            cachedDeps = ([], false); cachedHeadways = []
+            cachedPerHour = []; cachedMedian = 5
+            return
+        }
         var mins: [Int] = []
         for row in table.byHour {
             for m in row.minutes {
                 mins.append(row.hour * 60 + m + (row.hour < 4 ? 1440 : 0))
             }
         }
-        return (mins.sorted(), table.estimated)
+        mins.sort()
+        cachedDeps = (mins, table.estimated)
+        var raw: [(Double, Double)] = []
+        if mins.count > 1 {
+            for i in 1..<mins.count {
+                raw.append((Double(mins[i]) / 60.0,
+                            Double(mins[i] - mins[i - 1])))
+            }
+        }
+        cachedHeadways = raw
+        var count: [Int: Int] = [:]
+        for m in mins { count[m / 60, default: 0] += 1 }
+        cachedPerHour = count.keys.sorted()
+            .map { (Double($0), Double(count[$0] ?? 0)) }
+        if mins.count > 1 {
+            let hs = (1..<mins.count)
+                .map { Double(mins[$0] - mins[$0 - 1]) }.sorted()
+            cachedMedian = hs[hs.count / 2]
+        } else { cachedMedian = 5 }
     }
 
-    private var headways: [(Double, Double)] {
-        let mins = departures.mins
-        guard mins.count > 1 else { return [] }
-        var raw: [(Double, Double)] = []
-        for i in 1..<mins.count {
-            raw.append((Double(mins[i]) / 60.0, Double(mins[i] - mins[i - 1])))
-        }
+    /// Smoothed headways for display; smoothing window is a
+    /// slider, applied on commit only (see TFParamSlider).
+    private var smoothHeadways: [(Double, Double)] {
+        let raw = cachedHeadways
         let win = max(1, Int(smoothWin.rounded()))
-        guard win > 1 else { return raw }
+        guard win > 1, raw.count > 1 else { return raw }
         return raw.enumerated().map { i, p in
-            let lo = max(0, i - win / 2), hi = min(raw.count - 1, lo + win - 1)
-            let avg = raw[lo...hi].map { $0.1 }.reduce(0, +) / Double(hi - lo + 1)
+            let lo = max(0, i - win / 2)
+            let hi = min(raw.count - 1, lo + win - 1)
+            let avg = raw[lo...hi].map { $0.1 }.reduce(0, +)
+                / Double(hi - lo + 1)
             return (p.0, avg)
         }
-    }
-
-    private var perHour: [(Double, Double)] {
-        var count: [Int: Int] = [:]
-        for m in departures.mins { count[m / 60, default: 0] += 1 }
-        return count.keys.sorted().map { (Double($0), Double(count[$0] ?? 0)) }
     }
 
     static func beijingFare(km: Double) -> Double {
@@ -226,7 +252,7 @@ struct TrafficFunctionView: View {
                 if headways.isEmpty {
                     note("本站该方向暂无全天发车数据。")
                 } else {
-                    TFChart(points: headways, color: lineColor, xUnit: "时", yUnit: "分")
+                    TFChart(points: smoothHeadways, color: lineColor, xUnit: "时", yUnit: "分")
                     TFChart(points: perHour, color: lineColor, step: true,
                             xUnit: "时", yUnit: "班/时", height: 110)
                     param("平滑窗口", $smoothWin, 1...9, step: 2, unit: "班")
@@ -389,6 +415,7 @@ struct TrafficFunctionView: View {
                         station = first.stations[first.stations.count / 2]
                         dir = e.dirsFor(station: station, line: first.key).first?.dir ?? ""
                     }
+                    refreshCache()
                 }
             }
             flow.refreshDaily()
@@ -399,21 +426,20 @@ struct TrafficFunctionView: View {
                 station = line.stations[line.stations.count / 2]
             }
             dir = dirs.first?.dir ?? ""
+            refreshCache()
         }
         .onChange(of: station) { _ in
             if !dirs.contains(where: { $0.dir == dir }) {
                 dir = dirs.first?.dir ?? ""
             }
+            refreshCache()
         }
+        .onChange(of: dir) { _ in refreshCache() }
+        .onChange(of: weekend) { _ in refreshCache() }
         .padContentColumn()
     }
 
-    private var medianHeadway: Double {
-        let mins = departures.mins
-        guard mins.count > 1 else { return 5 }
-        let hs = (1..<mins.count).map { Double(mins[$0] - mins[$0 - 1]) }.sorted()
-        return hs[hs.count / 2]
-    }
+    private var medianHeadway: Double { cachedMedian }
 
     @ViewBuilder private func expr(_ s: String) -> some View {
         Text(s).font(.system(.subheadline, design: .monospaced))
@@ -427,22 +453,62 @@ struct TrafficFunctionView: View {
     @ViewBuilder private func param(_ label: String, _ value: Binding<Double>,
                                     _ range: ClosedRange<Double>,
                                     step: Double? = nil, unit: String) -> some View {
+        TFParamSlider(label: label, value: value, range: range,
+                      step: step, unit: unit)
+    }
+
+    private func fmtVal(_ v: Double) -> String {
+        abs(v - v.rounded()) < 0.005 ? String(Int(v.rounded()))
+            : String(format: "%.2f", v)
+    }
+}
+
+/// Parameter slider that does not recompute the page while
+/// dragging (user 2026-12-19 滑杆调节卡顿): the draft value
+/// lives in this row only, the label follows the thumb, and
+/// the binding commits on release — charts redraw once.
+struct TFParamSlider: View {
+    let label: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var step: Double? = nil
+    let unit: String
+    @State private var draft: Double? = nil
+
+    var body: some View {
+        let shown = draft ?? value
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(label).font(.subheadline)
                 Spacer()
-                Text(fmtVal(value.wrappedValue) + (unit.isEmpty ? "" : " " + unit))
+                Text(fmt(shown) + (unit.isEmpty ? "" : " " + unit))
                     .font(.subheadline).foregroundColor(.secondary)
             }
-            if let step {
-                Slider(value: value, in: range, step: step)
-            } else {
-                Slider(value: value, in: range)
+            slider(shown)
+        }
+    }
+
+    @ViewBuilder private func slider(_ shown: Double) -> some View {
+        let binding = Binding<Double>(
+            get: { draft ?? value },
+            set: { draft = $0 })
+        if let step {
+            Slider(value: binding, in: range, step: step) { editing in
+                if !editing { commit() }
+            }
+        } else {
+            Slider(value: binding, in: range) { editing in
+                if !editing { commit() }
             }
         }
     }
 
-    private func fmtVal(_ v: Double) -> String {
+    private func commit() {
+        if let draft { value = draft }
+        draft = nil
+    }
+
+    private func fmt(_ v: Double) -> String {
         abs(v - v.rounded()) < 0.005 ? String(Int(v.rounded()))
             : String(format: "%.2f", v)
     }

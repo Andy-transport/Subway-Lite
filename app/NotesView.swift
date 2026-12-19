@@ -1111,7 +1111,7 @@ struct NotesRootView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var searchActive = false
-    @State private var aiMode = false
+    @State private var aiPageOpen = false
     @State private var backPressed = false
     @FocusState private var editorFocused: Bool
     @FocusState private var historySearchFocused: Bool
@@ -1183,6 +1183,11 @@ struct NotesRootView: View {
         .background(pageBackground)
         .sheet(item: $sharePayload) { payload in
             NotesActivityView(items: payload.items, subject: payload.subject)
+        }
+        .sheet(isPresented: $aiPageOpen) {
+            NotesAIPage(editorText: $store.editorText,
+                        cityName: store.cityName,
+                        onParsed: { store.searchTrip(syncToMap: true) })
         }
     }
 
@@ -1316,16 +1321,6 @@ struct NotesRootView: View {
                 editorHeader
                 if store.dataReady, store.engine != nil {
                     documentEditor
-                    // 人工智能功能在备忘录体现 (2026-12-19,
-                    // user); 通用页只管引入与 Key 配置。
-                    if aiMode {
-                        NotesAIModeSection(
-                            editorText: $store.editorText,
-                            cityName: store.cityName,
-                            onParsed: { store.searchTrip(syncToMap: true) })
-                    }
-                    NotesAISection(editorText: $store.editorText,
-                                   cityName: store.cityName)
                     invalidRow
                     if !store.errorText.isEmpty {
                         Text(store.errorText)
@@ -1417,8 +1412,8 @@ struct NotesRootView: View {
                 .foregroundColor(.primary)
             Spacer()
             if !MetroAIProvider.chinaStorefrontDisabled {
-                NotesAIButton(active: aiMode) {
-                    withAnimation { aiMode.toggle() }
+                NotesAIButton(active: false) {
+                    aiPageOpen = true
                 }
             }
             if duoLandscapeReserve {

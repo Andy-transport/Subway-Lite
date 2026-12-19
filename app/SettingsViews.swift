@@ -1865,7 +1865,7 @@ struct GeneralView: View {
                 if !store.storefrontCHN {
                 NavigationLink(value: SettingsRoute.ai) {
                     HStack(spacing: 12) {
-                        SetIcon(name: "SetIconAI")
+                        AIIcon(size: 28)
                         Text("人工智能").foregroundColor(.primary)
                     }
                 }

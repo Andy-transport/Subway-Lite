@@ -4092,6 +4092,44 @@ struct RunningDiagramView: View {
         return (trains, estimated)
     }
 
+
+    /// Terminus-label thinning (user 2026-12-19 标签重叠成
+    /// 一片): label only the first/last train of each
+    /// direction+origin row, trains whose terminus changes
+    /// from the previous one, and otherwise at most one
+    /// label per ~110pt of x — zooming in (larger pxPerMin)
+    /// shows more. Returns indices into `trains`.
+    private func labelIndices(_ trains: [TrainLine],
+                              pxPerMin: CGFloat) -> Set<Int> {
+        var show: Set<Int> = []
+        var groups: [String: [Int]] = [:]
+        for (i, tr) in trains.enumerated() {
+            guard let first = tr.points.first else { continue }
+            let key = "\(tr.down)-\(first.stationIdx)"
+            groups[key, default: []].append(i)
+        }
+        for (_, idxs) in groups {
+            let sorted = idxs.sorted {
+                (trains[$0].points.first?.svcMin ?? 0)
+                    < (trains[$1].points.first?.svcMin ?? 0)
+            }
+            var lastShownX: CGFloat = -1e9
+            var prevLabel: String? = nil
+            for (pos, i) in sorted.enumerated() {
+                let tr = trains[i]
+                let x = CGFloat(tr.points.first?.svcMin ?? 0) * pxPerMin
+                let changed = prevLabel != nil && tr.label != prevLabel
+                if pos == 0 || pos == sorted.count - 1 || changed
+                    || x - lastShownX >= 110 {
+                    show.insert(i)
+                    lastShownX = x
+                }
+                prevLabel = tr.label
+            }
+        }
+        return show
+    }
+
     var body: some View {
         diagramContent
             .toolbar {
@@ -4120,7 +4158,7 @@ struct RunningDiagramView: View {
         let built = buildTrains()
         let sts = stations
         let rowH: CGFloat = 30
-        let leftW: CGFloat = 96
+        let leftW: CGFloat = 112
         let pxPerMin: CGFloat = 2.6
         let startMin = 240, endMin = 28 * 60
         let width = leftW + CGFloat(endMin - startMin) * pxPerMin + 40
@@ -4148,12 +4186,13 @@ struct RunningDiagramView: View {
                 ctx.stroke(p, with: .color(.secondary.opacity(0.18)),
                            lineWidth: 0.5)
                 ctx.draw(Text(engine.stNameStr(st))
-                            .font(.caption).foregroundColor(.primary),
+                            .font(.system(size: 11)).foregroundColor(.primary),
                          at: CGPoint(x: leftW - 6, y: y(i)),
                          anchor: .trailing)
             }
             let lineColor = Color(hex: colorHex)
-            for tr in built.trains {
+            let showLabels = labelIndices(built.trains, pxPerMin: pxPerMin)
+            for (ti, tr) in built.trains.enumerated() {
                 var p = Path()
                 for (j, pt) in tr.points.enumerated() {
                     let c = CGPoint(x: x(pt.svcMin), y: y(pt.stationIdx))
@@ -4161,6 +4200,14 @@ struct RunningDiagramView: View {
                 }
                 ctx.stroke(p, with: .color(tr.down ? lineColor : .orange),
                            lineWidth: tr.short ? 1 : 1.4)
+                if showLabels.contains(ti), let first = tr.points.first {
+                    ctx.draw(Text(tr.label)
+                                .font(.system(size: 9))
+                                .foregroundColor(tr.down ? lineColor : .orange),
+                             at: CGPoint(x: x(first.svcMin) + 3,
+                                         y: y(first.stationIdx) - 7),
+                             anchor: .leading)
+                }
             }
         }
         .frame(width: width, height: height)
@@ -4170,7 +4217,7 @@ struct RunningDiagramView: View {
         let built = buildTrains()
         let sts = stations
         let rowH: CGFloat = 30
-        let leftW: CGFloat = 96
+        let leftW: CGFloat = 112
         let pxPerMin: CGFloat = 2.6 * scale
         let startMin = 240, endMin = 28 * 60
         let width = leftW + CGFloat(endMin - startMin) * pxPerMin + 40
@@ -4227,7 +4274,7 @@ struct RunningDiagramView: View {
                             ctx.stroke(p, with: .color(.secondary.opacity(0.18)),
                                        lineWidth: 0.5)
                             ctx.draw(Text(engine.stNameStr(st))
-                                        .font(.caption).foregroundColor(.primary),
+                                        .font(.system(size: 11)).foregroundColor(.primary),
                                      at: CGPoint(x: leftW - 6, y: y(i)),
                                      anchor: .trailing)
                         }
@@ -4242,7 +4289,9 @@ struct RunningDiagramView: View {
                         ctx.stroke(np, with: .color(.red.opacity(0.7)), lineWidth: 1)
                         // Train lines.
                         let lineColor = Color(hex: colorHex)
-                        for tr in built.trains {
+                        let showLabels = labelIndices(built.trains,
+                                                      pxPerMin: pxPerMin)
+                        for (ti, tr) in built.trains.enumerated() {
                             var p = Path()
                             for (j, pt) in tr.points.enumerated() {
                                 let c = CGPoint(x: x(pt.svcMin), y: y(pt.stationIdx))
@@ -4250,13 +4299,23 @@ struct RunningDiagramView: View {
                             }
                             ctx.stroke(p, with: .color(tr.down ? lineColor : .orange),
                                        lineWidth: tr.short ? 1 : 1.4)
-                            if let first = tr.points.first {
-                                ctx.draw(Text(tr.label)
-                                            .font(.system(size: 9))
-                                            .foregroundColor(tr.down ? lineColor : .orange),
-                                         at: CGPoint(x: x(first.svcMin) + 3,
-                                                     y: y(first.stationIdx) - 7),
-                                         anchor: .leading)
+                            if showLabels.contains(ti),
+                               let first = tr.points.first {
+                                // Slanted terminus label, thinned
+                                // above so they never pile up.
+                                var labelCtx = ctx
+                                let origin = CGPoint(
+                                    x: x(first.svcMin) + 3,
+                                    y: y(first.stationIdx) - 5)
+                                labelCtx.translateBy(x: origin.x,
+                                                     y: origin.y)
+                                labelCtx.rotate(by: .degrees(-25))
+                                labelCtx.draw(
+                                    Text(tr.label)
+                                        .font(.system(size: 9))
+                                        .foregroundColor(
+                                            tr.down ? lineColor : .orange),
+                                    at: .zero, anchor: .leading)
                             }
                         }
                     }

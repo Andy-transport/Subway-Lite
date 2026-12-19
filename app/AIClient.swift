@@ -688,7 +688,7 @@ struct NotesAISection: View {
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
-                    SetIcon(name: "SetIconAI", size: 24)
+                    AIIcon(size: 24)
                     Text("人工智能").font(.headline)
                     Spacer()
                     Text(MetroAIProvider.current.displayName)
@@ -880,6 +880,27 @@ enum MetroAIHealth {
     }
 }
 
+/// 人工智能图标：用户灰结图抠成透明底模板
+/// (web/seticon-ai.b64)，线条本身染色，无灰色方块底
+/// (user 2026-12-19)。
+struct AIIcon: View {
+    var tint: Color = .primary
+    var size: CGFloat = 26
+    var body: some View {
+        if let img = UIImage(named: "SetIconAI") {
+            Image(uiImage: img).renderingMode(.template)
+                .resizable().scaledToFit()
+                .frame(width: size, height: size)
+                .foregroundColor(tint)
+        } else {
+            Image(systemName: "sparkles")
+                .font(.system(size: size * 0.8))
+                .foregroundColor(tint)
+                .frame(width: size, height: size)
+        }
+    }
+}
+
 /// 备忘录右上人工智能按钮：四态染色玻璃（iOS 26 系统
 /// glassEffect tint；关玻璃/低版本实色圆）。点击切换
 /// 人工智能模式。
@@ -894,7 +915,7 @@ struct NotesAIButton: View {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             action()
         } label: {
-            SetIcon(name: "SetIconAI", size: 26)
+            AIIcon(tint: state.tint, size: 26)
                 .frame(width: 40, height: 40)
                 .modifier(NotesAIButtonTint(tint: state.tint,
                                             glassOn: glass.enabled))
@@ -919,10 +940,10 @@ private struct NotesAIButtonTint: ViewModifier {
     var glassOn: Bool
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *), glassOn {
-            content.glassEffect(.regular.tint(tint).interactive(),
+            content.glassEffect(.regular.tint(tint.opacity(0.35)).interactive(),
                                 in: Circle())
         } else {
-            content.background(tint.opacity(0.85), in: Circle())
+            content.background(tint.opacity(0.18), in: Circle())
         }
     }
 }
@@ -941,7 +962,7 @@ struct NotesAIModeSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                SetIcon(name: "SetIconAI", size: 24)
+                AIIcon(size: 24)
                 Text("人工智能模式").font(.headline)
                 Spacer()
                 Text(MetroAIProvider.current.displayName)
@@ -1016,6 +1037,42 @@ struct NotesAIModeSection: View {
                     ?? error.localizedDescription
             }
             busy = false
+        }
+    }
+}
+
+/// 人工智能新页面 (user 2026-12-19: 点按钮进入新页面，
+/// 不要内嵌展开): 查找路线 + 整理行程/生成提醒。
+struct NotesAIPage: View {
+    @Binding var editorText: String
+    var cityName: String
+    var onParsed: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    NotesAIModeSection(
+                        editorText: $editorText,
+                        cityName: cityName,
+                        onParsed: {
+                            dismiss()
+                            onParsed()
+                        })
+                    NotesAISection(editorText: $editorText,
+                                   cityName: cityName)
+                }
+                .padding(16)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle("人工智能")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+            }
         }
     }
 }
