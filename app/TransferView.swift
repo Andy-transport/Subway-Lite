@@ -2290,12 +2290,13 @@ private struct SearchRowGlassCapsule: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *), glass.enabled {
             if prominentBlue {
+                // No .interactive(): its press morph made
+                // Search/Cancel jump/misalign on tap
+                // (user 2026-12-19); fixed geometry only.
                 content.glassEffect(
-                    .regular.tint(tint)
-                        .interactive(), in: Capsule())
+                    .regular.tint(tint), in: Capsule())
             } else {
-                content.glassEffect(.regular.interactive(),
-                                    in: Capsule())
+                content.glassEffect(.regular, in: Capsule())
             }
         } else if prominentBlue {
             content.background(tint, in: Capsule())
@@ -3593,6 +3594,7 @@ struct TransferHomeView: View {
                 .opacity(store.noServiceBlocked ? 0.45 : 1)
                 .frame(maxWidth: .infinity)
                 .frame(height: rowH)
+                .layoutPriority(1)
                 .transition(.identity)
                 Button {
                     withTransaction(Transaction(animation: nil)) {
@@ -3613,9 +3615,11 @@ struct TransferHomeView: View {
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
                 .frame(height: rowH)
+                .layoutPriority(1)
                 .transition(.identity)
             }
             .frame(maxWidth: .infinity)
+            .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .frame(height: rowH)
