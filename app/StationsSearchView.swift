@@ -4263,7 +4263,7 @@ struct RunningDiagramView: View {
         let built = buildTrains()
         let sts = stations
         let rowH: CGFloat = 30
-        let leftW: CGFloat = 8
+        let leftW: CGFloat = 118
         let pxPerMin: CGFloat = 2.6 * scale
         let startMin = 240, endMin = 28 * 60
         let width = leftW + CGFloat(endMin - startMin) * pxPerMin + 40
@@ -4325,18 +4325,7 @@ struct RunningDiagramView: View {
                 // while the time axis scrolls horizontally;
                 // vertical scroll moves both together.
                 ScrollView(.vertical) {
-                HStack(alignment: .top, spacing: 0) {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Color.clear.frame(height: 21)
-                        ForEach(Array(sts.enumerated()), id: \.offset) { _, st in
-                            Text(engine.stNameStr(st))
-                                .font(.system(size: 11))
-                                .lineLimit(1)
-                                .frame(height: rowH, alignment: .center)
-                        }
-                    }
-                    .frame(width: 104, alignment: .trailing)
-                    .padding(.trailing, 6)
+                ZStack(alignment: .topLeading) {
                     ScrollView(.horizontal) {
                     Canvas { ctx, _ in
                         func x(_ svcMin: Int) -> CGFloat {
@@ -4417,6 +4406,21 @@ struct RunningDiagramView: View {
                     }
                     .frame(width: width, height: height)
                     }
+                    // Pinned station-name column: overlays the
+                    // scrolling canvas, never scrolls away
+                    // horizontally, rows align with canvas y.
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Color.clear.frame(height: 21)
+                        ForEach(Array(sts.enumerated()), id: \.offset) { _, st in
+                            Text(engine.stNameStr(st))
+                                .font(.system(size: 11))
+                                .lineLimit(1)
+                                .frame(height: rowH, alignment: .center)
+                        }
+                    }
+                    .frame(width: 104, alignment: .trailing)
+                    .padding(.trailing, 6)
+                    .background(Color(.systemBackground).opacity(0.92))
                 }
                 }
                 .gesture(MagnificationGesture()
