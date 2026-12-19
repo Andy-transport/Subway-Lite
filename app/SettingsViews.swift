@@ -4679,9 +4679,10 @@ struct TeamView: View {
                     ("飞鱼-Dophin", nil),
                     ("白猫.Libing", nil),
                     ("小欣Cynthia", nil),
-                    ("DKZ4G-01002", nil),
+                    ("DKZ4G-01002", "more.team.art"),
                     ("京丰0006.📸", nil),
                     ("wma-ce", nil),
+                    ("干什么", "more.team.art"),
                 ])
                 groupRow("more.team.ops", icon: "SetIconTeamOps", members: [
                     ("闫总", nil),

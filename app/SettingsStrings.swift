@@ -271,6 +271,7 @@ enum SettingsStrings {
         "more.team": ["创作团队", "創作團隊", "Creative Team"],
         "more.team.thanks": ["特别鸣谢", "特別鳴謝", "Special Thanks"],
         "more.team.advisor": ["技术顾问", "技術顧問", "Technical Advisor"],
+        "more.team.art": ["美术设计", "美術設計", "Art Design"],
         "more.team.dev": ["开发团队", "開發團隊", "Development Team"],
         "more.team.tech": ["技术", "技術", "Engineering"],
         "more.team.test": ["测试", "測試", "Testing"],

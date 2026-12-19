@@ -8046,55 +8046,17 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                     : duoOuter
                         ? (dark ? "SplashDuoOuterDark" : "SplashDuoOuter")
                         : (dark ? "SplashSTDark" : "SplashST")
-        // 26C29 开屏改直接渲染图（用户：黑底+图标+名称，
-        // 图标不要灰色背景，透明/黑底直接放渲染图）：
-        // render black canvas + app icon + 轻地铁/Subway Lite
-        // at window size; status bar stays (定案保留时间).
-        _ = name; _ = dark
-        iv.contentMode = .scaleAspectFill
-        iv.backgroundColor = .black
-        let size = CGSize(width: max(winSize.width, 1), height: max(winSize.height, 1))
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = UIScreen.main.scale
-        format.opaque = true
-        iv.image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
-            UIColor.black.setFill()
-            ctx.fill(CGRect(origin: .zero, size: size))
-            var icon: UIImage?
-            if let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any],
-               let primary = icons["CFBundlePrimaryIcon"] as? [String: Any],
-               let files = primary["CFBundleIconFiles"] as? [String],
-               let last = files.last {
-                icon = UIImage(named: last)
-            }
-            let side = min(size.width, size.height) * 0.28
-            let iconRect = CGRect(x: (size.width - side) / 2,
-                                  y: size.height * 0.36 - side / 2,
-                                  width: side, height: side)
-            if let icon {
-                // No grey backing tile: draw the icon render
-                // directly on black, clipped to its squircle.
-                let clip = UIBezierPath(roundedRect: iconRect, cornerRadius: side * 0.2237)
-                ctx.cgContext.saveGState()
-                clip.addClip()
-                icon.draw(in: iconRect)
-                ctx.cgContext.restoreGState()
-            }
-            let title = "轻地铁" as NSString
-            let titleAttrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 34, weight: .semibold),
-                .foregroundColor: UIColor.white]
-            let tSize = title.size(withAttributes: titleAttrs)
-            title.draw(at: CGPoint(x: (size.width - tSize.width) / 2,
-                                   y: iconRect.maxY + 24), withAttributes: titleAttrs)
-            let sub = "Subway Lite" as NSString
-            let subAttrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 17, weight: .regular),
-                .foregroundColor: UIColor(white: 1, alpha: 0.72)]
-            let sSize = sub.size(withAttributes: subAttrs)
-            sub.draw(at: CGPoint(x: (size.width - sSize.width) / 2,
-                                 y: iconRect.maxY + 24 + tSize.height + 6), withAttributes: subAttrs)
+        // Loose .jpg in the bundle: UIImage(named:) can miss a
+        // bare .jpg, so load by explicit path first.
+        var image: UIImage?
+        if let path = Bundle.main.path(forResource: name, ofType: "jpg") {
+            image = UIImage(contentsOfFile: path)
         }
+        if image == nil { image = UIImage(named: name) }
+        iv.image = image
+        iv.backgroundColor = dark
+            ? UIColor(red: 10/255, green: 28/255, blue: 66/255, alpha: 1)
+            : UIColor(red: 48/255, green: 111/255, blue: 224/255, alpha: 1)
     }
 
     func splashFinished() {
