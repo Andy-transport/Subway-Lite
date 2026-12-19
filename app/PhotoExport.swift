@@ -123,6 +123,11 @@ struct PhotoRecordsView: View {
                 }
             }
         }
+        // Keep 删除图片/加备注 inside the screen (user
+        // 2026-12-19 右侧截断）: full-width column with
+        // horizontal padding, buttons trailing inside it.
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
         .onAppear { reload() }
         .onChange(of: picked) { items in
             guard !items.isEmpty else { return }

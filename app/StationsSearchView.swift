@@ -2690,7 +2690,12 @@ private struct ClearSegmentGlass: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *), glass.enabled {
-            content.glassEffect(.clear.interactive(),
+            // System native Liquid Glass, pure transparent
+            // (user 2026-12-19 纯透明原生）: .regular glass
+            // with no tint and no solid fill underneath, so
+            // it refracts like the other native buttons
+            // instead of reading as a white solid capsule.
+            content.glassEffect(.regular.interactive(),
                                 in: Capsule())
         } else {
             content
@@ -3114,11 +3119,6 @@ struct StationsFullDayTimetableView: View {
                 Capsule()
                     .fill(Color.clear)
                     .modifier(ClearSegmentGlass())
-                    .overlay(
-                        Capsule().strokeBorder(
-                            selected ? Color.blue
-                                     : Color.secondary.opacity(0.35),
-                            lineWidth: selected ? 1.5 : 1))
             }
             .contentShape(Capsule())
     }
@@ -3142,10 +3142,18 @@ struct StationsFullDayTimetableView: View {
                     .foregroundColor(.secondary)
                 HStack {
                     Text("-3")
-                    Slider(value: $adjustMin, in: -3...3, step: 1)
-                        .onChange(of: adjustMin) { v in
-                            DepartureAdjust.set(Int(v.rounded()))
+                    // Stepless feel, detent snap (user
+                    // 2026-12-19 无极调节观感，档位吸附）:
+                    // drags continuously, snaps to the
+                    // nearest minute档 on release.
+                    Slider(value: $adjustMin, in: -3...3) { editing in
+                        if !editing {
+                            withAnimation(.snappy) {
+                                adjustMin = adjustMin.rounded()
+                            }
+                            DepartureAdjust.set(Int(adjustMin.rounded()))
                         }
+                    }
                     Text("+3")
                 }
                 Text(t("tt.adjustValue",
