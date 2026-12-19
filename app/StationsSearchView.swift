@@ -2726,7 +2726,24 @@ struct LineOperatingBadge: View {
 
     var body: some View {
         TimelineView(.periodic(from: Date(), by: 60)) { context in
-            if let running = engine.lineOperatingStatus(
+            // 26C31: 22号线调试中 (user: green -> #F5A623,
+            // text 调试中) regardless of first/last data.
+            if lineKey == "22" {
+                HStack(spacing: 5) {
+                    Circle().fill(Color.white)
+                        .frame(width: 6, height: 6)
+                    Text("调试中")
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                }
+                .foregroundColor(.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .modifier(OpStatusGlass(tint: Color(
+                    red: 0xF5 / 255, green: 0xA6 / 255,
+                    blue: 0x23 / 255)))
+                .accessibilityLabel("\(statusText) 调试中")
+            } else if let running = engine.lineOperatingStatus(
                 lineKey: lineKey, stations: stations, now: context.date) {
                 let dark = colorScheme == .dark
                 let fg: Color = .white
@@ -4290,7 +4307,8 @@ struct RunningDiagramView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     ExportDownloadMenu(
-                        fileBaseName: "运行图-\(lineName)") {
+                        fileBaseName: "运行图-\(lineName)",
+                        exportWidth: 3960) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("\(lineName)运行图")
                                 .font(.title2.bold())

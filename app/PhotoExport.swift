@@ -203,24 +203,62 @@ struct PhotoRecordHeader: View {
     @State private var noteDraft: String = ""
     @State private var editingNote = false
 
+    @State private var topIndex: Int = 0
     var body: some View {
         Group {
-            if let url = files.last,
-               let img = UIImage(contentsOfFile: url.path) {
+            if !files.isEmpty {
                 VStack(alignment: .trailing, spacing: 6) {
-                    Image(uiImage: img)
-                        .resizable().scaledToFit()
-                        .frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(
-                            cornerRadius: 12, style: .continuous))
+                    // 26C31 wallet stack (user: 两张就折叠像
+                    // 钱包，上下滑动观看): cards peek below
+                    // the top photo; vertical drag cycles.
+                    ZStack {
+                        ForEach(Array(files.enumerated()), id: \.offset) { i, url in
+                            if let img = UIImage(contentsOfFile: url.path) {
+                                let rel = (i - topIndex + files.count) % max(files.count, 1)
+                                if rel < 3 {
+                                    Image(uiImage: img)
+                                        .resizable().scaledToFit()
+                                        .frame(maxWidth: .infinity)
+                                        .clipShape(RoundedRectangle(
+                                            cornerRadius: 12, style: .continuous))
+                                        .scaleEffect(1 - CGFloat(rel) * 0.04)
+                                        .offset(y: CGFloat(rel) * 10)
+                                        .opacity(rel == 0 ? 1 : 0.85)
+                                        .zIndex(Double(10 - rel))
+                                }
+                            }
+                        }
+                    }
+                    .padding(.bottom, files.count > 1 ? 20 : 0)
+                    .gesture(DragGesture(minimumDistance: 24)
+                        .onEnded { v in
+                            guard files.count > 1 else { return }
+                            if v.translation.height < 0 {
+                                topIndex = (topIndex + 1) % files.count
+                            } else if v.translation.height > 0 {
+                                topIndex = (topIndex - 1 + files.count) % files.count
+                            }
+                        })
+                    if files.count > 1 {
+                        Text("\(topIndex + 1)/\(files.count)")
+                            .font(.caption2).foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
                     Button("删除图片", role: .destructive) {
-                        PhotoRecordStore.delete(url)
+                        if files.indices.contains(topIndex) {
+                            PhotoRecordStore.delete(files[topIndex])
+                        }
+                        topIndex = 0
                         reload()
                     }
                     .font(.caption)
                     .foregroundColor(.red)
+                    .fixedSize()
+                    .padding(.trailing, 4)
                     noteBlock
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 4)
             } else if !note.isEmpty || editingNote {
                 noteBlock
             }
@@ -262,7 +300,9 @@ struct PhotoRecordHeader: View {
                     editingNote = true
                 }
                 .font(.caption)
+                .fixedSize()
                 .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, 4)
             }
         }
     }
@@ -320,18 +360,22 @@ struct ExportShareItem: Identifiable {
 enum ExportRenderer {
     @MainActor
     static func image<V: View>(_ view: V, width: CGFloat = 900) -> UIImage? {
+        // 26C31: width is the export canvas width; the
+        // running-diagram canvas is ~3896pt wide and the
+        // old fixed 900pt frame centre-cropped the left
+        // station-name column out of the download.
         let renderer = ImageRenderer(content:
             view.frame(width: width)
                 .background(Color.white)
                 .environment(\.colorScheme, .light))
-        renderer.scale = 2
+        renderer.scale = width > 1500 ? 1 : 2
         return renderer.uiImage
     }
 
-    static func pdfData(from image: UIImage) -> Data {
+    static func pdfData(from image: UIImage, scale: CGFloat = 2) -> Data {
         let bounds = CGRect(origin: .zero,
-                            size: CGSize(width: image.size.width / 2,
-                                         height: image.size.height / 2))
+                            size: CGSize(width: image.size.width * 2 / scale,
+                                         height: image.size.height * 2 / scale))
         let renderer = UIGraphicsPDFRenderer(bounds: bounds)
         return renderer.pdfData { ctx in
             ctx.beginPage()
@@ -367,6 +411,7 @@ enum ExportRenderer {
 /// Download menu: 图片存相册 / 图片分享（文件）/ PDF 分享（文件）.
 struct ExportDownloadMenu<V: View>: View {
     let fileBaseName: String
+    var exportWidth: CGFloat = 900
     @ViewBuilder var exportView: () -> V
     @State private var shareItem: ExportShareItem?
     @State private var status: String = ""
@@ -374,7 +419,7 @@ struct ExportDownloadMenu<V: View>: View {
     var body: some View {
         Menu {
             Button {
-                guard let img = ExportRenderer.image(exportView())
+                guard let img = ExportRenderer.image(exportView(), width: exportWidth)
                 else { status = "生成图片失败"; return }
                 ExportRenderer.saveToPhotos(img) { ok in
                     status = ok ? "已存入相册" : "存相册失败，请检查相册权限"
@@ -383,7 +428,7 @@ struct ExportDownloadMenu<V: View>: View {
                 Label("图片模式 · 存相册", systemImage: "photo")
             }
             Button {
-                guard let img = ExportRenderer.image(exportView()),
+                guard let img = ExportRenderer.image(exportView(), width: exportWidth),
                       let data = img.pngData(),
                       let url = ExportRenderer.tempFile(
                         data: data, name: fileBaseName + ".png")
@@ -393,9 +438,9 @@ struct ExportDownloadMenu<V: View>: View {
                 Label("图片模式 · 存文件", systemImage: "doc.image")
             }
             Button {
-                guard let img = ExportRenderer.image(exportView()),
+                guard let img = ExportRenderer.image(exportView(), width: exportWidth),
                       let url = ExportRenderer.tempFile(
-                        data: ExportRenderer.pdfData(from: img),
+                        data: ExportRenderer.pdfData(from: img, scale: exportWidth > 1500 ? 1 : 2),
                         name: fileBaseName + ".pdf")
                 else { status = "生成 PDF 失败"; return }
                 shareItem = ExportShareItem(url: url)

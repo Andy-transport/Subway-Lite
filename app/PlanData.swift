@@ -49,7 +49,7 @@ enum BjPlanData {
     /// the 昝岗 branch stay removed. Display only — badge
     /// gating / search / routing keep using
     /// operatingDaxStations above.
-    static let displayedDaxStations: [String] = ["丽泽商务区", "草桥", "大兴新城", "大兴机场"]
+    static let displayedDaxStations: [String] = ["草桥", "大兴新城", "大兴机场"] // 26C31 user: 丽泽只去大兴机场线（站+区间+暂缓标注，建设图同步）
     static let displayedDaxStationSet: Set<String> = Set(displayedDaxStations)
     /// Stations that exist only in construction mode: the
     /// 22号线/京雄快线 stations plus construction insertions
@@ -554,19 +554,10 @@ enum BjPlanData {
         // no separate 京雄快线 line any more.
         if var dax = d.lines["DAX"] {
             dax.name = "大兴机场线"
-            // North end written straight to 丽泽商务区
-            // (user 2026-12-13: 北边直接写到丽泽商务区，
-            // 丽泽商务区也暂缓开通): construction mode
-            // only, deferred-opening label via
-            // TransferEngine.deferredLineKeys (DAX only —
-            // 14/16号线 there are operating). No invented
-            // first/last or fare for the extension.
-            if !dax.stations.contains("丽泽商务区") {
-                dax.stations.insert("丽泽商务区", at: 0)
-                if let first = dax.stations.dropFirst().first {
-                    d.edges.append(("丽泽商务区", first, "DAX"))
-                }
-            }
+            // 26C31: 丽泽商务区 removed from DAX entirely
+            // (station + segment + deferred label).
+            dax.stations.removeAll { $0 == "丽泽商务区" }
+            d.edges.removeAll { $0.2 == "DAX" && ($0.0 == "丽泽商务区" || $0.1 == "丽泽商务区") }
             for st in jingxiong where !dax.stations.contains(st) {
                 dax.stations.append(st)
             }

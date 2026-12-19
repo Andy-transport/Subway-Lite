@@ -1302,9 +1302,6 @@ final class RealMapStore: ObservableObject {
             // stations; the restored 丽泽商务区—草桥 segment
             // (2026-12-19 user) is prepended for display.
             // Construction data already lists 丽泽商务区 first.
-            if k == "DAX", !l.stations.contains("丽泽商务区") {
-                pairs.insert(("丽泽商务区", "草桥"), at: 0)
-            }
             // Loop lines close back to the first station.
             // Shanghai 4号线 has no loop flag in routes.json, so
             // a closing track segment also counts as a loop.
@@ -1512,16 +1509,6 @@ final class RealMapStore: ObservableObject {
                 }
                 badgesByStation[name, default: []].append(badge)
             }
-        }
-        // Ordinary data has no 丽泽商务区 on DAX; the pin
-        // still carries the 大兴机场线 badge for the restored
-        // segment (construction data adds it in the loop).
-        if e.city == "bj",
-           let dax = e.data.lines["DAX"],
-           !(badgesByStation["丽泽商务区"]?.contains { $0.key == "DAX" } ?? false) {
-            badgesByStation["丽泽商务区", default: []].append(LineBadgeInfo(
-                key: "DAX", name: "大兴机场线", color: dax.color,
-                text: e.lineTextColor(dax.color, "DAX")))
         }
         return e.data.stations.compactMap { st in
             // stationDisplayCoord applies the track snap, so
@@ -2983,13 +2970,6 @@ struct RealMapStationCard: View {
     /// does not list it yet), matching the drawn segment.
     private var cardLines: [LineBadgeInfo] {
         var lines = engine.stationLines(name)
-        if name == "丽泽商务区", engine.city == "bj",
-           !lines.contains(where: { $0.key == "DAX" }),
-           let dax = engine.data.lines["DAX"] {
-            lines.append(LineBadgeInfo(
-                key: "DAX", name: "大兴机场线", color: dax.color,
-                text: engine.lineTextColor(dax.color, "DAX")))
-        }
         return lines
     }
 

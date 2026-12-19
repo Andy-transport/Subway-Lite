@@ -236,7 +236,6 @@ final class TransferEngine {
             "老观里": ["T1"], "台湖西": ["YZ"],
             "昝岗": ["JXB", "DAX"], "雄州": ["DAX"],
             "大学": ["DAX"], "金融岛": ["DAX"],
-            "丽泽商务区": ["DAX"],
         ],
     ]
 

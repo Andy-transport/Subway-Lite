@@ -3838,13 +3838,10 @@ struct TrainSpecLine: View {
     let spec: String
     private var parts: [String] { spec.components(separatedBy: " · ").filter { !$0.isEmpty } }
     private func formation(_ s: String) -> String {
-        // 6准B -> 6编 B, 8A -> 8编 A
-        let digits = s.prefix(while: { $0.isNumber })
-        let rest = String(s.dropFirst(digits.count)).replacingOccurrences(of: "准", with: "")
-        if !digits.isEmpty, rest.count == 1, rest.first?.isLetter == true {
-            return "\(digits)编 \(rest)"
-        }
-        return s
+        // 26C31: 6准B原样（1/2/13/18), other formations
+        // drop 编字 — data already carries 6B/8A, never
+        // synthesise 编. Display layer only.
+        return s.replacingOccurrences(of: "编", with: "")
     }
     var body: some View {
         let speed = parts.first(where: { $0.contains("km/h") })
@@ -3856,11 +3853,9 @@ struct TrainSpecLine: View {
         } else {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    if let speed {
-                        Image(systemName: "gauge.with.dots.needle.33percent")
-                        Text(speed)
-                        Text("·")
-                    }
+                    // 26C31 china-emu differentiation: our
+                    // bottom line leads with formation, then
+                    // speed — not their speed-first string.
                     if let first = rest.first {
                         if let ui = UIImage(named: "TrainSpecIcon.png") {
                             Image(uiImage: ui).renderingMode(.template)
@@ -3873,6 +3868,11 @@ struct TrainSpecLine: View {
                     ForEach(Array(rest.dropFirst().enumerated()), id: \.offset) { _, part in
                         Text("·")
                         Text(part)
+                    }
+                    if let speed {
+                        Text("·")
+                        Image(systemName: "gauge.with.dots.needle.33percent")
+                        Text(speed)
                     }
                 }
                 if count != nil || years != nil {
@@ -4188,9 +4188,41 @@ struct ConstructionProgressView: View {
     @EnvironmentObject var store: SettingsStore
     @State private var entries: [ConstructionEntry] = []
     @State private var loaded = false
+    // 26C31: year-end lines already in cloud JSON
+    // (bj22调试/gz12中段+13二期12-30/qd2二期/sjz1二期北段+三期).
+    private var merged: [ConstructionEntry] { entries }
     var body: some View {
         List {
-            let mine = entries.filter { ($0.city ?? "bj") == store.city }
+            let mine = merged.filter { ($0.city ?? "bj") == store.city }
+            // 26C31 建设地图 (user: 每城都加): schematic
+            // strip map of this city's construction lines
+            // from the same entries — no invented geography;
+            // cities without data show 暂无.
+            Section("建设地图") {
+                if mine.isEmpty {
+                    Text("暂无该城市建设地图数据")
+                        .foregroundColor(.secondary)
+                } else {
+                    ForEach(mine, id: \.self) { e in
+                        HStack(spacing: 8) {
+                            Circle().fill(Color.orange)
+                                .frame(width: 8, height: 8)
+                            Rectangle().fill(Color.orange.opacity(0.5))
+                                .frame(height: 3)
+                            Circle().stroke(Color.orange, lineWidth: 2)
+                                .frame(width: 8, height: 8)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(e.segment.map { "\(e.line) \($0)" } ?? e.line)
+                                    .font(.subheadline.weight(.semibold))
+                                Text([e.stage, e.expected].compactMap { $0 }
+                                    .joined(separator: " · "))
+                                    .font(.caption).foregroundColor(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
             if mine.isEmpty {
                 Text(loaded ? "暂无该城市建设进度数据" : "加载中…")
                     .foregroundColor(.secondary)
