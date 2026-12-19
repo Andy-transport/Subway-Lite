@@ -6834,14 +6834,13 @@ function titlePy(py) {
 					// DAX into one through line 草桥—大兴机场—雄安城际.
 					// Normal mode keeps 大兴机场线 untouched.
 					if (lines['DAX']) {
-						lines['DAX'] = { name: '大兴机场线', color: lines['DAX'].color, stations: ['丽泽商务区'].concat(lines['DAX'].stations, jx.slice(1)), loop: lines['DAX'].loop }; // 北边直接写到丽泽商务区，暂缓开通 (user 2026-12-13)
+						lines['DAX'] = { name: '大兴机场线', color: lines['DAX'].color, stations: lines['DAX'].stations.filter(function (s) { return s !== '丽泽商务区'; }).concat(jx.slice(1)), loop: lines['DAX'].loop }; // 26C31 丽泽去大兴机场线 // 北边直接写到丽泽商务区，暂缓开通 (user 2026-12-13)
 					}
 					lines['JXB'] = { name: '大兴机场线', color: lines['DAX'] ? lines['DAX'].color : '004A9F', stations: jxb }; // 支线合二为一 (user 2026-12-12): same name/colour, spur topology 雄安—昝岗
 					var edges = (base.edges || []).map(function(e) { return [planRename(e[0]), planRename(e[1]), e[2]]; });
 					for (var i = 0; i + 1 < l22.length; i++) edges.push([l22[i], l22[i + 1], '22']);
 					for (var j = 0; j + 1 < jx.length; j++) edges.push([jx[j], jx[j + 1], 'DAX']);
 					edges.push(['雄安', '昝岗', 'JXB']);
-					edges.push(['丽泽商务区', '草桥', 'DAX']);
 					// Insert plan stations into the operating lines the
 					// drawing puts them on (ins in stations-plan.json:
 					// 红庙→14号线 金台路-大望路, 运河商务区→6号线,
@@ -17358,7 +17357,7 @@ function titlePy(py) {
 							for (var k in R.lines) {
 								var L = R.lines[k];
 								if (k === 'JXB') continue; // 昝岗支线 merged into 大兴机场线-京雄快线
-								out.push({ key: k, name: L.name, color: L.color, text: this.lineTextColor(L.color, k), stations: k === 'DAX' ? ['丽泽商务区','草桥','大兴新城','大兴机场'] : L.stations, loop: !!L.loop }); // 26C03 京雄 removed; 2026-12-19 丽泽商务区 added back
+								out.push({ key: k, name: L.name, color: L.color, text: this.lineTextColor(L.color, k), stations: k === 'DAX' ? ['草桥','大兴新城','大兴机场'] : L.stations, loop: !!L.loop }); // 26C03 京雄 removed; 2026-12-19 丽泽商务区 added back
 							}
 						}
 						if (this.city === 'sh') {
