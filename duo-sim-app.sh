@@ -161,18 +161,18 @@ rm -rf "$BUILD_DIR"; mkdir -p "$BUILD_DIR"
 # duo-sim-test (snapshot pushes made the branches conflict). Fetch
 # native-26h and archive it into the build copy; fall back to the
 # duo-sim-test tree only if the fetch fails (logged, version noted).
-PIN_SHA=44f4b9156f1762dd30e65e2c52f413845ec42abc
+PIN_SHA=8f12a0dc13d9fabef303928cea9db70e85c8a35d
 if git fetch --depth 1 origin "$PIN_SHA" >> "$ART/fetch-native.log" 2>&1 \
    && git archive FETCH_HEAD | tar -x -C "$BUILD_DIR"; then
-  log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26C28"
+  log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26C33"
   grep -A1 MetroTrainBuild "$BUILD_DIR/app/Info.plist" | tail -1 >> "$SUMMARY" || true
-  if ! grep -q "26C28" "$BUILD_DIR/app/Info.plist"; then
-    log "FAIL pinned code is not 26C28; stopping, not testing another build as C28"
+  if ! grep -q "26C33" "$BUILD_DIR/app/Info.plist"; then
+    log "FAIL pinned code is not 26C33; stopping, not testing another build as C33"
     exit 10
   fi
-  log "version_pinned=26C28 verified in Info.plist"
+  log "version_pinned=26C33 verified in Info.plist"
 else
-  log "FAIL fetch pinned C28 commit failed; stopping (no fallback build)"
+  log "FAIL fetch pinned C33 commit failed; stopping (no fallback build)"
   exit 10
 fi
 if false; then
@@ -611,14 +611,14 @@ sleep 10; shot main-home
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found in launchctl list"
 
-# == Core batch matrix (iter15, user 2026-12-18): 26C28 pinned ==
+# == Core batch matrix (iter15, user 2026-12-18): 26C33 pinned ==
 # 6 reachable forms x core items. half-landscape-split NOT reached
 # in gate batch: that column is unverified, no shots faked.
 # Inner-screen orient mapping is SWAPPED vs hinge names (gate
 # evidence): landscape-left -> portrait picture, portrait ->
 # landscape picture. Forms below use the swapped mapping and each
 # form first re-shoots ride home + pixel dims before its matrix.
-echo "== Core batch: 26C28, 6 forms x core items =="
+echo "== Core batch: 26C33, 6 forms x core items =="
 # iter16: run19 brew install hinge hit 240s timeout, hinge never
 # installed, all six forms silently stayed folded-portrait.
 # Retry with longer timeout; if hinge is still missing, FAIL the
