@@ -2405,11 +2405,57 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         cityPillFallbackTop?.constant = pillTop
         mapExitFallbackTop?.constant = pillTop
         mapToolsFallbackTop?.constant = vertical ? pillTop : 10
+        // Run #21 group B: the Duo ellipsis button is a 44pt
+        // round tool button IN the right 84pt reserve column,
+        // below the status stack (pillTop above), trailing
+        // edge 20pt from the WINDOW edge — centred in the
+        // column, aligned with the sidebar axis. The old
+        // anchors (webView trailing - 12 / safe-area trailing
+        // - 12) double-counted the reserve: the host frame is
+        // already narrowed by the column and/or the safe area
+        // already insets by it, so the button sat ~96pt from
+        // the edge inside the content (folded portrait /
+        // unfolded landscape screenshots), and which anchor
+        // was active raced the web hierarchy (half-landscape
+        // landed in the column, full-landscape did not).
+        // Anchor to the window instead: the fallback
+        // constraint hangs off the safe-area trailing edge,
+        // so its constant must cancel the safe-area right
+        // inset plus any host-frame gap to the window edge,
+        // then land 20pt short of the edge. Runs every
+        // layout pass (fold/unfold moves both terms) and
+        // owns the trailing pair on Duo — syncWebAnchoredChrome
+        // skips it there so the two never toggle against
+        // each other. Non-Duo keeps the settled -12.
+        if vertical {
+            let gapRight = view.window.map {
+                $0.bounds.width
+                    - view.convert(view.bounds, to: $0).maxX
+            } ?? 0
+            if mapToolsWebTrailing?.isActive == true {
+                mapToolsWebTrailing?.isActive = false
+            }
+            if mapToolsFallbackTrailing?.isActive == false {
+                mapToolsFallbackTrailing?.isActive = true
+            }
+            mapToolsFallbackTrailing?.constant =
+                view.safeAreaInsets.right + gapRight - 20
+        } else {
+            mapToolsFallbackTrailing?.constant = -12
+        }
+        // City pill home leading follows the same spec
+        // (left 20 on Duo, 12 elsewhere); the back/exit
+        // offsets inside updateCityPillLeading ride on it.
+        updateCityPillLeading()
         if !force && mapToolsIsVertical == vertical { return }
         mapToolsIsVertical = vertical
         NSLayoutConstraint.deactivate(vertical ? mapToolsHorizontalConstraints : mapToolsVerticalConstraints)
         NSLayoutConstraint.activate(vertical ? mapToolsVerticalConstraints : mapToolsHorizontalConstraints)
-        mapToolsPadTop?.constant = vertical ? 56 : 10
+        // Pad-top anchor only ever activates under a top tab
+        // bar (non-Duo); on Duo it must never resurrect the
+        // old +56 drop below the bar — the status-stack top
+        // above is the Duo position.
+        mapToolsPadTop?.constant = vertical ? pillTop : 10
         mapToolsGlassContainer?.layer.cornerRadius = vertical ? 22 : 18
         // Duo: single ellipsis menu button; else three tools.
         mapToolsMoreButton?.isHidden = !vertical
@@ -2442,7 +2488,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
         }
         sync(web: flowRefreshWebTrailing, fallback: flowRefreshFallbackTrailing)
-        sync(web: mapToolsWebTrailing, fallback: mapToolsFallbackTrailing)
+        // Duo: syncMapToolsLayout owns the map-tools trailing
+        // pair (window-edge anchor, run #21 group B); swapping
+        // it here too would toggle the constraints against
+        // each other on every layout pass.
+        if !DuoLayout.isDuoWindow {
+            sync(web: mapToolsWebTrailing, fallback: mapToolsFallbackTrailing)
+        }
         sync(web: mapCardWebTrailing, fallback: mapCardFallbackTrailing)
         // B89: iPad-only centred 560pt station card.
         let padCard = DuoLayout.usesTopBarChrome(traitCollection)
@@ -2675,14 +2727,22 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let backUp = subViewBackButton != nil && !subViewBackButton.isHidden
         let exitUp = mapExitButton != nil && !mapExitButton.isHidden
         let pillUp = cityPill != nil && !cityPill.isHidden
+        // Duo button-placement spec (run #21 group B): the
+        // pill's home leading is the 20pt left content
+        // distance from the safe-area edge (which already
+        // carries the folded-left reserve column), matching
+        // the line-map fit rect's left edge in the web
+        // template; non-Duo keeps the settled 12pt.
+        let base: CGFloat = DuoLayout.isDuoWindow ? 20 : 12
         if backUp && pillUp {
             c.constant = (subBackLeadingConstraint?.constant ?? 22) + 40 + 8
         } else if exitUp && pillUp {
-            // 26F132: the jump-mode exit button (36pt at leading
-            // 12) owns the corner; the pill sits right of it.
-            c.constant = 12 + 36 + 8
+            // 26F132: the jump-mode exit button (36pt at the
+            // home leading) owns the corner; the pill sits
+            // right of it.
+            c.constant = base + 36 + 8
         } else {
-            c.constant = 12
+            c.constant = base
         }
     }
 
@@ -3634,7 +3694,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // the exit button renders on device.)
         // Pills sit at the top safe area on iPhone. On iPad the tab bar
         // floats at the top (build 74), so the pills sit below it.
-        cityPillLeadingConstraint = cityPill.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12)
+        cityPillLeadingConstraint = cityPill.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: DuoLayout.isDuoWindow ? 20 : 12)
         // Trailing follows the webView (Duo sidebar avoidance);
         // activates lazily via syncWebAnchoredChrome — the
         // safe-area fallback holds the same inset until the map
@@ -3660,7 +3720,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             cityPillFallbackTop!,
             // City pill matches the right tools pill height (36).
             cityPill.heightAnchor.constraint(equalToConstant: 36),
-            mapExitButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+            mapExitButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: DuoLayout.isDuoWindow ? 20 : 12),
             mapExitFallbackTop!,
             mapExitButton.widthAnchor.constraint(equalToConstant: 36),
             mapExitButton.heightAnchor.constraint(equalToConstant: 36),
