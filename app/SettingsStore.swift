@@ -1563,6 +1563,35 @@ final class TrainHistoryStore: ObservableObject {
 struct TrainEntry: Decodable, Hashable {
     let model: String; let maker: String; let line: String; let spec: String?; let img: String?; let color: String?; let note: String?
     let motor: String?; let signalling: String?; let mt: String?; let power: String?; let opSpeed: String?; let desc: String?; let fleet: String?
+
+    // Tolerant decode (26C28 fix): research data wrote some
+    // opSpeed values as bare numbers (80 instead of "80 km/h"),
+    // which failed the WHOLE seed decode and emptied 车型检索
+    // (「暂无数据」). Accept string or number for every field so
+    // one bad value can never blank the page again.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func flex(_ key: CodingKeys) -> String? {
+            if let v = try? c.decodeIfPresent(String.self, forKey: key) { return v }
+            if let v = try? c.decodeIfPresent(Double.self, forKey: key) {
+                return v == v.rounded() ? String(Int(v)) : String(v)
+            }
+            return nil
+        }
+        model = flex(.model) ?? ""
+        maker = flex(.maker) ?? ""
+        line = flex(.line) ?? ""
+        spec = flex(.spec); img = flex(.img); color = flex(.color); note = flex(.note)
+        motor = flex(.motor); signalling = flex(.signalling); mt = flex(.mt)
+        power = flex(.power); desc = flex(.desc); fleet = flex(.fleet)
+        if let v = flex(.opSpeed) {
+            opSpeed = v.contains("km/h") ? v : v + " km/h"
+        } else { opSpeed = nil }
+    }
+    private enum CodingKeys: String, CodingKey {
+        case model, maker, line, spec, img, color, note
+        case motor, signalling, mt, power, opSpeed, desc, fleet
+    }
 }
 struct TrainCity: Decodable, Hashable {
     let key: String; let name: String; let name_en: String?; let trains: [TrainEntry]
