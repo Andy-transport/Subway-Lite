@@ -401,6 +401,11 @@ final class TransferStore: ObservableObject {
             pendingHistoryRun = nil
             runHistory(item)
         }
+        if let pending = pendingDeepLinkRoute {
+            pendingDeepLinkRoute = nil
+            applyDeepLinkRoute(from: pending.from, to: pending.to,
+                               vias: pending.vias)
+        }
     }
 
     func t(_ key: String, _ vars: [String: String] = [:]) -> String {
@@ -1609,7 +1614,18 @@ final class TransferStore: ObservableObject {
 
     // MARK: Deep link (subwaymotion://route)
 
+    /// Cold-start deep-link race (Duo run#20 fix batch,
+    /// 2026-12-19): route/island links can arrive before the
+    /// engine is ready; cityDidChange then cleared the
+    /// endpoints and nothing re-applied them (Siri/widget
+    /// same path). Stash and replay from installEngine.
+    var pendingDeepLinkRoute: (from: String, to: String, vias: [String])?
+
     func applyDeepLinkRoute(from: String, to: String, vias: [String] = []) {
+        guard engine != nil, dataReady else {
+            pendingDeepLinkRoute = (from, to, vias)
+            return
+        }
         if !from.isEmpty {
             fromQuery = from
             onQueryInput(.from)
@@ -2549,6 +2565,33 @@ struct TransferHomeView: View {
         DuoLayout.isUnfolded(contentWidth: pageWidth)
             && secondaryOpen
     }
+    /// Active vertical hinge division (half-folded Duo,
+    /// run #20 half-landscape route-options/detail:
+    /// 分栏不贴铰链 — the fixed 40% left column put the
+    /// divider ~95pt left of the crease and the right
+    /// pane's cards straddled it). Only an ACTIVE
+    /// division counts: flat (full landscape) the region
+    /// is inactive and the 40% column stays; iPad /
+    /// pre-27.1 report no region and are unchanged.
+    private var hingeDivision: CGRect? {
+        DuoLayout.reservedFrames(kind: .division)
+            .first { $0.isActive
+                && $0.frame.height > $0.frame.width
+                && $0.frame.minX > 300
+                && $0.frame.minX < pageWidth - 300 }?
+            .frame
+    }
+    /// Tiled left-column width: ends at the hinge's
+    /// leading edge when half-folded (the crease strip
+    /// itself is left blank in body, so neither pane
+    /// straddles it), otherwise the 40% column.
+    private var tiledLeftWidth: CGFloat {
+        hingeDivision?.minX
+            ?? max(340, min(460, pageWidth * 0.40))
+    }
+    private var hingeGapWidth: CGFloat {
+        hingeDivision?.width ?? 0
+    }
     /// Push destination gate: in tiled layout the flag
     /// drives the right pane instead of a stack push.
     private func gated(
@@ -2642,7 +2685,7 @@ struct TransferHomeView: View {
                                 .toolbar(.hidden,
                                          for: .navigationBar)
                         }
-                        .frame(width: max(340, min(460, pageWidth * 0.40)))
+                        .frame(width: tiledLeftWidth)
                     } else {
                     homeColumn
                         // Duo tiled left safe area (user
@@ -2665,7 +2708,14 @@ struct TransferHomeView: View {
                         // 2026-12-19 button-placement spec:
                         // left safe distance 20pt total),
                         // so it is not added again here.
-                        .frame(width: max(340, min(460, pageWidth * 0.40)))
+                        .frame(width: tiledLeftWidth)
+                    }
+                    // Half-folded: leave the crease strip
+                    // itself blank so the right pane starts
+                    // clear of the hinge (see hingeDivision).
+                    if hingeGapWidth > 0 {
+                        Color.clear
+                            .frame(width: hingeGapWidth)
                     }
                     Divider()
                     secondaryPane

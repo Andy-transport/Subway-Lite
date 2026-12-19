@@ -69,7 +69,7 @@ enum MetroAIProvider: String, CaseIterable, Identifiable {
     }
     static var current: MetroAIProvider {
         MetroAIProvider(rawValue: UserDefaults.standard.string(
-            forKey: "metro-ai-provider") ?? "") ?? .gemini
+            forKey: "metro-ai-provider") ?? "") ?? .deepseek
     }
     static var chinaStorefrontDisabled: Bool {
         UserDefaults.standard.bool(forKey: "metro-storefront-chn")
@@ -202,6 +202,35 @@ enum MetroAISystemRole {
     """
     static func wrap(_ prompt: String) -> String {
         text + "\n\n" + prompt
+    }
+}
+
+
+/// 本地过滤（定案无后端，2026-12-19）：超范围/有害
+/// 关键词本地先拒答统一语，不发请求。局限：纯客户端
+/// 规则，改客户端可绕过；系统提示规则同理。
+enum MetroAILocalFilter {
+    static let harmful = ["色情", "赌博", "毒品", "恐怖袭击", "黑社会",
+        "诈骗", "自杀", "自残", "人肉搜索", "黑客攻击", "入侵系统",
+        "破坏信号", "破坏供电", "规避安检", "逃避安检", "进入轨行区",
+        "瘫痪地铁", "制作炸弹", "爆炸物"]
+    static let outOfScope = ["天气", "股票", "基金", "彩票", "游戏",
+        "电影推荐", "写作业", "数学题", "编程", "写代码", "高铁票",
+        "动车票", "火车票", "机票", "航班", "轮船", "出租车",
+        "菜谱", "星座", "运势"]
+    static let metroWords = ["地铁", "车站", "站", "线路", "换乘",
+        "票价", "首班", "末班", "运营", "轨道", "列车", "站台",
+        "信号", "供电", "通信", "规划", "开通", "安检", "疏散"]
+    /// Returns the refusal text to show, or nil to proceed.
+    static func refusal(for text: String) -> String? {
+        if harmful.contains(where: { text.contains($0) }) {
+            return MetroAISystemRole.safetyRefusal
+        }
+        let hasMetro = metroWords.contains { text.contains($0) }
+        if !hasMetro, outOfScope.contains(where: { text.contains($0) }) {
+            return MetroAISystemRole.refusal
+        }
+        return nil
     }
 }
 
@@ -431,14 +460,40 @@ struct AISettingsView: View {
                 } header: {
                     Text("备忘录人工智能按钮颜色")
                 }
-                Section("服务商") {
+                Section {
+                    ForEach(MetroAIProvider.allCases) { p in
+                        Button {
+                            provider = p
+                        } label: {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(p.displayName)（\(p.company)）")
+                                        .foregroundColor(.primary)
+                                    Text("默认模型 \(p.defaultModel)"
+                                         + (p.model != p.defaultModel
+                                            ? " · 当前 \(p.model)" : ""))
+                                        .font(.footnote)
+                                        .foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                if MetroAIKeychain.load(provider: p) != nil {
+                                    Text("已填 Key").font(.footnote)
+                                        .foregroundColor(.green)
+                                }
+                                if provider == p {
+                                    Image(systemName: "checkmark")
+                                        .foregroundColor(.accentColor)
+                                }
+                            }
+                        }
+                    }
                     Picker("服务商", selection: $provider) {
                         ForEach(MetroAIProvider.allCases) { p in
-                            Text("\(p.displayName)（\(p.company)）").tag(p)
+                            Text(p.displayName).tag(p)
                         }
                     }
                     HStack {
-                        Text("模型")
+                        Text("模型名（可改）")
                         Spacer()
                         TextField(provider.defaultModel, text: $modelInput)
                             .multilineTextAlignment(.trailing)
@@ -624,6 +679,11 @@ struct NotesAISection: View {
     }
 
     private func generate() {
+        if let refusal = MetroAILocalFilter.refusal(for: prompt) {
+            result = refusal
+            status = ""
+            return
+        }
         generating = true
         status = ""
         let full = MetroAISystemRole.wrap("""
@@ -845,6 +905,10 @@ struct NotesAIModeSection: View {
     }
 
     private func parse() {
+        if let refusal = MetroAILocalFilter.refusal(for: input) {
+            status = refusal
+            return
+        }
         busy = true
         status = ""
         let prompt = MetroAISystemRole.wrap("""

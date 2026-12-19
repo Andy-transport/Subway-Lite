@@ -160,8 +160,14 @@ enum DuoLayout {
     /// column, centred under the status icons (pane
     /// content stops at the reserve's leading edge).
     /// iPad tiling / iPhone: both 0, unchanged.
+    /// Unfolded portrait (run #20): the status bar is
+    /// a top bar again and there is no right reserve
+    /// column, so no 104 drop either — the header row
+    /// sits under the top status bar (safe area) and
+    /// the exit button below the time / Wi-Fi, not
+    /// 104pt down the pane.
     static var tiledHeaderTopInset: CGFloat {
-        isDuoWindow ? 104 : 0
+        hasRightReserveColumn ? 104 : 0
     }
     // Button-placement spec (user 2026-12-19, design
     // diagrams 04/05): left safe distance 20pt, right
@@ -182,7 +188,16 @@ enum DuoLayout {
     static let contentLeadingDistance: CGFloat = 20
     static let toolButtonSize: CGFloat = 44
     static var tiledExitTrailingShift: CGFloat {
-        isDuoWindow ? 80 : 0
+        if hasRightReserveColumn { return 80 }
+        // Unfolded portrait (run #20 无退出×): no
+        // reserve column, pane content already ends
+        // 16pt from the window edge, so the landscape
+        // +80 pushed the whole 44pt button off-screen
+        // (trailing edge 64pt past the edge). -4 lands
+        // its trailing edge 20pt from the window edge
+        // (left-20 / right-column spec), under the
+        // top-right time / Wi-Fi.
+        return isUnfoldedPortrait ? -4 : 0
     }
 
     /// Ride-home city + depart-time buttons on Duo
@@ -357,6 +372,41 @@ enum DuoLayout {
         else { return false }
         let win = windowSize
         return min(win.width, win.height) >= 600
+    }
+
+    /// Unfolded Duo in portrait (inner 669x951, run
+    /// #20): status bar is a top bar, tab bar at the
+    /// bottom, and there is NO right 84pt reserve
+    /// column — unlike unfolded landscape (951x669),
+    /// where time / Wi-Fi / sidebar stack on the
+    /// right edge and content stops 84pt short of it.
+    /// Tiled-header placement (above) and the Notes /
+    /// Settings two-column layout key off this: at
+    /// 669pt wide the system NavigationSplitView
+    /// will not tile its columns side by side even
+    /// with .balanced + .doubleColumn — it overlays
+    /// the sidebar (320 / 380pt) over a full-width
+    /// detail column and dims the exposed detail
+    /// with its scrim (run #20 右半灰遮罩), so those
+    /// two pages tile with a plain HStack here, the
+    /// same tiling Transfer / Stations already use.
+    static var isUnfoldedPortrait: Bool {
+        guard isDuoWindow else { return false }
+        let win = windowSize
+        return win.height > win.width
+            && min(win.width, win.height) >= 600
+    }
+
+    /// The right 84pt reserve column (status stack +
+    /// tool buttons) exists only on an unfolded Duo
+    /// in landscape. Portrait Duo, folded Duo, iPad
+    /// and iPhone have none: content runs to the
+    /// window's trailing edge.
+    static var hasRightReserveColumn: Bool {
+        guard isDuoWindow else { return false }
+        let win = windowSize
+        return win.width > win.height
+            && min(win.width, win.height) >= 600
     }
 
     /// B30 (user 2026-12-17 「主页面和次页面平铺」 +

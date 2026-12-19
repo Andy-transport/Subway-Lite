@@ -458,30 +458,15 @@ struct StationsSearchHomeView: View {
                     ProgressView()
                 }
             }
-            .toolbar {
-                // Duo button-placement spec (user
-                // 2026-12-19): tool buttons live in the
-                // right 84pt reserve column below the
-                // status stack — trailing toolbar item,
-                // not leading cancellation (mirrors the
-                // transfer tiled pane). The in-page
-                // xmark (shifted +80) stays the visible
-                // exit where the pane nav bar is hidden.
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .cancel) {
-                        if store.station != nil {
-                            store.station = nil
-                        } else {
-                            store.lineKey = nil
-                        }
-                    } label: {
-                        Label(store.t("search.cancel"),
-                              systemImage: "chevron.left")
-                            .labelStyle(.iconOnly)
-                            .font(.body.weight(.semibold))
-                    }
-                }
-            }
+            // No toolbar exit here (Duo run #20 group 6):
+            // the pane nav bar is hidden, so a toolbar
+            // chevron beside the in-page xmark was a
+            // second, invisible exit control. The single
+            // visible exit is the in-page xmark in the
+            // line-page search row / station-detail
+            // title row, in the right 84pt reserve
+            // column below the status stack (user
+            // 2026-12-19 button-placement spec).
         }
     }
 
@@ -537,8 +522,23 @@ struct StationsSearchHomeView: View {
         // Search bar in flow (user 2026-12-12: 不要悬浮了):
         // fixed header above the list, content no longer
         // scrolls beneath the pill.
+        // One header set only (Duo run #20 group 6): while
+        // a tiled secondary pane is open （通长 / station
+        // detail beside this home column), the right pane
+        // owns the search field and the exit xmark, so
+        // this home header (global search + exit / pick
+        // back) is not rendered beside it — the two
+        // identical 「输入车站/首字母」 fields and two
+        // xmarks in the run #20 tiled screenshots. The
+        // left column keeps only its list as the line /
+        // result switcher; closing the pane (right xmark)
+        // restores this header with the global search and
+        // exit. Non-tiled push layout is unchanged: the
+        // pushed page covers this column, one header.
         VStack(spacing: 0) {
-            header
+            if !(tiled && secondaryOpen) {
+                header
+            }
             if store.dataReady, let e = store.engine {
                 content(engine: e)
             } else {
@@ -560,6 +560,11 @@ struct StationsSearchHomeView: View {
         .padding(.leading,
                  DuoLayout.isDuoWindow
                      && padColumnWidth == .infinity ? 4 : 0)
+        // Headerless tiled left column (above): keep the
+        // list's first row off the window's top edge in
+        // unfolded landscape, where the top safe area
+        // is 0 and the removed header supplied the gap.
+        .padding(.top, tiled && secondaryOpen ? 8 : 0)
     }
 
     // Search pill only. The 取消 button at the field's right
@@ -607,9 +612,10 @@ struct StationsSearchHomeView: View {
             // spec), so the search field keeps the full
             // content width and never presses the
             // reserve column; while a tiled secondary
-            // pane is open its own exit owns that
-            // column and this button stays in the left
-            // pane's header. Non-Duo: header right,
+            // pane is open this whole header is not
+            // rendered (see homeColumn) and the pane's
+            // own exit owns that column. Non-Duo:
+            // header right,
             // inside the centred column on wide screens.
             if !duoSideStackActive {
                 searchExitButton
@@ -1494,7 +1500,24 @@ struct StationsStationDetailView: View {
                                 }
                                 .modifier(NativeGlassCircleButtonStyle())
                                 .foregroundColor(.primary)
-                                .offset(x: DuoLayout.tiledExitTrailingShift)
+                                // Reserve-column shift only
+                                // in landscape, where the
+                                // detail content stops at
+                                // the 84pt column's leading
+                                // edge. In tiled portrait
+                                // the content runs to the
+                                // window edge (status bar
+                                // on top, no right column),
+                                // so +80 pushed this sole
+                                // remaining xmark off-screen
+                                // (run #20 full/half
+                                // portrait: no visible x);
+                                // it sits at the title
+                                // row's trailing 16pt there.
+                                .offset(x: DuoLayout.windowSize.width
+                                        > DuoLayout.windowSize.height
+                                        ? DuoLayout.tiledExitTrailingShift
+                                        : 0)
                                 .accessibilityLabel(store.t("search.cancel"))
                             }
                         }
