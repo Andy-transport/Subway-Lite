@@ -14,8 +14,10 @@
 #  - PlugIns/Watch removed (main app only, iPad script), ad-hoc sign
 #  - deep links via metro-pending-deeplink defaults + relaunch
 #    (simctl openurl raises the system 'Open in 轻地铁?' dialog)
-#  - zh-Hans + simulator restart (Duo run #4: still English without
-#    restart), light appearance, status bar 9:41,
+#  - zh-Hans via defaults + SpringBoard kickstart only (iPad
+#    script, proven; NO whole-simulator restart -- run #3 died
+#    exactly there, see run history below), light appearance,
+#    status bar 9:41,
 #    SIMCTL_CHILD_TZ=Asia/Shanghai (GitHub runners are UTC; route
 #    search is gated outside Beijing operating hours)
 #  - metro-sim-clock=10:00 departTime pin for the route page
@@ -48,6 +50,31 @@
 # so 01b is forced via a simulator-only deeplink host that
 # calls the real showPartialGlassPage() -- it verifies the
 # page renders on iOS 26, NOT the natural first-install flow.
+# Run #3 (26C10) failed in the BOOT phase, before install: first
+# boot reached home in 194s, then the zh-Hans whole-simulator
+# restart left the device Shutdown and it never came back;
+# boot_poll waited the full 620s on a Shutdown device and FAILed
+# with 01/01b/02-08 all unshot (boot.log empty: the restart's
+# boot failure was never checked). Run #4 fixes the boot phase:
+# no restart for language (defaults + SpringBoard kickstart,
+# iPad-script style -- chosen over pre-seeding the device data
+# dir's .GlobalPreferences.plist because kickstart is proven in
+# the iPad runs and does not depend on device-dir layout or
+# cfprefsd caching; a not-fully-localized status-bar date is
+# acceptable and recorded), boot_poll re-boots a Shutdown
+# device immediately and logs every boot command's exit/output,
+# boot cap 300s then delete+recreate once, screenshot timeout
+# back to 60s (25s was too tight on a slow runner; spawn-class
+# calls stay 25s, health check 15s). Run #4 also adds
+# 09-timetable (user 2026-12-19 「拿时刻表那个页面」, minute-
+# circle glass rendering on iOS 26, original PNG uncompressed):
+# the shipped timetable deeplink host only opens a line's
+# station list, and the real full-day page
+# (StationsFullDayTimetableView) is a NavigationLink push from
+# station detail with no deeplink, so a simulator-only patch
+# auto-pushes it from 西直门 detail when the sim-shot-timetable
+# defaults flag is set (prefer 2号线, first direction with a
+# full-day table -- same choice as the detail 时刻表 button).
 set -u
 set -o pipefail
 ROOT="$PWD"
@@ -72,10 +99,46 @@ run_to() { # run_to <sec> <label> <cmd...>: hard timeout, log+continue
   if [ "$rc" -ge 128 ]; then log "WARN timeout/killed (${sec}s): $label"; return 124; fi
   return "$rc"
 }
-# Every simctl call capped (default 25s since run #3: run #2's
-# CoreSimulator disconnect burned 60s per call per page;
-# SIMCTL_TO overrides, e.g. install/health checks).
+# Every simctl call capped (default 25s for spawn-class calls:
+# run #2's CoreSimulator disconnect burned 60s per call per
+# page. Screenshots explicitly use SIMCTL_TO=60 -- run #3 showed
+# 25s is too tight for screenshots on a slow runner, boot_poll
+# included. Health check 15s, install 300s.)
 xcrun() { run_to "${SIMCTL_TO:-25}" "xcrun $*" command xcrun "$@"; }
+
+# --- Boot helpers (run #4) ---
+# Every boot/shutdown goes through these so exit code + output
+# land in summary AND boot.log (run #3: boot.log empty, the
+# failed restart boot went unnoticed for 620s).
+boot_device() { # boot_device <label>
+  local label="$1" out rc
+  out=$(SIMCTL_TO=60 xcrun simctl boot "$UDID" 2>&1); rc=$?
+  echo "boot_device label=$label udid=$UDID exit=$rc output=${out:-<empty>}" >> "$ART/boot.log"
+  log "boot_device label=$label exit=$rc output=${out:-<empty>}"
+  return "$rc"
+}
+shutdown_device() { # shutdown_device <label>
+  local label="$1" out rc
+  out=$(xcrun simctl shutdown "$UDID" 2>&1); rc=$?
+  echo "shutdown_device label=$label udid=$UDID exit=$rc output=${out:-<empty>}" >> "$ART/boot.log"
+  log "shutdown_device label=$label exit=$rc output=${out:-<empty>}"
+  return "$rc"
+}
+# Language without a whole-simulator restart (run #4; iPad
+# script does exactly this and its runs passed): write the
+# defaults, kickstart SpringBoard only. The app reads
+# AppleLanguages at launch, so app UI is zh-Hans; the status
+# bar date may stay unlocalized -- recorded, acceptable.
+apply_zh_hans() { # apply_zh_hans <label>
+  xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array "zh-Hans" || true
+  xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale -string "zh_CN" || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" AppleLanguages -array "zh-Hans" || true
+  local out rc
+  out=$(xcrun simctl spawn "$UDID" launchctl kickstart -k system/com.apple.SpringBoard 2>&1); rc=$?
+  echo "springboard_kickstart label=$1 exit=$rc output=${out:-<empty>}" >> "$ART/boot.log"
+  log "system_language=zh-Hans/zh_CN label=$1 springboard_kickstart_exit=$rc (no simulator restart; status-bar date may stay unlocalized)"
+  sleep 12
+}
 
 # --- Disconnect self-healing (run #3) ---
 # Run #2 evidence: after 02-home-ride, CoreSimulatorService
@@ -123,9 +186,9 @@ heal_simulator() { # heal_simulator <reason>
   HEAL_COUNT=$((HEAL_COUNT + 1))
   log "heal_attempt $HEAL_COUNT/$HEAL_MAX reason=$1 udid=$UDID"
   # Step 1: reboot the same device (data/defaults survive).
-  xcrun simctl shutdown "$UDID" >> "$ART/boot.log" 2>&1 || true
+  shutdown_device "heal$HEAL_COUNT" || true
   sleep 5
-  xcrun simctl boot "$UDID" >> "$ART/boot.log" 2>&1 || true
+  boot_device "heal$HEAL_COUNT" || true
   if boot_poll "heal$HEAL_COUNT" 300; then
     reapply_device_settings
     if relaunch_app && health_check; then
@@ -138,7 +201,7 @@ heal_simulator() { # heal_simulator <reason>
   fi
   # Step 2: delete + recreate (same device type + runtime),
   # reinstall the already-built bundle, re-seed, relaunch.
-  xcrun simctl shutdown "$UDID" >> "$ART/boot.log" 2>&1 || true
+  shutdown_device "heal$HEAL_COUNT-recreate" || true
   xcrun simctl delete "$UDID" >> "$ART/boot.log" 2>&1 || true
   local new_udid
   new_udid=$(xcrun simctl create "iPhone-16-Pro-Max-iOS26-QA-heal$HEAL_COUNT" "$DEVICE_TYPE" "$RUNTIME") || {
@@ -147,19 +210,15 @@ heal_simulator() { # heal_simulator <reason>
   }
   UDID="$new_udid"
   log "heal_recreated udid=$UDID"
-  xcrun simctl boot "$UDID" >> "$ART/boot.log" 2>&1 || true
+  boot_device "heal$HEAL_COUNT-new" || true
   boot_poll "heal$HEAL_COUNT-new" 300 || {
     log "heal_result FAILED attempt=$HEAL_COUNT mode=recreate boot_failed"
     return 1
   }
-  xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array "zh-Hans" || true
-  xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale -string "zh_CN" || true
-  xcrun simctl spawn "$UDID" defaults write "$APP_ID" AppleLanguages -array "zh-Hans" || true
-  xcrun simctl shutdown "$UDID" >> "$ART/boot.log" 2>&1 || true
-  sleep 5
-  xcrun simctl boot "$UDID" >> "$ART/boot.log" 2>&1 || true
-  boot_poll "heal$HEAL_COUNT-zh" 300 || {
-    log "heal_result FAILED attempt=$HEAL_COUNT mode=recreate zh_boot_failed"
+  # zh-Hans without a whole-simulator restart (run #4).
+  apply_zh_hans "heal$HEAL_COUNT-new"
+  boot_poll "heal$HEAL_COUNT-zh" 180 || {
+    log "heal_result FAILED attempt=$HEAL_COUNT mode=recreate zh_home_not_reconfirmed"
     return 1
   }
   if ! SIMCTL_TO=300 xcrun simctl install "$UDID" "$APP" >> "$ART/install.log" 2>&1; then
@@ -188,8 +247,8 @@ ensure_healthy() { # ensure_healthy <page>: heal once if disconnected
   return 1
 }
 
-shot_once() { # shot_once <name>
-  if xcrun simctl io "$UDID" screenshot --mask=black "$ART/$1.png" 2>/dev/null; then
+shot_once() { # shot_once <name> (60s: 25s too tight, run #3)
+  if SIMCTL_TO=60 xcrun simctl io "$UDID" screenshot --mask=black "$ART/$1.png" 2>/dev/null; then
     local w h
     w=$(sips -g pixelWidth  "$ART/$1.png" | awk '/pixelWidth/  {print $2}')
     h=$(sips -g pixelHeight "$ART/$1.png" | awk '/pixelHeight/ {print $2}')
@@ -514,6 +573,61 @@ flags['sim_clock'] = n
 tv = tv.replace(a7, b7, 1)
 open('app/TransferView.swift', 'w').write(tv)
 
+# 09-timetable: auto-push StationsFullDayTimetableView from
+# station detail when sim-shot-timetable is set (anchors
+# verified x1 each in C10 source; both must hit).
+sv = open('app/StationsSearchView.swift').read()
+a9 = '    @State private var widgetStationSet = false'
+b9 = a9 + '''
+    // simulator-screenshots: 09-timetable auto-push.
+    @State private var simShowTimetable = false
+    private var simTimetableTarget: (lineKey: String, dir: String)? {
+        let lines = displayedLines.filter { engine.hasFullTimetable(line: $0.key) }
+        let ordered = lines.sorted { a, b in
+            let a2 = a.name.contains("2号线") || a.key == "2"
+            let b2 = b.name.contains("2号线") || b.key == "2"
+            return a2 && !b2
+        }
+        for ln in ordered {
+            let dirs = engine.dirsFor(station: station, line: ln.key)
+            if let first = dirs.first(where: { d in
+                engine.fullDayTable(station: station, line: ln.key, dir: d.dir, weekend: false) != nil
+                    || engine.fullDayTable(station: station, line: ln.key, dir: d.dir, weekend: true) != nil
+            }) ?? dirs.first {
+                return (ln.key, first.dir)
+            }
+        }
+        return nil
+    }'''
+n9a = sv.count(a9)
+print("sim patch timetable state anchor x%d" % n9a)
+sv = sv.replace(a9, b9, 1)
+a9b = '        .onChange(of: station) { _ in featuredExpanded = false }'
+b9b = a9b + '''
+        .navigationDestination(isPresented: $simShowTimetable) {
+            if let target = simTimetableTarget {
+                StationsFullDayTimetableView(translate: { store.t($0, $1) },
+                                             engine: engine,
+                                             station: station,
+                                             lineKey: target.lineKey,
+                                             dirName: target.dir,
+                                             now: Date())
+            }
+        }
+        .onAppear {
+            if UserDefaults.standard.bool(forKey: "sim-shot-timetable") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    simShowTimetable = true
+                }
+            }
+        }'''
+n9b = sv.count(a9b)
+print("sim patch timetable nav anchor x%d" % n9b)
+sv = sv.replace(a9b, b9b, 1)
+flags['timetable'] = 1 if (n9a == 1 and n9b == 1) else 0
+print("sim patch timetable x%d" % flags['timetable'])
+open('app/StationsSearchView.swift', 'w').write(sv)
+
 notif = 0
 for fn in glob.glob('app/*.swift'):
     t = open(fn).read(); o = t
@@ -534,7 +648,8 @@ PYEOF
 TAB_HOST_OK=$(grep -c '^tab_host=[1-9]' "$BUILD_DIR/.sim-patch-flags" 2>/dev/null || echo 0)
 SIM_CLOCK_OK=$(grep -c '^sim_clock=[1-9]' "$BUILD_DIR/.sim-patch-flags" 2>/dev/null || echo 0)
 GLASS_OK=$(grep -c '^glass=[1-9]' "$BUILD_DIR/.sim-patch-flags" 2>/dev/null || echo 0)
-log "sim_patch_flags tab_host_ok=$TAB_HOST_OK sim_clock_ok=$SIM_CLOCK_OK glass_ok=$GLASS_OK"
+TIMETABLE_OK=$(grep -c '^timetable=[1-9]' "$BUILD_DIR/.sim-patch-flags" 2>/dev/null || echo 0)
+log "sim_patch_flags tab_host_ok=$TAB_HOST_OK sim_clock_ok=$SIM_CLOCK_OK glass_ok=$GLASS_OK timetable_ok=$TIMETABLE_OK"
 if run_to 2700 "build.sh" bash build.sh > "$ART/build.log" 2>&1; then
   log "simulator_build=ok"
 else
@@ -550,12 +665,29 @@ UDID=$(xcrun simctl create "iPhone-16-Pro-Max-iOS26-QA" "$DEVICE_TYPE" "$RUNTIME
   log "FAIL simctl create device=$DEVICE_TYPE runtime=$RUNTIME"; exit 6; }
 log "udid=$UDID"
 boot_poll() { # boot_poll <label> <cap-sec> : bright shot + stable SpringBoard PID
-  local label="$1" cap="$2" start elapsed sb_pid sb_prev="" stats is_boot state
+  # Run #4: a Shutdown device is re-booted immediately (run #3
+  # polled a Shutdown device for the full cap); screenshot
+  # timeout 60s (25s too tight on a slow runner).
+  local label="$1" cap="$2" start elapsed sb_pid sb_prev="" stats is_boot state reboots=0
   start=$(date +%s)
   while :; do
     elapsed=$(( $(date +%s) - start ))
     state=$(xcrun simctl list devices | grep "$UDID" | head -1)
-    if xcrun simctl io "$UDID" screenshot --mask=black "$ART/boot-poll-$label.png" 2>"$ART/shot-$label.err"; then
+    case "$state" in
+      *"(Shutdown)"*)
+        if [ "$elapsed" -ge "$cap" ]; then
+          log "FAIL home screen not reached label=$label after ${elapsed}s (device still Shutdown, reboots=$reboots)"
+          return 1
+        fi
+        reboots=$((reboots + 1))
+        log "boot_poll $label elapsed=${elapsed}s device Shutdown; re-booting (attempt $reboots) state=$state"
+        boot_device "poll-$label-reboot$reboots" || true
+        sb_prev=""
+        sleep 10
+        continue
+        ;;
+    esac
+    if SIMCTL_TO=60 xcrun simctl io "$UDID" screenshot --mask=black "$ART/boot-poll-$label.png" 2>"$ART/shot-$label.err"; then
       stats=$(is_boot_or_black "$ART/boot-poll-$label.png" 2>/dev/null); is_boot=$?
     else
       stats="screenshot_failed: $(head -c 200 "$ART/shot-$label.err")"; is_boot=0
@@ -568,26 +700,48 @@ boot_poll() { # boot_poll <label> <cap-sec> : bright shot + stable SpringBoard P
     fi
     sb_prev="$sb_pid"
     if [ "$elapsed" -ge "$cap" ]; then
-      log "FAIL home screen not reached label=$label after ${elapsed}s"
+      log "FAIL home screen not reached label=$label after ${elapsed}s reboots=$reboots"
       return 1
     fi
-    sleep 15
+    sleep 10
   done
 }
-xcrun simctl boot "$UDID" > "$ART/boot.log" 2>&1
-log "boot_exit=$? $(cat "$ART/boot.log")"
-boot_poll first 600 || { ls -la "$ART"; cat "$SUMMARY"; exit 6; }
+ensure_booted() { # ensure_booted <label>: boot + poll 300s; on
+  # failure delete + recreate once (same type+runtime), boot +
+  # poll again; only then FAIL, with evidence. Run #4: the boot
+  # phase gets the same self-healing the page phase had.
+  local label="$1"
+  boot_device "$label" || true
+  if boot_poll "$label" 300; then return 0; fi
+  log "WARN ensure_booted label=$label first device did not reach home in 300s; deleting + recreating once"
+  xcrun simctl list devices | grep "$UDID" >> "$SUMMARY" || true
+  shutdown_device "$label-recreate" || true
+  xcrun simctl delete "$UDID" >> "$ART/boot.log" 2>&1 || true
+  local new_udid
+  new_udid=$(xcrun simctl create "iPhone-16-Pro-Max-iOS26-QA-$label-retry" "$DEVICE_TYPE" "$RUNTIME") || {
+    log "FAIL ensure_booted label=$label recreate create_failed"
+    tail -n 20 "$ART/boot.log" >> "$SUMMARY" || true
+    return 1
+  }
+  UDID="$new_udid"
+  log "ensure_booted label=$label recreated udid=$UDID"
+  boot_device "$label-retry" || true
+  if boot_poll "$label-retry" 300; then return 0; fi
+  log "FAIL ensure_booted label=$label recreated device also did not reach home in 300s"
+  xcrun simctl list devices | grep "$UDID" >> "$SUMMARY" || true
+  tail -n 20 "$ART/boot.log" >> "$SUMMARY" || true
+  return 1
+}
+: > "$ART/boot.log"
+ensure_booted first || { ls -la "$ART"; cat "$SUMMARY"; exit 6; }
 shot 00-simulator-home
 
-echo "== Simplified Chinese + restart, light, status bar 9:41 =="
-xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLanguages -array "zh-Hans" || true
-xcrun simctl spawn "$UDID" defaults write NSGlobalDomain AppleLocale -string "zh_CN" || true
-xcrun simctl spawn "$UDID" defaults write "$APP_ID" AppleLanguages -array "zh-Hans" || true
-log "system_language=zh-Hans/zh_CN written; restarting simulator so it takes effect"
-xcrun simctl shutdown "$UDID" >> "$ART/boot.log" 2>&1 || true
-sleep 5
-xcrun simctl boot "$UDID" >> "$ART/boot.log" 2>&1 || true
-boot_poll zh 600 || { ls -la "$ART"; cat "$SUMMARY"; exit 6; }
+echo "== Simplified Chinese (no restart), light, status bar 9:41 =="
+# Run #4: NO whole-simulator restart for language (run #3 died
+# there). Defaults + SpringBoard kickstart only, then confirm
+# home again (boot_poll re-boots a Shutdown device itself).
+apply_zh_hans first
+boot_poll zh 180 || { ls -la "$ART"; cat "$SUMMARY"; exit 6; }
 xcrun simctl ui "$UDID" appearance light || true
 pin_status_bar() {
   xcrun simctl status_bar "$UDID" override \
@@ -688,6 +842,9 @@ deeplink() { # deeplink <name> <url> <wait-sec>: health-check first;
     if [ "$1" = "08-route-xizhimen-guomao" ] && [ "$SIM_CLOCK_OK" = "1" ]; then
       xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-sim-clock -string "10:00" || true
     fi
+    if [ "$1" = "09-timetable" ]; then
+      xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-timetable -bool true || true
+    fi
     deeplink_once "$1" "$2" "${3:-12}" \
       || log "page_unshot $1 (retry after heal still failed; not faked)"
   else
@@ -734,6 +891,27 @@ fi
 deeplink 08-route-xizhimen-guomao "subwaymotion://route?from=$(urlenc 西直门)&to=$(urlenc 国贸)" 18
 xcrun simctl spawn "$UDID" defaults delete "$APP_ID" metro-sim-clock 2>/dev/null || true
 xcrun simctl spawn "$UDID" defaults delete "$APP_ID" metro-pending-deeplink 2>/dev/null || true
+
+echo "== 09: timetable page (minute-circle glass on iOS 26) =="
+# Actual page: 西直门 station full-day timetable
+# (StationsFullDayTimetableView), auto-pushed from 西直门
+# detail by the sim patch, preferring 2号线 + first direction
+# with a full-day table (same choice as the detail 时刻表
+# button). The shipped timetable host only opens a line's
+# station list, so it is NOT used here. Original PNG,
+# uncompressed (shot() never recompresses).
+if [ "$TIMETABLE_OK" = "1" ]; then
+  if ensure_healthy 09-timetable; then
+    xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-timetable -bool true \
+      && log "page 09-timetable = 西直门站全日时刻表 StationsFullDayTimetableView (prefer 2号线, first full-table direction; auto-push sim patch; original PNG uncompressed)" \
+      || log "WARN sim-shot-timetable write failed"
+    deeplink 09-timetable "subwaymotion://first-train?station=$(urlenc 西直门)" 18
+    xcrun simctl spawn "$UDID" defaults delete "$APP_ID" sim-shot-timetable 2>/dev/null || true
+    xcrun simctl spawn "$UDID" defaults delete "$APP_ID" metro-pending-deeplink 2>/dev/null || true
+  fi
+else
+  log "page_unshot 09-timetable (timetable sim patch missed on $PIN_BUILD source; not faked with the line station list)"
+fi
 
 if health_check; then
   xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
