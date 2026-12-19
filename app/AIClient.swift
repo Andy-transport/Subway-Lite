@@ -61,6 +61,18 @@ enum MetroAIProvider: String, CaseIterable, Identifiable {
         case .claude: return "claude-opus-5-5"
         }
     }
+    var applyWhere: String {
+        switch self {
+        case .gemini: return "Google AI Studio（aistudio.google.com）创建 API Key"
+        case .deepseek: return "DeepSeek 开放平台（platform.deepseek.com）API Keys 页创建"
+        case .kimi: return "Kimi 开放平台（platform.moonshot.cn）控制台 API Key 管理创建"
+        case .doubao: return "火山方舟控制台 API Key 管理创建（模型可填 ep- 接入点）"
+        case .yuanbao: return "腾讯云 TokenHub 控制台开通后创建 sk- 开头的 Key"
+        case .qwen: return "阿里云百炼控制台密钥管理创建（先开通百炼）"
+        case .chatgpt: return "OpenAI Platform（platform.openai.com）API keys 页创建"
+        case .claude: return "Anthropic Console（console.anthropic.com）API Keys 页创建"
+        }
+    }
     var model: String {
         let m = (UserDefaults.standard.string(
             forKey: "metro-ai-model-" + rawValue) ?? "")
@@ -520,6 +532,16 @@ struct AISettingsView: View {
                         .font(.footnote).foregroundColor(.secondary)
                 } header: {
                     Text("人工智能")
+                }
+                Section {
+                    Text("API Key 是服务商发给你的一串密钥，相当于调用人工智能的通行证和账单账户。轻地铁不提供 Key，需要你自己申请后填进来。")
+                    Text("去哪申请：先在下方选一家服务商，再到它的开放平台注册、开通服务并创建 Key。当前所选 \(provider.displayName)：\(provider.applyWhere)。")
+                    Text("填哪：把 Key 粘贴到本页下方「API Key」输入框，点「保存 Key」，再点「测试连接」确认可用。")
+                    Text("存哪：Key 只保存在本机钥匙串，不上传轻地铁服务器，八家各自独立保存。生成时你输入的内容直连所选服务商处理。")
+                    Text("费用：按服务商规则从你的账户余额/额度扣除，费用自付；余额不足会不可用（按钮变红），快没了按钮变橙（见下）。请勿把 Key 发给别人。")
+                        .font(.footnote).foregroundColor(.secondary)
+                } header: {
+                    Text("使用说明")
                 }
                 Section {
                     legendRow(.gray, "灰色", "没输入 API Key")

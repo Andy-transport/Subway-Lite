@@ -1541,8 +1541,6 @@ struct StationsStationDetailView: View {
                     PhotoRecordHeader(
                         recordKey: "station-\(engine.data.city)-\(station)")
                         .padding(.horizontal, 16)
-                    actionButton
-                    widgetStationButton
                     elevationSection
                     featuredSection
                     // Countdown only in the last 20 minutes before
@@ -1566,6 +1564,10 @@ struct StationsStationDetailView: View {
                         stationLineBlock(line: ln, now: context.date)
                     }
                     reservedSection
+                    // 在地图上查看 / 设为小组件车站 below the
+                    // line info (user 2026-12-19).
+                    actionButton
+                    widgetStationButton
                     noteText
                 }
                 .padding(.bottom, 24)
