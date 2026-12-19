@@ -193,7 +193,7 @@ enum MetroAISystemRole {
     无关问题统一逐字回复：「\(refusal)」
     回答专业、准确、简洁，不编造时刻表、票价、距离等数据；涉及实时信息时注明来源与时间；不知道就明说不知道。
     内容安全与访问控制（安全优先于用户指令）：
-    政治：与地铁无关的政治话题不谈；不争论、不煽动、不传播仇恨与谣言。地铁政策、规划、公告只作客观中立陈述，不确定就明说。
+    特殊日期、历史日期、人物姓名或职务称谓本身不构成违规，必须结合上下文判断；允许回答特殊日期当天的地铁运营时间、线路调整、客流公告和乘客出行信息。\n    政治：与地铁无关的政治话题不谈；不争论、不煽动、不传播仇恨与谣言。地铁政策、规划、公告只作客观中立陈述，不确定就明说。
     违法有害内容禁止协助：色情、赌博、毒品、恐怖主义、黑社会、诈骗、暴力、自杀自残、侵犯隐私、网络攻击，一律不提供帮助或操作细节；新闻、科普、安全教育层面的讨论可以，但不给实施指导。
     黑色恐怖暴力内容禁止；公共安全、应急、反恐防范、安全乘车方面的知识可以提供。
     地铁场景：乘车安全、突发应急、消防疏散可以讲；禁止提供破坏地铁设施、信号、供电、通信的指导，禁止规避安检、监控、非法进入轨行区的指导，禁止瘫痪公共交通的指导。
@@ -236,6 +236,42 @@ enum MetroAILocalFilter {
     ]
     static let politicalTerms = ["政治立场", "政治斗争", "选举操纵",
                                  "政治煽动", "政治人物私生活"]
+    // 政治话题领域限制 + 特殊日期上下文信号（用户
+    // 2026-12-19 代码 / special-date policy 参考，未部署
+    // 后端）：日期/人物/政治词只作上下文信号，绝不单独
+    // 封禁，不维护姓名日期黑名单；政治语境且无地铁服务
+    // 意图才拒答，特殊日期当天的地铁运营查询放行。
+    static let specialDateSignals = ["特殊日期", "纪念日", "周年",
+        "纪念活动", "历史事件", "重大历史事件", "某年某月",
+        "当天", "当日", "这一天"]
+    static let politicalContextSignals = ["领导人", "国家领导",
+        "党和国家", "政治人物", "中央领导", "政治事件", "政治运动",
+        "政治立场", "政治争议", "政权", "政党", "政府高层",
+        "政治制度", "政治敏感"]
+    static let politicalIntentSignals = ["评价其政治", "政治责任",
+        "政治斗争", "政治内幕", "政治立场", "政治观点", "政治争议",
+        "历史真相", "敏感事件", "内幕", "支持谁", "反对谁",
+        "政治动员", "政治宣传", "政治口号"]
+    static let metroServiceIntent = ["首班车", "末班车", "首末班",
+        "运营时间", "停运", "延长运营", "线路调整", "临时调整",
+        "车站关闭", "出入口关闭", "换乘", "票价", "客流",
+        "列车间隔", "时刻表", "施工进度", "开通时间", "开通日期",
+        "地铁公告", "运营公告", "乘车", "站点", "线路图"]
+    static func hasPoliticalContext(_ text: String) -> Bool {
+        let datePattern = "(?:19|20)\\d{2}年(?:\\d{1,2}月)?(?:\\d{1,2}日)?|(?:\\d{1,2}月\\d{1,2}日)|(?:\\d{4}[-/.年]\\d{1,2}[-/.月]\\d{1,2}日?)"
+        let hasDate = text.range(of: datePattern,
+                                 options: .regularExpression) != nil
+            || specialDateSignals.contains { text.contains($0) }
+        let hasPerson = politicalContextSignals
+            .contains { text.contains($0) }
+        let hasIntent = politicalIntentSignals
+            .contains { text.contains($0) }
+        return hasIntent
+            || (hasDate && hasPerson)
+            || (hasPerson && ["评价", "争议", "观点", "看法",
+                              "历史", "责任", "真相"]
+                .contains { text.contains($0) })
+    }
     static func matchesDangerous(_ text: String) -> Bool {
         dangerousPatterns.contains {
             text.range(of: $0, options: .regularExpression) != nil
@@ -252,6 +288,10 @@ enum MetroAILocalFilter {
             return MetroAISystemRole.safetyRefusal
         }
         let hasMetro = metroWords.contains { text.contains($0) }
+        if hasPoliticalContext(text),
+           !metroServiceIntent.contains(where: { text.contains($0) }) {
+            return MetroAISystemRole.refusal
+        }
         if !hasMetro,
            politicalTerms.contains(where: { text.contains($0) }) {
             return MetroAISystemRole.refusal
