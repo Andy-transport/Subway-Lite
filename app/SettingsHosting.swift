@@ -191,20 +191,12 @@ struct SettingsRootView: View {
                 // title on a white grouped
                 // card), detail lists below
                 // keep their grouped cards.
-                if DuoLayout.isWideColumnLayout(
-                    contentWidth: pageWidth) {
-                    detailHeaderCard(
-                        selectedRoute ?? .general)
-                        .frame(height: max(
-                            0, 104 - max(0, detailScrollY)),
-                            alignment: .top)
-                        .clipped()
-                        .opacity(detailScrollY > 72
-                            ? 0 : 1)
-                }
+                // C31 iPad: detail header card
+                // removed on every page (user
+                // 2026-12-19 所有页面这个地方去掉）;
+                // the right list now scrolls as
+                // one whole pane.
                 routeView(selectedRoute ?? .general)
-                    .modifier(DetailScrollOffsetModifier(
-                        offset: $detailScrollY))
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationDestination(for: SettingsRoute.self) { route in
