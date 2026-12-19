@@ -1872,9 +1872,7 @@ struct GeneralView: View {
                 }
                 NavigationLink(value: SettingsRoute.construction) {
                     HStack(spacing: 12) {
-                        Image(systemName: "building.2")
-                            .frame(width: 28, height: 28)
-                            .foregroundColor(.orange)
+                        SetIcon(name: "SetIconConstruction")
                         Text("建设进度").foregroundColor(.primary)
                     }
                 }
