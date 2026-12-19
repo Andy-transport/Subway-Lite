@@ -1797,6 +1797,20 @@ struct StationsStationDetailView: View {
     /// missing its own table on a covered line still
     /// enters here and the page falls back
     /// to real first/last and labelled estimates.
+    /// Four-button palette (user 2026-12-19 图1 橙/桃/蓝/紫）:
+    /// light scheme pale tint + dark text, dark scheme deep
+    /// tint + white text, contrast kept in both.
+    private func quadColors(_ kind: String) -> (bg: Color, fg: Color) {
+        let dark = colorScheme == .dark
+        func c(_ h: UInt) -> Color { Color(red: Double((h >> 16) & 0xff) / 255, green: Double((h >> 8) & 0xff) / 255, blue: Double(h & 0xff) / 255) }
+        switch kind {
+        case "from": return dark ? (c(0x8A4B12), .white) : (c(0xFFE3C2), c(0x8A3D00))
+        case "to": return dark ? (c(0x8A4632), .white) : (c(0xFFE0D6), c(0x8A3324))
+        case "tt": return dark ? (c(0x17457A), .white) : (c(0xD6E9FF), c(0x0B3D91))
+        default: return dark ? (c(0x4A3480), .white) : (c(0xE7DCFF), c(0x4527A0))
+        }
+    }
+
     private func runningDiagramButton(line ln: LineBadgeInfo) -> some View {
         NavigationLink {
             RunningDiagramView(translate: { store.t($0, $1) },
@@ -1812,7 +1826,7 @@ struct StationsStationDetailView: View {
                     .font(.caption2.weight(.semibold))
             }
             .font(.footnote.weight(.semibold))
-            .foregroundColor(.white)
+            .foregroundColor(quadColors("run").fg)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 6)
@@ -1820,7 +1834,7 @@ struct StationsStationDetailView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .modifier(BlueGreyGlassCapsule())
+        .modifier(DetailEndpointGlass(tint: quadColors("run").bg))
         .frame(maxWidth: detailButtonMaxWidth)
     }
 
@@ -1850,7 +1864,7 @@ struct StationsStationDetailView: View {
                         .font(.caption2.weight(.semibold))
                 }
                 .font(.footnote.weight(.semibold))
-                .foregroundColor(.white)
+                .foregroundColor(quadColors("tt").fg)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 6)
@@ -1858,7 +1872,7 @@ struct StationsStationDetailView: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .modifier(BlueGreyGlassCapsule())
+            .modifier(DetailEndpointGlass(tint: quadColors("tt").bg))
             .frame(maxWidth: detailButtonMaxWidth)
         }
     }
@@ -1871,15 +1885,14 @@ struct StationsStationDetailView: View {
     /// 正常显示). Glass off / below iOS 26 = solid fill.
     private func detailEndpointButton(which: String) -> some View {
         let isFrom = which == "from"
-        let tint = isFrom
-            ? Color(red: 0x2D / 255, green: 0x84 / 255, blue: 0xB2 / 255)
-            : Color(red: 0xE8 / 255, green: 0x8A / 255, blue: 0x4A / 255)
+        let quad = quadColors(which)
+        let tint = quad.bg
         return Button {
             store.setEndpoint(name: station, which: which)
         } label: {
             Text(store.t(isFrom ? "tr.depart" : "tr.arrive"))
                 .font(.footnote.weight(.semibold))
-                .foregroundColor(.white)
+                .foregroundColor(quad.fg)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 6)
@@ -4242,7 +4255,7 @@ struct RunningDiagramView: View {
         let built = buildTrains()
         let sts = stations
         let rowH: CGFloat = 30
-        let leftW: CGFloat = 112
+        let leftW: CGFloat = 8
         let pxPerMin: CGFloat = 2.6 * scale
         let startMin = 240, endMin = 28 * 60
         let width = leftW + CGFloat(endMin - startMin) * pxPerMin + 40
@@ -4299,7 +4312,24 @@ struct RunningDiagramView: View {
                     .padding(16)
                 Spacer()
             } else {
-                ScrollView([.horizontal, .vertical]) {
+                // Fixed station axis (user 2026-12-19 运行图
+                // 没有车站）: names stay pinned at the left
+                // while the time axis scrolls horizontally;
+                // vertical scroll moves both together.
+                ScrollView(.vertical) {
+                HStack(alignment: .top, spacing: 0) {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Color.clear.frame(height: 21)
+                        ForEach(Array(sts.enumerated()), id: \.offset) { _, st in
+                            Text(engine.stNameStr(st))
+                                .font(.system(size: 11))
+                                .lineLimit(1)
+                                .frame(height: rowH, alignment: .center)
+                        }
+                    }
+                    .frame(width: 104, alignment: .trailing)
+                    .padding(.trailing, 6)
+                    ScrollView(.horizontal) {
                     Canvas { ctx, _ in
                         func x(_ svcMin: Int) -> CGFloat {
                             leftW + CGFloat(svcMin - startMin) * pxPerMin
@@ -4326,10 +4356,6 @@ struct RunningDiagramView: View {
                             p.addLine(to: CGPoint(x: width - 20, y: y(i)))
                             ctx.stroke(p, with: .color(.secondary.opacity(0.18)),
                                        lineWidth: 0.5)
-                            ctx.draw(Text(engine.stNameStr(st))
-                                        .font(.system(size: 11)).foregroundColor(.primary),
-                                     at: CGPoint(x: leftW - 6, y: y(i)),
-                                     anchor: .trailing)
                         }
                         // Now line.
                         let cal = Calendar.current
@@ -4382,6 +4408,8 @@ struct RunningDiagramView: View {
                         }
                     }
                     .frame(width: width, height: height)
+                    }
+                }
                 }
                 .gesture(MagnificationGesture()
                     .onEnded { v in

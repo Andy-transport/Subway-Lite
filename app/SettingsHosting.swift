@@ -107,6 +107,7 @@ enum SettingsRoute: Hashable {
     case stationArchive
     case trafficFunction
     case ai
+    case construction
 }
 
 struct SettingsRootView: View {
@@ -381,6 +382,7 @@ struct SettingsRootView: View {
                     CGoStudioHomeView()
                 }
             case .reserved: ReservedView()
+            case .construction: ConstructionProgressView()
             case .notice: NoticeView()
             case .fareTip: FareTipView()
             case .componentLibrary:

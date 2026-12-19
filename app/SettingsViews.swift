@@ -1870,6 +1870,14 @@ struct GeneralView: View {
                     }
                 }
                 }
+                NavigationLink(value: SettingsRoute.construction) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "building.2")
+                            .frame(width: 28, height: 28)
+                            .foregroundColor(.orange)
+                        Text("建设进度").foregroundColor(.primary)
+                    }
+                }
                 NavigationLink(value: SettingsRoute.reserved) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconReserved", darkName: "SetIconReservedDark")
@@ -4020,20 +4028,98 @@ struct ToolPageView: View {
 
 // MARK: - Reserved structures （预留检索）
 
+
+// MARK: - 建设进度 (user 2026-12-19)
+// Cloud-updated JSON on the data branch via jsDelivr
+// (construction-progress.json), cached on device; updating
+// the JSON needs no app release. Entries carry source +
+// date; missing fields stay blank, nothing invented.
+struct ConstructionEntry: Decodable, Hashable {
+    let city: String?
+    let line: String
+    let segment: String?
+    let stations: Int?
+    let stage: String?
+    let detail: String?
+    let expected: String?
+    let source: String?
+    let sourceDate: String?
+}
+struct ConstructionProgressView: View {
+    @EnvironmentObject var store: SettingsStore
+    @State private var entries: [ConstructionEntry] = []
+    @State private var loaded = false
+    var body: some View {
+        List {
+            let mine = entries.filter { ($0.city ?? "bj") == store.city }
+            if mine.isEmpty {
+                Text(loaded ? "暂无该城市建设进度数据" : "加载中…")
+                    .foregroundColor(.secondary)
+            }
+            ForEach(mine, id: \.self) { e in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(e.segment.map { "\(e.line) · \($0)" } ?? e.line)
+                        .font(.headline)
+                    if let st = e.stage, !st.isEmpty {
+                        Text(st).font(.subheadline).foregroundColor(.orange)
+                    }
+                    if let d = e.detail, !d.isEmpty {
+                        Text(d).font(.footnote)
+                    }
+                    HStack(spacing: 8) {
+                        if let n = e.stations { Text("\(n)站").font(.caption).foregroundColor(.secondary) }
+                        if let x = e.expected, !x.isEmpty {
+                            Text(x).font(.caption).foregroundColor(.secondary)
+                        }
+                    }
+                    if let src = e.source, !src.isEmpty {
+                        Text("来源：\(src)\(e.sourceDate.map { "（\($0)）" } ?? "")")
+                            .font(.caption2).foregroundColor(.secondary)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+        .navigationTitle("建设进度")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { load() }
+        .padContentColumn()
+    }
+    private func load() {
+        if let cached = UserDefaults.standard.data(forKey: "metro-construction-json"),
+           let list = try? JSONDecoder().decode([ConstructionEntry].self, from: cached) {
+            entries = list; loaded = true
+        }
+        let urls = [
+            "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Lite@test/structure/construction-progress.json",
+            "https://fastly.jsdelivr.net/gh/Andy-transport/Subway-Lite@test/structure/construction-progress.json",
+            "https://raw.githubusercontent.com/Andy-transport/Subway-Lite/test/structure/construction-progress.json",
+        ]
+        func tryNext(_ i: Int) {
+            guard i < urls.count, let u = URL(string: urls[i]) else { loaded = true; return }
+            URLSession.shared.dataTask(with: u) { data, _, _ in
+                DispatchQueue.main.async {
+                    if let data = data,
+                       let list = try? JSONDecoder().decode([ConstructionEntry].self, from: data) {
+                        entries = list; loaded = true
+                        UserDefaults.standard.set(data, forKey: "metro-construction-json")
+                    } else { tryNext(i + 1) }
+                }
+            }.resume()
+        }
+        tryNext(0)
+    }
+}
+
 struct ReservedView: View {
     @EnvironmentObject var store: SettingsStore
     @StateObject private var reserved = ReservedStore()
     @State private var query = ""
 
     var body: some View {
-        // Reserved data covers Beijing + Shanghai + Shenyang (2026-12-08);
-        // any other city sees just the notice.
+        // All 48 cities have the entry (user 2026-12-19);
+        // cities without verified reserved data show 暂无.
         Group {
-            if store.city != "bj" && store.city != "sh" && store.city != "sy" && store.city != "sz" {
-                List {
-                    Text(store.t("rsv.bjOnly")).foregroundColor(.secondary)
-                }
-            } else {
         List {
             ForEach(reserved.groups(query: query, city: store.city), id: \.lines) { group in
                 Section(group.lines) {
@@ -4088,11 +4174,10 @@ struct ReservedView: View {
             SettingsSearchBar(text: $query, prompt: store.t("rsv.searchPh"))
                 .background(.bar)
         }
-            }
         }
         .navigationTitle(store.t("more.reserved"))
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if store.city == "bj" || store.city == "sh" || store.city == "sy" || store.city == "sz" { reserved.fetchChips(city: store.city, bridge: store.bridge) } }
+        .onAppear { reserved.fetchChips(city: store.city, bridge: store.bridge) }
         // City switch clears the query (user 2026-12-17
         // 搜索只搜当前城市）.
         .onChange(of: store.city) { _ in query = "" }
@@ -4476,7 +4561,9 @@ struct TeamView: View {
     @EnvironmentObject var store: SettingsStore
 
     private func groupRow(_ titleKey: String, icon: String,
-                          members: [(name: String, noteKey: String?)]) -> some View {
+                          members: [(name: String, noteKey: String?)],
+                          hideTop: Bool = false,
+                          hideBottom: Bool = false) -> some View {
         NavigationLink(destination: TeamGroupView(titleKey: titleKey,
                                                   icon: icon,
                                                   members: members)) {
@@ -4486,6 +4573,10 @@ struct TeamView: View {
                 Spacer()
             }
         }
+        // Separators stay inside the card (user 2026-12-19
+        // 分隔线溢出卡片上下）: no line above first / below last.
+        .listRowSeparator(hideTop ? .hidden : .visible, edges: .top)
+        .listRowSeparator(hideBottom ? .hidden : .visible, edges: .bottom)
     }
 
     var body: some View {
@@ -4495,7 +4586,7 @@ struct TeamView: View {
                     ("寒", nil),
                     ("Kevin", nil),
                     ("卡布叻葳蕤", "more.team.advisor"),
-                ])
+                ], hideTop: true)
                 groupRow("more.team.test", icon: "SetIconTeamTest", members: [
                     ("麻条条Matt", nil),
                     ("飞鱼-Dophin", nil),
@@ -4509,8 +4600,7 @@ struct TeamView: View {
                     ("闫总", nil),
                     ("CRの瑞雪迎春", nil),
                     ("兔糖-栖燕影", nil),
-                ])
-                .listRowSeparator(.visible)
+                ], hideBottom: true)
             }
         }
         .navigationTitle(store.t("more.team"))
@@ -4529,7 +4619,7 @@ struct TeamGroupView: View {
     var body: some View {
         List {
             Section {
-                ForEach(Array(members.enumerated()), id: \.offset) { _, m in
+                ForEach(Array(members.enumerated()), id: \.offset) { idx, m in
                     HStack(spacing: 12) {
                         SetIcon(name: icon)
                         Text(m.name).foregroundColor(.primary)
@@ -4541,7 +4631,8 @@ struct TeamGroupView: View {
                     }
                     // Divider lines between members (user
                     // 2026-12-17 「创作团队分隔线」).
-                    .listRowSeparator(.visible)
+                    .listRowSeparator(idx == 0 ? .hidden : .visible, edges: .top)
+                    .listRowSeparator(idx == members.count - 1 ? .hidden : .visible, edges: .bottom)
                     .listRowSeparatorTint(
                         Color(uiColor: .separator))
                 }

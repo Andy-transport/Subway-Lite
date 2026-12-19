@@ -3162,6 +3162,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             self?.applyAppearanceSunset()
         }
         picker.onPageChange = onPageChange
+        picker.onEyeCareChange = { [weak self] on in
+            UserDefaults.standard.set(on, forKey: "metro-eye-care")
+            self?.webView.evaluateJavaScript("document.documentElement.classList.toggle('eye-care', \(on));try{localStorage.setItem('metro-eye-care','\(on ? 1 : 0)')}catch(e){}")
+        }
         let d = UserDefaults.standard
         let theme = d.string(forKey: "metro-theme").flatMap {
             ["system", "light", "dark", "schedule"].contains($0) ? $0 : nil

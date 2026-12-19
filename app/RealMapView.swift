@@ -1815,8 +1815,20 @@ struct RealMapHomeView: View {
                 }
                 .modifier(NativeGlassCapsuleButtonStyle())
                 .controlSize(.regular)
-                .padding(.top, 8)
+                // Duo button spec (user 2026-12-19):
+                // tool buttons in the right 84pt
+                // column below the status stack —
+                // third slot under the shell's city
+                // round button + ellipsis button
+                // (homeSideStackTop + 2*(44+12)),
+                // offset into the column (hosting
+                // content stops at the reserve's
+                // leading edge, trailing pad 16).
+                // Non-Duo: top-right as before.
+                .padding(.top, DuoLayout.isDuoWindow
+                    ? DuoLayout.homeSideStackTop + 112 : 8)
                 .padding(.trailing, 16)
+                .offset(x: DuoLayout.isDuoWindow ? 90 : 0)
                 .transition(.opacity)
             }
         }
@@ -2829,9 +2841,15 @@ struct RealMapPinView: View {
                         .opacity(isFrom ? 1 : 0),
                     lineWidth: 3)
                     .frame(width: d + 7, height: d + 7))
-                // Selected ring cancelled (user 2026-12-19):
-                // no selected circle/square; endpoint
-                // markers above and label below stay.
+                // Small blue selected ring restored (user
+                // 2026-12-19 恢复小蓝圈选中，小圈不要大）;
+                // card cancel clears selection, ring and
+                // name chip disappear together.
+                .overlay(Circle().stroke(
+                    Color(red: 0.04, green: 0.52, blue: 1.0)
+                        .opacity(selected ? 1 : 0),
+                    lineWidth: 2.5)
+                    .frame(width: d + 9, height: d + 9))
             if showLabel {
                 // Station name floats on a small liquid-glass
                 // chip (NativeGlassCardBackground: glassEffect
