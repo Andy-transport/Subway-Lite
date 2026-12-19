@@ -672,7 +672,7 @@
 		}
 
 		/* per-city launch (splash) overlay: full-screen image, fades out */
-		#splashOverlay { position: fixed; inset: 0; z-index: 99999; background: #000; color:#fff; flex-direction:column; display: flex; align-items: center; justify-content: center; transition: opacity 0.4s ease; }
+		#splashOverlay { position: fixed; inset: 0; z-index: 99999; background: #306fe0; display: flex; align-items: center; justify-content: center; transition: opacity 0.4s ease; }
 		#splashOverlay.hidden { opacity: 0; pointer-events: none; }
 		#splashOverlay img { width: 100%; height: 100%; object-fit: cover; display: block; }
 		/* Launch poster always covers the full screen (user
@@ -680,7 +680,7 @@
 		   (iPhone / iPad / Duo), centre-cropping the overflow; the
 		   overlay background matches the poster's top-edge colour
 		   (blue light / deep navy dark) for any uncovered instant. */
-		html.dark #splashOverlay { background: #000; }
+		html.dark #splashOverlay { background: #0a1c42; }
 
 		/* Map loading cover (city switch, task A): theme-aware, sits
 		   above the map (z 99910 > 99900 #svg8, which is later in the
@@ -2700,7 +2700,7 @@
 		</script>
 		<div id="app" :class="{ 'sy-theme': city === 'sy',
 			</div> 'sh-theme': city === 'sh', 'hb-theme': city === 'hb', 'dl-theme': city === 'dl', 'jh-theme': city === 'jh', 'cz-theme': city === 'cz', 'cq-theme': city === 'cq', 'cc-theme': city === 'cc', 'sz-theme': city === 'sz', 'cd-theme': city === 'cd', 'qd-theme': city === 'qd', 'sjz-theme': city === 'sjz', 'tj-theme': city === 'tj', 'wx-theme': city === 'wx', 'ly-theme': city === 'ly', 'dg-theme': city === 'dg', 'ty-theme': city === 'ty', 'nt-theme': city === 'nt', 'lz-theme': city === 'lz', 'hhht-theme': city === 'hhht', 'tz-theme': city === 'tz', 'gz-theme': city === 'gz', 'nj-theme': city === 'nj', 'wh-theme': city === 'wh', 'hz-theme': city === 'hz', 'zz-theme': city === 'zz', 'xa-theme': city === 'xa', 'su-theme': city === 'su', 'hf-theme': city === 'hf', 'jn-theme': city === 'jn', 'cs-theme': city === 'cs', 'fz-theme': city === 'fz', 'km-theme': city === 'km', 'nc-theme': city === 'nc', 'hk-theme': city === 'hk', 'xz-theme': city === 'xz', 'xm-theme': city === 'xm', 'wuhu-theme': city === 'wuhu', 'wz-theme': city === 'wz', 'wlmq-theme': city === 'wlmq', 'sx-theme': city === 'sx', 'nb-theme': city === 'nb', 'nn-theme': city === 'nn', 'gy-theme': city === 'gy', 'fs-theme': city === 'fs', 'chuzhou-theme': city === 'chuzhou', 'mo-theme': city === 'mo', 'native-app': nativeApp, ['lang-' + lang]: true }">
-			<div id="splashOverlay" :class="{ hidden: !showSplash }"><div style="font-size:34px;font-weight:600">轻地铁</div><div style="font-size:17px;opacity:.72;margin-top:6px">Subway Lite</div></div>
+			<div id="splashOverlay" :class="{ hidden: !showSplash }"><img :src="splashImg" alt=""></div>
 			<div id="mapLoadingOverlay" :class="{ hidden: !mapLoading || mapDownloadError || mapDownloadLoading }"><div class="map-loading-box"><div class="map-loading-spin"></div><div class="map-loading-city">{{ cityName }}</div></div></div>
 			<div class="note-toast" v-if="noteToast">{{ noteToast }}</div>
 			<div id="sideMenuDiv">
@@ -3415,9 +3415,10 @@
 						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>飞鱼-Dophin</span></div>
 						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>白猫.Libing</span></div>
 						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>小欣Cynthia</span></div>
-						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>DKZ4G-01002</span></div>
+						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>DKZ4G-01002</span><span class="more-row-value">{{ t('more.team.art') }}</span></div>
 						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>京丰0006.📸</span></div>
 						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>wma-ce</span></div>
+						<div class="more-row"><span class="more-row-icon more-row-icon-bg ic-team-test"></span><span>干什么</span><span class="more-row-value">{{ t('more.team.art') }}</span></div>
 					</div>
 					<div class="more-section">{{ t('more.team.ops') }}</div>
 					<div class="more-card">
@@ -4127,6 +4128,7 @@ var I18N = {
   'more.team': ['创作团队', '創作團隊', 'Creative Team'],
   'more.team.thanks': ['特别鸣谢', '特別鳴謝', 'Special Thanks'],
   'more.team.advisor': ['技术顾问', '技術顧問', 'Technical Advisor'],
+  'more.team.art': ['美术设计', '美術設計', 'Art Design'],
   'more.team.dev': ['开发团队', '開發團隊', 'Development Team'],
   'more.team.tech': ['技术', '技術', 'Engineering'],
   'more.team.test': ['测试', '測試', 'Testing'],
