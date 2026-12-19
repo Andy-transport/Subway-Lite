@@ -1857,6 +1857,19 @@ struct GeneralView: View {
                         Text("交通函数").foregroundColor(.primary)
                     }
                 }
+                // 人工智能 (2026-12-19, user): entry + Key
+                // config only; the function itself lives in
+                // 备忘录. Icon is the user's grey knot tile,
+                // cut out by the assistant (web/seticon-ai.b64).
+                // China-storefront gate kept, same as Siri.
+                if !store.storefrontCHN {
+                NavigationLink(value: SettingsRoute.ai) {
+                    HStack(spacing: 12) {
+                        SetIcon(name: "SetIconAI")
+                        Text("人工智能").foregroundColor(.primary)
+                    }
+                }
+                }
                 NavigationLink(value: SettingsRoute.reserved) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconReserved", darkName: "SetIconReservedDark")

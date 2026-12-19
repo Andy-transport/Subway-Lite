@@ -1111,6 +1111,7 @@ struct NotesRootView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var searchActive = false
+    @State private var aiMode = false
     @State private var backPressed = false
     @FocusState private var editorFocused: Bool
     @FocusState private var historySearchFocused: Bool
@@ -1126,6 +1127,24 @@ struct NotesRootView: View {
     /// (user 2026-12-05) instead of the split view.
     private var isPhoneLandscape: Bool {
         verticalSizeClass == .compact
+    }
+    /// Duo unfolded landscape (951x669, user
+    /// 2026-12-19 button-placement spec): the editor's
+    /// tool buttons （完成 ✓ / 保存为图片 / … 菜单） leave
+    /// the in-content header row and stack vertically
+    /// in the right 84pt reserve column, below the
+    /// status stack and above the sidebar group
+    /// (duoEditorToolStack). The double column itself
+    /// stays iPad-style: sidebar tools （网格/列表菜单、
+    /// 搜索/新建浮钮） stay in the left column, content
+    /// keeps its 16pt in-page padding inside the
+    /// hosting 84pt reserve. Folded / inner-portrait
+    /// Duo, iPad and iPhone keep the header row as is.
+    private var duoLandscapeReserve: Bool {
+        DuoLayout.isDuoWindow
+            && DuoLayout.windowSize.width >= 900
+            && DuoLayout.windowSize.width
+                > DuoLayout.windowSize.height
     }
     /// Result-page share sheet payload (保存为图片）; non-nil
     /// presents the system share sheet via .sheet(item:).
@@ -1175,18 +1194,44 @@ struct NotesRootView: View {
     // pushes the editor over the history).
     @available(iOS 17.0, *)
     private var splitViewBody: some View {
-        NavigationSplitView(
-            columnVisibility: .constant(.doubleColumn),
-            preferredCompactColumn: Binding(
-                get: { showDetailInCompact ? .detail : .sidebar },
-                set: { showDetailInCompact = ($0 == .detail) }
-            )
-        ) {
-            sidebarColumn
-        } detail: {
-            detailColumn
+        Group {
+            if DuoLayout.isUnfoldedPortrait {
+                // Run #20 右半灰遮罩 root cause: at
+                // 669pt portrait width the system
+                // split view overlays the 320pt
+                // sidebar over a full-width detail
+                // column and dims the exposed right
+                // half with its scrim, .balanced +
+                // .doubleColumn notwithstanding.
+                // Tile with a plain HStack instead
+                // (same tiling Transfer / Stations
+                // use in this posture): sidebar at
+                // its 320pt ideal, detail takes the
+                // remaining ~348pt, no scrim.
+                // Landscape / iPad / iPhone keep the
+                // system split view below unchanged.
+                HStack(spacing: 0) {
+                    sidebarColumn
+                        .frame(width: 320)
+                    Divider()
+                    detailColumn
+                        .frame(maxWidth: .infinity)
+                }
+            } else {
+                NavigationSplitView(
+                    columnVisibility: .constant(.doubleColumn),
+                    preferredCompactColumn: Binding(
+                        get: { showDetailInCompact ? .detail : .sidebar },
+                        set: { showDetailInCompact = ($0 == .detail) }
+                    )
+                ) {
+                    sidebarColumn
+                } detail: {
+                    detailColumn
+                }
+                .navigationSplitViewStyle(.balanced)
+            }
         }
-        .navigationSplitViewStyle(.balanced)
         .onAppear {
             // Coming back from iPhone landscape (single
             // column) while the editor is open: show the
@@ -1271,6 +1316,16 @@ struct NotesRootView: View {
                 editorHeader
                 if store.dataReady, store.engine != nil {
                     documentEditor
+                    // 人工智能功能在备忘录体现 (2026-12-19,
+                    // user); 通用页只管引入与 Key 配置。
+                    if aiMode {
+                        NotesAIModeSection(
+                            editorText: $store.editorText,
+                            cityName: store.cityName,
+                            onParsed: { store.searchTrip(syncToMap: true) })
+                    }
+                    NotesAISection(editorText: $store.editorText,
+                                   cityName: store.cityName)
                     invalidRow
                     if !store.errorText.isEmpty {
                         Text(store.errorText)
@@ -1296,6 +1351,17 @@ struct NotesRootView: View {
         }
         .safeAreaInset(edge: .bottom) {
             editorBottomBar
+        }
+        // Duo unfolded landscape: editor tool buttons
+        // in the right reserve column (see
+        // duoLandscapeReserve); the keyboard bottom bar
+        // stays in the content area, clear of the
+        // column, and rides above the keyboard via the
+        // safeAreaInset above.
+        .overlay(alignment: .topTrailing) {
+            if duoLandscapeReserve {
+                duoEditorToolStack
+            }
         }
         // Edge swipe-back = the back button's action
         // (user 2026-12-06); see NotesEdgeSwipeBack.
@@ -1350,7 +1416,17 @@ struct NotesRootView: View {
                 .font(.title2.weight(.bold))
                 .foregroundColor(.primary)
             Spacer()
-            if editorFocused {
+            if !MetroAIProvider.chinaStorefrontDisabled {
+                NotesAIButton(active: aiMode) {
+                    withAnimation { aiMode.toggle() }
+                }
+            }
+            if duoLandscapeReserve {
+                // Tool buttons live in the right
+                // reserve column instead
+                // (duoEditorToolStack overlay).
+                EmptyView()
+            } else if editorFocused {
                 Button {
                     editorFocused = false
                     store.searchTrip(syncToMap: true)
@@ -1397,6 +1473,78 @@ struct NotesRootView: View {
                 .foregroundColor(.primary)
             }
         }
+    }
+
+    /// Duo unfolded-landscape editor tools (user
+    /// 2026-12-19 spec): 44pt round buttons centred in
+    /// the right 84pt reserve column (20pt from the
+    /// window edge), stacked vertically below the
+    /// status stack at the same top offset as the
+    /// ride-home side stack, above the sidebar group.
+    /// While typing the single yellow ✓ （完成） takes
+    /// the top slot; otherwise 保存为图片 over the …
+    /// menu （搜索行程 / 保存）, same actions as the
+    /// in-content header capsule they replace here.
+    private var duoEditorToolStack: some View {
+        VStack(spacing: 12) {
+            if editorFocused {
+                Button {
+                    editorFocused = false
+                    store.searchTrip(syncToMap: true)
+                } label: {
+                    Image(systemName: "checkmark")
+                        .font(.title2.weight(.bold))
+                        .foregroundColor(.white)
+                        .frame(width: DuoLayout.toolButtonSize,
+                               height: DuoLayout.toolButtonSize)
+                        .background(Color.yellow, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(store.t("native.finish"))
+            } else {
+                Button {
+                    shareResultAsImage()
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 30, height: 30)
+                }
+                .modifier(NativeGlassCircleButtonStyle())
+                .frame(width: DuoLayout.toolButtonSize,
+                       height: DuoLayout.toolButtonSize)
+                .foregroundColor(.primary)
+                .accessibilityLabel(store.t("notes.save"))
+                Menu {
+                    Button {
+                        store.searchTrip(syncToMap: true)
+                    } label: {
+                        Label(store.t("notes.searchTrip"), systemImage: "magnifyingglass")
+                    }
+                    Button {
+                        store.saveCurrentChain()
+                    } label: {
+                        Label(store.t("notes.save"), systemImage: "square.and.arrow.down")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.body.weight(.bold))
+                        .frame(width: 30, height: 30)
+                }
+                .modifier(NativeGlassCircleButtonStyle())
+                .frame(width: DuoLayout.toolButtonSize,
+                       height: DuoLayout.toolButtonSize)
+                .foregroundColor(.primary)
+            }
+        }
+        .padding(.top, DuoLayout.homeSideStackTop)
+        .padding(.trailing, DuoLayout.contentLeadingDistance)
+        .frame(maxWidth: .infinity, maxHeight: .infinity,
+               alignment: .topTrailing)
+        // The detail column stops at the reserve's
+        // leading edge (hosting safe area); ignoring
+        // the trailing safe area lets the stack sit
+        // inside the 84pt column itself.
+        .ignoresSafeArea(.container, edges: [.top, .trailing])
     }
 
     /// 保存为图片 (user 2026-12-05): render the result cards

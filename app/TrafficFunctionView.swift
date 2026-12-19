@@ -252,7 +252,7 @@ struct TrafficFunctionView: View {
                 }
                 if let engine, let line {
                     NavigationLink {
-                        RunningDiagramView(translate: { store.t($0, $1) },
+                        RunningDiagramView(translate: { store.t($0, vars: $1) },
                                            engine: engine,
                                            lineKey: line.key,
                                            lineName: engine.lineName(line.name, line.key),

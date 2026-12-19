@@ -106,6 +106,7 @@ enum SettingsRoute: Hashable {
     case mapDownload
     case stationArchive
     case trafficFunction
+    case ai
 }
 
 struct SettingsRootView: View {
@@ -158,46 +159,90 @@ struct SettingsRootView: View {
         )
     }
 
+    /// Tiled sidebar (settings home); shared by the
+    /// system split view and the unfolded-portrait
+    /// HStack tiling in body.
+    private var settingsSidebar: some View {
+        SettingsHomeView(onSelect: { route in
+            selectedRoute = route
+            detailPath = []
+        }, selectedRoute: selectedRoute ?? .general)
+    }
+
+    /// Tiled detail column; shared by both tilings.
+    private var settingsDetail: some View {
+        // B90: detail column is its own stack
+        // rooted at the selected route
+        // (default 通用 on iPad, user
+        // 2026-12-18 切到设置自动进入通用）;
+        // nested value links push here.
+        NavigationStack(path: $detailPath) {
+            VStack(spacing: 0) {
+                // B91 iPad system-Settings
+                // style: big title card at
+                // the top of the detail
+                // column (icon + category
+                // title on a white grouped
+                // card), detail lists below
+                // keep their grouped cards.
+                if DuoLayout.isWideColumnLayout(
+                    contentWidth: pageWidth) {
+                    detailHeaderCard(
+                        selectedRoute ?? .general)
+                }
+                routeView(selectedRoute ?? .general)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationDestination(for: SettingsRoute.self) { route in
+                routeView(route)
+            }
+        }
+        .id(selectedRoute)
+    }
+
     var body: some View {
         Group {
-            if tiledLayout {
+            if tiledLayout && DuoLayout.isUnfoldedPortrait {
+                // Run #20 右半灰遮罩 root cause: at
+                // 669pt portrait width the system
+                // split view overlays the 380pt
+                // sidebar over a full-width detail
+                // column and dims the exposed right
+                // half with its scrim, .balanced +
+                // .doubleColumn notwithstanding.
+                // Tile with a plain HStack instead
+                // (same tiling Transfer / Stations
+                // use in this posture): sidebar at
+                // its 320pt minimum, detail takes
+                // the remaining ~348pt, no scrim;
+                // the detail exit xmark (toolbar)
+                // then sits at the window's top
+                // right, clear of the status bar.
+                HStack(spacing: 0) {
+                    // Own stack so the sidebar keeps
+                    // its 轻地铁 navigation title row
+                    // (the split view supplied it);
+                    // rows are onSelect buttons, they
+                    // never push inside this stack.
+                    NavigationStack {
+                        settingsSidebar
+                    }
+                    .frame(width: 320)
+                    Divider()
+                    settingsDetail
+                        .frame(maxWidth: .infinity)
+                }
+                .environment(\.tiledPane, true)
+                .id(detailResetToken)
+            } else if tiledLayout {
                 NavigationSplitView(
                     columnVisibility: .constant(.doubleColumn)
                 ) {
-                    SettingsHomeView(onSelect: { route in
-                        selectedRoute = route
-                        detailPath = []
-                    }, selectedRoute: selectedRoute ?? .general)
+                    settingsSidebar
                         .navigationSplitViewColumnWidth(
                             min: 320, ideal: 380, max: 460)
                 } detail: {
-                    // B90: detail column is its own stack
-                    // rooted at the selected route
-                    // (default 通用 on iPad, user
-                    // 2026-12-18 切到设置自动进入通用）;
-                    // nested value links push here.
-                    NavigationStack(path: $detailPath) {
-                        VStack(spacing: 0) {
-                            // B91 iPad system-Settings
-                            // style: big title card at
-                            // the top of the detail
-                            // column (icon + category
-                            // title on a white grouped
-                            // card), detail lists below
-                            // keep their grouped cards.
-                            if DuoLayout.isWideColumnLayout(
-                                contentWidth: pageWidth) {
-                                detailHeaderCard(
-                                    selectedRoute ?? .general)
-                            }
-                            routeView(selectedRoute ?? .general)
-                        }
-                        .background(Color(uiColor: .systemGroupedBackground))
-                        .navigationDestination(for: SettingsRoute.self) { route in
-                            routeView(route)
-                        }
-                    }
-                    .id(selectedRoute)
+                    settingsDetail
                 }
                 .navigationSplitViewStyle(.balanced)
                 .environment(\.tiledPane, true)
@@ -345,6 +390,7 @@ struct SettingsRootView: View {
             case .mapDownload: MapDownloadView()
             case .stationArchive: StationArchiveListView()
             case .trafficFunction: TrafficFunctionView()
+            case .ai: AISettingsView()
 
             }
         }
