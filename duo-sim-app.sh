@@ -292,7 +292,24 @@ a4='''        default:
     }
 
     override func observeValue'''
-b4='''        case "tab":
+b4='''        case "settings":
+            let routes: [String: SettingsRoute] = [
+                "city": .city, "general": .general, "location": .location,
+                "privacy": .privacy, "whats-new": .whatsNew, "upcoming": .upcoming,
+                "ranking": .ranking, "flow": .flow, "notice": .notice,
+                "trains": .trains, "contact": .contact, "team": .team, "about": .about,
+                "appearance": .appearance, "language": .language, "siri": .siri,
+                "speedometer": .speedometer, "briefing": .briefing, "fare-tip": .fareTip,
+                "card-face": .cardFace, "map-download": .mapDownload,
+                "station-archive": .stationArchive, "traffic-function": .trafficFunction,
+                "ai": .ai, "construction": .construction, "reserved": .reserved,
+                "last-train-alert": .lastTrainAlert,
+                "sdk-list": .sdkList, "data-sources": .dataSources,
+                "copyright": .copyright, "agreement": .agreement,
+            ]
+            pendingSettingsRoute = q("page").flatMap { routes[$0] }
+            setWebTab(index: 4)
+        case "tab":
             setWebTab(index: Int(q("index") ?? "0") ?? 0)
         case "sim-time":
             setWebTab(index: 0)
@@ -618,7 +635,7 @@ xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|Subwa
 # evidence): landscape-left -> portrait picture, portrait ->
 # landscape picture. Forms below use the swapped mapping and each
 # form first re-shoots ride home + pixel dims before its matrix.
-echo "== Core batch: 26C34, 6 forms x core items =="
+echo "== Settings batch: 26C34, 6 forms x 32 settings pages =="
 # iter16: run19 brew install hinge hit 240s timeout, hinge never
 # installed, all six forms silently stayed folded-portrait.
 # Retry with longer timeout; if hinge is still missing, FAIL the
@@ -774,6 +791,21 @@ core_items() {
   fi
   reset_sim_defs
 }
+# Settings batch (26C34): 32 pages x 6 forms, one shot each.
+# Slugs from settings-batch-items.md A+B; sim host "settings"
+# seeds pendingSettingsRoute (see sim patch above).
+settings_items() {
+  reset_sim_defs
+  for slug in home city general location privacy whats-new upcoming ranking flow notice trains contact team about appearance language siri speedometer briefing fare-tip card-face map-download station-archive traffic-function ai construction reserved last-train-alert sdk-list data-sources copyright agreement; do
+    cell "settings-$slug"
+    if [ "$slug" = home ]; then
+      deeplink "settings-$FORM-home" "subwaymotion://tab?index=4" 8
+    else
+      deeplink "settings-$FORM-$slug" "subwaymotion://settings?page=$slug" 9
+    fi
+  done
+  reset_sim_defs
+}
 run_form() { # run_form <name> <orient> <angle-cmd> <target-pt>
   FORM="$1"
   log "form=$1 orient=$2 angle=$3 target_pt=$4"
@@ -804,7 +836,7 @@ run_form() { # run_form <name> <orient> <angle-cmd> <target-pt>
     return 0
   fi
   log "form_${1}_verify=ok dims=$GOT"
-  core_items
+  settings_items
   log "form_${1}_done=1"
 }
 # Folded forms: orient names as-is (gate-verified).
@@ -816,8 +848,8 @@ run_form full-portrait landscape-left open "669x951"
 run_form half-landscape portrait half "951x669"
 run_form half-portrait landscape-left half "669x951"
 log "half_landscape_split=unverified (gate batch: no split picture; column not faked)"
-log "core_batch_done=1"
-ls -la "$ART"; cat "$SUMMARY"; log "RESULT core-batch done home_after_sec=${HOME_AT:-unknown}"; exit 0
+log "settings_batch_done=1"
+ls -la "$ART"; cat "$SUMMARY"; log "RESULT settings-batch done home_after_sec=${HOME_AT:-unknown}"; exit 0
 
 deeplink() { # deeplink <name> <url> <wait-sec>
   # iPad-verified: simctl openurl raises system "Open in 轻地铁?"
