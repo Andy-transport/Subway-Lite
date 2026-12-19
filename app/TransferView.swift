@@ -2499,6 +2499,9 @@ struct TransferHomeView: View {
     // in body then keeps it at the real page width (split
     // view / rotation).
     @State private var pageWidth: CGFloat = DuoLayout.windowWidth
+    // Search history lives in the header button's sheet
+    // (user 2026-12-19: 搜索记录改到按钮里面，下方卡去掉).
+    @State private var historyOpen = false
     private var compactHeight: Bool { pageHeight > 0 && pageHeight < 500 }
     // iPad content column (user 2026-12-16: 乘车页内容居中
     // 限宽约65%，不贴左，横竖屏都居中): on iPad the home
@@ -2778,6 +2781,9 @@ struct TransferHomeView: View {
                 dismissButton: .default(Text(store.t("tr.fastOk")))
             )
         }
+        .sheet(isPresented: $historyOpen) {
+            historySheet
+        }
         .onChange(of: store.invalidToken) { _ in
             // B11: put the cursor back in the failing field
             // (the search button resigns focus first).
@@ -2949,11 +2955,13 @@ struct TransferHomeView: View {
                                 .foregroundColor(.secondary)
                         }
                         duoCityButton
+                        historyButton
                         duoWalkButton
                     }
                 } else {
                     VStack(spacing: 12) {
                         duoCityButton
+                        historyButton
                         duoWalkButton
                         if let dt = store.departLabel {
                             Text(dt)
@@ -3129,6 +3137,7 @@ struct TransferHomeView: View {
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }
+            historyButton
             // Walk button sized to match the back button (user
             // 2026-11-30 "改成和返回按钮一样大"): the sub-view
             // back button is a 40pt glass circle with a 17pt
@@ -3756,11 +3765,8 @@ struct TransferHomeView: View {
             // Route sort tabs + cards live on the pushed
             // results page now (user 2026-12-17 "点击搜索
             // 进入新界面"), not under the home fields.
-            // History stays on the home either way; tapping
-            // an entry re-searches and pushes the results.
-            if !store.historyForCity.isEmpty {
-                historyCard
-            }
+            // Search history moved into the header button's
+            // sheet (user 2026-12-19); no card on the home.
             if !store.dataReady, store.engine == nil {
                 HStack {
                     Spacer()
@@ -3878,6 +3884,53 @@ struct TransferHomeView: View {
         return f.string(from: date)
     }
 
+    // Search-history button beside the walk button
+    // (user 2026-12-19): same 44pt native-glass circle.
+    private var historyButton: some View {
+        Button {
+            historyOpen = true
+        } label: {
+            Image(systemName: "clock.arrow.circlepath")
+                .font(.body.weight(.semibold))
+                .frame(width: 26, height: 26)
+        }
+        .modifier(TransferActionButtonStyle(nativeGlass: true, nativeCircle: true))
+        .modifier(CircleButtonShape())
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
+        .accessibilityLabel(store.t("tr.history"))
+    }
+
+    private var historySheet: some View {
+        NavigationStack {
+            ScrollView {
+                if store.historyForCity.isEmpty {
+                    Text(store.t("tr.history.empty"))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.top, 40)
+                } else {
+                    historyCard
+                        .padding(.horizontal, 16)
+                        .padding(.top, 12)
+                }
+            }
+            .background(transferPageBackground)
+            .navigationTitle(store.t("tr.history"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(store.t("search.cancel")) {
+                        historyOpen = false
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
     private var historyCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
@@ -3911,6 +3964,7 @@ struct TransferHomeView: View {
                     // this button; only the delete X at
                     // the trailing edge stays separate.
                     Button {
+                        historyOpen = false
                         store.runHistory(h)
                     } label: {
                         HStack(spacing: 12) {

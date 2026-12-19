@@ -43,6 +43,22 @@ enum PhotoRecordStore {
     static func delete(_ url: URL) {
         try? FileManager.default.removeItem(at: url)
     }
+
+    static func note(for key: String) -> String {
+        let url = directory(for: key)
+            .appendingPathComponent("note.txt")
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
+    static func saveNote(_ note: String, key: String) {
+        let url = directory(for: key)
+            .appendingPathComponent("note.txt")
+        try? note.write(to: url, atomically: true,
+                        encoding: .utf8)
+    }
+
+    static let changedNotification =
+        Notification.Name("PhotoRecordChanged")
 }
 
 struct PhotoRecordsView: View {
@@ -160,18 +176,116 @@ private struct PhotoRecordItem: Identifiable {
     var id: String { url.path }
 }
 
-/// Right-top 照片记录 entry (train detail / station detail).
+/// Detail-top photo record (对标途行 CR450BF, user
+/// 2026-12-19): latest photo large at the top, red
+/// 删除图片 under it, note below. Train + station alike.
+struct PhotoRecordHeader: View {
+    let recordKey: String
+    @State private var files: [URL] = []
+    @State private var note: String = ""
+    @State private var noteDraft: String = ""
+    @State private var editingNote = false
+
+    var body: some View {
+        Group {
+            if let url = files.last,
+               let img = UIImage(contentsOfFile: url.path) {
+                VStack(alignment: .trailing, spacing: 6) {
+                    Image(uiImage: img)
+                        .resizable().scaledToFit()
+                        .frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(
+                            cornerRadius: 12, style: .continuous))
+                    Button("删除图片", role: .destructive) {
+                        PhotoRecordStore.delete(url)
+                        reload()
+                    }
+                    .font(.caption)
+                    .foregroundColor(.red)
+                    noteBlock
+                }
+            } else if !note.isEmpty || editingNote {
+                noteBlock
+            }
+        }
+        .onAppear { reload() }
+        .onReceive(NotificationCenter.default.publisher(
+            for: PhotoRecordStore.changedNotification)) { _ in
+            reload()
+        }
+    }
+
+    @ViewBuilder private var noteBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if editingNote {
+                TextField("备注", text: $noteDraft, axis: .vertical)
+                    .textFieldStyle(.roundedBorder)
+                HStack {
+                    Spacer()
+                    Button("取消") { editingNote = false }
+                    Button("保存备注") {
+                        PhotoRecordStore.saveNote(
+                            noteDraft, key: recordKey)
+                        note = noteDraft
+                        editingNote = false
+                    }
+                    .fontWeight(.semibold)
+                }
+                .font(.subheadline)
+            } else {
+                if !note.isEmpty {
+                    Text(note)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity,
+                               alignment: .leading)
+                }
+                Button(note.isEmpty ? "加备注" : "修改备注") {
+                    noteDraft = note
+                    editingNote = true
+                }
+                .font(.caption)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+    }
+
+    private func reload() {
+        files = PhotoRecordStore.files(for: recordKey)
+        note = PhotoRecordStore.note(for: recordKey)
+    }
+}
+
+/// Right-top add-photo button (train detail / station
+/// detail): picks from the album, saves locally, the
+/// header below shows it large. Never uploaded.
 struct PhotoRecordsToolbarLink: View {
     let title: String
     let recordKey: String
+    @State private var picked: [PhotosPickerItem] = []
     var body: some View {
-        NavigationLink {
-            PhotoRecordsView(title: title, recordKey: recordKey)
-        } label: {
-            Label("照片记录", systemImage: "photo.on.rectangle")
+        PhotosPicker(selection: $picked, matching: .images) {
+            Label("添加照片", systemImage: "photo.badge.plus")
                 .labelStyle(.iconOnly)
         }
-        .accessibilityLabel("照片记录")
+        .accessibilityLabel("添加照片")
+        .onChange(of: picked) { items in
+            guard !items.isEmpty else { return }
+            Task {
+                for item in items {
+                    if let data = try? await item.loadTransferable(
+                        type: Data.self),
+                       let img = UIImage(data: data),
+                       let jpg = img.jpegData(compressionQuality: 0.9) {
+                        PhotoRecordStore.save(jpg, key: recordKey)
+                    }
+                }
+                picked = []
+                NotificationCenter.default.post(
+                    name: PhotoRecordStore.changedNotification,
+                    object: nil)
+            }
+        }
     }
 }
 

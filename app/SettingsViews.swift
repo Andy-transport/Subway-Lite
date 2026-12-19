@@ -3928,6 +3928,12 @@ struct TrainDetailView: View {
     var body: some View {
         List {
             Section {
+                PhotoRecordHeader(
+                    recordKey: "train-\(cityKey)-\(train.model)")
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+            Section {
                 HStack(spacing: 10) {
                     TrainLineBadge(entry: train, cityKey: cityKey, lang: store.effectiveLanguage)
                     VStack(alignment: .leading, spacing: 2) {

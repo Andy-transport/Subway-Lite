@@ -797,6 +797,7 @@ enum SettingsStrings {
         "tr.hint": ["点车站可在图上定位", "點車站可在圖上定位", "Tap a station to locate it on the map"],
         "tr.history": ["搜索记录", "搜索記錄", "Search History"],
         "tr.history.clear": ["清除", "清除", "Clear"],
+        "tr.history.empty": ["暂无搜索记录", "暫無搜索記錄", "No search history"],
         "tr.history.today": ["今天", "今天", "Today"],
         "tr.history.yesterday": ["昨天", "昨天", "Yesterday"],
         "tr.inStation": ["站内换乘", "站內換乘", "In-station transfer"],

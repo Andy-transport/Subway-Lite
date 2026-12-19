@@ -1538,6 +1538,9 @@ struct StationsStationDetailView: View {
                     // 2026-12-18 「把这个英文也放到侧面」),
                     // no longer a centred line under it —
                     // see the principal toolbar item below.
+                    PhotoRecordHeader(
+                        recordKey: "station-\(engine.data.city)-\(station)")
+                        .padding(.horizontal, 16)
                     actionButton
                     widgetStationButton
                     elevationSection
