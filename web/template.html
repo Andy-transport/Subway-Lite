@@ -2131,8 +2131,11 @@
 		.tr-sug-row.many .ln-badge.named .ln-zh { font-size: 14px; }
 		/* 26H03: transient toast pill (browser fallback for the
 		   native note bridge) — centred, non-interactive. */
-		.note-toast { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.82); color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 15px; font-weight: 600; z-index: 99999; pointer-events: none; white-space: nowrap; }
-		html.dark .note-toast { background: rgba(255, 255, 255, 0.92); color: #111; }
+		/* Centred single-layer glass card (user 2026-12-19) */
+		.note-toast { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: min(340px, calc(100vw - 64px)); background: rgba(255, 255, 255, 0.55); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); color: #111; padding: 16px 20px; border-radius: 20px; font-size: 15px; font-weight: 600; text-align: center; z-index: 99999; pointer-events: none; }
+		html.dark .note-toast { background: rgba(30, 30, 32, 0.55); color: #fff; }
+		html.glass-off .note-toast { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+		html.dark.glass-off .note-toast { background: #1c1c1e; }
 		.tr-sug-hint { padding: 12px 16px; font-size: 14px; color: #888; }
 		.tr-swap { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(0, 51, 128, 0.28); background: #ffffff; color: #003380; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); display: flex; align-items: center; justify-content: center; padding: 0; }
 		.tr-swap svg { width: 22px; height: 22px; }
