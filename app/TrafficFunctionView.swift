@@ -448,6 +448,7 @@ struct TrafficFunctionView: View {
                 note("按所选站方向间隔中位数 h≈\(String(format: "%.1f", headway)) 分钟：Tcycle = \(Int(cycle)) 分钟，上线列车 N = \(Int(trains)) 列，运能 ≈ \(Int(capacity)) 人/时，满载率 ≈ \(Int((load * 100).rounded()))%。单程/折返/定员/断面客流为可调假设，估算非官方。")
             }
         }
+        .listStyle(.insetGrouped)
         .navigationTitle("交通函数")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -578,14 +579,10 @@ struct TFParamSlider: View {
         let binding = Binding<Double>(
             get: { draft ?? value },
             set: { draft = $0 })
-        if let step {
-            Slider(value: binding, in: range, step: step) { editing in
-                if !editing { commit() }
-            }
-        } else {
-            Slider(value: binding, in: range) { editing in
-                if !editing { commit() }
-            }
+        // Stepless (user 2026-12-19 无极调节): ignore any
+        // step, continuous thumb; commit on release only.
+        Slider(value: binding, in: range) { editing in
+            if !editing { commit() }
         }
     }
 
