@@ -13,6 +13,47 @@ import UIKit
 // The view's own background follows the current appearance
 // (.systemBackground); the two preview cards are FIXED light/dark so
 // they show what each mode looks like.
+
+/// 护眼模式 BETA (user 2026-12-19): warm palette applied
+/// app-wide, light scheme only — page #F7F3E8, card/row
+/// #FAF4E3, dark scheme untouched. Applied at launch from
+/// UserDefaults (startup must not depend on the web
+/// localStorage copy) and on every toggle; appearance
+/// proxies cover SwiftUI List rows (collection cells) and
+/// UIKit tables per-row.
+enum EyeCare {
+    static var enabled: Bool {
+        UserDefaults.standard.bool(forKey: "metro-eye-care")
+    }
+    static func apply() {
+        let on = enabled
+        let page = UIColor { trait in
+            on && trait.userInterfaceStyle != .dark
+                ? UIColor(red: 0xF7 / 255.0, green: 0xF3 / 255.0,
+                          blue: 0xE8 / 255.0, alpha: 1)
+                : .systemGroupedBackground
+        }
+        let card = UIColor { trait in
+            on && trait.userInterfaceStyle != .dark
+                ? UIColor(red: 0xFA / 255.0, green: 0xF4 / 255.0,
+                          blue: 0xE3 / 255.0, alpha: 1)
+                : .secondarySystemGroupedBackground
+        }
+        UITableView.appearance().backgroundColor = page
+        UITableViewCell.appearance().backgroundColor = card
+        UICollectionView.appearance().backgroundColor = page
+        UICollectionViewCell.appearance().backgroundColor = card
+        // Refresh already-visible hierarchies.
+        for scene in UIApplication.shared.connectedScenes {
+            guard let ws = scene as? UIWindowScene else { continue }
+            for win in ws.windows {
+                win.backgroundColor = page
+                win.subviews.forEach { $0.setNeedsLayout() }
+            }
+        }
+    }
+}
+
 final class AppearanceView: UIView {
 
     var onThemeChange: ((String) -> Void)?

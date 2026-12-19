@@ -106,6 +106,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // against those titles, and without this call the system
         // keeps whatever list it cached at install time.
         SubwayToolsShortcuts.updateAppShortcutParameters()
+        EyeCare.apply()
         // China-mainland storefront: Siri disabled outright —
         // refresh the cached flag AppIntents gate on, then index
         // stations only when Siri is allowed.
@@ -3164,6 +3165,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         picker.onPageChange = onPageChange
         picker.onEyeCareChange = { [weak self] on in
             UserDefaults.standard.set(on, forKey: "metro-eye-care")
+            EyeCare.apply()
             self?.webView.evaluateJavaScript("document.documentElement.classList.toggle('eye-care', \(on));try{localStorage.setItem('metro-eye-care','\(on ? 1 : 0)')}catch(e){}")
         }
         let d = UserDefaults.standard
@@ -10478,6 +10480,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         webPageReady = true
+        // 护眼 startup sync: native defaults are the source
+        // of truth, push into the web on every load.
+        webView.evaluateJavaScript("document.documentElement.classList.toggle('eye-care', \(EyeCare.enabled));try{localStorage.setItem('metro-eye-care','\(EyeCare.enabled ? 1 : 0)')}catch(e){}")
         // Fresh page: force a bar-frame report even if the value
         // has not changed since the last page (26E115).
         lastBarClearance = -1
