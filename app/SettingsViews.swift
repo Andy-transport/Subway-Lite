@@ -4671,7 +4671,7 @@ struct TeamView: View {
             Section(store.t("more.team.dev")) {
                 groupRow("more.team.tech", icon: "SetIconTeamTech", members: [
                     ("寒", "more.team.developer"),
-                    ("Kevin", nil),
+                    ("Kevin", "more.team.advisor"),
                     ("卡布叻葳蕤", "more.team.advisor"),
                 ], hideTop: true)
                 groupRow("more.team.test", icon: "SetIconTeamTest", members: [
