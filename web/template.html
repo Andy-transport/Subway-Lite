@@ -19162,7 +19162,18 @@ function titlePy(py) {
 			window.addEventListener('resize', function () {
 				if (_metroResizeTimer) clearTimeout(_metroResizeTimer);
 				_metroResizeTimer = setTimeout(function () {
-					if (panzoom) panzoom.resize();
+					if (panzoom) {
+						// Duo fold/unfold (run #20 group 4): an
+						// untouched fit view (relative zoom <= 1)
+						// re-fits the new posture's content rect
+						// so the sheet title / 说明 never land
+						// under the sidebar column or off-screen
+						// after a fold. A zoomed-in view keeps
+						// the preserve-zoom/pan behaviour above.
+						var _wasFit = panzoom.getZoom() <= 1.01;
+						panzoom.resize();
+						if (_wasFit && _metroDuoMapRect()) resetView();
+					}
 					if (window.metroApp && window.metroApp.reportTabsFrame) window.metroApp.reportTabsFrame();
 					if (window.metroApp && window.metroApp.reportTransferFrame) window.metroApp.reportTransferFrame();
 					if (window.metroApp && window.metroApp.reportDepartFrame) window.metroApp.reportDepartFrame();
@@ -19179,12 +19190,70 @@ function titlePy(py) {
 				}, 120);
 			});
 
-			// Full-coverage initial view (landscape): fit, then zoom so the
-			// square map covers the wider viewport, then center. Used for the
-			// first load and the reset button. Also syncs coord.curr so later
-			// Vue updates restore this same view.
+			// Duo map content rect (run #20 group 4, 2026-12-19):
+			// on a Duo window the whole sheet must fit INSIDE the
+			// content area — the cover zoom below cropped all
+			// four sides in every posture (title cut at the left
+			// in portrait, title/legend off the top and the
+			// bottom-right 说明 box off-screen or under the
+			// floating sidebar in landscape / folded portrait).
+			// Geometry mirrors DuoLayout.isDuoWindow (short side
+			// > 445, long side <= 1000, not iPad top-bar chrome)
+			// and its button-placement spec: left content
+			// distance 20, reserve column 84. The reserve column
+			// is on the right except folded left-landscape, where
+			// the status stack + sidebar sit on the LEFT; inner
+			// portrait has a bottom bar instead, cleared via the
+			// reported --bar-clear distance. Returns null off Duo
+			// (iPhone / iPad keep the cover view below unchanged).
+			function _metroDuoMapRect() {
+				if (window._metroIsPad) return null;
+				var ele = document.getElementById("svg8");
+				var W = (ele && ele.clientWidth) || window.innerWidth || 0;
+				var H = (ele && ele.clientHeight) || window.innerHeight || 0;
+				if (!(Math.min(W, H) > 445 && Math.max(W, H) <= 1000)) return null;
+				var left = 20, right = 20, top = 12, bottom = 12;
+				if (H >= W) {
+					if (W < 550) right = 84;
+					else bottom = Math.max(12, Math.min(120, window._metroBarClearance || 0));
+				} else if (W >= 900) {
+					right = 84;
+				} else {
+					left = 84;
+				}
+				var w = W - left - right, h = H - top - bottom;
+				if (w < 120 || h < 120) return null;
+				return { x: left, y: top, w: w, h: h };
+			}
+
+			// Initial view / reset button. Duo: fit the whole
+			// sheet inside _metroDuoMapRect() (no cover crop, no
+			// edge under the reserve column), centred in that
+			// rect. Elsewhere: full-coverage — fit, then zoom so
+			// the square map covers the wider viewport, then
+			// center. Both sync coord.curr so later Vue updates
+			// restore this same view.
 			function resetView() {
 				if (!panzoom) return;
+				var duo = _metroDuoMapRect();
+				if (duo) {
+					var ds = panzoom.getSizes(), vb = ds.viewBox;
+					if (vb && vb.width > 0 && vb.height > 0) {
+						var rz = Math.min(duo.w / vb.width, duo.h / vb.height);
+						var fitRz = Math.min(ds.width / vb.width, ds.height / vb.height);
+						panzoom.zoom(rz / fitRz);
+						var dele = document.getElementById("svg8");
+						var drzoom = panzoom.getSizes().realZoom;
+						panzoom.pan({
+							x: duo.x + (duo.w - vb.width * drzoom) / 2 - vb.x * drzoom,
+							y: duo.y + (duo.h - vb.height * drzoom) / 2 - vb.y * drzoom
+						});
+						coord.curr[2] = panzoom.getZoom();
+						coord.curr[0] = (panzoom.getPan().x - dele.clientWidth / 2) / drzoom;
+						coord.curr[1] = (panzoom.getPan().y - dele.clientHeight / 2) / drzoom;
+						return;
+					}
+				}
 				panzoom.fit();
 				panzoom.center();
 				var s = panzoom.getSizes();
