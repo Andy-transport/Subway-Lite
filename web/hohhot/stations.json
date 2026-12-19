@@ -24,12 +24,12 @@
   "en": "BAITA West"
  },
  {
-  "n": "坝堰（机场）",
-  "py": "bayan（jichang）",
-  "ini": "by（jc）",
+  "n": "白塔",
+  "py": "baita",
+  "ini": "bt",
   "x": 1110,
   "y": 255,
-  "en": "BAYAN（Airport）"
+  "en": "BAITA"
  },
  {
   "n": "北山公园",
@@ -168,12 +168,12 @@
   "en": "NEIDA NANXIAOQU"
  },
  {
-  "n": "内蒙古博物院",
-  "py": "neimenggubowuyuan",
-  "ini": "nmgbwy",
+  "n": "内蒙古大剧院",
+  "py": "neimenggudajuyuan",
+  "ini": "nmgdjy",
   "x": 900,
   "y": 350,
-  "en": "Inner Mongolia Museum"
+  "en": "Inner Mongolia Grand Theatre"
  },
  {
   "n": "内蒙古体育馆",
