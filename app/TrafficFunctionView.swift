@@ -579,15 +579,24 @@ struct TFParamSlider: View {
         let binding = Binding<Double>(
             get: { draft ?? value },
             set: { draft = $0 })
-        // Stepless (user 2026-12-19 无极调节): ignore any
-        // step, continuous thumb; commit on release only.
+        // Stepless look, real steps snap on release
+        // (user 2026-12-19): thumb moves continuously,
+        // commit snaps to the step grid when one is set.
         Slider(value: binding, in: range) { editing in
             if !editing { commit() }
         }
     }
 
     private func commit() {
-        if let draft { value = draft }
+        if let draft {
+            if let step, step > 0 {
+                let snapped = range.lowerBound
+                    + ((draft - range.lowerBound) / step).rounded() * step
+                value = min(max(snapped, range.lowerBound), range.upperBound)
+            } else {
+                value = draft
+            }
+        }
         draft = nil
     }
 
