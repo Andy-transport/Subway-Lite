@@ -2633,6 +2633,18 @@ private struct BlueGreyGlassCapsule: ViewModifier {
 /// layer, no backing plate; follows the one-tap glass
 /// switch — off / below iOS 26 = solid blue, white label
 /// unchanged in both schemes.
+private struct ClearSegmentGlass: ViewModifier {
+    @ObservedObject private var glass = GlassTintModel.shared
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), glass.enabled {
+            content.glassEffect(.clear.interactive(),
+                                in: Capsule())
+        } else {
+            content
+        }
+    }
+}
+
 private struct DayTypeThumbGlass: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
@@ -2719,6 +2731,9 @@ struct StationsFullDayTimetableView: View {
     @State private var pickedDayType: DayType?
     /// Direction switch; nil = the direction pushed from.
     @State private var pickedDir: String?
+    @State private var showAdjust = false
+    @State private var adjustMin: Double =
+        Double(DepartureAdjust.minutes)
 
     private var dir: String { pickedDir ?? dirName }
 
@@ -2970,8 +2985,12 @@ struct StationsFullDayTimetableView: View {
             dayTypeSegment(type: .weekend,
                            selected: dayType == .weekend)
             switchDirectionSegment()
+            adjustSegment()
         }
         .frame(height: 50)
+        .sheet(isPresented: $showAdjust) {
+            adjustSheet
+        }
     }
 
     private func performSwitchDirection() {
@@ -2979,28 +2998,75 @@ struct StationsFullDayTimetableView: View {
         pickedDir = next
     }
 
+    // Pure-transparent segments (user 2026-12-19): system
+    // clear Liquid Glass, no white/blue solid fill;
+    // selection reads from semibold blue text + blue
+    // stroke only. Glass off / below iOS 26 stays clear
+    // with the same stroke distinction.
     private func segmentLabel(_ title: String,
                               selected: Bool) -> some View {
         Text(title)
             .font(.body.weight(selected ? .semibold : .regular))
-            .foregroundColor(selected ? .white : .primary)
+            .foregroundColor(selected ? .blue : .primary)
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity)
             .frame(height: 42)
             .background {
-                if selected {
-                    Capsule()
-                        .fill(Color.clear)
-                        .modifier(DayTypeThumbGlass())
-                } else {
-                    Capsule()
-                        .fill(Color.clear)
-                        .adjustableGlass(in: Capsule(),
-                                         interactive: true)
-                }
+                Capsule()
+                    .fill(Color.clear)
+                    .modifier(ClearSegmentGlass())
+                    .overlay(
+                        Capsule().strokeBorder(
+                            selected ? Color.blue
+                                     : Color.secondary.opacity(0.35),
+                            lineWidth: selected ? 1.5 : 1))
             }
             .contentShape(Capsule())
+    }
+
+    private func adjustSegment() -> some View {
+        Button {
+            adjustMin = Double(DepartureAdjust.minutes)
+            showAdjust = true
+        } label: {
+            segmentLabel(t("tt.adjust"),
+                         selected: DepartureAdjust.minutes != 0)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var adjustSheet: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 20) {
+                Text(t("tt.adjustNote"))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                HStack {
+                    Text("-3")
+                    Slider(value: $adjustMin, in: -3...3, step: 1)
+                        .onChange(of: adjustMin) { v in
+                            DepartureAdjust.set(Int(v.rounded()))
+                        }
+                    Text("+3")
+                }
+                Text(t("tt.adjustValue",
+                       ["n": (adjustMin > 0 ? "+" : "")
+                             + String(Int(adjustMin.rounded()))]))
+                    .font(.title3.weight(.semibold).monospacedDigit())
+                    .frame(maxWidth: .infinity, alignment: .center)
+                Button(t("tt.adjustReset")) {
+                    adjustMin = 0
+                    DepartureAdjust.set(0)
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
+                Spacer()
+            }
+            .padding(20)
+            .navigationTitle(t("tt.adjustTitle"))
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium])
     }
 
     /// B63 AP-3: one label key for the day-type bucket,
@@ -3635,7 +3701,11 @@ struct StationsFullDayTimetableView: View {
         let term = table.terminus[next.clockMin]
         let suffixKey = term == "始发空车" ? "tt.emptyOriginShort"
                                            : "tt.shortRoute"
-        let suffix = isShort ? "（\(t(suffixKey))）" : ""
+        var suffix = isShort ? "（\(t(suffixKey))）" : ""
+        if DepartureAdjust.minutes != 0 {
+            let v = DepartureAdjust.minutes
+            suffix += "（\(t("tt.adjusted", ["n": (v > 0 ? "+" : "") + String(v)]))）"
+        }
         func wording(_ base: String) -> (key: String, d: String) {
             engine.nextTrainWording(base: base, direction: dir,
                                     lineKey: lineKey, station: station,
@@ -3646,7 +3716,7 @@ struct StationsFullDayTimetableView: View {
         // minute is the departure minute, so the countdown
         // runs to departure as-is and 即将发车 is said in
         // the departure minute itself.
-        let arriveMins = max(0, next.mins)
+        let arriveMins = max(0, next.mins + DepartureAdjust.minutes)
         if arriveMins == 0 {
             let x = wording(table.estimated
                             ? "trip.nextTrainSoon"

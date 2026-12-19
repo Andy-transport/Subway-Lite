@@ -1,5 +1,20 @@
 import Foundation
 
+// Departure-time adjustment (user 2026-12-19): the
+// timetable minute is the departure minute with about
+// a 1-minute error; the user may shift next-departure
+// estimates by -3...+3 minutes (default 0, local only).
+// Timetable minutes themselves are never changed.
+enum DepartureAdjust {
+    static let key = "metro-departure-adjust-min"
+    static var minutes: Int {
+        max(-3, min(3, UserDefaults.standard.integer(forKey: key)))
+    }
+    static func set(_ v: Int) {
+        UserDefaults.standard.set(max(-3, min(3, v)), forKey: key)
+    }
+}
+
 // MARK: - Transfer labels, operating checks, trip math (26H08)
 //
 // Ports of the web's label helpers (virtualInfoFor / transferEstFor /
@@ -1740,7 +1755,7 @@ extension TransferEngine {
         guard let est = nextTrainEstimate(station: station, seg: seg,
                                           nextStation: nextStation, now: now),
               est.kind != .afterLast else { return nil }
-        return now.addingTimeInterval(Double(est.mins) * 60)
+        return now.addingTimeInterval(Double(max(0, est.mins + DepartureAdjust.minutes)) * 60)
     }
 
     /// Trip-card line for the estimate above; "" when there is no
@@ -1765,7 +1780,7 @@ extension TransferEngine {
         // 即将发车 starts in the departure minute itself.
         // Live Activity countdown / nextTrainDate use the
         // same departure minute.
-        let arriveMins = max(0, est.mins)
+        let arriveMins = max(0, est.mins + DepartureAdjust.minutes)
         switch est.kind {
         case .beforeFirst:
             if arriveMins == 0 {
@@ -1825,6 +1840,10 @@ extension TransferEngine {
             // (user 2026-12-17).
             if seg.line == "T1", est.isEstimate {
                 s += "（\(t("tt.yizhuangT1Note"))）"
+            }
+            if DepartureAdjust.minutes != 0 {
+                let v = DepartureAdjust.minutes
+                s += "（\(t("tt.adjusted", ["n": (v > 0 ? "+" : "") + String(v)]))）"
             }
             return s
         }
