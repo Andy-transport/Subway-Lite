@@ -3930,6 +3930,14 @@ struct TrainDetailView: View {
         if let goa { out.append((store.t("more.trains.f.goa"), goa)) }
         if let count { out.append((store.t("more.trains.f.count"), count)) }
         if let years { out.append((store.t("more.trains.f.years"), years)) }
+        // Extra verified fields (user 2026-12-19): blank
+        // stays blank — rows only when sourced data exists.
+        if let v = train.motor, !v.isEmpty { out.append(("电机", v)) }
+        if let v = train.signalling, !v.isEmpty { out.append(("列控系统", v)) }
+        if let v = train.mt, !v.isEmpty { out.append(("动车/拖车", v)) }
+        if let v = train.power, !v.isEmpty { out.append(("受电方式", v)) }
+        if let v = train.opSpeed, !v.isEmpty { out.append(("运营速度", v)) }
+        if let v = train.fleet, !v.isEmpty { out.append(("列车编号", v)) }
         return out
     }
 
@@ -3960,6 +3968,11 @@ struct TrainDetailView: View {
                         Spacer()
                         Text(fields[i].value).multilineTextAlignment(.trailing)
                     }
+                }
+            }
+            if let desc = train.desc, !desc.isEmpty {
+                Section("列车说明") {
+                    Text(desc).font(.subheadline)
                 }
             }
             if let note = train.note, !note.isEmpty {
