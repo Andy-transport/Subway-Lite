@@ -438,48 +438,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var subViewEdgePan: UIScreenEdgePanGestureRecognizer?
     var subBackLeadingConstraint: NSLayoutConstraint?
     var cityPillLeadingConstraint: NSLayoutConstraint?
-    // Duo button-placement spec (user 2026-12-19): tool
-    // buttons live in the right 84pt reserve column below
-    // the status stack, 44pt round, centred in the column
-    // (trailing 20pt from the window edge); content keeps
-    // 20pt on the left. Non-Duo keeps every existing spot.
-    // Constraint sets below toggle in syncDuoSubChromeLayout
-    // (web sub-view chrome) and syncMapToolsLayout (map
-    // stack: city / ellipsis / exit-or-trip-cancel).
-    var duoChromeIsDuo: Bool? = nil
-    var backButtonLeadingConstraint: NSLayoutConstraint?
-    var backButtonDuoTrailingConstraint: NSLayoutConstraint?
-    var backButtonWidthConstraint: NSLayoutConstraint?
-    var backButtonHeightConstraint: NSLayoutConstraint?
-    var subBackDuoTrailingConstraint: NSLayoutConstraint?
-    var subBackWidthConstraint: NSLayoutConstraint?
-    var subBackHeightConstraint: NSLayoutConstraint?
-    var flowRefreshDuoTrailingConstraint: NSLayoutConstraint?
-    var flowRefreshTopConstraint: NSLayoutConstraint?
-    var flowRefreshDuoTopConstraint: NSLayoutConstraint?
-    var flowRefreshWidthConstraint: NSLayoutConstraint?
-    var flowRefreshHeightConstraint: NSLayoutConstraint?
-    var subHeaderTrailingConstraint: NSLayoutConstraint?
-    var subHeaderTitleCenterXConstraint: NSLayoutConstraint?
-    var subHeaderTitleCenterYConstraint: NSLayoutConstraint?
-    var subHeaderTitleDuoCenterYConstraint: NSLayoutConstraint?
-    var subHeaderTitleLeadingConstraint: NSLayoutConstraint?
-    var subHeaderTitleTrailingConstraint: NSLayoutConstraint?
-    var cityPillDuoTrailingConstraint: NSLayoutConstraint?
-    var cityPillHeightConstraint: NSLayoutConstraint?
-    var cityPillWidthConstraint: NSLayoutConstraint?
-    var cityPillLongPress: UILongPressGestureRecognizer?
-    var cityNameHintView: UIView?
-    var cityNameHintLabel: UILabel?
-    var mapExitLeadingConstraint: NSLayoutConstraint?
-    var mapExitDuoTrailingConstraint: NSLayoutConstraint?
-    var mapExitWidthConstraint: NSLayoutConstraint?
-    var mapExitHeightConstraint: NSLayoutConstraint?
-    var tripCancelLeadingConstraint: NSLayoutConstraint?
-    var tripCancelTopConstraint: NSLayoutConstraint?
-    var tripCancelDuoCenterXConstraint: NSLayoutConstraint?
-    var tripCancelDuoTopConstraint: NSLayoutConstraint?
-    var tripCancelHeightConstraint: NSLayoutConstraint?
     var subBackTopConstraint: NSLayoutConstraint?
     var subHeaderGlass: UIVisualEffectView!
     var subDragSolid = false // 26G142: strip glass swapped to solid while a swipe-back drag translates it (see setSubDragOffset).
@@ -740,17 +698,4689 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // visible material — system search-field grey with a
     // glass rim, readable on solid page backgrounds.
     var searchFieldGlass: [UISearchTextField: GlassBackgroundView] = [:]
-    // In-app notice (user 2026-12-19 运营信息更新这类通知):
-    // centred single-layer liquid-glass card, not a top
-    // capsule. iOS 26 UIGlassEffect .regular (one layer, no
-    // backing/border/shadow); glass off / below 26 falls
-    // back to system thick material. Fades out on its own.
+    // 26H03: transient toast pill (note bridge).
+    var toastPill: UIVisualEffectView?
+    var toastLabel: UILabel?
+    var toastTimer: Timer?
+    var cellularApplying = false
+    var wifiApplying = false
+    var nearbySmartApplying = false
+    // 26E122: the last Home City picker payload, kept so the
+    // location-unavailable alert can hand the user straight back
+    // to the manual list (re-presenting the same action sheet).
+    var lastCommonCityPick: [String: Any]?
+    // Web view's origin in the main view: the web view is full-screen
+    // on every device (build 63 removed the iPad top strip), so the
+    // origin is (0, 0) and web getBoundingClientRect coordinates map
+    // 1:1 to main-view space. Kept as a property so the frame
+    // placement code (placeTransfer / placeSortTabs /
+    // placeThemeButtons) does not need to know the layout.
+    var webOffset: CGPoint { webView.frame.origin }
+    // Native Liquid Glass transfer input area (build 37): a glass card
+    // holding the two station text fields + swap button, and a glass
+    // 搜索 button, overlaid on the web panel's .tr-fields / .tr-search
+    // rows (frame-positioned from the web, like sortTabs). The web
+    // suggestion dropdown stays web and appears below the card.
+    var transferCard: UIView!
+    var transferEffectView: UIVisualEffectView!
+    var transferSwapButton: UIButton!
+    var transferSearchButton: UIButton!
+    // 26E123 ⑥: full-row tap layers for the transfer card — each
+    // covers its row band at full card width UNDER the row contents,
+    // so tapping any blank part of a row focuses that row's field.
+    // The swap button and the badge / clear buttons are added above
+    // them and keep their own taps.
+    var fromRowTap: UIButton!
+    var toRowTap: UIButton!
+    // Profile page native Liquid Glass pieces. 26E123 ⑤ shipped
+    // a clear-glass BACKPLATE for the info card plus three glass
+    // rows (Save / Redeem / Sign Out); on device the backplate
+    // blurred the web rows under it into mush. 26E124: the info
+    // card is rendered ENTIRELY natively (profileInfoCard: glass
+    // card + native nickname field + native labels, rebuilt from
+    // the profileFrame payload's rows) — the web card is only a
+    // layout anchor now. The three glass rows are unchanged. The
+    // identity badges are NOT glass (user exception) and stay web
+    // plain-solid chips.
+    var profileInfoCard: UIView!
+    var profileInfoStack: UIStackView!
+    var profileNameField: UITextField?
+    var profileRowsSignature: String = ""
+    // 26E124: the map station card — rendered ENTIRELY natively
+    // (Liquid Glass card, native badges at 60% of the web badge
+    // size, native buttons) from the web's mapCardFrame posts.
+    // 26H08: the card content is SwiftUI (MapStationCard.swift);
+    // mapCardView stays as the glass container it rides in.
+    var mapCardView: UIView!
+    var mapCardHost: MapStationCardHost!
+    // Selected-station name label on the line/track map
+    // (user 2026-12-17 「选中站名标签改原生液态玻璃」):
+    // a native UIGlassEffect chip (mapLabelGlassEffect,
+    // tinted more solid 2026-12-17) whose frame/text the
+    // web reports via mapLabelFrame as the map pans/zooms;
+    // zh over en, no hand backing plate.
+    var mapLabelGlass: UIVisualEffectView?
+    var mapLabelZh: UILabel?
+    var mapLabelEn: UILabel?
+    // 1.1.1 (26A01): semi-opaque plate under the map card's clear
+    // glass (iOS 26+ only) so the map stops showing through the
+    // card text in dark mode. Nil on the pre-26 solid path.
+    var mapCardBaseView: UIView?
+    var mapCardGlassView: UIVisualEffectView?
+    var profileSaveRow: UIView!
+    var profileSaveLabel: UILabel!
+    var profileRedeemRow: UIView!
+    var profileRedeemLabel: UILabel!
+    var profileLogoutRow: UIView!
+    var profileLogoutLabel: UILabel!
+    var fromField: UITextField!
+    var toField: UITextField!
+    // Label buttons beside the native transfer fields (出发/到达), stored
+    // so applyLanguage() can retitle them on a language change.
+    var fromLabelBtn: UIButton?
+    var toLabelBtn: UIButton?
+    // Line badges per field (26E110 P): a horizontal stack of pills,
+    // one per line serving the picked station (interchange stations
+    // show ALL their lines side by side). Buttons are pooled per
+    // field and re-titled/re-coloured by applyBadges.
+    var fromBadgeStack: UIStackView!
+    var toBadgeStack: UIStackView!
+    var fromBadges: [UIButton] = []
+    var toBadges: [UIButton] = []
+    // 26E121 G: the line key each end is pinned to (nil = by station).
+    var fromPinnedKey: String?
+    var toPinnedKey: String?
+    var fromClear: UIButton!
+    var toClear: UIButton!
+    // Line info currently shown in each field's badge, as
+    // {name, color, text} (hex strings from the web); nil = no badge.
+    var fromLineInfo: [String: Any]?
+    var toLineInfo: [String: Any]?
+    // Native Liquid Glass quick-action row (transfer page): the
+    // three pills under the search button — transit app / 附近车站
+    // / Apple Pay — overlaid on the web's .tr-actions row
+    // (frame-positioned from the web, like the transfer card).
+    // The web keeps the row as an invisible spacer and reports its
+    // frame plus the current transit label / nearby loading state
+    // in the same transferFrame posts; the icon images (the SAME
+    // App Store artwork the web row shows, inlined into the page
+    // from web/*-icon.b64) ride along only when they change and
+    // are decoded + cached here.
+    var transitAppButton: UIButton!
+    var nearbyStationsButton: UIButton!
+    var applePayButton: UIButton!
+    var actionTransitLabel = ""
+    var actionNearbyLoading = false
+    var actionTransitIconURL = ""
+    var actionTransitIcon: UIImage?
+    var actionPinIconURL = ""
+    var actionPinIcon: UIImage?
+    // Web tab keys, in the same order as the native tab bar items.
+    var tabKeys: [String] {
+        // 2026-12-01 (user): back to four tabs （换乘 / 线路图 /
+        // 搜索 / 设置）. The real MapKit map （车站地图， added
+        // 2026-11-30 as its own tab) is no longer a tab — it is
+        // the 地图 view mode of the 线路图 tab, picked from the
+        // map tab's top-left menu （线路图 / 配线图 / 地图）.
+        // 2026-12-01 (user, later the same day): five tabs again —
+        // the old 车站地图 slot (4th) is now 车站通长， the native
+        // vertical line diagram (LineDiagramView.swift).
+        // 2026-12-03 (user): 车站通长融入搜索 — the diagram is
+        // embedded in the Search tab's line-stations page
+        // （列表 / 通长 toggle); its old 4th slot becomes
+        // 备忘录 (Notes, blank placeholder for now).
+        ["transfer", "map", "stations", "notes", "more"]
+    }
+    // Titles / images aligned with tabKeys.
+    func tabTitles() -> [String] {
+        [L("tab.transfer"), L("tab.map"), L("tab.stations"), L("tab.notes"), L("tab.more")]
+    }
+    func tabImages() -> [UIImage?] {
+        // Solid-filled glyphs (26E110, user: the 26E109 bar still
+        // read as thin outline icons; match the reference app's
+        // filled set). SF Symbols with a true .fill variant use it
+        // (map.fill / gearshape.fill — all verified in the SF
+        // Symbols catalog). magnifyingglass has NO fill variant
+        // in the catalog (verified) — it reads solid through the
+        // BOLD symbol configuration applied where the images are
+        // rendered (tabBarItemImage for the tab bars,
+        // sideBarButtonConfig for the Duo sidebar). The timetable
+        // stays the bundled PNG, regenerated solid in 26E110 (see
+        // tabBarItemImage).
+        // 2026-12-03 (user): the first tab （乘车， renamed from
+        // 换乘） uses the user's metro-train artwork and the 4th
+        // tab （备忘录） the user's note artwork — both extracted
+        // to alpha-mask template PNGs (web/ride-icon*.b64 /
+        // web/notes-icon*.b64, decoded by build.sh) so they tint
+        // with the bar's normal/selected states like the symbols.
+        [
+            UIImage(named: "RideIcon")?.withRenderingMode(.alwaysTemplate),
+            // 2026-12-12 (user): 线网地图 tab uses the user's
+            // stacked-lines artwork, extracted to an alpha-mask
+            // template PNG (web/map-tab-icon*.b64) like Ride/Notes.
+            UIImage(named: "MapTabIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "map.fill"),
+            UIImage(systemName: "magnifyingglass"),
+            UIImage(named: "NotesIcon")?.withRenderingMode(.alwaysTemplate),
+            UIImage(systemName: "gearshape.fill"),
+        ]
+    }
+    // Tab-bar glyph sizing (test/structure, user 2026-11-22): the
+    // glyph size is a parameter of tabBarItemImage — 24pt for the
+    // UITabBar items (the iPad top capsule and, since 26E115, the
+    // iPhone bottom bar again). This is applied only where the bar
+    // items are created; tabImages() itself is shared with the Duo
+    // sidebar, which keeps its own sizing and is NOT touched here.
+    // The only non-symbol tab icon is the timetable PNG, and it has
+    // transparent margins. The asset was REGENERATED SOLID in
+    // 26E110 (heavy calendar: solid header band with binder holes,
+    // thick frame, dot grid, big solid clock badge with knocked-out
+    // hands — the reference app's glyph; drawn by
+    // gate-26e110/draw_tt_icon.py). SF's calendar.badge.clock was
+    // NOT used: its calendar body is an empty outline frame with
+    // binder rings and no dot grid, so at any weight it still reads
+    // as an outline icon next to the filled set. Measured on the
+    // asset build.sh actually bundles — web/timetable-icon@3x.b64
+    // decoded, 75x75px: the glyph's alpha bbox (thresholded past
+    // the resampling fringe) is (5,13)–(70,66), i.e. x 0.067–0.933
+    // / y 0.173–0.880 of the canvas. (History: the 26E108 crop
+    // fractions were measured on a stray web/timetable-icon PNG
+    // whose glyph box differs, and they cut the glyph's right and
+    // bottom edges; 26E109 re-measured on the then-bundled line-art
+    // asset, bbox (4,10)–(70,65).) Scaling the whole canvas to the
+    // symbol size leaves the visible glyph short next to the
+    // symbols (user 2026-11-22: 时刻表图标偏小), so the PNG is
+    // rendered by its GLYPH box instead: the image is drawn
+    // shifted/scaled so the padded glyph box fills a 26pt-tall
+    // canvas, aligning the glyph's height with the symbols.
+    // Render-time only — the source asset is untouched.
+    // (26E118: that alignment assumption was wrong — the raw
+    // symbols' glyphs are ~29pt at pointSize 24, not 24. The
+    // symbols are normalized by their glyph boxes too now; see
+    // the 26E118 note inside tabBarItemImage.)
+    // 26E118 (user, on the 26E116 device shot): the four symbols
+    // still read BIGGER than the timetable — "四大一小". Measured
+    // on the user's own screenshot of the running bar (glyph alpha
+    // heights, fringe-thresholded, @3x px): transfer 89, map 86,
+    // search 88, settings 90 vs timetable 66. The symbols were
+    // handed to the bar as raw pointSize-24-bold symbol images,
+    // whose glyphs fill ~0.94 of a ~31pt-tall canvas (~29pt glyph);
+    // the PNG is placed by its padded glyph box on a 24pt canvas,
+    // so its TRUE glyph is only 24 x 0.9178 = 22.0pt (the @3x asset
+    // measures x 5-69 / y 13-65 on 75x75 = fractions 0.8667 x
+    // 0.7067; the padded box below is 0.92 x 0.77, so the true
+    // glyph occupies 0.8667/0.92 = 0.9420 of the canvas width and
+    // 0.7067/0.77 = 0.9178 of the canvas height — and 66px on the
+    // device shot is 22.0pt, confirming the model end to end).
+    // Fix: the symbols now go through the SAME glyph-box
+    // normalization as the PNG. Each symbol's alpha bbox is
+    // measured at render time (symbolGlyphFractions), padded by
+    // the timetable's own ratios (glyph = 0.9420 of the padded
+    // width, 0.9178 of the padded height, centred), and the padded
+    // box is mapped onto a canvas of height `size` — so all five
+    // tabs end with a true glyph 22.0pt tall occupying identical
+    // fractions of their canvases. Render-time only, exactly like
+    // the PNG path; no artwork is redrawn, the symbol is only
+    // scaled/translated into its canvas. One image per tab is
+    // enough: the bar tints the same image for the normal and
+    // selected states (no separate selected set exists).
+    func tabBarItemImage(_ image: UIImage?, size: CGFloat = 24) -> UIImage? {
+        guard let image = image else { return nil }
+        if image.isSymbolImage {
+            // Bold since 26E110 (regular until 26E109): the two
+            // stroke-based glyphs (transfer arrows, magnifier) have
+            // no .fill variant and only read as solid at bold
+            // weight; the .fill variants stay filled at any weight.
+            let configured = image.withConfiguration(UIImage.SymbolConfiguration(pointSize: size, weight: .bold))
+            return glyphNormalizedSymbolImage(configured, size: size) ?? configured
+        }
+        guard image.size.width > 0, image.size.height > 0 else { return image }
+        // Raster tab icons (the 乘车 train and 备忘录 note
+        // template PNGs, 2026-12-03; formerly only the timetable
+        // PNG): measure the glyph box and normalize exactly like
+        // the symbols (glyphNormalizedSymbolImage is generic —
+        // rasterise, measure alpha bbox, pad by the timetable
+        // shares, map onto a `size`-tall canvas) so the true
+        // glyph lands at the same 22pt height as every other
+        // tab. The old hard-coded timetable box below stays as
+        // the fallback when measurement fails.
+        if let normalized = glyphNormalizedSymbolImage(image, size: size) {
+            return normalized
+        }
+        // Glyph box as fractions of the image size (measured alpha
+        // bbox x 0.067-0.933 / y 0.173-0.880 on the bundled @3x
+        // asset decoded from web/timetable-icon@3x.b64 — the solid
+        // 26E110 redraw — padded ~0.02-0.03 a side).
+        let glyph = CGRect(x: 0.04, y: 0.14, width: 0.92, height: 0.77)
+        let targetHeight: CGFloat = size
+        let canvas = CGSize(width: targetHeight * (glyph.width / glyph.height) * (image.size.width / image.size.height),
+                            height: targetHeight)
+        let scale = targetHeight / (image.size.height * glyph.height)
+        let drawRect = CGRect(x: -glyph.minX * image.size.width * scale,
+                              y: -glyph.minY * image.size.height * scale,
+                              width: image.size.width * scale,
+                              height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        let renderer = UIGraphicsImageRenderer(size: canvas, format: format)
+        return renderer.image { _ in image.draw(in: drawRect) }.withRenderingMode(.alwaysTemplate)
+    }
+    // 26E118: the timetable glyph's share of its finished canvas
+    // (measured on the bundled @3x asset vs the padded box the PNG
+    // branch renders by — see tabBarItemImage). The symbol
+    // normalization pads each symbol's measured glyph box by these
+    // same ratios, so every tab's glyph lands at the same size and
+    // the same canvas fractions as the timetable's.
+    static let tabGlyphWidthShare: CGFloat = 0.9420  // 0.8667 / 0.92
+    static let tabGlyphHeightShare: CGFloat = 0.9178 // 0.7067 / 0.77
+    // Alpha bbox of a rendered image as fractions of its pixel
+    // size, in top-left (UIKit) coordinates. Same fringe threshold
+    // as the offline timetable measurement (alpha > 32 past the
+    // resampling fringe). Nil when the image has no drawable
+    // CGImage or no pixel passes the threshold.
+    func symbolGlyphFractions(_ image: UIImage) -> CGRect? {
+        guard let cg = image.cgImage else { return nil }
+        let w = cg.width, h = cg.height
+        guard w > 0, h > 0 else { return nil }
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
+              let data = ctx.data else { return nil }
+        ctx.clear(CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let px = data.bindMemory(to: UInt8.self, capacity: w * h * 4)
+        var minX = w, maxX = -1, minRow = h, maxRow = -1
+        for row in 0..<h {
+            for x in 0..<w where px[(row * w + x) * 4 + 3] > 32 {
+                if x < minX { minX = x }
+                if x > maxX { maxX = x }
+                if row < minRow { minRow = row }
+                if row > maxRow { maxRow = row }
+            }
+        }
+        guard maxX >= minX, maxRow >= minRow else { return nil }
+        // Bitmap-context memory rows run bottom-up (Quartz space);
+        // convert the row extent to top-left fractions. The x extent
+        // is unaffected.
+        let topRow = h - 1 - maxRow
+        return CGRect(x: CGFloat(minX) / CGFloat(w),
+                      y: CGFloat(topRow) / CGFloat(h),
+                      width: CGFloat(maxX - minX + 1) / CGFloat(w),
+                      height: CGFloat(maxRow - minRow + 1) / CGFloat(h))
+    }
+    // 26E118: render a configured symbol the way the PNG branch
+    // renders the timetable — by its glyph box. The measured glyph
+    // box is padded around its centre by the timetable's shares
+    // (above), then the padded box is mapped onto a canvas of
+    // height `size`, so the finished glyph is `size` x 0.9178 tall
+    // (= 22.0pt at the default 24), the timetable's exact size.
+    // Falls back to nil (caller uses the raw configured symbol) if
+    // the glyph cannot be measured.
+    // 26E120 F (user, on the 26E119 device crop): the four symbols
+    // STILL rendered bigger than the timetable. Measured on the
+    // crop (native @3x, icon band separated from the title band):
+    // timetable glyph 65px; transfer 93, map 89, search 91,
+    // settings 94 — the symbols sit at ~29-31pt, their RAW
+    // pointSize-24-bold glyph size, while the timetable is at its
+    // modelled 22.0pt. Root cause: the measurement above read the
+    // symbol image's cgImage, but an SF Symbol image has no
+    // directly measurable CGImage bitmap — symbolGlyphFractions
+    // returned nil on device, this function bailed, and the
+    // caller fell back to the raw configured symbol. (The 26E118
+    // gate verified the algebra, which is exact, but never
+    // executed the measurement.) Fix: rasterise the configured
+    // symbol into a plain bitmap FIRST (a renderer draw always
+    // works), measure THAT bitmap's alpha bbox, then run the
+    // unchanged normalization, drawing the symbol itself into the
+    // padded canvas so the vector stays crisp. The target is
+    // unchanged — glyph = size x 0.9178 = 22.03pt, the
+    // timetable's own height, about x0.74 of the size the symbols
+    // render at today — and each symbol is measured individually,
+    // so the four land mutually equal by construction.
+    func glyphNormalizedSymbolImage(_ image: UIImage, size: CGFloat) -> UIImage? {
+        guard let bitmap = symbolBitmap(image),
+              let glyph = symbolGlyphFractions(bitmap),
+              image.size.width > 0, image.size.height > 0 else { return nil }
+        let padW = glyph.width / Self.tabGlyphWidthShare
+        let padH = glyph.height / Self.tabGlyphHeightShare
+        let padded = CGRect(x: glyph.midX - padW / 2, y: glyph.midY - padH / 2, width: padW, height: padH)
+        let canvas = CGSize(width: size * (padded.width / padded.height) * (image.size.width / image.size.height),
+                            height: size)
+        let scale = size / (image.size.height * padded.height)
+        let drawRect = CGRect(x: -padded.minX * image.size.width * scale,
+                              y: -padded.minY * image.size.height * scale,
+                              width: image.size.width * scale,
+                              height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        let renderer = UIGraphicsImageRenderer(size: canvas, format: format)
+        let rendered = renderer.image { _ in image.draw(in: drawRect) }
+        // Keep the symbol's template behaviour in the bar (the raw
+        // symbol was a template image; the rendered copy must tint
+        // the same way for the normal and selected states).
+        return rendered.withRenderingMode(.alwaysTemplate)
+    }
+    // 26E120 F: rasterise a (symbol) image into a plain bitmap at
+    // scale 3 so its alpha bbox can be measured — a symbol image
+    // itself exposes no CGImage to measure (see the note above).
+    func symbolBitmap(_ image: UIImage) -> UIImage? {
+        guard image.size.width > 0, image.size.height > 0 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        let renderer = UIGraphicsImageRenderer(size: image.size, format: format)
+        return renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: image.size)) }
+    }
+    // Siri / deep-link routing (user 2026-11-18, Siri Shortcuts): a
+    // subwaymotion:// link that arrives before the offline page has
+    // finished loading is stashed here and applied from
+    // webView(_:didFinish:) once window.metroApp exists.
+    var pendingDeepLinkURL: URL?
+    var webPageReady = false
+    // Beijing Subway blue (Beijing theme, unchanged); Shenyang gold,
+    // sampled from the user's gold image: #D4B686 (champagne gold);
+    // Shanghai brand red #E60012 (user has not chosen a Shanghai color
+    // yet - red is Shanghai Metro's brand color, matching the red logo).
+    let subwayBlue = UIColor(red: 0, green: 51.0 / 255.0, blue: 128.0 / 255.0, alpha: 1)
+    let shenyangGold = UIColor(red: 212.0 / 255.0, green: 182.0 / 255.0, blue: 134.0 / 255.0, alpha: 1)
+    let shenyangGoldDark = UIColor(red: 138.0 / 255.0, green: 109.0 / 255.0, blue: 43.0 / 255.0, alpha: 1)
+    // Shenyang search button red (user asked for red, not gold, on the
+    // 搜索 button; logo red 199,33,45). Only the search button uses it.
+    let shenyangRed = UIColor(red: 199.0 / 255.0, green: 33.0 / 255.0, blue: 45.0 / 255.0, alpha: 1)
+    let shanghaiRed = UIColor(red: 230.0 / 255.0, green: 0, blue: 18.0 / 255.0, alpha: 1)
+    let shanghaiRedDark = UIColor(red: 168.0 / 255.0, green: 0, blue: 12.0 / 255.0, alpha: 1)
+    // Shanghai search button gold (user asked for gold on the 上海 搜索
+    // button). Same champagne gold #D4B686 as the Shenyang theme gold.
+    let shanghaiGold = UIColor(red: 212.0 / 255.0, green: 182.0 / 255.0, blue: 134.0 / 255.0, alpha: 1)
+    // Harbin brand red #C00030 (sampled from the Harbin metro logo /
+    // Line 1 on the user's 2026.08 map; user: 主题色也是红色).
+    let harbinRed = UIColor(red: 192.0 / 255.0, green: 0, blue: 48.0 / 255.0, alpha: 1)
+    let harbinRedDark = UIColor(red: 138.0 / 255.0, green: 0, blue: 32.0 / 255.0, alpha: 1)
+    // Dalian Metro brand blue #0D579A (sampled from the official Dalian
+    // Metro logo); darker #0a4273 for text/borders.
+    let dalianBlue = UIColor(red: 13.0 / 255.0, green: 87.0 / 255.0, blue: 154.0 / 255.0, alpha: 1)
+    let dalianBlueDark = UIColor(red: 10.0 / 255.0, green: 66.0 / 255.0, blue: 115.0 / 255.0, alpha: 1)
+    // Jinhua brand dark red #D8273D (Wikipedia Template:金华轨道交通颜色,
+    // code JYD; 标志色：深红色). Darker #A81E30 for selected states/text.
+    let jinhuaRed = UIColor(red: 216.0 / 255.0, green: 39.0 / 255.0, blue: 61.0 / 255.0, alpha: 1)
+    let jinhuaRedDark = UIColor(red: 168.0 / 255.0, green: 30.0 / 255.0, blue: 48.0 / 255.0, alpha: 1)
+    // Changzhou brand red #CD5C5C (Wikipedia Template:常州地铁颜色, code 1).
+    // Darker #A04848 for selected states/text.
+    let changzhouRed = UIColor(red: 205.0 / 255.0, green: 92.0 / 255.0, blue: 92.0 / 255.0, alpha: 1)
+    let changzhouRedDark = UIColor(red: 160.0 / 255.0, green: 72.0 / 255.0, blue: 72.0 / 255.0, alpha: 1)
+    // Chongqing CRT green #0A814B (logo green; median #0F7F4C).
+    // Darker #076138 for selected states/text.
+    let chongqingGreen = UIColor(red: 10.0 / 255.0, green: 129.0 / 255.0, blue: 75.0 / 255.0, alpha: 1)
+    let chongqingGreenDark = UIColor(red: 7.0 / 255.0, green: 97.0 / 255.0, blue: 56.0 / 255.0, alpha: 1)
+    // Changchun Line 1 red #E50011 (Wikipedia Template: 长春轨道交通颜色,
+    // code 1; no separate system brand colour is published - see NOTES.md).
+    // Darker #B3000D for selected states/text.
+    let changchunRed = UIColor(red: 229.0 / 255.0, green: 0.0 / 255.0, blue: 17.0 / 255.0, alpha: 1)
+    let changchunRedDark = UIColor(red: 179.0 / 255.0, green: 0.0 / 255.0, blue: 13.0 / 255.0, alpha: 1)
+    // Chengdu Line 1 #0F0F96 (official line colour, Chengdu DB510100/T
+    // 083-2012 wayfinding standard; no single official system brand colour
+    // is published). Darker #0A0A6E is derived (Line 1 darkened ~30%), not
+    // an official published value.
+    let chengduBlue = UIColor(red: 15.0 / 255.0, green: 15.0 / 255.0, blue: 150.0 / 255.0, alpha: 1)
+    let chengduBlueDark = UIColor(red: 10.0 / 255.0, green: 10.0 / 255.0, blue: 110.0 / 255.0, alpha: 1)
+    // Shenzhen Metro system colour #00A051 (Shenzhen Metro brand
+    // green). Darker #007039 is derived (darkened ~30%), not an
+    // official published value.
+    let shenzhenGreen = UIColor(red: 0, green: 160.0 / 255.0, blue: 81.0 / 255.0, alpha: 1)
+    let shenzhenGreenDark = UIColor(red: 0, green: 112.0 / 255.0, blue: 57.0 / 255.0, alpha: 1)
+    // Qingdao Metro brand green #317C5B (sampled from the official
+    // app icon). Darker #276349 is derived (darkened ~20%), not an
+    // official published value.
+    let qingdaoGreen = UIColor(red: 49.0 / 255.0, green: 124.0 / 255.0, blue: 91.0 / 255.0, alpha: 1)
+    let qingdaoGreenDark = UIColor(red: 39.0 / 255.0, green: 99.0 / 255.0, blue: 73.0 / 255.0, alpha: 1)
+    // Shijiazhuang Metro Line 1 red #E53E30 (official line colour,
+    // RMP palette). Darker #B53126 is derived (x0.79), not an
+    // official published value.
+    let shijiazhuangRed = UIColor(red: 229.0 / 255.0, green: 62.0 / 255.0, blue: 48.0 / 255.0, alpha: 1)
+    let shijiazhuangRedDark = UIColor(red: 181.0 / 255.0, green: 49.0 / 255.0, blue: 38.0 / 255.0, alpha: 1)
+    // Tianjin Metro Line 1 red #CB333B (official line colour, sampled
+    // from the official 2026-07-21 network map; also the city theme).
+    // Darker #A0282F is derived (x0.79), not an official published value.
+    let tianjinRed = UIColor(red: 203.0 / 255.0, green: 51.0 / 255.0, blue: 59.0 / 255.0, alpha: 1)
+    let tianjinRedDark = UIColor(red: 160.0 / 255.0, green: 40.0 / 255.0, blue: 47.0 / 255.0, alpha: 1)
+    // Wuxi Metro Line 1 red #EE2737 (official line colour, Wikipedia
+    // rail colour / RMP palette agree). Darker #BC1F2B is derived
+    // (x0.79), not an official published value.
+    let wuxiRed = UIColor(red: 238.0 / 255.0, green: 39.0 / 255.0, blue: 55.0 / 255.0, alpha: 1)
+    let wuxiRedDark = UIColor(red: 188.0 / 255.0, green: 31.0 / 255.0, blue: 43.0 / 255.0, alpha: 1)
+    let luoyangPink = UIColor(red: 196.0 / 255.0, green: 96.0 / 255.0, blue: 140.0 / 255.0, alpha: 1)
+    let luoyangPinkDark = UIColor(red: 154.0 / 255.0, green: 75.0 / 255.0, blue: 110.0 / 255.0, alpha: 1)
+    // Dongguan Line 1 #034EA2 (official line colour, RMP palette /
+    // Wikipedia rcr agree; also the city theme). Darker variant
+    // is derived (x0.79), not an official published value.
+    let dongguanBlue = UIColor(red: 3.0 / 255.0, green: 78.0 / 255.0, blue: 162.0 / 255.0, alpha: 1)
+    let dongguanBlueDark = UIColor(red: 2.0 / 255.0, green: 61.0 / 255.0, blue: 127.0 / 255.0, alpha: 1)
+    // Taiyuan Line 1 #1B5EAB (official line colour, RMP palette /
+    // Wikipedia rcr agree; also the city theme). Darker variant
+    // is derived (x0.79), not an official published value.
+    let taiyuanBlue = UIColor(red: 27.0 / 255.0, green: 94.0 / 255.0, blue: 171.0 / 255.0, alpha: 1)
+    let taiyuanBlueDark = UIColor(red: 21.0 / 255.0, green: 74.0 / 255.0, blue: 135.0 / 255.0, alpha: 1)
+    // Nantong Line 1 #E60012 (official line colour, RMP palette /
+    // Wikipedia rcr agree; also the city theme). Darker variant
+    // is derived (x0.79), not an official published value.
+    let nantongRed = UIColor(red: 230.0 / 255.0, green: 0.0 / 255.0, blue: 18.0 / 255.0, alpha: 1)
+    let nantongRedDark = UIColor(red: 181.0 / 255.0, green: 0.0 / 255.0, blue: 14.0 / 255.0, alpha: 1)
+    // Lanzhou Line 1 #0080BC (official line colour, RMP palette /
+    // Wikipedia rcr agree; also the city theme). Darker variant
+    // is derived (x0.79), not an official published value.
+    let lanzhouBlue = UIColor(red: 0.0 / 255.0, green: 128.0 / 255.0, blue: 188.0 / 255.0, alpha: 1)
+    let lanzhouBlueDark = UIColor(red: 0.0 / 255.0, green: 101.0 / 255.0, blue: 148.0 / 255.0, alpha: 1)
+    // Hohhot Line 1 #E82311 (official line colour, RMP palette /
+    // Wikipedia rcr agree; also the city theme). Darker variant
+    // is derived (x0.79), not an official published value.
+    let hohhotRed = UIColor(red: 232.0 / 255.0, green: 35.0 / 255.0, blue: 17.0 / 255.0, alpha: 1)
+    let hohhotRedDark = UIColor(red: 183.0 / 255.0, green: 27.0 / 255.0, blue: 13.0 / 255.0, alpha: 1)
+    // Taizhou Line 1 #6363F2 (official line colour, RMP palette /
+    // Wikipedia rcr agree; also the city theme). Darker variant
+    // is derived (x0.79), not an official published value.
+    let taizhouPurple = UIColor(red: 99.0 / 255.0, green: 99.0 / 255.0, blue: 242.0 / 255.0, alpha: 1)
+    let taizhouPurpleDark = UIColor(red: 78.0 / 255.0, green: 78.0 / 255.0, blue: 191.0 / 255.0, alpha: 1)
+    // Hong Kong Line 1 #0071CE (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let HongKongAccent = UIColor(red: 0.0 / 255.0, green: 113.0 / 255.0, blue: 206.0 / 255.0, alpha: 1)
+    let HongKongAccentDark = UIColor(red: 0.0 / 255.0, green: 89.0 / 255.0, blue: 163.0 / 255.0, alpha: 1)
+    // Xuzhou Line 1 #A23337 (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let XuzhouAccent = UIColor(red: 162.0 / 255.0, green: 51.0 / 255.0, blue: 55.0 / 255.0, alpha: 1)
+    let XuzhouAccentDark = UIColor(red: 128.0 / 255.0, green: 40.0 / 255.0, blue: 43.0 / 255.0, alpha: 1)
+    // Xiamen Line 1 #E56849 (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let XiamenAccent = UIColor(red: 229.0 / 255.0, green: 104.0 / 255.0, blue: 73.0 / 255.0, alpha: 1)
+    let XiamenAccentDark = UIColor(red: 181.0 / 255.0, green: 82.0 / 255.0, blue: 58.0 / 255.0, alpha: 1)
+    // Wuhu Line 1 #CC0605 (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let WuhuAccent = UIColor(red: 204.0 / 255.0, green: 6.0 / 255.0, blue: 5.0 / 255.0, alpha: 1)
+    let WuhuAccentDark = UIColor(red: 161.0 / 255.0, green: 5.0 / 255.0, blue: 4.0 / 255.0, alpha: 1)
+    // Wenzhou Line 1 #0061AE (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let WenzhouAccent = UIColor(red: 0.0 / 255.0, green: 97.0 / 255.0, blue: 174.0 / 255.0, alpha: 1)
+    let WenzhouAccentDark = UIColor(red: 0.0 / 255.0, green: 77.0 / 255.0, blue: 137.0 / 255.0, alpha: 1)
+    // Urumqi Line 1 #10069F (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let UrumqiAccent = UIColor(red: 16.0 / 255.0, green: 6.0 / 255.0, blue: 159.0 / 255.0, alpha: 1)
+    let UrumqiAccentDark = UIColor(red: 13.0 / 255.0, green: 5.0 / 255.0, blue: 126.0 / 255.0, alpha: 1)
+    // Shaoxing Line 1 #C5003E (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let ShaoxingAccent = UIColor(red: 197.0 / 255.0, green: 0.0 / 255.0, blue: 62.0 / 255.0, alpha: 1)
+    let ShaoxingAccentDark = UIColor(red: 156.0 / 255.0, green: 0.0 / 255.0, blue: 49.0 / 255.0, alpha: 1)
+    // Ningbo Line 1 #138FC9 (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let NingboAccent = UIColor(red: 19.0 / 255.0, green: 143.0 / 255.0, blue: 201.0 / 255.0, alpha: 1)
+    let NingboAccentDark = UIColor(red: 15.0 / 255.0, green: 113.0 / 255.0, blue: 159.0 / 255.0, alpha: 1)
+    // Nanning Line 1 #62BD6B (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let NanningAccent = UIColor(red: 98.0 / 255.0, green: 189.0 / 255.0, blue: 107.0 / 255.0, alpha: 1)
+    let NanningAccentDark = UIColor(red: 77.0 / 255.0, green: 149.0 / 255.0, blue: 85.0 / 255.0, alpha: 1)
+    // Guiyang Line 1 #61B32E (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let GuiyangAccent = UIColor(red: 97.0 / 255.0, green: 179.0 / 255.0, blue: 46.0 / 255.0, alpha: 1)
+    let GuiyangAccentDark = UIColor(red: 77.0 / 255.0, green: 141.0 / 255.0, blue: 36.0 / 255.0, alpha: 1)
+    // Foshan Line 1 #BBD80A (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let FoshanAccent = UIColor(red: 187.0 / 255.0, green: 216.0 / 255.0, blue: 10.0 / 255.0, alpha: 1)
+    let FoshanAccentDark = UIColor(red: 148.0 / 255.0, green: 171.0 / 255.0, blue: 8.0 / 255.0, alpha: 1)
+    // Chuzhou Line 1 #FF631B (official line colour; also the city
+    // theme). Darker variant is derived (x0.79), not official.
+    let ChuzhouAccent = UIColor(red: 255.0 / 255.0, green: 99.0 / 255.0, blue: 27.0 / 255.0, alpha: 1)
+    let ChuzhouAccentDark = UIColor(red: 201.0 / 255.0, green: 78.0 / 255.0, blue: 21.0 / 255.0, alpha: 1)
+    // Macau Taipa Line #97CA3A (secondary-source colour, official
+    // HEX unpublished — pending verification; also the city theme).
+    // Darker variant is derived (x0.79), not official.
+    let MacauAccent = UIColor(red: 151.0 / 255.0, green: 202.0 / 255.0, blue: 58.0 / 255.0, alpha: 1)
+    let MacauAccentDark = UIColor(red: 119.0 / 255.0, green: 160.0 / 255.0, blue: 46.0 / 255.0, alpha: 1)
+    let guangzhouYellow = UIColor(red: 237.0 / 255.0, green: 207.0 / 255.0, blue: 59.0 / 255.0, alpha: 1)
+    let guangzhouYellowDark = UIColor(red: 187.0 / 255.0, green: 163.0 / 255.0, blue: 46.0 / 255.0, alpha: 1)
+    let nanjingBlue = UIColor(red: 0.0 / 255.0, green: 154.0 / 255.0, blue: 206.0 / 255.0, alpha: 1)
+    let nanjingBlueDark = UIColor(red: 0.0 / 255.0, green: 121.0 / 255.0, blue: 162.0 / 255.0, alpha: 1)
+    let wuhanBlue = UIColor(red: 0.0 / 255.0, green: 103.0 / 255.0, blue: 164.0 / 255.0, alpha: 1)
+    let wuhanBlueDark = UIColor(red: 0.0 / 255.0, green: 81.0 / 255.0, blue: 129.0 / 255.0, alpha: 1)
+    let hangzhouRed = UIColor(red: 223.0 / 255.0, green: 70.0 / 255.0, blue: 97.0 / 255.0, alpha: 1)
+    let hangzhouRedDark = UIColor(red: 176.0 / 255.0, green: 55.0 / 255.0, blue: 77.0 / 255.0, alpha: 1)
+    let zhengzhouRed = UIColor(red: 230.0 / 255.0, green: 0.0 / 255.0, blue: 18.0 / 255.0, alpha: 1)
+    let zhengzhouRedDark = UIColor(red: 181.0 / 255.0, green: 0.0 / 255.0, blue: 14.0 / 255.0, alpha: 1)
+    // Xi'an Metro Line 1 #0077C8 (official line colour, fare data
+    // package; also the city theme). Darker #005E9E is derived
+    // (x0.79), not an official published value.
+    let xianBlue = UIColor(red: 0.0 / 255.0, green: 119.0 / 255.0, blue: 200.0 / 255.0, alpha: 1)
+    let xianBlueDark = UIColor(red: 0.0 / 255.0, green: 94.0 / 255.0, blue: 158.0 / 255.0, alpha: 1)
+    // Suzhou Metro Line 1 #64B735 (official line colour, fare data
+    // package; also the city theme). Darker #4F912A is derived
+    // (x0.79), not an official published value.
+    let suzhouGreen = UIColor(red: 100.0 / 255.0, green: 183.0 / 255.0, blue: 53.0 / 255.0, alpha: 1)
+    let suzhouGreenDark = UIColor(red: 79.0 / 255.0, green: 145.0 / 255.0, blue: 42.0 / 255.0, alpha: 1)
+    // Hefei Metro Line 1 #E71F24 (official line colour, fare data
+    // package; also the city theme). Darker #B6181C is derived
+    // (x0.79), not an official published value.
+    let hefeiRed = UIColor(red: 231.0 / 255.0, green: 31.0 / 255.0, blue: 36.0 / 255.0, alpha: 1)
+    let hefeiRedDark = UIColor(red: 182.0 / 255.0, green: 24.0 / 255.0, blue: 28.0 / 255.0, alpha: 1)
+    // Jinan Metro Line 1 #0079C3 (official line colour, fare data
+    // package; also the city theme). Darker #005F9A is derived
+    // (x0.79), not an official published value.
+    let jinanBlue = UIColor(red: 0.0 / 255.0, green: 121.0 / 255.0, blue: 195.0 / 255.0, alpha: 1)
+    let jinanBlueDark = UIColor(red: 0.0 / 255.0, green: 95.0 / 255.0, blue: 154.0 / 255.0, alpha: 1)
+    // Changsha Metro Line 1 #E60012 (official line colour, fare data
+    // package; also the city theme). Darker #B6000E is derived
+    // (x0.79), not an official published value.
+    let changshaRed = UIColor(red: 230.0 / 255.0, green: 0.0 / 255.0, blue: 18.0 / 255.0, alpha: 1)
+    let changshaRedDark = UIColor(red: 182.0 / 255.0, green: 0.0 / 255.0, blue: 14.0 / 255.0, alpha: 1)
+    // Fuzhou Metro Line 1 #CB333B (official line colour, fare data
+    // package; also the city theme). Darker #A0282F is derived
+    // (x0.79), not an official published value.
+    let fuzhouRed = UIColor(red: 203.0 / 255.0, green: 51.0 / 255.0, blue: 59.0 / 255.0, alpha: 1)
+    let fuzhouRedDark = UIColor(red: 160.0 / 255.0, green: 40.0 / 255.0, blue: 47.0 / 255.0, alpha: 1)
+    // Kunming Metro Line 1 #DA322A (official line colour, fare data
+    // package; also the city theme). Darker #AC2821 is derived
+    // (x0.79), not an official published value.
+    let kunmingRed = UIColor(red: 218.0 / 255.0, green: 50.0 / 255.0, blue: 42.0 / 255.0, alpha: 1)
+    let kunmingRedDark = UIColor(red: 172.0 / 255.0, green: 40.0 / 255.0, blue: 33.0 / 255.0, alpha: 1)
+    // Nanchang Metro Line 1 #E60039 (official line colour, fare data
+    // package; also the city theme). Darker #B5002D is derived
+    // (x0.79), not an official published value.
+    let nanchangRed = UIColor(red: 230.0 / 255.0, green: 0.0 / 255.0, blue: 57.0 / 255.0, alpha: 1)
+    let nanchangRedDark = UIColor(red: 181.0 / 255.0, green: 0.0 / 255.0, blue: 45.0 / 255.0, alpha: 1)
+    // Canonical city keys (48): every city the app can switch to.
+    // All city-validity checks in this file must use this list.
+    // Five hand-copied 36-city whitelists missed the 12 cities
+    // added in 26A18 (hk/fs/nb/nn/gy/xm/wz/xz/sx/wuhu/chuzhou/
+    // wlmq), so switching to one of them never stuck: the launch
+    // restore, the splashState post and the cityChanged post all
+    // rejected the key and the app fell back to Beijing
+    // (user 2026-12-06 "切换哪个城市，进去就显示哪个城市").
+    static let allCityKeys = ["bj", "sy", "sh", "hb", "dl", "jh", "cz", "cq", "cc", "sz", "cd", "qd", "sjz", "tj", "wx", "ly", "dg", "ty", "nt", "lz", "hhht", "tz", "gz", "nj", "wh", "hz", "zz", "xa", "su", "hf", "jn", "cs", "fz", "km", "nc", "chuzhou", "fs", "gy", "nn", "nb", "sx", "wlmq", "wz", "wuhu", "xm", "xz", "hk", "mo"]
+    var currentCity = "bj"
+    var currentTab = "transfer"
+    // Splash gate (user 2026-11-15): the native tab bar + top pills sit
+    // ABOVE the WKWebView, so they showed on top of the web splash
+    // animation for 2s. Keep them hidden until the web says the splash
+    // is done (or the fallback timer fires).
+    var splashShowing = true
+    // Launch appearance (26E109): the variant resolved by the scene
+    // delegate at connection time, before the first frame. Until the
+    // web's first themeState/splashState report THIS session, this
+    // outranks the persisted metro-dark flag (which may be the
+    // previous session's stale effective appearance).
+    var launchResolvedDark: Bool? = nil
+    var themeResolvedThisSession = false
+    // Single dark-appearance resolver for every launch-time reader
+    // (splash poster, injected _metroInitDark, root background):
+    // this session's web report once it lands, else the scene-time
+    // resolution, else the persisted flag, else the trait.
+    func splashDarkResolved() -> Bool {
+        if themeResolvedThisSession, let b = UserDefaults.standard.object(forKey: "metro-dark") as? Bool { return b }
+        if let l = launchResolvedDark { return l }
+        if let b = UserDefaults.standard.object(forKey: "metro-dark") as? Bool { return b }
+        return traitCollection.userInterfaceStyle == .dark
+    }
+    // LIVE effective appearance (2026-12-13, user screenshot:
+    // 外观 page dark but its back disc grey with a black
+    // chevron and the centred title invisible): the picker is
+    // a native UIKit overlay, not a NavigationStack push like
+    // the other Settings sub-pages, so its back button/title
+    // are the host's hand-built sub-view chrome, pinned by
+    // refreshSolidChrome. That pin read splashDarkResolved(),
+    // whose metro-dark flag is the web's LAST themeState
+    // report — with 自动 + 跟随系统, a system flip while the
+    // web sits hidden under the native Settings page may
+    // never post, so the flag stayed light and pinned the
+    // chrome light over the dark page (light glass disc,
+    // black chevron, black title on black). Resolve live
+    // instead, from the same inputs the theme itself uses:
+    // persisted mode; manual wins, schedule reads the stored
+    // times (sunset writes its solar times into the same
+    // keys), system reads the current trait. Launch readers
+    // keep splashDarkResolved (the trait is not attached to
+    // the scene yet at viewDidLoad).
+    func effectiveDarkResolved() -> Bool {
+        switch UserDefaults.standard.string(forKey: "metro-theme") ?? "system" {
+        case "dark": return true
+        case "light": return false
+        case "schedule":
+            func mins(_ s: String) -> Int {
+                let p = s.split(separator: ":")
+                return (Int(p.first ?? "0") ?? 0) * 60 + (Int(p.last ?? "0") ?? 0)
+            }
+            let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+            let n = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+            let l = mins(UserDefaults.standard.string(forKey: "metro-theme-light-at") ?? "07:00")
+            let d = mins(UserDefaults.standard.string(forKey: "metro-theme-dark-at") ?? "19:00")
+            return l <= d ? (n >= d || n < l) : (n >= d && n < l)
+        default:
+            return traitCollection.userInterfaceStyle == .dark
+        }
+    }
+    // Native launch splash view (build 53): the bundled poster
+    // image, shown from launch covering the white gap before
+    // the web page loads. Hidden in splashFinished(). (The
+    // 26B30 self-drawn NativeSplashView was removed in 26B36
+    // at the user's request — back to the poster.)
+    var splashImageView: UIImageView!
+    // First-launch What's New, native full-screen page (26E125):
+    // the 26E124 web overlay's confirm button sat under the native
+    // tab bar, so users could not enter the app at all. The page is
+    // native, shown after the splash, covering the webView and all
+    // native chrome; the confirm button is pinned above the safe
+    // area and never moves. pendingWhatsNew holds the web's payload
+    // until the splash ends.
+    var pendingWhatsNew: [String: Any]? = nil
+    // Remaining first-update popup pages (user 2026-12-12: two
+    // popups, introduction first, then update notes). The seen
+    // build is only recorded after the last page is confirmed.
+    var whatsNewQueue: [[String: Any]] = []
+    var whatsNewShowing = false
+    var whatsNewCurrentStyle: String? = nil
+    var whatsNewView: UIView? = nil
+    // Update-notes page is native SwiftUI (user 2026-12-17);
+    // its hosting controller is a child while the page is up
+    // and must be detached on confirm, not just unviewed.
+    var whatsNewHosting: UIHostingController<UpdateNotesView>? = nil
+    // New service-notice card (user 2026-12-12 "如果有新的消息，
+    // 进入App推一个卡片" / 轨道交通运营消息 / 当前所在城市的）:
+    // on entering the app (cold start past splash/privacy/What's
+    // New, and every return to foreground) the service-alerts
+    // feed is checked for unseen notices in the CURRENT city
+    // only; any new ones are pushed as a bottom card. Seen ids
+    // persist in UserDefaults; the first successful check seeds
+    // them silently so the existing backlog never pops.
+    var noticeCardView: UIView? = nil
+    var noticeCardPendingIDs: [String] = []
+    var noticeCheckInFlight = false
+    var noticeLastCheckAt: Date? = nil
+    // Location (build 63): find the nearest station. The permission
+    // prompt appears only when the user taps 附近车站, never at launch.
+    var locationManager: CLLocationManager?
+    var locationPending = false
+    // Location permission row (Settings): true while waiting for the
+    // user to answer the permission prompt triggered from the row.
+    var locPermPending = false
+    // Retired Duo sidebar state (26A18 system containers): the
+    // system places the tab bar on a Duo itself, so no custom
+    // sidebar exists any more. sideBarActive stays (always
+    // false) for the never-presented Timetable host's layout
+    // code; the sidebar views/buttons/latch are deleted.
+    var sideBarActive = false
+    // Web view trailing constraint: anchored to the safe area's
+    // trailing edge, so the Duo sidebar's strip (and the landscape
+    // Dynamic Island) never covers web content.
+    var webViewTrailingToView: NSLayoutConstraint!
+    // Shell chrome anchored to the webView's trailing edge (Duo
+    // sidebar avoidance): the webView lives in the map tab's
+    // container, which is outside this view's hierarchy until
+    // the map tab is first selected — activating a constraint
+    // across the two hierarchies throws NSException (26A18
+    // launch crash). Each control therefore starts on a
+    // safe-area fallback constraint; syncWebAnchoredChrome()
+    // swaps in the webView anchor once the webView is in a
+    // window, and back out when it leaves.
+    var flowRefreshWebTrailing: NSLayoutConstraint?
+    var flowRefreshFallbackTrailing: NSLayoutConstraint?
+    var mapToolsWebTrailing: NSLayoutConstraint?
+    var mapToolsFallbackTrailing: NSLayoutConstraint?
+    var mapCardWebTrailing: NSLayoutConstraint?
+    var mapCardFallbackTrailing: NSLayoutConstraint?
+    // 26B13 (user 2026-12-17 「站卡下移底对齐原底栏」):
+    // card bottom aligns with the floating tab bar's bottom
+    // edge (~21pt above the screen bottom) once the bar hides
+    // for the card; fallback keeps the old safe-area -84
+    // where the bar is not a bottom bar (iPad top bar / Duo).
+    var mapCardBottomAligned: NSLayoutConstraint?
+    var mapCardBottomFallback: NSLayoutConstraint?
+    var mapCardCenterWidth: NSLayoutConstraint?
+    // iPad top anchors to the system tab bar's bottom edge
+    // (padBarBottomAnchor): UITabBarController puts its tab bar
+    // into the view hierarchy only during its first layout, so
+    // at viewDidLoad the tab bar has no superview and activating
+    // a constraint to it throws NSException (26A18 iPad launch
+    // crash — the iPhone build never touches these anchors).
+    // Each control starts on a safe-area fallback;
+    // syncPadBarAnchoredChrome() swaps in the pad anchor once
+    // the tab bar is a descendant of this view, and back out if
+    // it ever leaves. On iPhone the pad constraints stay nil
+    // and the fallbacks are the real anchors.
+    var backButtonPadTop: NSLayoutConstraint?
+    var backButtonFallbackTop: NSLayoutConstraint?
+    var subBackTopFallbackConstraint: NSLayoutConstraint?
+    var subHeaderPadTop: NSLayoutConstraint?
+    var subHeaderFallbackTop: NSLayoutConstraint?
+    var cityPillPadTop: NSLayoutConstraint?
+    var cityPillFallbackTop: NSLayoutConstraint?
+    var mapExitPadTop: NSLayoutConstraint?
+    var mapExitFallbackTop: NSLayoutConstraint?
+    var mapToolsPadTop: NSLayoutConstraint?
+    var mapToolsFallbackTop: NSLayoutConstraint?
+    private var lastSideBarLayoutSize: CGSize = .zero
+
+    // ---- i18n (build 64) ----
+    // Native string table: key -> [zh-Hans, zh-Hant, en]. zh-Hans is the
+    // default and the fallback. Mirrors the web I18N table for native UI.
+    static let LANG: [String: [String]] = [
+        "tab.transfer": ["乘车", "乘車", "Ride"],
+        "tab.map": ["线网地图", "線網地圖", "Network Map"],
+        "tab.stations": ["搜索", "搜索", "Search"],
+        "tab.notes": ["备忘录", "備忘錄", "Notes"],
+        "tab.realmap": ["车站地图", "車站地圖", "Station Map"],
+        "tab.linediagram": ["车站通长", "車站通長", "Line Diagram"],
+        "map.type.line": ["线路图", "線路圖", "Line Map"],
+        "map.type.track": ["配线图", "配線圖", "Track Layout"],
+        "map.type.plan": ["建设图", "建設圖", "Construction Map"],
+        "map.type.planmap": ["建设地图", "建設地圖", "Construction Map (Geo)"],
+        "map.type.geo": ["地图", "地圖", "Map"],
+        "map.tool.locate": ["定位", "定位", "Locate"],
+        "map.tool.reset": ["复位", "復位", "Reset View"],
+        "map.tool.search": ["搜索", "搜尋", "Search"],
+        "map.tool.more": ["更多", "更多", "More"],
+        "map.planLongTerm": ["远期规划2050+", "遠期規劃2050+", "Long-term plan 2050+"],
+        "map.downloadFailed": ["线路图下载失败，请检查网络后重试", "線路圖下載失敗，請檢查網絡後重試", "Line map download failed — check the network and retry"],
+        "tab.timetable": ["时刻表", "時刻表", "Timetable"],
+        "tab.more": ["设置", "設定", "Settings"],
+        "city.bj": ["北京", "北京", "Beijing"],
+        "city.sy": ["沈阳", "瀋陽", "Shenyang"],
+        "city.sh": ["上海", "上海", "Shanghai"],
+        "city.hb": ["哈尔滨", "哈爾濱", "Harbin"],
+        "city.dl": ["大连", "大連", "Dalian"],
+        "city.jh": ["金华", "金華", "Jinhua"],
+        "city.cz": ["常州", "常州", "Changzhou"],
+        "city.cq": ["重庆", "重慶", "Chongqing"],
+        "city.cc": ["长春", "長春", "Changchun"],
+        "city.sz": ["深圳", "深圳", "Shenzhen"],
+        "city.cd": ["成都", "成都", "Chengdu"],
+        "city.qd": ["青岛", "青島", "Qingdao"],
+        "city.sjz": ["石家庄", "石家莊", "Shijiazhuang"],
+        "city.tj": ["天津", "天津", "Tianjin"],
+        "city.wx": ["无锡", "無錫", "Wuxi"],
+        "city.ly": ["洛阳", "洛陽", "Luoyang"],
+        "city.dg": ["东莞", "東莞", "Dongguan"],
+        "city.ty": ["太原", "太原", "Taiyuan"],
+        "city.nt": ["南通", "南通", "Nantong"],
+        "city.lz": ["兰州", "蘭州", "Lanzhou"],
+        "city.hhht": ["呼和浩特", "呼和浩特", "Hohhot"],
+        "city.tz": ["台州", "台州", "Taizhou"],
+        "city.hk": ["香港", "香港", "Hong Kong"],
+        "city.xz": ["徐州", "徐州", "Xuzhou"],
+        "city.xm": ["厦门", "廈門", "Xiamen"],
+        "city.wuhu": ["芜湖", "蕪湖", "Wuhu"],
+        "city.wz": ["温州", "溫州", "Wenzhou"],
+        "city.wlmq": ["乌鲁木齐", "烏魯木齊", "Urumqi"],
+        "city.sx": ["绍兴", "紹興", "Shaoxing"],
+        "city.nb": ["宁波", "寧波", "Ningbo"],
+        "city.nn": ["南宁", "南寧", "Nanning"],
+        "city.gy": ["贵阳", "貴陽", "Guiyang"],
+        "city.fs": ["佛山", "佛山", "Foshan"],
+        "city.chuzhou": ["滁州", "滁州", "Chuzhou"],
+        "city.mo": ["澳门", "澳門", "Macao"],
+        "city.gz": ["广州", "廣州", "Guangzhou"],
+        "city.nj": ["南京", "南京", "Nanjing"],
+        "city.wh": ["武汉", "武漢", "Wuhan"],
+        "city.hz": ["杭州", "杭州", "Hangzhou"],
+        "city.zz": ["郑州", "鄭州", "Zhengzhou"],
+        "city.xa": ["西安", "西安", "Xi'an"],
+        "city.su": ["苏州", "蘇州", "Suzhou"],
+        "city.hf": ["合肥", "合肥", "Hefei"],
+        "city.jn": ["济南", "濟南", "Jinan"],
+        "city.cs": ["长沙", "長沙", "Changsha"],
+        "city.fz": ["福州", "福州", "Fuzhou"],
+        "city.km": ["昆明", "昆明", "Kunming"],
+        "city.nc": ["南昌", "南昌", "Nanchang"],
+        "native.cancel": ["取消", "取消", "Cancel"],
+        "notice.newTitle": ["新的运营消息", "新的營運消息", "New service notice"],
+        "notice.viewAll": ["查看全部", "查看全部", "View all"],
+        "wn.confirm": ["知道了", "知道了", "Got It"],
+        "glass.partial.title": ["iOS 26 流畅度", "iOS 26 流暢度", "Smoothness on iOS 26"],
+        "glass.partial.desc": ["iOS 26 上液态玻璃较多时可能卡顿。关闭部分液态玻璃只会把时刻表分钟圈等数量较多的玻璃改成普通色盘，按钮、卡片和底栏的玻璃不变。之后可在设置「外观」→ Liquid Glass 里改回。", "iOS 26 上液態玻璃較多時可能卡頓。關閉部分液態玻璃只會把時刻表分鐘圈等數量較多的玻璃改成普通色盤，按鈕、卡片和底欄的玻璃不變。之後可在設定「外觀」→ Liquid Glass 裡改回。", "On iOS 26, lots of Liquid Glass can feel laggy. Turning off part of it only changes the numerous small surfaces, such as timetable minute circles, to plain tinted discs; buttons, cards and the tab bar keep their glass. You can change this later in Settings > Appearance > Liquid Glass."],
+        "glass.partial.off": ["关闭部分液态玻璃", "關閉部分液態玻璃", "Turn Off Part of Liquid Glass"],
+        "glass.partial.keep": ["保持开启", "保持開啟", "Keep It On"],
+        "alerts.type.extension": ["延长运营", "延長運營", "Extended hours"],
+        "alerts.type.adjustment": ["运营调整", "營運調整", "Service adjustment"],
+        "alerts.type.notice": ["运营公告", "營運公告", "Service notice"],
+        "alerts.type.guide": ["乘车须知", "乘車須知", "Travel guide"],
+        "alerts.soon": ["预告", "預告", "Upcoming"],
+        "alerts.source": ["来源：{s}", "來源：{s}", "Source: {s}"],
+        "tr.tab.rec": ["推荐", "推薦", "Best"],
+        "tr.tab.early": ["耗时最短", "耗時最短", "Fastest"],
+        "tr.tab.fewest": ["站数最少", "站數最少", "Min stops"],
+        "tr.tab.cheap": ["节省票价", "節省票價", "Cheapest"],
+        "more.theme.system": ["跟随系统", "跟隨系統", "System"],
+        "more.theme.light": ["浅色", "淺色", "Light"],
+        "more.theme.dark": ["深色", "深色", "Dark"],
+        "more.theme.auto": ["自动", "自動", "Automatic"],
+        "more.appearance": ["外观", "外觀", "Appearance"],
+        // 26A17: line-map / track-map station card 出入口 +
+        // 服务设施 sections (same copy as the real-map card;
+        // values mirror SettingsStrings / template I18N).
+        "map.exits": ["出入口", "出入口", "Entrances & Exits"],
+        "map.transfer": ["换乘站", "換乘站", "Transfer station"],
+        "map.firstLast": ["首末班", "首末班", "First / Last"],
+        // Station elevation tag （地上站/高架站， OSM-derived;
+        // values mirror SettingsStrings / template I18N).
+        "elev.elevated": ["地上站", "地上站", "Above-ground station"],
+        "elev.underground": ["地下站", "地下站", "Underground station"],
+        "elev.surface": ["地上站", "地上站", "Above-ground station"],
+        "elev.elevatedPartial": ["部分地上", "部分地上", "Partly above ground"],
+        "elev.surfacePartial": ["部分地上", "部分地上", "Partly above ground"],
+        "elev.surfaceElevated": ["地上站", "地上站", "Above-ground station"],
+        "elev.mixed": ["地上+地下", "地上+地下", "Above + underground"],
+        "map.facilities": ["服务设施", "服務設施", "Facilities"],
+        "tt.nodata": ["暂无数据", "暫無數據", "No data"],
+        "more.theme.options": ["选项", "選項", "Options"],
+        "more.theme.timed": ["定时切换外观", "定時切換外觀", "Appearance Schedule"],
+        "more.theme.sunset": ["日落到日出", "日落到日出", "Sunset to Sunrise"],
+        "more.theme.custom": ["自定义时段", "自定義時段", "Custom Schedule"],
+        "more.theme.sunsetDesc": ["按日出日落时间，自动在浅色和深色之间切换。", "按日出日落時間，自動在淺色和深色之間切換。", "Switch between light and dark at sunrise and sunset."],
+        "more.theme.schedule": ["自定义时间", "自定義時間", "Custom Schedule"],
+        "more.theme.lightAt": ["浅色开始", "淺色開始", "Light Starts"],
+        "more.theme.darkAt": ["深色开始", "深色開始", "Dark Starts"],
+        "more.theme.autoDesc": ["按自定义时间，自动在浅色和深色之间切换。", "按自定義時間，自動在淺色和深色之間切換。", "Switch between light and dark at your chosen times."],
+        "more.theme.systemDesc": ["自动跟随系统外观。", "自動跟隨系統外觀。", "Follow the system appearance automatically."],
+        "tr.search": ["搜索", "搜尋", "Search"],
+        "more.lang": ["语言", "語言", "Language"],
+        "more.lang.system": ["跟随系统", "跟隨系統", "Follow System"],
+        "more.lang.hans": ["简体中文", "簡體中文", "Simplified Chinese"],
+        "more.lang.hant": ["繁體中文", "繁體中文", "Traditional Chinese"],
+        "more.lang.en": ["English", "English", "English"],
+        "more.lang.es": ["Español (México)", "Español (México)", "Español (México)"],
+        "more.lang.ja": ["日本語", "日本語", "日本語"],
+        "more.lang.de": ["Deutsch", "Deutsch", "Deutsch"],
+        "more.lang.pt": ["Português (Brasil)", "Português (Brasil)", "Português (Brasil)"],
+        "map.downloadAll": ["下载全部线路图", "下載全部線路圖", "Download all line maps"],
+        "map.downloading": ["正在下载…", "正在下載…", "Downloading…"],
+        "map.downloaded": ["已下载 {n}/35 张线路图", "已下載 {n}/35 張線路圖", "Downloaded {n}/35 line maps"],
+        "map.downloadingCount": ["正在下载 {done}/{total}", "正在下載 {done}/{total}", "Downloading {done}/{total}"],
+        "map.download": ["下载", "下載", "Download"],
+        "map.downloadTitle": ["线路图下载", "線路圖下載", "Line maps"],
+        "map.delete": ["删除", "刪除", "Delete"],
+        "map.deleteAll": ["删除所有线路图", "刪除所有線路圖", "Delete all line maps"],
+        "map.retry": ["重试", "重試", "Retry"],
+        "map.downloadingShort": ["下载中", "下載中", "Downloading…"],
+        "common.ok": ["知道了", "知道了", "OK"],
+        "tr.nearby": ["附近车站", "附近車站", "Nearby Stations"],
+        "tr.nearby.locating": ["定位中…", "定位中…", "Locating…"],
+        "tr.applepay": ["Apple Pay", "Apple Pay", "Apple Pay"],
+        "transit.bj": ["一卡通", "一卡通", "Yikatong"],
+        "transit.sy": ["盛京通", "盛京通", "Shengjing Tong"],
+        "transit.sh": ["Metro大都会", "Metro大都會", "Metro Daduhui"],
+        "transit.hb": ["哈尔滨城市通", "哈爾濱城市通", "Harbin City Pass"],
+        "transit.dl": ["大连交通e出行", "大連交通e出行", "Dalian e-Travel"],
+        "transit.jh": ["任我行", "任我行", "Renwoxing"],
+        "transit.cz": ["常州地铁", "常州地鐵", "Changzhou Metro"],
+        "transit.cq": ["渝畅行", "渝暢行", "Yuchangxing"],
+        "transit.cc": ["长春E出行", "長春E出行", "Changchun E-Travel"],
+        "transit.sz": ["深圳地铁", "深圳地鐵", "Shenzhen Metro"],
+        "transit.cd": ["成都地铁", "成都地鐵", "Chengdu Metro"],
+        "transit.qd": ["青岛地铁", "青島地鐵", "Qingdao Metro"],
+        "transit.sjz": ["石慧行", "石慧行", "Shihuihang"],
+        "transit.tj": ["天津地铁", "天津地鐵", "Tianjin Metro"],
+        "transit.wx": ["码上行", "碼上行", "Mashangxing"],
+        "transit.ly": ["洛易行", "洛易行", "Luoyixing"],
+        "transit.gz": ["广州地铁官方APP", "廣州地鐵官方APP", "Guangzhou Metro"],
+        "transit.nj": ["与宁同行", "與寧同行", "Nanjing Metro"],
+        "transit.wh": ["Metro新时代", "Metro新時代", "Wuhan Metro"],
+        "transit.hz": ["杭州地铁-官方APP", "杭州地鐵-官方APP", "Hangzhou Metro"],
+        "transit.zz": ["郑州地铁·商易行", "鄭州地鐵·商易行", "Zhengzhou Metro"],
+        "transit.xa": ["西安地铁-官方App", "西安地鐵-官方App", "Xi'an Metro"],
+        "transit.su": ["苏e行", "蘇e行", "Suzhou Metro"],
+        "transit.hf": ["合肥轨道", "合肥軌道", "Hefei Metro"],
+        "transit.jn": ["济南地铁APP", "濟南地鐵APP", "Jinan Metro"],
+        "transit.cs": ["长沙地铁-官方APP", "長沙地鐵-官方APP", "Changsha Metro"],
+        "transit.fz": ["码上行", "碼上行", "Mashangxing"],
+        "transit.km": ["昆明地铁APP", "昆明地鐵APP", "Kunming Metro"],
+        "transit.nc": ["鹭鹭行", "鷺鷺行", "Nanchang Metro"],
+        "tr.departNow": ["现在出发", "現在出發", "Depart now"],
+        "time.confirm": ["确定", "確定", "Done"],
+        "time.done": ["完成", "完成", "Done"],
+        "search.title": ["搜索条件", "搜索條件", "Search Conditions"],
+        "search.first": ["首班车", "首班車", "First train"],
+        "search.last": ["末班车", "末班車", "Last train"],
+        "search.card": ["交通卡", "交通卡", "Transit card"],
+        "search.cash": ["现金", "現金", "Cash"],
+        "search.avoidOut": ["避开出站换乘", "避開出站換乘", "Avoid out-of-station transfers"],
+        "search.mode": ["查询模式", "查詢模式", "Search mode"],
+        "search.departSub": ["按出发时间规划", "按出發時間規劃", "Plan by departure time"],
+        "search.arriveSub": ["按抵达时间规划", "按抵達時間規劃", "Plan by arrival time"],
+        "search.departTime": ["出发时间", "出發時間", "Departure time"],
+        "search.arriveTime": ["到达时间", "到達時間", "Arrival time"],
+        "search.date": ["日期", "日期", "Date"],
+        "search.special": ["特殊查询", "特殊查詢", "Special search"],
+        "search.firstSub": ["查询首班车时间", "查詢首班車時間", "First train times"],
+        "search.lastSub": ["查询末班车时间", "查詢末班車時間", "Last train times"],
+        "search.payment": ["支付方式", "支付方式", "Payment"],
+        "search.avoidOutSub": ["将排除需要出站再进站的方案", "將排除需要出站再進站的方案", "Routes needing exit and re-entry are demoted"],
+        "search.nowSub": ["立即开始搜索", "立即開始搜索", "Search right away"],
+        "search.applepay": ["Apple Pay", "Apple Pay", "Apple Pay"],
+        "search.applepay.unavailable.title": ["无法打开钱包", "無法打開錢包", "Wallet unavailable"],
+        "search.applepay.unavailable.message": ["无法打开 Apple Pay / 钱包，请确认钱包应用已安装。", "無法打開 Apple Pay / 錢包，請確認錢包應用已安裝。", "Apple Pay / Wallet could not be opened. Please make sure the Wallet app is installed."],
+        "map.searchStation": ["搜车站", "搜車站", "Search Stations"],
+        "native.switchCity": ["切换城市", "切換城市", "Switch City"],
+        "tr.phFrom": ["选择出发站", "選擇出發站", "Choose departure station"],
+        "tr.phTo": ["选择到达站", "選擇到達站", "Choose arrival station"],
+        "tr.depart": ["出发", "出發", "Depart"],
+        "tr.arrive": ["到达", "到達", "Arrive"],
+        "loc.perm": ["需要定位权限才能查找附近车站，请在系统设置中开启。", "需要定位權限才能查找附近車站，請在系統設定中開啟。", "Location permission is needed to find nearby stations. Please enable it in Settings."],
+        "loc.failed": ["无法获取定位。", "無法獲取定位。", "Couldn't get your location."],
+        "loc.retry": ["定位失败，请稍后重试。", "定位失敗，請稍後再試。", "Location failed. Please try again."],
+        "live.next": ["下一站", "下一站", "Next stop"],
+        "live.stopsLeft": ["还剩 {n} 站", "還剩 {n} 站", "{n} stops left"],
+        "live.trip": ["行程", "行程", "Trip"],
+        "live.arrived": ["已到达", "已到達", "Arrived"],
+        "live.from": ["起始站", "起始站", "Origin"],
+        "live.to": ["终到站", "終到站", "Destination"],
+        "live.remain": ["剩余", "剩餘", "Remaining"],
+        "live.trainArrived": ["即将发车", "即將發車", "Departing"],
+        "live.notifyBody": ["{from} → {to}，下一站 {next}", "{from} → {to}，下一站 {next}", "{from} → {to} — next stop {next}"],
+    ]
+    // System per-app language (iOS Settings > Subway Tools > Language).
+    // Bundle.main.preferredLocalizations reflects the per-app choice when
+    // the bundle has .lproj localizations; otherwise the device language.
+    static func systemLang() -> String {
+        // 26H06: read the true system preference order
+        // (Locale.preferredLanguages), not the bundle's
+        // preferredLocalizations, so 跟随系统 tracks the iOS
+        // language exactly (incl. per-app language overrides).
+        let pref = Locale.preferredLanguages.first ?? Bundle.main.preferredLocalizations.first ?? ""
+        if pref.hasPrefix("zh-Hant") || pref.hasPrefix("zh-HK") || pref.hasPrefix("zh-TW") || pref.hasPrefix("zh-MO") { return "zh-Hant" }
+        if pref.hasPrefix("en") { return "en" }
+        if pref.hasPrefix("es") { return "es-MX" }
+        if pref.hasPrefix("ja") { return "ja" }
+        if pref.hasPrefix("de") { return "de" }
+        if pref.hasPrefix("pt") { return "pt-BR" }
+        return "zh-Hans"
+    }
+    // Effective language: the explicit in-app choice (UserDefaults
+    // "metro-lang") if the user picked one in the app, else the iOS
+    // per-app language from System Settings. "metro-lang-explicit" is
+    // false until the user taps a language in the in-app picker, so a
+    // fresh install follows the system language.
+    var currentLang: String = {
+        // An explicit in-app choice (metro-lang-explicit +
+        // metro-lang, written by setLang) wins; otherwise the
+        // app follows the system language. (26H06 removed the
+        // picker and forced system-only; the picker returned
+        // 2026-11-30 in native Settings, so the explicit choice
+        // is honoured again.)
+        if UserDefaults.standard.bool(forKey: "metro-lang-explicit"),
+           let l = UserDefaults.standard.string(forKey: "metro-lang"),
+           ["zh-Hans", "zh-Hant", "en", "es-MX", "ja", "de", "pt-BR"].contains(l) {
+            return l
+        }
+        return MapViewController.systemLang()
+    }()
+    func L(_ key: String) -> String {
+        let arr = Self.LANG[key] ?? [key, key, key]
+        let idx: Int
+        switch currentLang {
+        case "zh-Hant": idx = 1
+        case "en": idx = 2
+        default: idx = 0
+        }
+        if let extra = ExtraStrings.table[currentLang]?[key] { return extra }
+        return arr.indices.contains(idx) ? arr[idx] : arr[0]
+    }
+    // Called by the web langChanged post. Updates native UI only; the web
+    // already switched, so do NOT call setLang on the web here (no loop).
+    // lang == "system" means the user picked Follow System in-app: clear
+    // the explicit override and follow the iOS per-app language.
+    // explicit == false is the web's startup restore post, not a user
+    // choice: never turn it into an explicit override.
+    func setLang(_ lang: String, explicit: Bool = true) {
+        if lang == "system" {
+            UserDefaults.standard.set(false, forKey: "metro-lang-explicit")
+            UserDefaults.standard.removeObject(forKey: "metro-lang")
+            currentLang = Self.systemLang()
+            applyLanguage()
+            return
+        }
+        let l = ["zh-Hant", "en", "es-MX", "ja", "de", "pt-BR"].contains(lang) ? lang : "zh-Hans"
+        guard explicit else {
+            applyLanguage()
+            return
+        }
+        currentLang = l
+        UserDefaults.standard.set(true, forKey: "metro-lang-explicit")
+        UserDefaults.standard.set(l, forKey: "metro-lang")
+        applyLanguage()
+    }
+    // Re-apply all native strings for the current language.
+    func applyLanguage() {
+        let titles = tabTitles()
+        if let items = tabBar?.items {
+            for (i, item) in items.enumerated() where i < titles.count { item.title = titles[i] }
+        }
+        updateCityPill()
+        if sortTabs != nil {
+            sortTabs.setTitle(L("tr.tab.rec"), forSegmentAt: 0)
+            sortTabs.setTitle(L("tr.tab.early"), forSegmentAt: 1)
+            sortTabs.setTitle(L("tr.tab.fewest"), forSegmentAt: 2)
+            sortTabs.setTitle(L("tr.tab.cheap"), forSegmentAt: 3)
+        }
+        let themeTitles = [L("more.theme.system"), L("more.theme.light"), L("more.theme.dark")]
+        for (i, btn) in themeButtons.enumerated() where i < themeTitles.count {
+            var cfg = btn.configuration ?? themeButtonConfig()
+            cfg.title = themeTitles[i]
+            btn.configuration = cfg
+        }
+        if transferSearchButton != nil { updateTransferSearchStyle() }
+        refreshActionButtons()
+        if fromField != nil { fromField.placeholder = L("tr.phFrom") }
+        if toField != nil { toField.placeholder = L("tr.phTo") }
+        fromLabelBtn?.setTitle(L("tr.depart"), for: .normal)
+        toLabelBtn?.setTitle(L("tr.arrive"), for: .normal)
+        updateSideBarSelection()
+        if let lv = languageView {
+            lv.relocalize(pageTitle: L("more.lang"), titles: languageTitles(), systemDetail: systemLangDisplayName())
+        }
+        // Native Settings page follows the persisted language at once.
+        settingsStore?.reloadFromDefaults()
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        // Restore the last-used city (build 37): relaunch opens on
+        // the city the user last switched to (written by pickCity
+        // and by the web's cityChanged post; default Beijing).
+        // Must run before any accentColor()/pill setup below.
+        if let saved = UserDefaults.standard.string(forKey: "metro-city"),
+           Self.allCityKeys.contains(saved) {
+            currentCity = saved
+        }
+        view.backgroundColor = rootBackgroundColor() // Tab- and theme-matched page background.
+        // System containers (26A18): build the tab controller
+        // first — the WKWebView below lands in the map tab's
+        // container, and every overlay added later in this
+        // method stays on the shell view above it.
+        setupRootTabBarController()
+
+        let config = WKWebViewConfiguration()
+        // What's New seen-marker (user 2026-12-02 "每次更新都弹"):
+        // hand the web the REAL train build string (MetroTrainBuild,
+        // e.g. "26A40"; CFBundleVersion is digits/dots only and
+        // carries the numeric form 26.1.40 — A=1, future B=2, ...) at
+        // document start, so reportWhatsNew compares the stored
+        // marker against the running build instead of a hard-coded
+        // string that silently stops matching after a version bump
+        // (the '26H06' hard-code is why 1.1.1 never popped).
+        let buildVersion = Bundle.main.infoDictionary?["MetroTrainBuild"] as? String ?? SettingsData.fallbackBuild
+        let buildEscaped = buildVersion.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+        config.userContentController.addUserScript(WKUserScript(source: "window._metroBuildVersion = '\(buildEscaped)';", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // Welcome page only on first install (user 2026-12-17:
+        // 开屏第一个页面仅在初次下载时弹，更新不弹). The flag
+        // lives in UserDefaults (web localStorage does not reliably
+        // survive); existing installs updating to a build that
+        // introduces the flag have no flag yet, so any earlier
+        // first-flow marker (privacy consent / browse choice /
+        // location ask / saved city or theme) also counts as
+        // "not a first install" and suppresses the welcome page.
+        let _welcomeSeen = UserDefaults.standard.bool(forKey: "metro-welcomeSeen")
+            || UserDefaults.standard.object(forKey: "metro-privacyPolicyVersion") != nil
+            || UserDefaults.standard.object(forKey: "metro-privacyBrowseOnlyVersion") != nil
+            || UserDefaults.standard.object(forKey: "metro-locAsked") != nil
+            || UserDefaults.standard.object(forKey: "metro-city") != nil
+            || UserDefaults.standard.object(forKey: "metro-theme") != nil
+        config.userContentController.addUserScript(WKUserScript(source: "window._metroWelcomeSeen = \(_welcomeSeen ? "true" : "false");", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.add(self, name: "tabChanged")
+        config.userContentController.add(self, name: "mapJumpMode")
+        config.userContentController.add(self, name: "cityMenu")
+        config.userContentController.add(self, name: "tabsFrame")
+        config.userContentController.add(self, name: "transferFrame")
+        config.userContentController.add(self, name: "themeFrame")
+        config.userContentController.add(self, name: "switchFrame")
+        config.userContentController.add(self, name: "profileFrame")
+        config.userContentController.add(self, name: "mapCardFrame")
+        config.userContentController.add(self, name: "mapLabelFrame")
+        config.userContentController.add(self, name: "stationPicked")
+        config.userContentController.add(self, name: "fastNote")
+        config.userContentController.add(self, name: "note")
+        config.userContentController.add(self, name: "redeemCode")
+        config.userContentController.add(self, name: "redeemNote")
+        config.userContentController.add(self, name: "commonCityPick")
+        config.userContentController.add(self, name: "recommendCity")
+        config.userContentController.add(self, name: "commonCityNote")
+        config.userContentController.add(self, name: "timePicker")
+        config.userContentController.add(self, name: "openTransitApp")
+        config.userContentController.add(self, name: "openRideCode")
+        config.userContentController.add(self, name: "requestLocation")
+        config.userContentController.add(self, name: "requestLocationPermission")
+        config.userContentController.add(self, name: "openURL")
+        config.userContentController.add(self, name: "cityChanged")
+        config.userContentController.add(self, name: "langChanged")
+        config.userContentController.add(self, name: "splashDone")
+        config.userContentController.add(self, name: "splashState")
+        config.userContentController.add(self, name: "whatsNew")
+        config.userContentController.add(self, name: "themeState")
+        config.userContentController.add(self, name: "liveActivity")
+        config.userContentController.add(self, name: "clearCache")
+        config.userContentController.add(self, name: "subView")
+        config.userContentController.add(self, name: "subDrag") // 26G139: header strip rides the swipe-back drag
+        config.userContentController.add(self, name: "topChrome")
+        config.userContentController.add(self, name: "mapState")
+        config.userContentController.add(self, name: "mapsDownloadFrame")
+        config.userContentController.add(self, name: "cityDownloadFrame")
+        config.userContentController.add(self, name: "departFrame") // 26E127 fix 11
+        config.userContentController.add(self, name: "railBtnFrame") // 26H03 Item L
+        config.userContentController.add(self, name: "flowRefreshState") // 26H04
+        config.userContentController.add(self, name: "glassSettings") // 26H05
+        config.userContentController.add(self, name: "mapStateFrame") // 26H04
+        config.userContentController.add(self, name: "airportBtnFrame") // 26H03 Item M
+        config.userContentController.add(self, name: "cityAppBtnFrame") // 26H06: city transit-app button
+        config.userContentController.add(self, name: "addShortcut") // 26H06: Siri shortcut rows
+        config.userContentController.add(self, name: "saveCardFace") // card-face download to Photos
+        config.userContentController.add(self, name: "mapFileExport") // B18: map PNG file -> system share / Save to Files
+        config.userContentController.add(self, name: "notifAuth") // 26H06: last-train notification permission
+        config.userContentController.add(self, name: "searchFieldFrame") // 26F130 fold-in 8
+        config.userContentController.add(self, name: "mapProgress")
+        config.userContentController.add(self, name: "openAppearance")
+        config.userContentController.add(self, name: "openLanguage")
+        // Inject the iOS per-app language + device idiom before the page's
+        // scripts run, so the web's savedLang() can follow the system
+        // language when the user has no explicit in-app choice (see
+        // systemLang()), and the web can clear the top tab bar on iPad.
+        // Splash state injection (2026-11-20, second fix for "每个城市都
+        // 显示北京 / 没有深色模式"): the web's file:// localStorage did
+        // not survive on the user's device — the launch restore read
+        // nothing back, so the web overlay stayed on Beijing + light
+        // even though the native side held the right values.
+        // UserDefaults is now the single source of truth: inject the
+        // persisted city + theme + effective dark flag at document
+        // start and let the web prefer them over localStorage.
+        let _isPadStr = DuoLayout.usesTopBarChrome(traitCollection) ? "true" : "false"
+        let _initCity = currentCity
+        let _initTheme = UserDefaults.standard.string(forKey: "metro-theme") ?? "system"
+        let _initLightAt = UserDefaults.standard.string(forKey: "metro-theme-light-at") ?? "07:00"
+        let _initDarkAt = UserDefaults.standard.string(forKey: "metro-theme-dark-at") ?? "19:00"
+        let _initLangPref = UserDefaults.standard.bool(forKey: "metro-lang-explicit") ? (UserDefaults.standard.string(forKey: "metro-lang") ?? "system") : "system"
+        let _initDark = splashDarkResolved()
+        let _langScript = WKUserScript(source: "window._metroSystemLang = '\(Self.systemLang())'; window._metroIsPad = \(_isPadStr); window._metroInitCity = '\(_initCity)'; window._metroInitTheme = '\(_initTheme)'; window._metroInitLightAt = '\(_initLightAt)'; window._metroInitDarkAt = '\(_initDarkAt)'; window._metroInitLangPref = '\(_initLangPref)'; window._metroInitDark = \(_initDark); window._metroIsCellular = false; window._metroMapGeoMode = \(mapGeoMode); window._metroMapPlanGeoMode = \(mapPlanGeoMode);", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        config.userContentController.addUserScript(_langScript)
+        webView = WKWebView(frame: view.bounds, configuration: config)
+        webView.navigationDelegate = self
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        // 26H08 (user 2026-11-29: status-bar strip pure white over
+        // the light-grey page; solid strip under the floating
+        // capsule): the web view's own backgrounds — shown during
+        // load and in the rubber-band overscroll at both ends —
+        // follow the page background (rootBackgroundColor, the same
+        // per-tab/per-theme colour the root view already uses)
+        // instead of WebKit's default white. Refreshed wherever
+        // view.backgroundColor is (trait changes, tab switches).
+        refreshWebBackground()
+        // 26F133: WebKit's own back/forward edge-swipe is off —
+        // the app implements swipe-back itself (native edge pan
+        // + web finger-tracking), and WebKit's snapshot swipe
+        // would compete for the same touches and can translate
+        // the page outside JS's control. The web-history back
+        // button (canGoBack) is unaffected.
+        webView.allowsBackForwardNavigationGestures = false
+        mapTabContainer?.view.addSubview(webView)
+
+        // 26E127 fix 7: start the cellular path monitor before the page loads, so window._metroIsCellular is set before any download can ask the gate.
+        startNetworkMonitor()
+
+        // System containers (26A18, user 2026-12-05 「全部换系统
+        // 容器」): the five tabs live in the UITabBarController
+        // built above, so the system itself places the bar —
+        // bottom on iPhone, top on iPad, side on iPhone Duo
+        // (Apple: "Raise the bar with iPhone Duo"). The
+        // hand-built standalone UITabBar, the Duo sidebar and
+        // the iPad PadTopBarView are gone; `tabBar` points at
+        // the system bar. The web page hides its own tab bar;
+        // the system bar is the only one the user sees.
+        // Web view fills the map tab's container (full-screen
+        // in that tab on every device). Its trailing edge
+        // anchors to the safe area: on a Duo the system side
+        // bar contributes its strip to the safe area, so web
+        // content never goes under the bar.
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        if let mapTabContainer {
+            webViewTrailingToView = webView.trailingAnchor.constraint(equalTo: mapTabContainer.view.trailingAnchor)
+            NSLayoutConstraint.activate([
+                webView.leadingAnchor.constraint(equalTo: mapTabContainer.view.leadingAnchor),
+                webViewTrailingToView,
+                webView.bottomAnchor.constraint(equalTo: mapTabContainer.view.bottomAnchor),
+                webView.topAnchor.constraint(equalTo: mapTabContainer.view.topAnchor),
+            ])
+        }
+
+        // Swipe left/right on the tab bar to switch tabs (keeps the web
+        // tab bar's swipe feature, now on the native bar).
+        let swipeLeft = UISwipeGestureRecognizer(target: self, action: #selector(handleTabSwipe(_:)))
+        swipeLeft.direction = .left
+        tabBar.addGestureRecognizer(swipeLeft)
+        let swipeRight = UISwipeGestureRecognizer(target: self, action: #selector(handleTabSwipe(_:)))
+        swipeRight.direction = .right
+        tabBar.addGestureRecognizer(swipeRight)
+        // B27 (user 2026-12-17 「长按显示名称」, expanded Duo
+        // included): the floating sidebar shows icons only;
+        // long-pressing it reveals the tab names in a glass
+        // panel beside the capsule until the finger lifts.
+        // cancelsTouchesInView (default) keeps the release
+        // from also switching tabs.
+        let tabLongPress = UILongPressGestureRecognizer(
+            target: self, action: #selector(handleTabLongPress(_:)))
+        tabLongPress.minimumPressDuration = 0.35
+        tabBar.addGestureRecognizer(tabLongPress)
+
+        // Left-edge swipe-back (26D104, restored): a screen-edge pan on
+        // the root view. It is DISABLED by default and enabled only
+        // while a sub-view is open (the same state that shows the
+        // native back button), so it can never eat pans on the home /
+        // map pages. UIScreenEdgePan begins only from the left edge,
+        // so ordinary scrolls and the tab-bar swipes above are
+        // unaffected while it is enabled.
+        let edgePan = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(subViewEdgePanBegan(_:)))
+        edgePan.edges = .left
+        edgePan.isEnabled = false
+        // 26F133: the web tracks the finger during the drag, so
+        // the recognizer must not cancel the webView's touches;
+        // it only observes and signals (see subViewEdgePanBegan).
+        edgePan.cancelsTouchesInView = false
+        view.addGestureRecognizer(edgePan)
+        subViewEdgePan = edgePan
+
+        // Web-history back button (shown while webView.canGoBack):
+        // native side glass circle (26A17, user 2026-12-05
+        // 「返回键适配的应用应该也是在侧面的」) — the same
+        // floating glass circle as subViewBackButton below,
+        // replacing the old bottom-left "‹ 返回" text pill with
+        // its hand-drawn white fill and accent border. Same
+        // top-left spot as the sub-view back button (the two
+        // states don't overlap in practice: this one follows web
+        // history, that one web sub-views).
+        backButton = UIButton(type: .system)
+        backButton.translatesAutoresizingMaskIntoConstraints = false
+        backButton.tintColor = .label
+        let backChevron = UIImage(systemName: "chevron.left")
+        if #available(iOS 26.0, *) {
+            var backConfig = metroGlassButtonConfiguration()
+            backConfig.image = backChevron
+            backConfig.cornerStyle = .capsule
+            backConfig.baseForegroundColor = .label
+            backButton.configuration = backConfig
+        } else {
+            backButton.backgroundColor = .clear
+            backButton.layer.cornerRadius = 20
+            backButton.clipsToBounds = true
+            let backGlass = makeGlassEffectView()
+            backGlass.translatesAutoresizingMaskIntoConstraints = false
+            backGlass.layer.cornerRadius = 20
+            backGlass.clipsToBounds = true
+            backGlass.isUserInteractionEnabled = false
+            backButton.insertSubview(backGlass, at: 0)
+            NSLayoutConstraint.activate([
+                backGlass.leadingAnchor.constraint(equalTo: backButton.leadingAnchor),
+                backGlass.trailingAnchor.constraint(equalTo: backButton.trailingAnchor),
+                backGlass.topAnchor.constraint(equalTo: backButton.topAnchor),
+                backGlass.bottomAnchor.constraint(equalTo: backButton.bottomAnchor),
+            ])
+            backButton.setImage(backChevron, for: .normal)
+        }
+        backButton.addTarget(self, action: #selector(goBack), for: .touchUpInside)
+        backButton.isHidden = true
+        view.addSubview(backButton)
+        // Top sits below the system bar on iPad (padBarBottomAnchor),
+        // at the safe area on iPhone. The pad anchor is the tab
+        // bar's bottom edge — but UITabBarController only puts its
+        // tab bar into the view hierarchy during its first layout,
+        // so at viewDidLoad the tab bar has no superview and
+        // activating a constraint to it throws (26A18 iPad launch
+        // crash). Start on the safe-area fallback;
+        // syncPadBarAnchoredChrome() swaps in the pad anchor once
+        // the tab bar is in this hierarchy.
+        let backIsPad = DuoLayout.usesTopBarChrome(traitCollection)
+        backButtonFallbackTop = backButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: backIsPad ? 10 : 8)
+        if backIsPad {
+            backButtonPadTop = backButton.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
+        }
+        NSLayoutConstraint.activate([
+            backButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 22),
+            backButtonFallbackTop!,
+            backButton.widthAnchor.constraint(equalToConstant: 40),
+            backButton.heightAnchor.constraint(equalToConstant: 40),
+        ])
+
+        // Native sub-view back button (user 2026-11-19): a real Apple UI
+        // LARGE 50pt circular glass button (SF Symbol chevron.backward)
+        // at the top-left, shown only while a web sub-view is open. It
+        // replaces the old 34pt overlay, which sat a few points off the
+        // web's own .more-sub-back / .tt-back button so both circles
+        // showed at once (the double circle in the user's screenshot).
+        // The web buttons are now hidden in the native app (template.html:
+        // html.native-app .more-sub-back / .tt-back { visibility: hidden }),
+        // so this native button is the only one. On iOS 26+ it uses the
+        // SDK 27.2 metroGlassButtonConfiguration() (real Liquid Glass);
+        // below that it falls back to a makeGlassEffectView() subview
+        // (UIGlassEffect .regular / .systemMaterial), same as the tab bar.
+        // The chevron uses the adaptive label colour (.label: black in
+        // light mode, white in dark mode).
+        subViewBackButton = UIButton(type: .system)
+        subViewBackButton.translatesAutoresizingMaskIntoConstraints = false
+        subViewBackButton.tintColor = .label
+        // 26H04 fix (user 2026-11-29): official SDK 27.2 back button —
+        // the system chevron.left at its default symbol size/weight
+        // (what UINavigationBar renders), not a custom bold glyph.
+        let subViewBackChevron = UIImage(systemName: "chevron.left")
+        if #available(iOS 26.0, *) {
+            var subViewBackConfig = metroGlassButtonConfiguration()
+            subViewBackConfig.image = subViewBackChevron
+            subViewBackConfig.cornerStyle = .capsule
+            subViewBackConfig.baseForegroundColor = .label
+            subViewBackButton.configuration = subViewBackConfig
+        } else {
+            subViewBackButton.backgroundColor = .clear
+            subViewBackButton.layer.cornerRadius = 20
+            subViewBackButton.clipsToBounds = true
+            let subViewBackGlass = makeGlassEffectView()
+            subViewBackGlass.translatesAutoresizingMaskIntoConstraints = false
+            subViewBackGlass.layer.cornerRadius = 20
+            subViewBackGlass.clipsToBounds = true
+            subViewBackGlass.isUserInteractionEnabled = false
+            subViewBackButton.insertSubview(subViewBackGlass, at: 0)
+            NSLayoutConstraint.activate([
+                subViewBackGlass.leadingAnchor.constraint(equalTo: subViewBackButton.leadingAnchor),
+                subViewBackGlass.trailingAnchor.constraint(equalTo: subViewBackButton.trailingAnchor),
+                subViewBackGlass.topAnchor.constraint(equalTo: subViewBackButton.topAnchor),
+                subViewBackGlass.bottomAnchor.constraint(equalTo: subViewBackButton.bottomAnchor),
+            ])
+            subViewBackButton.setImage(subViewBackChevron, for: .normal)
+        }
+        subViewBackButton.addTarget(self, action: #selector(subViewBackTapped), for: .touchUpInside)
+        subViewBackButton.isHidden = true
+        view.addSubview(subViewBackButton)
+        // Top-left of the visible content area. On iPhone the top safe
+        // area; on iPad the tab bar floats at the top, so sit below it
+        // (same anchor as the native top pills) — otherwise the button
+        // would land on top of the tab bar.
+        // Same pad-anchor deferral as backButton above: on iPad
+        // subBackTopConstraint is the tab-bar-anchored (real)
+        // constraint the dock/position code mutates, but it only
+        // activates once the tab bar joins this hierarchy
+        // (syncPadBarAnchoredChrome); the safe-area fallback
+        // holds the button until then. On iPhone subBackTopConstraint
+        // is the safe-area constraint itself, active from the start.
+        let subBackIsPad = DuoLayout.usesTopBarChrome(traitCollection)
+        subBackLeadingConstraint = subViewBackButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 22)
+        if subBackIsPad {
+            subBackTopConstraint = subViewBackButton.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
+            subBackTopFallbackConstraint = subViewBackButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10)
+        } else {
+            subBackTopConstraint = subViewBackButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8)
+        }
+        NSLayoutConstraint.activate([
+            subBackLeadingConstraint!,
+            (subBackTopFallbackConstraint ?? subBackTopConstraint)!,
+            subViewBackButton.widthAnchor.constraint(equalToConstant: 40),
+            subViewBackButton.heightAnchor.constraint(equalToConstant: 40),
+        ])
+
+        // 26H04: 客流数据 refresh button — mirrors the back button's
+        // glass circle at the strip's trailing edge (same top anchor
+        // and 40pt size, trailing inset 22 like the back button's
+        // leading). Shown only on the flow page (subFlowRefreshVisible,
+        // set from the subView message's `flow` flag); tapping calls
+        // the web's manualRefreshFlowDaily(), and the web reports the
+        // fetch state back over "flowRefreshState" for the spinner.
+        flowRefreshButton = UIButton(type: .system)
+        flowRefreshButton.translatesAutoresizingMaskIntoConstraints = false
+        flowRefreshButton.tintColor = .label
+        let flowRefreshSymbol = UIImage(systemName: "arrow.clockwise")?.withConfiguration(UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
+        if #available(iOS 26.0, *) {
+            var flowRefreshConfig = metroGlassButtonConfiguration()
+            flowRefreshConfig.image = flowRefreshSymbol
+            flowRefreshConfig.cornerStyle = .capsule
+            flowRefreshConfig.baseForegroundColor = .label
+            flowRefreshButton.configuration = flowRefreshConfig
+        } else {
+            flowRefreshButton.backgroundColor = .clear
+            flowRefreshButton.layer.cornerRadius = 20
+            flowRefreshButton.clipsToBounds = true
+            let flowRefreshGlass = makeGlassEffectView()
+            flowRefreshGlass.translatesAutoresizingMaskIntoConstraints = false
+            flowRefreshGlass.layer.cornerRadius = 20
+            flowRefreshGlass.clipsToBounds = true
+            flowRefreshGlass.isUserInteractionEnabled = false
+            flowRefreshButton.insertSubview(flowRefreshGlass, at: 0)
+            NSLayoutConstraint.activate([
+                flowRefreshGlass.leadingAnchor.constraint(equalTo: flowRefreshButton.leadingAnchor),
+                flowRefreshGlass.trailingAnchor.constraint(equalTo: flowRefreshButton.trailingAnchor),
+                flowRefreshGlass.topAnchor.constraint(equalTo: flowRefreshButton.topAnchor),
+                flowRefreshGlass.bottomAnchor.constraint(equalTo: flowRefreshButton.bottomAnchor),
+            ])
+            flowRefreshButton.setImage(flowRefreshSymbol, for: .normal)
+        }
+        flowRefreshButton.addTarget(self, action: #selector(flowRefreshTapped), for: .touchUpInside)
+        flowRefreshButton.isHidden = true
+        view.addSubview(flowRefreshButton)
+        // Anchored to the webView's trailing edge (like the map
+        // tools pill), not this view's safe area: on a Duo the
+        // system side bar insets the tab container's safe area
+        // (so the webView ends left of the bar), while this
+        // shell view's own safe area does not include the bar —
+        // the button would sit on top of it (user 2026-12-05:
+        // Duo 时间/控制栏不要和按钮打架). The webView anchor
+        // activates lazily (see syncWebAnchoredChrome); until
+        // the map tab joins this hierarchy the safe-area
+        // fallback holds the same inset.
+        flowRefreshWebTrailing = flowRefreshButton.trailingAnchor.constraint(equalTo: webView.trailingAnchor, constant: -22)
+        flowRefreshFallbackTrailing = flowRefreshButton.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -22)
+        NSLayoutConstraint.activate([
+            flowRefreshFallbackTrailing!,
+            // top tracks the back button exactly (its top constant
+            // changes when docked), so the two circles always align
+            flowRefreshButton.topAnchor.constraint(equalTo: subViewBackButton.topAnchor),
+            flowRefreshButton.widthAnchor.constraint(equalToConstant: 40),
+            flowRefreshButton.heightAnchor.constraint(equalToConstant: 40),
+        ])
+
+        // Native Settings header (user 2026-11-19, iOS Settings style,
+        // SDK 27.2 Liquid Glass): a frosted-glass strip across the top
+        // safe area with a centred 17pt title and a hairline at its
+        // bottom edge, shown while a Settings sub-view is open (the web
+        // posts the sub-view's title with its "subView" message). The
+        // web's own sub-view head is collapsed in the native app, the
+        // content scrolls underneath the glass, and the back button
+        // sits in the strip at the standard navigation position.
+        // (User 2026-11-20 22:53: the strip now shows for the whole
+        // time a sub-view is open — see applySubScrollState.)
+        subHeaderGlass = makeGlassEffectView()
+        subHeaderEffect = subHeaderGlass.effect // 26F128 H: kept so applySubScrollState can toggle the backdrop by scroll state.
+        subHeaderGlass.translatesAutoresizingMaskIntoConstraints = false
+        subHeaderGlass.isHidden = true
+        view.addSubview(subHeaderGlass)
+        subHeaderSep = UIView()
+        subHeaderSep.backgroundColor = .separator
+        subHeaderSep.translatesAutoresizingMaskIntoConstraints = false
+        subHeaderGlass.contentView.addSubview(subHeaderSep)
+        subHeaderTitle = UILabel()
+        subHeaderTitle.font = .systemFont(ofSize: 17, weight: .semibold)
+        subHeaderTitle.textColor = .label
+        subHeaderTitle.textAlignment = .center
+        subHeaderTitle.translatesAutoresizingMaskIntoConstraints = false
+        subHeaderGlass.contentView.addSubview(subHeaderTitle)
+        // Pad-anchor deferral as above: on iPad the strip's top
+        // follows the tab bar's bottom edge, activated lazily by
+        // syncPadBarAnchoredChrome; the safe-area fallback (view
+        // top on iPhone, unchanged) holds it until then.
+        let subHeaderIsPad = DuoLayout.usesTopBarChrome(traitCollection)
+        subHeaderFallbackTop = subHeaderGlass.topAnchor.constraint(equalTo: subHeaderIsPad ? view.safeAreaLayoutGuide.topAnchor : view.topAnchor)
+        if subHeaderIsPad {
+            subHeaderPadTop = subHeaderGlass.topAnchor.constraint(equalTo: padBarBottomAnchor)
+        }
+        subHeaderHeightConstraint = subHeaderGlass.heightAnchor.constraint(equalToConstant: 44)
+        NSLayoutConstraint.activate([
+            subHeaderGlass.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            subHeaderGlass.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            subHeaderFallbackTop!,
+            subHeaderHeightConstraint!,
+            subHeaderSep.leadingAnchor.constraint(equalTo: subHeaderGlass.leadingAnchor),
+            subHeaderSep.trailingAnchor.constraint(equalTo: subHeaderGlass.trailingAnchor),
+            subHeaderSep.bottomAnchor.constraint(equalTo: subHeaderGlass.bottomAnchor),
+            subHeaderSep.heightAnchor.constraint(equalToConstant: 0.5),
+            subHeaderTitle.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            subHeaderTitle.centerYAnchor.constraint(equalTo: subViewBackButton.centerYAnchor),
+            subHeaderTitle.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 76),
+            subHeaderTitle.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -76),
+        ])
+
+        // iPad sub-view top cover (2026-11-22 fix, see the property
+        // note): from the view's top edge down to the strip's bottom
+        // edge — anchored to the strip's bottom anchor, so it follows
+        // the strip's height automatically (44pt shown, 0 on static
+        // pages, where it still covers the pill zone). Shown and faded
+        // together with the rest of the sub-view chrome in
+        // setSubChromeVisible; iPhone never creates it.
+        if DuoLayout.usesTopBarChrome(traitCollection) {
+            let cover = UIView()
+            cover.translatesAutoresizingMaskIntoConstraints = false
+            cover.isHidden = true
+            cover.backgroundColor = rootBackgroundColor()
+            view.addSubview(cover)
+            NSLayoutConstraint.activate([
+                cover.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                cover.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                cover.topAnchor.constraint(equalTo: view.topAnchor),
+                cover.bottomAnchor.constraint(equalTo: subHeaderGlass.bottomAnchor),
+            ])
+            subTopCover = cover
+        }
+
+        setupNativePills()
+        // Liquid Glass slider now lives in GlassSettings.tint
+        // (LiquidGlassSettingsViewController): sync the legacy
+        // three-scope values from it once (the getter migrates
+        // the old stored average on first read), then follow
+        // live slider changes. The tab bar stays system glass
+        // (applyGlassSettings leaves its backgroundColor nil).
+        let glassTintNow = Double(GlassSettings.tint)
+        glassTab = glassTintNow
+        glassGeneral = glassTintNow
+        glassQuery = glassTintNow
+        NotificationCenter.default.addObserver(self, selector: #selector(glassTintDidChange), name: .glassTintChanged, object: nil)
+        // 26H05: apply persisted Liquid Glass opacities (tab bar
+        // tint + registered glass surfaces) once everything exists.
+        applyGlassSettings()
+        // Splash hard cap 3s (user 2026-12-09: 开屏页缩短为3s): the
+        // web timer only starts after the page mounts (flashSplash
+        // 2000ms), so a slow load pushed the total past 3s. At 3s
+        // force-hide the web overlay too, not just the native poster.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
+            guard let self, self.splashShowing else { return }
+            if self.webView != nil {
+                self.webView.evaluateJavaScript("if(window.metroApp){clearTimeout(window.metroApp._splashTimer);window.metroApp.showSplash=false;}var o=document.getElementById('splashOverlay');if(o)o.style.display='none';", completionHandler: nil)
+            }
+            self.splashFinished()
+        }
+        setupSortTabs()
+        setupThemeButtons()
+        setupNearbySmartSwitch()
+        setupCellularSwitch()
+        setupWifiSwitch()
+        setupSearchFields()
+        setupTransferControls()
+        setupActionButtons()
+        setupProfileControls()
+        setupMapCard()
+        // Native launch splash (build 53, user 2026-11-15 "点进去为什么
+        // 第一时刻没有开屏动画是白屏"): the web splash only appears after
+        // the 6.7 MB page loads, so the first moment was a white screen
+        // (blank LaunchScreen + blank web view). The bundled poster
+        // image covers that gap and is hidden when the web posts
+        // splashDone. (26B36: the 26B30 self-drawn splash was
+        // removed at the user's request — poster image again.)
+        splashImageView = UIImageView()
+        splashImageView.contentMode = .scaleAspectFill
+        splashImageView.translatesAutoresizingMaskIntoConstraints = false
+        splashImageView.clipsToBounds = true
+        view.addSubview(splashImageView)
+        // Pinned to the view's EDGES (not the safe area) so no strip
+        // of root background can show above or below the poster.
+        NSLayoutConstraint.activate([
+            splashImageView.topAnchor.constraint(equalTo: view.topAnchor),
+            splashImageView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            splashImageView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            splashImageView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+        // refreshSplashImage owns the poster pick (dark/light,
+        // iPad landscape) and the background colour.
+        refreshSplashImage()
+        webView.addObserver(self, forKeyPath: "canGoBack", options: .new, context: nil)
+        // 26H05: App Intents in-process deep links (ported from
+        // the formal line, 26C101): perform() posts this
+        // notification and stashes the URL in UserDefaults; the
+        // didBecomeActive consume covers a cold start.
+        NotificationCenter.default.addObserver(self, selector: #selector(handleIntentDeepLink(_:)), name: SubwayDeepLink.notification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(consumePendingIntentDeepLink), name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshSunsetScheduleIfNeeded), name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(checkNewServiceNoticesOnActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+        // Tinted glass vanishing after backgrounding (user
+        // 2026-12-17 「后台染色玻璃消失修复」): iOS 26 glass
+        // effects can come back from the background snapshot
+        // with their tint dropped. Re-apply every glass
+        // surface when returning from the background —
+        // posting the tint notification rebuilds UIKit glass
+        // effects (glassTintDidChange -> refreshGlassChrome),
+        // GlassBackgroundViews and the SwiftUI glass model
+        // (tinted capsules/circles) in one pass. B35 launch-
+        // crash fix: B34 also fired this on the cold-launch
+        // didBecomeActive, rebuilding every glass surface
+        // (and publishing the SwiftUI glass model) in the
+        // middle of scene activation / splash setup, and the
+        // app crashed on open. Arm only on entering the
+        // background, so the first activation never runs it.
+        NotificationCenter.default.addObserver(self, selector: #selector(armGlassRefreshAfterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshGlassAfterBackground), name: UIApplication.didBecomeActiveNotification, object: nil)
+        loadMap()
+        // iPhone Duo sidebar (build 63): pick sidebar vs bottom tab
+        // bar for the launch width; viewDidLayoutSubviews re-picks it
+        // when the phone folds/unfolds.
+        updateSideBarLayout()
+    }
+
+    // Fold/unfold (and rotation) change the view size: re-evaluate
+    // sidebar vs bottom tab bar. Only when the size actually moved,
+    // so a constraint toggle does not re-trigger itself. Height
+    // counts too (2026-12-05): a windowed→fullscreen resize on the
+    // unfolded Duo can move only the height, and the sidebar's
+    // >= 480pt check reads both dimensions — width-only tracking
+    // left the bar state stale after such a resize.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let s = view.bounds.size
+        if abs(s.width - lastSideBarLayoutSize.width) > 0.5 || abs(s.height - lastSideBarLayoutSize.height) > 0.5 {
+            lastSideBarLayoutSize = s
+            updateSideBarLayout()
+            // Duo fold/unfold: the system side bar kept its
+            // capsule but stopped rendering the item glyphs
+            // after unfolding, and folding back did not
+            // restore them (run #16, 26B91 screenshots).
+            // Force the items to redraw on every real size
+            // change; see refreshTabBarItemImages.
+            refreshTabBarItemImages()
+            // Width class changed (fold/unfold, rotation) while the
+            // splash is up: re-evaluate fill vs fit (26C101).
+            refreshSplashImage()
+        }
+        // Every layout pass (rotation included, where only the
+        // height may move): keep the web's --bar-clear in sync with
+        // the system bar's real frame (26E115). Self-guarded:
+        // unchanged values are not re-posted.
+        reportBarFrame()
+        // 26B04: web content fills Duo width (see
+        // duoContentTrailingInset); constant-only update.
+        if let c = mapTabContainer?.view, webViewTrailingToView != nil {
+            let inset = c.duoTrailingConstant
+            if abs(webViewTrailingToView.constant - inset) > 0.5 {
+                webViewTrailingToView.constant = inset
+            }
+        }
+        // Swap the webView-anchored chrome trailing constraints
+        // in/out as the map tab's container joins/leaves this
+        // hierarchy (26A18 launch crash fix). Idempotent.
+        syncWebAnchoredChrome()
+        // Same for the iPad tab-bar-anchored tops, as the system
+        // tab bar joins/leaves this hierarchy (26A18 iPad launch
+        // crash fix). Idempotent.
+        syncPadBarAnchoredChrome()
+        syncMapToolsLayout()
+    }
+
+    // B85: Duo = vertical side capsule below the top row;
+    // regular iPhone/iPad = horizontal capsule on the
+    // city-pill row at top-right. Idempotent.
+    func syncMapToolsLayout(force: Bool = false) {
+        guard mapToolsPill != nil,
+              !mapToolsVerticalConstraints.isEmpty else { return }
+        let vertical = DuoLayout.isDuoWindow
+        // 26C04 (user 2026-12-19 北京按钮和功能按钮放
+        // 状态栏下): on a Duo the top safe area is 0
+        // (status lives in the side column), so the
+        // safe-area + 10 fallback put the city pill level
+        // with the time. Drop both pills below the status
+        // stack (homeSideStackTop) whenever the top safe
+        // area does not already clear it. iPad keeps the
+        // pad-bar anchor; iPhone unchanged. Runs before
+        // the early return so fold/unfold re-picks it.
+        let pillTop: CGFloat = (vertical
+            && view.safeAreaInsets.top < 20)
+            ? DuoLayout.homeSideStackTop : 10
+        cityPillFallbackTop?.constant = pillTop
+        mapExitFallbackTop?.constant = pillTop
+        mapToolsFallbackTop?.constant = vertical ? pillTop : 10
+        if !force && mapToolsIsVertical == vertical { return }
+        mapToolsIsVertical = vertical
+        NSLayoutConstraint.deactivate(vertical ? mapToolsHorizontalConstraints : mapToolsVerticalConstraints)
+        NSLayoutConstraint.activate(vertical ? mapToolsVerticalConstraints : mapToolsHorizontalConstraints)
+        mapToolsPadTop?.constant = vertical ? 56 : 10
+        mapToolsGlassContainer?.layer.cornerRadius = vertical ? 22 : 18
+        // Duo: single ellipsis menu button; else three tools.
+        mapToolsMoreButton?.isHidden = !vertical
+        locateButton?.isHidden = vertical
+        resetZoomButton?.isHidden = vertical
+        searchPill?.isHidden = vertical
+        for d in mapToolsDividers { d.isHidden = vertical }
+    }
+
+    // Swap the shell chrome's trailing anchors between the
+    // safe-area fallback and the webView anchor (Duo sidebar
+    // avoidance). The webView sits in the map tab's container,
+    // outside this view's hierarchy until the map tab is first
+    // selected; a constraint across the two hierarchies throws
+    // on activation (26A18 launch crash), so the webView anchor
+    // only activates while the webView is in a window, and the
+    // fallback takes over again when it leaves (tab switch).
+    // Idempotent; called from every layout pass.
+    func syncWebAnchoredChrome() {
+        let webInHierarchy = webView != nil && webView.window != nil
+        func sync(web: NSLayoutConstraint?, fallback: NSLayoutConstraint?) {
+            if webInHierarchy {
+                if web?.isActive == false {
+                    fallback?.isActive = false
+                    web?.isActive = true
+                }
+            } else {
+                if web?.isActive == true { web?.isActive = false }
+                if fallback?.isActive == false { fallback?.isActive = true }
+            }
+        }
+        sync(web: flowRefreshWebTrailing, fallback: flowRefreshFallbackTrailing)
+        sync(web: mapToolsWebTrailing, fallback: mapToolsFallbackTrailing)
+        sync(web: mapCardWebTrailing, fallback: mapCardFallbackTrailing)
+        // B89: iPad-only centred 560pt station card.
+        let padCard = DuoLayout.usesTopBarChrome(traitCollection)
+        if mapCardCenterWidth?.isActive != padCard {
+            mapCardCenterWidth?.isActive = padCard
+        }
+    }
+
+    // Swap the iPad chrome's top anchors between the safe-area
+    // fallback and the tab bar's bottom edge (padBarBottomAnchor).
+    // The tab bar joins this view's hierarchy only at the tab
+    // bar controller's first layout; activating a constraint to
+    // it before that throws (26A18 iPad launch crash). The pad
+    // anchor therefore only activates while the tab bar is a
+    // descendant of this view (the exact common-ancestor
+    // condition), and the fallback takes over again if it
+    // leaves. Idempotent; called from every layout pass.
+    // Pairs with a nil pad or fallback (iPhone) are left alone.
+    func syncPadBarAnchoredChrome() {
+        // Activate pad anchors only while the system bar
+        // actually sits at the top (geometry, not idiom):
+        // bottom/side bars keep the safe-area fallbacks.
+        let barFrame: CGRect = tabBar == nil ? .zero
+            : tabBar.convert(tabBar.bounds, to: view)
+        let padInHierarchy = tabBar != nil
+            && tabBar.isDescendant(of: view)
+            && barFrame.minY < 100
+            && barFrame.width > barFrame.height
+        func sync(pad: NSLayoutConstraint?, fallback: NSLayoutConstraint?) {
+            guard pad != nil, fallback != nil else { return }
+            if padInHierarchy {
+                if pad?.isActive == false {
+                    fallback?.isActive = false
+                    pad?.isActive = true
+                }
+            } else {
+                if pad?.isActive == true { pad?.isActive = false }
+                if fallback?.isActive == false { fallback?.isActive = true }
+            }
+        }
+        sync(pad: backButtonPadTop, fallback: backButtonFallbackTop)
+        sync(pad: subBackTopConstraint, fallback: subBackTopFallbackConstraint)
+        sync(pad: subHeaderPadTop, fallback: subHeaderFallbackTop)
+        sync(pad: cityPillPadTop, fallback: cityPillFallbackTop)
+        sync(pad: mapExitPadTop, fallback: mapExitFallbackTop)
+        sync(pad: mapToolsPadTop, fallback: mapToolsFallbackTop)
+    }
+
+    // Fold/unfold (and rotation) transitions: re-pick the bar
+    // when the transition completes. In the Duo's windowed mode
+    // the window size can stay put across a fold, so the
+    // size-change check in viewDidLayoutSubviews alone can
+    // leave a stale bar state (user 2026-12-05: unfolded
+    // showed no bar at all).
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.updateSideBarLayout()
+        }
+    }
+
+    // 26H08: page-matched backgrounds for the web view itself
+    // (load + rubber-band overscroll at both ends). See the call
+    // in viewDidLoad. underPageBackgroundColor is iOS 15+; the
+    // deployment target is 16.0, so no availability guard needed.
+    func refreshWebBackground() {
+        guard webView != nil else { return }
+        let c = rootBackgroundColor()
+        webView.backgroundColor = c
+        webView.scrollView.backgroundColor = c
+        webView.underPageBackgroundColor = c
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        view.backgroundColor = rootBackgroundColor()
+        refreshWebBackground() // 26H08: overscroll/load backgrounds follow too.
+        refreshSolidChrome() // 26F128: de-glassed pieces follow the theme.
+        subTopCover?.backgroundColor = rootBackgroundColor() // iPad sub-view top cover follows the page background (2026-11-22).
+        updateSideBarLayout()
+        // Appearance changed while running (26C101): re-pick the
+        // launch poster variant too — this hook previously refreshed
+        // everything EXCEPT the splash, so a system appearance flip
+        // with the splash still up kept the stale variant.
+        if previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle {
+            refreshSplashImage()
+            // Map pill logo halo follows the appearance (cut-out).
+            if cityPill != nil { updateCityPill() }
+        }
+    }
+
+    func loadMap() {
+        if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "web") {
+            // Read access to bundle root (web/ assets); card
+            // faces are no longer bundled — the template
+            // downloads them on demand (see CardFaceRemote).
+            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent().deletingLastPathComponent())
+        }
+    }
+
+    @objc func goBack() {
+        if webView.canGoBack { webView.goBack() }
+    }
+
+    // Native sub-view back button tap (user 2026-11-18): the web owns
+    // sub-view state, so this only asks the web to go back. The guarded
+    // form never throws if window.metroApp or goBack() is absent (e.g. an
+    // older cached page); the result is ignored.
+    @objc func subViewBackTapped() {
+        // Native Appearance picker: the web has no sub-view open while
+        // the native picker is showing (it posted "openAppearance"
+        // instead), so goBack() alone would do nothing — dismiss the
+        // native view too. goBack() is still evaluated: it is a safe
+        // no-op when the web has nothing open, and it closes a web
+        // sub-view if one somehow is open.
+        if let av = appearanceView, av.handleBack() { return }
+        if appearanceView != nil { dismissAppearance() }
+        if languageView != nil { dismissLanguage() }
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.goBack()", completionHandler: nil)
+    }
+
+    // 26H04: 客流数据 refresh button tap — the web owns the fetch
+    // (cache-busted flow-daily.json) and reports the loading state
+    // back over "flowRefreshState"; guarded like subViewBackTapped.
+    @objc func flowRefreshTapped() {
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.manualRefreshFlowDaily()", completionHandler: nil)
+    }
+
+    // Left-edge swipe-back (26D104): performs the identical action as
+    // the native back button — dismisses a native picker if one is
+    // showing and asks the web to goBack() (which closes an in-page
+    // sub-view). The recognizer is only enabled while a sub-view is
+    // open, so .began here always means "go back".
+    // 26F131 C (user 2026-11-26: every Settings sub-page's
+    // swipe-back left it offset): the edge pan used to fire
+    // goBack at .began — ANY edge touch, even a 10pt drag the
+    // user then cancelled, closed the page instantly. The
+    // resulting rapid close→reopen sequences interrupted the
+    // web slide transitions and left stale transform/overlay
+    // state behind (cards overflowing the right edge, the
+    // profile page's layers interleaved). Now the gesture only
+    // completes when it ENDS with a real rightward travel
+    // (>60pt, matching the web fallback's threshold): a
+    // completed swipe returns cleanly, a partial/cancelled one
+    // never leaves the resting layout at all.
+    // 26F133 (user 2026-11-27: 「滑动页面不应该卡住」): the web
+    // now tracks the finger during the drag, so the recognizer
+    // no longer cancels the webView's touches (see
+    // cancelsTouchesInView = false at creation). Instead it
+    // signals the web: nativeEdgePan(true) on .began (the web
+    // touchend then defers its non-tracked goBack to this
+    // recognizer) and nativeEdgePanComplete() on a >60pt
+    // .ended (the web finishes the tracked slide-off, or goes
+    // back immediately for non-tracked sub-views). A
+    // cancelled/failed recognizer clears the flag so the web
+    // fallback owns the gesture again. The web's _edgeDone
+    // guard makes the two paths fire goBack exactly once.
+    @objc func subViewEdgePanBegan(_ recognizer: UIScreenEdgePanGestureRecognizer) {
+        switch recognizer.state {
+        case .began:
+            webView.evaluateJavaScript("window.metroApp && window.metroApp.nativeEdgePan(true)", completionHandler: nil)
+        case .changed:
+            // 26G141 (user 2026-11-28: 「左上角的退出按钮」上
+            // 起手的滑动不跟手): a swipe that starts ON the
+            // back button never reaches the webView — the
+            // UIButton consumes the whole touch sequence, so
+            // the web edge-drag never arms and the page only
+            // returns on release. Stream the translation so
+            // the web can drive the same drag machinery from
+            // these posts when it has no touch sequence of
+            // its own (nativeEdgePanMove); a webView-started
+            // swipe ignores them (its touchstart arms first).
+            let t = recognizer.translation(in: view)
+            webView.evaluateJavaScript("window.metroApp && window.metroApp.nativeEdgePanMove(\(String(format: "%.1f", t.x)))", completionHandler: nil)
+        case .ended:
+            let t = recognizer.translation(in: view)
+            guard t.x > 60 else {
+                // 26G141: a short release must still clear the
+                // web's native-owns flag (and settle a
+                // native-driven drag back) — when the gesture
+                // started on the back button the web never saw
+                // a touchend to clear it itself.
+                webView.evaluateJavaScript("window.metroApp && window.metroApp.nativeEdgePan(false)", completionHandler: nil)
+                return
+            }
+            if appearanceView != nil { dismissAppearance() }
+            if languageView != nil { dismissLanguage() }
+            webView.evaluateJavaScript("window.metroApp && window.metroApp.nativeEdgePanComplete()", completionHandler: nil)
+        case .cancelled, .failed:
+            webView.evaluateJavaScript("window.metroApp && window.metroApp.nativeEdgePan(false)", completionHandler: nil)
+        default:
+            break
+        }
+    }
+
+    // Show/hide the native sub-view back button. Called from the "subView"
+    // message handler. If the button was never created, there is nothing
+    // to show — the web back button remains the fallback.
+    func setSubViewBackButtonVisible(_ visible: Bool) {
+        guard let button = subViewBackButton else { return }
+        button.isHidden = !visible
+        subViewEdgePan?.isEnabled = visible
+        // 26H04: the flow refresh button follows the same show/hide,
+        // gated by the flow-page flag (native pickers never show it)
+        flowRefreshButton?.isHidden = !(visible && subFlowRefreshVisible)
+        if visible { view.bringSubviewToFront(button) }
+        if visible, let flowBtn = flowRefreshButton, !flowBtn.isHidden { view.bringSubviewToFront(flowBtn) }
+        updateCityPillLeading()
+        // 26G134: the jump-mode exit button's visibility depends
+        // on this button (refreshMapTopChrome's backUp gate), and
+        // the two signals race: mapJumpMode(true) arrives while
+        // the detail page's back button is still up (the web's
+        // subView(false) watcher post lands a tick later), so the
+        // exit button computed "hidden" and nothing ever
+        // re-evaluated it — the user was stuck on the map with no
+        // ✕. Re-run the chrome pass whenever the back button
+        // flips so the exit button settles correctly either way.
+        refreshMapTopChrome()
+    }
+
+    // 26E124: on the map tab the docked sub-view back button and
+    // the city pill share the top-left corner — the button (40pt
+    // at leading 22) covered the pill's left half (only the last
+    // character of the city name showed). Whenever both are up,
+    // the pill moves right of the button with the standard 8pt
+    // gap; otherwise it keeps its 12pt home. The map tools pill
+    // (top-right) and map pan/zoom are untouched.
+    func updateCityPillLeading() {
+        guard let c = cityPillLeadingConstraint else { return }
+        let backUp = subViewBackButton != nil && !subViewBackButton.isHidden
+        let exitUp = mapExitButton != nil && !mapExitButton.isHidden
+        let pillUp = cityPill != nil && !cityPill.isHidden
+        if backUp && pillUp {
+            c.constant = (subBackLeadingConstraint?.constant ?? 22) + 40 + 8
+        } else if exitUp && pillUp {
+            // 26F132: the jump-mode exit button (36pt at leading
+            // 12) owns the corner; the pill sits right of it.
+            c.constant = 12 + 36 + 8
+        } else {
+            c.constant = 12
+        }
+    }
+
+    // Position the native back button exactly over the web back
+    // button's centre (the web posts the centre with its "subView"
+    // open message; the web button itself is visibility:hidden in the
+    // native app, so the two can never show side by side or drift
+    // apart — Settings sub-view heads and the timetable detail head
+    // sit at different heights, which is why a fixed position was
+    // wrong). The 40pt button is centred on the web button's centre.
+    func positionSubViewBackButton(centerX: CGFloat, centerY: CGFloat) {
+        guard let leading = subBackLeadingConstraint, let top = subBackTopConstraint else { return }
+        let topBase: CGFloat = padBarMaxY
+        leading.constant = (centerX - 20) - view.safeAreaInsets.left
+        top.constant = (centerY - 20) - topBase
+        // Keep the iPad safe-area fallback (active only until the
+        // tab bar joins the hierarchy) producing the same frame.
+        subBackTopFallbackConstraint?.constant = (centerY - 20) - view.safeAreaInsets.top
+        updateCityPillLeading()
+    }
+
+    // Docked position: inside the 44pt safe-area header strip — the
+    // 40pt button centred in it (2pt inset), standard nav leading.
+    // The top constraint is anchored to the safe area on iPhone, so
+    // constant 2 centres the button in the strip; on iPad it is
+    // anchored to the tab bar's bottom edge, whose strip is exactly
+    // 44pt, so the same constant applies.
+    func dockSubViewBackButton() {
+        // Leading 22 (26C101, user: 不要太贴近安全区边缘): the button
+        // breathes a little and roughly aligns with the 20pt content
+        // margin instead of hugging the safe-area edge at 16.
+        subBackLeadingConstraint?.constant = 22
+        subBackTopConstraint?.constant = 2
+        // Fallback mirror (see positionSubViewBackButton): same
+        // frame from the safe-area anchor while it is active.
+        subBackTopFallbackConstraint?.constant = 2 + (padBarMaxY - view.safeAreaInsets.top)
+        updateCityPillLeading()
+    }
+
+    func resetSubViewBackButtonPosition() {
+        dockSubViewBackButton()
+    }
+
+    // Apply the header state (user 2026-11-20 22:53, superseding the
+    // same-day "strip only after scrolling" design): while a sub-view
+    // is open, the glass strip + centred title are always shown in the
+    // safe-area header and the back button is always docked inside it
+    // at the standard navigation position — the layout of the iOS
+    // Settings sub-pages the user screenshotted (更新内容 / 无障碍).
+    // Settings sub-views carry their title in the strip; the
+    // timetable detail keeps its title in the web's .tt-title row, so
+    // its strip shows no centred title but the button docks the same.
+    // The strip is hidden only when no sub-view is open (handled by
+    // setSubChromeVisible(false) in the subView message handler).
+    func applySubScrollState(animated: Bool) {
+        guard let glass = subHeaderGlass else { return }
+        let chromeUp = subViewBackButton != nil && !subViewBackButton.isHidden
+        // 26C102: on a static sub-view the strip never shows (see
+        // subViewStatic) — the glass stays hidden at height 0 and the
+        // back button floats alone over the page. Before this, the
+        // glass was unhidden on every open while its height stayed at
+        // the initial 44pt (the open-time refresh was skipped while
+        // the button was still hidden), painting a tinted band with a
+        // hard hairline edge across the status-bar zone of pages that
+        // never scroll — the band the user boxed on the About page.
+        let showStrip = chromeUp && !subViewStatic
+        if chromeUp {
+            // The title text refreshes on EVERY call while the chrome
+            // is up, not only when the strip shows — together with the
+            // reordered open branch this is the stale-title fix: the
+            // previous page's title can no longer survive an open.
+            subHeaderTitle.text = subDockTitle
+            subHeaderHeightConstraint?.constant = subViewStatic ? 0 : (DuoLayout.usesTopBarChrome(traitCollection) ? 44 : view.safeAreaInsets.top + 44)
+        }
+        // Visibility and alpha are owned by setSubChromeVisible (the
+        // open/close fade); here we only refresh the title, the strip
+        // height and the docked button position.
+        if showStrip {
+            glass.isHidden = false
+            // 26F128 H (user: "再打开的时候不要显示安全区，滑动的时候
+            // 显示安全区"): the glass backdrop + hairline ARE the
+            // safe-area band — off while the page sits at its scroll
+            // top (content runs flush to the top), on once scrolled.
+            // The title (inside the strip) and the back button stay
+            // visible either way; only the material toggles.
+            // 26F131 I (user: "把这个滑动也改成Apple UI"): the band
+            // material crossfades in/out like the system
+            // scroll-edge effect instead of hard-swapping. The
+            // material is the system glass (iOS 26 UIGlassEffect /
+            // systemMaterial below) — the scroll-edge family. The
+            // scroll-edge INTERACTION API itself needs a native
+            // UIScrollView that scrolls; this app's scrollers are
+            // web containers (#moreSheet / #timetablePanel /
+            // #trdScroll) and the WKWebView's own scrollView never
+            // scrolls (document is viewport-sized), so neither
+            // KVO on it nor UIScrollEdgeElementContainerInteraction
+            // can observe the scrolling. The band is therefore
+            // driven by the web containers' synchronous scroll
+            // signal (posted on flip, no rAF lag) into this native
+            // rendering — the documented fallback.
+            let targetEffect: UIVisualEffect? = subScrolled ? subHeaderEffect : nil
+            if animated && glass.effect !== targetEffect {
+                UIView.transition(with: glass, duration: 0.25, options: [.transitionCrossDissolve, .allowUserInteraction], animations: {
+                    glass.effect = targetEffect
+                    self.subHeaderSep?.isHidden = !self.subScrolled
+                }, completion: nil)
+            } else {
+                glass.effect = targetEffect
+                subHeaderSep?.isHidden = !subScrolled
+            }
+            self.view.bringSubviewToFront(glass)
+            if let button = self.subViewBackButton { self.view.bringSubviewToFront(button) }
+            // 26H05: the flow refresh button must ride above the
+            // glass too — without this the strip (brought front
+            // above) swallowed its taps (user: 点不动).
+            if let flowBtn = self.flowRefreshButton, !flowBtn.isHidden { self.view.bringSubviewToFront(flowBtn) }
+            self.dockSubViewBackButton()
+        } else if chromeUp {
+            glass.isHidden = true
+            if let button = self.subViewBackButton { self.view.bringSubviewToFront(button) }
+            if let flowBtn = self.flowRefreshButton, !flowBtn.isHidden { self.view.bringSubviewToFront(flowBtn) }
+            self.dockSubViewBackButton()
+        }
+        if animated {
+            UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut]) {
+                self.view.layoutIfNeeded()
+            }
+        } else {
+            self.view.layoutIfNeeded()
+        }
+    }
+
+    // iPad sub-view top cover (2026-11-22 fix): keep the cover's
+    // colour equal to the page background underneath (rootBackground
+    // is tab- and theme-aware: #f2f2f7 / #000 for Settings, #ffffff /
+    // #000 for the timetable panel) and its z-order sandwiched as
+    // webView < cover < tab bar < glass strip < back button, so the
+    // pill keeps floating (and stays tappable) above the covered zone
+    // while no web content can ever show through it. No-ops on iPhone
+    // (subTopCover is nil there).
+    func refreshSubTopCover() {
+        guard let cover = subTopCover else { return }
+        cover.backgroundColor = rootBackgroundColor()
+        view.insertSubview(cover, aboveSubview: webView)
+        bringTabBarToFront()
+        if let glass = subHeaderGlass { view.bringSubviewToFront(glass) }
+        if let button = subViewBackButton { view.bringSubviewToFront(button) }
+        if let flowBtn = flowRefreshButton, !flowBtn.isHidden { view.bringSubviewToFront(flowBtn) }
+    }
+
+    func setSubScrolled(_ scrolled: Bool) {
+        guard subScrolled != scrolled else { return }
+        subScrolled = scrolled
+        applySubScrollState(animated: true)
+    }
+
+    // 26G139: the header strip rides the swipe-back drag (user
+    // 2026-11-28: 「不应该是整个屏幕加上顶部一起滑动吗」 — the page
+    // slid under a fixed strip). The web posts the drag offset on
+    // every drag frame report (and 0 from every finisher); the
+    // strip views translate by it as one piece with the page.
+    // A transform, not a constraint change: layout, the docked
+    // position and the city-pill leading math are untouched, and
+    // dx == 0 restores the exact resting layout.
+    func setSubDragOffset(_ dx: CGFloat) {
+        let t = CGAffineTransform(translationX: dx, y: 0)
+        subHeaderGlass?.transform = t
+        subViewBackButton?.transform = t
+        flowRefreshButton?.transform = t // 26H04: rides the drag with the strip
+        subTopCover?.transform = t
+        // 26G142 (drag hitch): while the strip translates with
+        // the drag, its glass backdrop re-blurs the moving page
+        // every frame. Page and strip move by the same dx, so
+        // swap the material for a solid fill for the duration
+        // of the drag (visually steady while sliding) and
+        // restore the scroll-state material at dx == 0 —
+        // mirrors applySubScrollState's targetEffect without
+        // its layout/front side effects. No-op when the strip
+        // has no effect (page at scroll top) or is hidden.
+        if dx != 0 {
+            if !subDragSolid {
+                subDragSolid = true
+                if let glass = subHeaderGlass, glass.effect != nil {
+                    glass.effect = nil
+                    glass.backgroundColor = rootBackgroundColor()
+                }
+            }
+        } else if subDragSolid {
+            subDragSolid = false
+            if let glass = subHeaderGlass {
+                glass.backgroundColor = nil
+                glass.effect = subScrolled ? subHeaderEffect : nil
+            }
+        }
+    }
+
+    // Leave sub-view mode entirely (sub-view closed): forget the
+    // scroll state, dock title and frame centre. Visibility of the
+    // strip and button is owned by setSubChromeVisible (the fade).
+    func setSubViewHeader(title: String?) {
+        if title == nil {
+            subDockTitle = nil
+            subTimetableMode = false
+            subFrameCenter = nil
+            subScrolled = false
+            // 26C102: clear the label itself too — it previously kept
+            // the last page's title text while hidden, and (with the
+            // open-time refresh skipped) that stale text is what the
+            // next page inherited.
+            subHeaderTitle.text = nil
+        }
+    }
+
+    // Animate the sub-view chrome (glass strip + title + back button)
+    // in and out (user 2026-11-20 23:01: exiting a Settings sub-view
+    // snapped shut with no animation). The web content's close slide
+    // runs 0.45s ease-out (26D105: the .more-sub Vue transition's
+    // leave), so the native chrome fades out over the same 0.45s.
+    // Show: unhide at alpha 0, then fade to
+    // 1. Hide: fade to 0, then hide for real and restore alpha 1 so
+    // the next show starts clean. A re-open during the fade-out
+    // cancels it (subChromeClosing flag + removing the animations).
+    func setSubChromeVisible(_ visible: Bool) {
+        guard let glass = subHeaderGlass, let button = subViewBackButton else { return }
+        // 26E127 fix 12: track the real subview-open state here
+        // (the subView handler's setTopChromeHidden(false) after a
+        // close must not re-show a back button with no subview
+        // open). 26F131 B removed the topChromeHidSubChrome latch
+        // along with the scroll-hide of the strip itself.
+        subChromeOpen = visible
+        subViewEdgePan?.isEnabled = visible
+        // 26H05: hide the native switches for the slide (see
+        // subTransitionUntil) — the settle sweep re-reports
+        // their frames once the page rests.
+        subTransitionUntil = Date().addingTimeInterval(0.35)
+        hideCellularSwitch(); hideWifiSwitch()
+        // 26G140: every show/hide supersedes earlier fade work.
+        subChromeHideGen += 1
+        if visible {
+            subChromeClosing = false
+            glass.layer.removeAllAnimations()
+            button.layer.removeAllAnimations()
+            subTopCover?.layer.removeAllAnimations()
+            let wasHidden = glass.isHidden && button.isHidden
+            glass.isHidden = false
+            button.isHidden = false
+            // 26H04: the flow-page refresh button joins the chrome
+            // only while the flow page is the open sub-view
+            flowRefreshButton?.isHidden = !subFlowRefreshVisible
+            // iPad top cover (2026-11-22 fix): show with the chrome,
+            // recoloured and z-ordered under the pill/strip/button.
+            if let cover = subTopCover {
+                cover.isHidden = false
+                refreshSubTopCover()
+            }
+            view.bringSubviewToFront(glass)
+            view.bringSubviewToFront(button)
+            if let flowBtn = flowRefreshButton { view.bringSubviewToFront(flowBtn) }
+            if wasHidden {
+                // 26G139: a fresh show always starts at the
+                // resting offset (no drag can be in flight).
+                setSubDragOffset(0)
+                glass.alpha = 0
+                button.alpha = 0
+                flowRefreshButton?.alpha = 0
+                subTopCover?.alpha = 0
+                UIView.animate(withDuration: 0.28, delay: 0, options: [.curveEaseOut]) {
+                    glass.alpha = 1
+                    button.alpha = 1
+                    self.flowRefreshButton?.alpha = 1
+                    self.subTopCover?.alpha = 1
+                }
+            } else {
+                glass.alpha = 1
+                button.alpha = 1
+                flowRefreshButton?.alpha = 1
+                subTopCover?.alpha = 1
+            }
+            // 26F132: the button is up now — recompute the map
+            // top chrome against the REAL visibility (the dock
+            // call before this ran while the button was still
+            // hidden, so it could only ever pick the 12pt home).
+            refreshMapTopChrome()
+        } else {
+            // 26F132: both already hidden — still re-assert the
+            // map top chrome (cheap, and closes the stuck-
+            // offset path below for good). 26G140: also reset
+            // alpha + drag offset here, so a state left mid-fade
+            // by an interrupted animation can never resurrect at
+            // partial alpha on the next show.
+            guard !glass.isHidden || !button.isHidden else {
+                glass.alpha = 1
+                button.alpha = 1
+                flowRefreshButton?.isHidden = true
+                flowRefreshButton?.alpha = 1
+                subTopCover?.alpha = 1
+                setSubDragOffset(0)
+                refreshMapTopChrome()
+                return
+            }
+            subChromeClosing = true
+            // 26H05: 0.25s to match the web leave (.25s since
+            // 26H04) — the old 0.45s fade lagged the slide and
+            // read as 卡顿返回 on device.
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut], animations: {
+                glass.alpha = 0
+                button.alpha = 0
+                self.flowRefreshButton?.alpha = 0
+                self.subTopCover?.alpha = 0
+            }) { [weak self] _ in
+                // 26G140: hide iff the chrome should be CLOSED at
+                // completion time (subChromeOpen is the desired
+                // state, set at entry) — not merely iff this fade
+                // was never superseded. The old subChromeClosing
+                // guard could skip the hide entirely when a show
+                // intervened and a later hide's completion was the
+                // one that got dropped, leaving the back chevron
+                // stuck at partial alpha over the transfer page
+                // (user 2026-11-28 「退出残影」: faint chevron at
+                // top-left after map jump exit + detail close).
+                guard let self = self, !self.subChromeOpen else { return }
+                self.subChromeClosing = false
+                glass.isHidden = true
+                button.isHidden = true
+                glass.alpha = 1
+                button.alpha = 1
+                self.flowRefreshButton?.isHidden = true
+                self.flowRefreshButton?.alpha = 1
+                // 26G139: hidden chrome carries no drag offset
+                // into its next show.
+                self.setSubDragOffset(0)
+                if let cover = self.subTopCover {
+                    cover.isHidden = true
+                    cover.alpha = 1
+                }
+                // 26F132 (user 2026-11-27: after jumping from route
+                // detail to the map, the 北京 pill stayed shifted
+                // right): the tab change showed the pill while this
+                // button was still fading (isHidden == false), so
+                // updateCityPillLeading picked the 70pt offset —
+                // and nothing recomputed it once the button
+                // actually hid. Do it here, at the moment the
+                // visibility flips.
+                self.refreshMapTopChrome()
+            }
+            // 26G140 watchdog: if the fade-out's completion is
+            // ever lost (animation interrupted without a
+            // completion, the stuck-at-~50%-alpha state behind
+            // the 「退出残影」 report), force the closed state
+            // deterministically just after the fade should have
+            // ended. Generation-checked so a newer show/hide
+            // always wins; mirrors the 26G137 web-side watchdog.
+            let gen = subChromeHideGen
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                guard let self = self, self.subChromeHideGen == gen, !self.subChromeOpen else { return }
+                self.subChromeClosing = false
+                glass.layer.removeAllAnimations()
+                button.layer.removeAllAnimations()
+                self.flowRefreshButton?.layer.removeAllAnimations()
+                self.subTopCover?.layer.removeAllAnimations()
+                glass.isHidden = true
+                button.isHidden = true
+                glass.alpha = 1
+                button.alpha = 1
+                self.flowRefreshButton?.isHidden = true
+                self.flowRefreshButton?.alpha = 1
+                self.setSubDragOffset(0)
+                if let cover = self.subTopCover {
+                    cover.isHidden = true
+                    cover.alpha = 1
+                }
+                self.refreshMapTopChrome()
+            }
+        }
+    }
+
+    // 26E126 R + 26E127 fix 5: top chrome hides on scroll-down, returns on
+    // scroll-up (user 2026-11-24). The web posts topChrome {hide}
+    // from the #moreSheet scroll listener. 26F131 B (user
+    // 2026-11-26, ranking-page screenshot): the sub-view strip
+    // (safe-area band + title + back button) must NEVER hide on
+    // scroll — the 26E126 R scroll-hide removed the whole strip
+    // while scrolling down, so on long sub-pages (mileage
+    // ranking) the user stopped mid-scroll with no band and rows
+    // running under the status bar, contradicting the 26F128 H
+    // rule (band shows whenever scrolled). Now only the iPad
+    // floating tab pill hides for reading room; the strip stays
+    // up and its glass backdrop keeps following the scroll
+    // state (applySubScrollState). The splash / whatsnew gate
+    // owns visibility while either page is up, so posts are
+    // ignored then. Force-shown again on sub-view open/close
+    // and on every tab switch (setWebTab).
+    var topChromeHidden = false
+    var subChromeOpen = false // 26E127 fix 12: whether a native subview is actually open
+    // 26H08: true when presentAppearance opened the strip
+    // itself (native Settings flow — no web sub-view owns it
+    // underneath), so dismissAppearance must close it again.
+    // In the web flow the web sub-view owns the strip and its
+    // own subView(false) post closes it.
+    var appearanceOwnsChrome = false
+
+    // 26F129 D: bottom edge of the native sub-header strip.
+    // The city page's native download buttons must never cover
+    // the strip (title + back button) at any scroll position —
+    // when their web slot scrolls up into the strip's zone the
+    // buttons hide instead of riding over it.
+    var subHeaderBottomY: CGFloat {
+        guard subChromeOpen, let g = subHeaderGlass else { return 0 }
+        return g.frame.maxY
+    }
+    func setTopChromeHidden(_ hidden: Bool) {
+        guard !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing else { return }
+        if hidden == topChromeHidden { return }
+        topChromeHidden = hidden
+        // 26F131 B: only the iPad floating tab pill hides on
+        // scroll-down. The sub-view strip (band + title + back
+        // button + iPad cover) stays up at all times so the
+        // safe-area band shows whenever the page is scrolled
+        // (26F128 H) and the controls stay usable; its glass
+        // backdrop is driven by applySubScrollState.
+        guard DuoLayout.usesTopBarChrome(traitCollection) else {
+            if !hidden && subChromeOpen { applySubScrollState(animated: false) }
+            return
+        }
+        // The bar that scroll-hides on iPad is the system top
+        // tab bar now (26A18 system containers); the flag folds
+        // into updateSideBarLayout's visibility math.
+        updateSideBarLayout()
+    }
+
+    // MARK: - Native Appearance picker (user 2026-11-19)
+
+    // Present the native 外观 picker. Reads the current theme from the
+    // web first so the picker shows the correct initial selection (which
+    // card is checked, whether 自动 is ON); falls back to "system" if the
+    // web is not ready. No-op if the picker is already showing.
+
+    /// Build + wire the native 外观 picker (shared by the legacy
+    /// web overlay in presentAppearance and, since 2026-12-13,
+    /// the Settings NavigationStack push — user: 把这个按钮和
+    /// 其他按钮改成一样的; the pushed page gets the system
+    /// navigation bar back button/title like every other
+    /// Settings sub-page instead of the hand-built sub-view
+    /// chrome disc). Initial state comes from the persisted
+    /// metro-theme values (the same source applyAppearance*
+    /// writes); the overlay path re-configures from the web
+    /// read afterwards, as before.
+    func makeAppearanceView(embeddedInNavigationStack: Bool,
+                            onPageChange: ((String) -> Void)?) -> AppearanceView {
+        let picker = AppearanceView(
+            lightTitle: L("more.theme.light"),
+            darkTitle: L("more.theme.dark"),
+            autoTitle: L("more.theme.auto"),
+            appearanceTitle: L("more.appearance"),
+            optionsTitle: L("more.theme.timed"),
+            systemTitle: L("more.theme.system"),
+            scheduleTitle: L("more.theme.schedule"),
+            sunsetTitle: L("more.theme.sunset"),
+            customTitle: L("more.theme.custom"),
+            lightAtTitle: L("more.theme.lightAt"),
+            darkAtTitle: L("more.theme.darkAt"),
+            autoDesc: L("more.theme.autoDesc"),
+            systemDesc: L("more.theme.systemDesc"),
+            sunsetDesc: L("more.theme.sunsetDesc"),
+            embeddedInNavigationStack: embeddedInNavigationStack
+        )
+        picker.onThemeChange = { [weak self] key in
+            self?.applyAppearanceTheme(key)
+        }
+        picker.lightPreview.refreshPoster(city: currentCity)
+        picker.darkPreview.refreshPoster(city: currentCity)
+        picker.onScheduleChange = { [weak self] lightAt, darkAt in
+            // Custom times take over from 日落到日出.
+            UserDefaults.standard.set(false, forKey: "metro-theme-sunset")
+            self?.applyAppearanceSchedule(lightAt: lightAt, darkAt: darkAt)
+        }
+        picker.onSunsetChange = { [weak self] in
+            self?.applyAppearanceSunset()
+        }
+        picker.onPageChange = onPageChange
+        let d = UserDefaults.standard
+        let theme = d.string(forKey: "metro-theme").flatMap {
+            ["system", "light", "dark", "schedule"].contains($0) ? $0 : nil
+        } ?? "system"
+        picker.configure(theme: theme,
+                         effectiveDark: effectiveDarkResolved(),
+                         lightAt: d.string(forKey: "metro-theme-light-at") ?? "07:00",
+                         darkAt: d.string(forKey: "metro-theme-dark-at") ?? "19:00",
+                         sunset: d.bool(forKey: "metro-theme-sunset"))
+        return picker
+    }
+
+    func presentAppearance() {
+        guard appearanceView == nil else { return }
+        webView.evaluateJavaScript("window.metroApp ? (window.metroApp.theme + '|' + (window.metroApp.themeLightAt || '07:00') + '|' + (window.metroApp.themeDarkAt || '19:00')) : null") { [weak self] result, _ in
+            guard let self = self else { return }
+            DispatchQueue.main.async {
+                guard self.appearanceView == nil else { return }
+                let parts = ((result as? String) ?? "").split(separator: "|").map(String.init)
+                let theme = (parts.first).flatMap { ["system", "light", "dark", "schedule"].contains($0) ? $0 : nil } ?? "system"
+                let lightAt = parts.count > 1 ? parts[1] : "07:00"
+                let darkAt = parts.count > 2 ? parts[2] : "19:00"
+                let picker = self.makeAppearanceView(embeddedInNavigationStack: false) { [weak self] page in
+                    guard let self = self else { return }
+                    let title = page == "options" ? self.L("more.theme.timed") : self.L("more.appearance")
+                    // 26H08: keep subDockTitle in sync —
+                    // applySubScrollState re-asserts it into the
+                    // label on every call (glass slider moves
+                    // included), so writing only the label let
+                    // the next re-assert clobber the picker's
+                    // page title with a stale/nil dock title.
+                    self.subDockTitle = title
+                    self.subHeaderTitle.text = title
+                }
+                // Overlay path keeps its web-read initial state.
+                picker.configure(theme: theme, effectiveDark: self.traitCollection.userInterfaceStyle == .dark, lightAt: lightAt, darkAt: darkAt, sunset: UserDefaults.standard.bool(forKey: "metro-theme-sunset"))
+                picker.translatesAutoresizingMaskIntoConstraints = false
+                // Entry animation (user 2026-11-19, 进入动画优化）:
+                // slide in from the right + fade, like an iOS push.
+                picker.alpha = 0
+                picker.transform = CGAffineTransform(translationX: 24, y: 0)
+                self.view.addSubview(picker)
+                NSLayoutConstraint.activate([
+                    picker.topAnchor.constraint(equalTo: self.view.topAnchor),
+                    picker.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
+                    picker.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
+                    picker.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
+                ])
+                self.appearanceView = picker
+                // 26G137: same stray-switch guard as the language
+                // picker — hide both Settings switches while up.
+                self.hideNearbySmartSwitch()
+                self.hideCellularSwitch(); self.hideWifiSwitch()
+                // The native back button must stay on top of the picker
+                // (the picker covers the web view, tab bar and pills).
+                // Reset its position first: a frame-synced position left
+                // over from a web sub-view overlaps the picker's title
+                // (user 2026-11-20 screenshot: button on top of 语言).
+                self.resetSubViewBackButtonPosition()
+                self.setSubViewBackButtonVisible(true)
+                // 26H08 fix (user: 「外观两个字呢」— no title on
+                // the picker): the strip (glass + centred title)
+                // was never shown on this path — only the back
+                // button was — and applySubScrollState kept
+                // re-asserting subDockTitle (nil in the native
+                // Settings flow) over onPageChange's writes.
+                // Mirror the web subView-open path: dock the
+                // title, unhide the chrome, then refresh the
+                // header state. Ownership is captured first so
+                // dismiss only closes a strip the picker opened.
+                self.appearanceOwnsChrome = !self.subChromeOpen
+                self.subDockTitle = self.L("more.appearance")
+                self.subTimetableMode = false
+                self.subViewStatic = false
+                self.subScrolled = false
+                self.setSubChromeVisible(true)
+                self.applySubScrollState(animated: false)
+                // Re-pin the chrome to the LIVE effective
+                // appearance as the picker opens (2026-12-13:
+                // grey disc / black chevron / invisible title
+                // over the dark picker — the pin was only
+                // refreshed on theme/trait changes, so a stale
+                // pin from before a system flip survived into
+                // this page).
+                self.refreshSolidChrome()
+                UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut]) {
+                    picker.alpha = 1
+                    picker.transform = .identity
+                }
+            }
+        }
+    }
+
+    func dismissAppearance() {
+        guard let picker = appearanceView else { return }
+        appearanceView = nil
+        setSubViewBackButtonVisible(false)
+        // Title-residue fix (native Settings, user screenshot
+        // 2026-11-29: 「外观」 floating over the Settings home):
+        // while the picker is up, applySubScrollState unhides the
+        // strip glass and onPageChange writes 外观 into
+        // subHeaderTitle. The web flow closes the strip via its
+        // subView(false) post, but the native Settings flow never
+        // posts one — so close it here the same way when the
+        // picker opened the strip itself (appearanceOwnsChrome,
+        // captured in presentAppearance). The old `!subChromeOpen`
+        // test stopped working once presentAppearance started
+        // showing the strip (subChromeOpen is then true for the
+        // whole picker session); ownership is the real signal.
+        if appearanceOwnsChrome {
+            appearanceOwnsChrome = false
+            setSubViewHeader(title: nil)
+            setSubChromeVisible(false)
+        }
+        // 26H05: 0.25s, matching the shared back path.
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut], animations: {
+            picker.alpha = 0
+            picker.transform = CGAffineTransform(translationX: 24, y: 0)
+        }, completion: { _ in picker.removeFromSuperview() })
+    }
+
+    // Siri Shortcuts setup (Settings -> 通用 -> Siri快捷指令 ->
+    // tap a row). App Intents cannot use the system Add-to-Siri
+    // sheet (INUIAddVoiceShortcutViewController only accepts
+    // INIntent/NSUserActivity); the AppShortcuts provider lists
+    // them in the Shortcuts app automatically. A tap donates
+    // the intent (feeds Siri suggestions) and opens the
+    // Shortcuts app's editor, where the user adds the action.
+    /// iCloud shortcut links supplied by the user (2026-12-12,
+    /// 按链接加入): tapping a Siri shortcut row with a link
+    /// opens that iCloud shortcut's add page directly, instead
+    /// of the blank Shortcuts editor. Rows without a link yet
+    /// keep the donate + editor flow below; add entries here
+    /// as the user supplies more links.
+    static let shortcutICloudLinks: [String: String] = [
+        "openApp": "https://www.icloud.com/shortcuts/7e9d6ce45d5b4c92975d44d444ca64cc", // 打开轻地铁
+        "firstTrain": "https://www.icloud.com/shortcuts/9579b387d8ea4654b58ebefec539269e", // 查询首班车
+        "lastTrain": "https://www.icloud.com/shortcuts/fde5524207fa49999863e82da784005f", // 查询末班车
+        "lastTrainAlert": "https://www.icloud.com/shortcuts/821492f6b2d948ac8049802166a2fc27", // 末班车通知
+        "nextTrainArrival": "https://www.icloud.com/shortcuts/82e9e4e3e16443a1be4ab8e54c5ea11f", // 列车还有多久到站
+        "planRoute": "https://www.icloud.com/shortcuts/aaaefcc73ba84988b5b95330112d654c", // 规划路线
+        "nearestStation": "https://www.icloud.com/shortcuts/bf37e544fca44b08b5b0ceda42d16e88", // 最近的车站
+        "lineMap": "https://www.icloud.com/shortcuts/3a2321c5920649f782cc2cf09cd7aa26", // 打开线路图
+    ]
+
+    func presentShortcutSetup(for id: String) {
+        guard let shortcut = SubwayShortcutID(rawValue: id) else { return }
+        Task { try? await shortcut.makeIntent().donate() }
+        if let link = Self.shortcutICloudLinks[id], let url = URL(string: link) {
+            UIApplication.shared.open(url, options: [:]) { [weak self] success in
+                if !success { self?.openShortcutsAppForAdding() }
+            }
+            return
+        }
+        openShortcutsAppForAdding()
+    }
+
+    func openShortcutsAppForAdding() {
+        guard let editorURL = URL(string: "shortcuts://create-shortcut") else { return }
+        UIApplication.shared.open(editorURL, options: [:]) { success in
+            if !success, let homeURL = URL(string: "shortcuts://") {
+                UIApplication.shared.open(homeURL, options: [:], completionHandler: nil)
+            }
+        }
+    }
+
+    // MARK: - Native Language picker (user 2026-11-19)
+
+    // The name of the system language, shown on the right of the
+    // 跟随系统 row (mirrors the web's langDisplayName for the system
+    // language).
+    func systemLangDisplayName() -> String {
+        switch Self.systemLang() {
+        case "zh-Hant": return L("more.lang.hant")
+        case "en": return L("more.lang.en")
+        case "es-MX": return L("more.lang.es")
+        case "ja": return L("more.lang.ja")
+        case "de": return L("more.lang.de")
+        case "pt-BR": return L("more.lang.pt")
+        default: return L("more.lang.hans")
+        }
+    }
+
+    func languageTitles() -> [String] {
+        [L("more.lang.system"), L("more.lang.hans"), L("more.lang.hant"), L("more.lang.en"),
+         L("more.lang.es"), L("more.lang.ja"), L("more.lang.de"), L("more.lang.pt")]
+    }
+
+    // Present the native 语言 picker. Reads the web's langPref first so
+    // the checkmark starts on the current choice; falls back to
+    // "system" if the web is not ready. No-op if already showing.
+    func presentLanguage() {
+        guard languageView == nil else { return }
+        webView.evaluateJavaScript("window.metroApp ? window.metroApp.langPref : null") { [weak self] result, _ in
+            guard let self = self else { return }
+            DispatchQueue.main.async {
+                guard self.languageView == nil else { return }
+                let pref = (result as? String).flatMap { ["system", "zh-Hans", "zh-Hant", "en", "es-MX", "ja", "de", "pt-BR"].contains($0) ? $0 : nil } ?? "system"
+                let picker = LanguageView(
+                    pageTitle: self.L("more.lang"),
+                    titles: self.languageTitles(),
+                    systemDetail: self.systemLangDisplayName()
+                )
+                picker.onSelect = { [weak self] key in
+                    self?.applyLanguageChoice(key)
+                }
+                picker.configure(selected: pref)
+                picker.translatesAutoresizingMaskIntoConstraints = false
+                // Entry animation: slide in from the right + fade,
+                // like an iOS push (same as the Appearance picker).
+                picker.alpha = 0
+                picker.transform = CGAffineTransform(translationX: 24, y: 0)
+                self.view.addSubview(picker)
+                NSLayoutConstraint.activate([
+                    picker.topAnchor.constraint(equalTo: self.view.topAnchor),
+                    picker.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
+                    picker.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
+                    picker.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
+                ])
+                self.languageView = picker
+                // 26G137: never leave a Settings switch floating
+                // over the picker (placeOneSwitch also refuses to
+                // re-show while a picker is up).
+                self.hideNearbySmartSwitch()
+                self.hideCellularSwitch(); self.hideWifiSwitch()
+                self.resetSubViewBackButtonPosition()
+                self.setSubViewBackButtonVisible(true)
+                UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut]) {
+                    picker.alpha = 1
+                    picker.transform = .identity
+                }
+            }
+        }
+    }
+
+    func dismissLanguage() {
+        guard let picker = languageView else { return }
+        languageView = nil
+        setSubViewBackButtonVisible(false)
+        // Same strip-residue guard as dismissAppearance: the
+        // language picker never writes the strip title, but close
+        // the strip chrome here too when no web sub-view is open
+        // so it can never leak over the native Settings pages.
+        if !subChromeOpen {
+            setSubViewHeader(title: nil)
+            setSubChromeVisible(false)
+        }
+        // 26H05: 0.25s, matching the shared back path.
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut], animations: {
+            picker.alpha = 0
+            picker.transform = CGAffineTransform(translationX: 24, y: 0)
+        }, completion: { _ in picker.removeFromSuperview() })
+    }
+
+    // Apply a language picked in the native picker. The web owns the
+    // language state: its setLang() switches the UI and posts
+    // langChanged, which native setLang() then persists (metro-lang /
+    // metro-lang-explicit) — so do NOT persist anything here.
+    func applyLanguageChoice(_ key: String) {
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.setLang('\(key)')", completionHandler: nil)
+    }
+
+    // Apply a theme picked in the native picker. Reuses the web's
+    // setTheme()/applyTheme() (guarded form, same as themeButtonTapped),
+    // so web and native stay in sync. No local theme state is kept.
+    func applyAppearanceTheme(_ key: String) {
+        // 26C102: persist the choice natively too, not only via the
+        // web's themeState post — the launch splash reads metro-theme
+        // / metro-dark at viewDidLoad, and on device those posts
+        // alone left the splash on the stale appearance.
+        UserDefaults.standard.set(key, forKey: "metro-theme")
+        let dark = key == "dark" || (key == "system" && traitCollection.userInterfaceStyle == .dark)
+        UserDefaults.standard.set(dark, forKey: "metro-dark")
+        themeResolvedThisSession = true
+        // 2026-12-13: flip the native side NOW, not on the web's
+        // themeState round-trip — the Settings page behind the
+        // picker follows SettingsStore.theme, which otherwise
+        // stayed on the old mode until re-entered.
+        settingsStore?.reloadFromDefaults()
+        refreshSolidChrome()
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.setTheme('\(key)')", completionHandler: nil)
+    }
+
+    // 26H06: custom light/dark schedule (user 2026-11-29).
+    // Persists natively (launch splash reads metro-dark) and
+    // hands the times to the web, which owns the minute tick.
+    func applyAppearanceSchedule(lightAt: String, darkAt: String) {
+        UserDefaults.standard.set("schedule", forKey: "metro-theme")
+        UserDefaults.standard.set(lightAt, forKey: "metro-theme-light-at")
+        UserDefaults.standard.set(darkAt, forKey: "metro-theme-dark-at")
+        func mins(_ s: String) -> Int {
+            let p = s.split(separator: ":")
+            return (Int(p.first ?? "0") ?? 0) * 60 + (Int(p.last ?? "0") ?? 0)
+        }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        let n = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        let l = mins(lightAt), d = mins(darkAt)
+        let dark = l <= d ? (n >= d || n < l) : (n >= d && n < l)
+        UserDefaults.standard.set(dark, forKey: "metro-dark")
+        themeResolvedThisSession = true
+        settingsStore?.reloadFromDefaults()
+        refreshSolidChrome()
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.setThemeSchedule('\(lightAt)', '\(darkAt)')", completionHandler: nil)
+    }
+
+    // 日落到日出 (2026-11-30): sunrise/sunset via the NOAA solar
+    // calculation (zenith 90.833°), from the last known location
+    // when available. Without a location fix it falls back to
+    // Beijing coordinates as an approximation — solar times vary
+    // by only a few minutes across nearby cities, and the stored
+    // times are recomputed daily (launch + becoming active), so
+    // the approximation never drifts beyond one day.
+    static func solarTimes(on date: Date, coordinate: CLLocationCoordinate2D?) -> (sunrise: String, sunset: String) {
+        let lat = coordinate?.latitude ?? 39.9042
+        let lng = coordinate?.longitude ?? 116.4074
+        let tzHours = Double(TimeZone.current.secondsFromGMT(for: date)) / 3600.0
+        let cal = Calendar.current
+        let dayOfYear = Double(cal.ordinality(of: .day, in: .year, for: date) ?? 1)
+        let gamma = 2 * Double.pi / 365.0 * (dayOfYear - 1)
+        let eqTime = 229.18 * (0.000075 + 0.001868 * cos(gamma) - 0.032077 * sin(gamma) - 0.014615 * cos(2 * gamma) - 0.040849 * sin(2 * gamma)) // minutes
+        let decl = 0.006918 - 0.399912 * cos(gamma) + 0.070257 * sin(gamma) - 0.006758 * cos(2 * gamma) + 0.000907 * sin(2 * gamma) - 0.002697 * cos(3 * gamma) + 0.00148 * sin(3 * gamma) // radians
+        let latRad = lat * Double.pi / 180
+        let zenith = 90.833 * Double.pi / 180
+        var cosHA = cos(zenith) / (cos(latRad) * cos(decl)) - tan(latRad) * tan(decl)
+        cosHA = min(max(cosHA, -1), 1)
+        let haDeg = acos(cosHA) * 180 / Double.pi
+        let sunriseUTC = 720 - 4 * (lng + haDeg) - eqTime
+        let sunsetUTC = 720 - 4 * (lng - haDeg) - eqTime
+        func fmt(_ utcMinutes: Double) -> String {
+            var m = Int((utcMinutes + tzHours * 60).rounded()) % 1440
+            if m < 0 { m += 1440 }
+            return String(format: "%02d:%02d", m / 60, m % 60)
+        }
+        return (fmt(sunriseUTC), fmt(sunsetUTC))
+    }
+
+    // Apply the 日落到日出 flavour: today's solar times become
+    // the schedule times (the web's minute tick then flips the
+    // appearance at sunrise/sunset), flagged so launch and
+    // becoming-active recompute them daily.
+    func applyAppearanceSunset() -> (String, String) {
+        let coord = locationManager?.location?.coordinate ?? CLLocationManager().location?.coordinate
+        let t = Self.solarTimes(on: Date(), coordinate: coord)
+        applyAppearanceSchedule(lightAt: t.sunrise, darkAt: t.sunset)
+        UserDefaults.standard.set(true, forKey: "metro-theme-sunset")
+        return t
+    }
+
+    // Daily refresh of the 日落到日出 times (launch handles the
+    // first frame in SceneDelegate; this covers an app left
+    // running across midnight).
+    @objc func refreshSunsetScheduleIfNeeded() {
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "metro-theme-sunset"), d.string(forKey: "metro-theme") == "schedule" else { return }
+        let coord = locationManager?.location?.coordinate ?? CLLocationManager().location?.coordinate
+        let t = Self.solarTimes(on: Date(), coordinate: coord)
+        if d.string(forKey: "metro-theme-light-at") != t.sunrise || d.string(forKey: "metro-theme-dark-at") != t.sunset {
+            applyAppearanceSchedule(lightAt: t.sunrise, darkAt: t.sunset)
+            d.set(true, forKey: "metro-theme-sunset")
+        }
+    }
+
+    // MARK: - Native Liquid Glass top pills
+
+    // The two top pills are native UIButtons with Apple's true Liquid
+    // Glass (metroGlassButtonConfiguration(), iOS 26+; a frosted blur
+    // fallback on older iOS). CSS backdrop-filter can only approximate
+    // Liquid Glass, which is why the web pills kept being rejected.
+    // Beijing keeps its blue theme; Shenyang uses gold.
+    func setupNativePills() {
+        cityPill = UIButton(type: .system)
+        // Map tools pill (right side, B80 user 「三钮侧面」
+        // 「避状态栏」): one vertical capsule down the right
+        // edge with a my-location arrow, zoom reset and station
+        // search. Its top anchors below the safe area and the
+        // city-pill row, clear of the status bar.
+        mapToolsPill = UIView()
+        mapToolsPill.translatesAutoresizingMaskIntoConstraints = false
+        locateButton = UIButton(type: .system)
+        locateButton.translatesAutoresizingMaskIntoConstraints = false
+        // 2026-12-04 (user): locate arrow is the user's navigation-
+        // arrow artwork (web/navarrow-icon*.b64, decoded by build.sh)
+        // as an alpha-mask template so it tints like the symbols.
+        locateButton.setImage(UIImage(named: "NavArrowIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "location.fill"), for: .normal)
+        locateButton.addTarget(self, action: #selector(centerOnMyLocation), for: .touchUpInside)
+        searchPill = UIButton(type: .system)
+        searchPill.translatesAutoresizingMaskIntoConstraints = false
+        searchPill.setImage(UIImage(systemName: "magnifyingglass"), for: .normal)
+        searchPill.addTarget(self, action: #selector(openStationSearch), for: .touchUpInside)
+        resetZoomButton = UIButton(type: .system)
+        resetZoomButton.translatesAutoresizingMaskIntoConstraints = false
+        resetZoomButton.setImage(UIImage(systemName: "arrow.counterclockwise"), for: .normal)
+        resetZoomButton.addTarget(self, action: #selector(resetMapZoom), for: .touchUpInside)
+        mapToolsMoreButton = UIButton(type: .system)
+        mapToolsMoreButton.translatesAutoresizingMaskIntoConstraints = false
+        mapToolsMoreButton.setImage(UIImage(systemName: "ellipsis"), for: .normal)
+        mapToolsMoreButton.accessibilityLabel = L("map.tool.more")
+        mapToolsMoreButton.menu = mapToolsMoreMenu()
+        mapToolsMoreButton.showsMenuAsPrimaryAction = true
+        mapToolsMoreButton.isHidden = true
+        let divider2 = UIView()
+        divider2.translatesAutoresizingMaskIntoConstraints = false
+        divider2.backgroundColor = .separator // 26F130 (fold-in 3): visible on the solid pill in both modes
+        let divider = UIView()
+        divider.translatesAutoresizingMaskIntoConstraints = false
+        divider.backgroundColor = .separator // 26F130 (fold-in 3): visible on the solid pill in both modes
+        mapToolsDividers = [divider, divider2]
+        // Native toolbar glass (user 2026-12-13 「改原生」):
+        // ONE capsule of system UIGlassEffect holding the
+        // three plain icon buttons + dividers. The earlier
+        // UIGlassContainerEffect + three glass buttons
+        // merged into a wavy three-circle blob on device
+        // (spacing too wide, each button its own circle);
+        // a single glass capsule reads as one toolbar.
+        // Below iOS 26 the solid capsule stays.
+        var toolsHost = mapToolsPill!
+        if #available(iOS 26.0, *) {
+            let container = UIVisualEffectView(
+                effect: metroGlassEffect())
+            container.layer.cornerRadius = 22
+            container.layer.cornerCurve = .continuous
+            container.clipsToBounds = true
+            container.translatesAutoresizingMaskIntoConstraints = false
+            mapToolsPill.addSubview(container)
+            NSLayoutConstraint.activate([
+                container.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
+                container.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
+                container.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
+                container.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
+            ])
+            mapToolsGlassContainer = container
+            toolsHost = container.contentView
+        }
+        toolsHost.addSubview(locateButton)
+        toolsHost.addSubview(divider)
+        toolsHost.addSubview(resetZoomButton)
+        toolsHost.addSubview(divider2)
+        toolsHost.addSubview(searchPill)
+        toolsHost.addSubview(mapToolsMoreButton)
+        NSLayoutConstraint.activate([
+            mapToolsMoreButton.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
+            mapToolsMoreButton.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
+            mapToolsMoreButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
+            mapToolsMoreButton.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
+        ])
+        cityPill.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(cityPill)
+        view.addSubview(mapToolsPill)
+        // 26F132: jump-mode exit button (top-left corner; hidden
+        // unless the web reports the detail→map jump mode).
+        mapExitButton = UIButton(type: .system)
+        mapExitButton.translatesAutoresizingMaskIntoConstraints = false
+        mapExitButton.isHidden = true
+        mapExitButton.addTarget(self, action: #selector(mapExitTapped), for: .touchUpInside)
+        view.addSubview(mapExitButton)
+        // 26A18: cancel-trip button (hidden unless a trip runs).
+        tripCancelButton = UIButton(type: .system)
+        tripCancelButton.translatesAutoresizingMaskIntoConstraints = false
+        tripCancelButton.isHidden = true
+        tripCancelButton.addTarget(self, action: #selector(tripCancelTapped), for: .touchUpInside)
+        view.addSubview(tripCancelButton)
+        // (The temporary map-tab diagnostic readout that lived
+        // here was removed in 26G137 once the user confirmed
+        // the exit button renders on device.)
+        // Pills sit at the top safe area on iPhone. On iPad the tab bar
+        // floats at the top (build 74), so the pills sit below it.
+        cityPillLeadingConstraint = cityPill.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12)
+        // Trailing follows the webView (Duo sidebar avoidance);
+        // activates lazily via syncWebAnchoredChrome — the
+        // safe-area fallback holds the same inset until the map
+        // tab joins this hierarchy (26A18 launch crash fix).
+        mapToolsWebTrailing = mapToolsPill.trailingAnchor.constraint(equalTo: webView.trailingAnchor, constant: -12)
+        mapToolsFallbackTrailing = mapToolsPill.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12)
+        // Pad-anchor deferral (see backButton in viewDidLoad):
+        // the pills' tops follow the tab bar's bottom edge on
+        // iPad, but that anchor only activates once the tab bar
+        // is in this hierarchy; safe-area fallbacks hold them
+        // until syncPadBarAnchoredChrome swaps.
+        let pillsIsPad = DuoLayout.usesTopBarChrome(traitCollection)
+        cityPillFallbackTop = cityPill.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10)
+        mapExitFallbackTop = mapExitButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10)
+        mapToolsFallbackTop = mapToolsPill.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 56)
+        if pillsIsPad {
+            cityPillPadTop = cityPill.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
+            mapExitPadTop = mapExitButton.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
+            mapToolsPadTop = mapToolsPill.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 56)
+        }
+        NSLayoutConstraint.activate([
+            cityPillLeadingConstraint!,
+            cityPillFallbackTop!,
+            // City pill matches the right tools pill height (36).
+            cityPill.heightAnchor.constraint(equalToConstant: 36),
+            mapExitButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+            mapExitFallbackTop!,
+            mapExitButton.widthAnchor.constraint(equalToConstant: 36),
+            mapExitButton.heightAnchor.constraint(equalToConstant: 36),
+            // 26A18: cancel-trip capsule sits under the city pill in
+            // the same column (leading follows the pill, incl. its
+            // jump-mode shift right), 36pt tall like the tools pill
+            // on the right; on a Duo it stays on the left, clear of
+            // the system side bar and below the status-bar time.
+            tripCancelButton.leadingAnchor.constraint(equalTo: cityPill.leadingAnchor),
+            tripCancelButton.topAnchor.constraint(equalTo: cityPill.bottomAnchor, constant: 8),
+            tripCancelButton.heightAnchor.constraint(equalToConstant: 36),
+            mapToolsFallbackTrailing!, // The content's right edge: with the Duo sidebar active this sits just left of the sidebar; otherwise it is the screen edge (the safe area inset left it floating mid-screen on the Duo).
+            mapToolsFallbackTop!,
+        ])
+        // B85: vertical (Duo only) vs horizontal (iPhone/iPad)
+        // constraint sets for the same three buttons.
+        mapToolsVerticalConstraints = [
+            mapToolsPill.widthAnchor.constraint(equalToConstant: 44),
+            mapToolsPill.heightAnchor.constraint(equalToConstant: 44),
+            locateButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor, constant: 4),
+            locateButton.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
+            locateButton.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
+            locateButton.heightAnchor.constraint(equalToConstant: 44),
+            divider.topAnchor.constraint(equalTo: locateButton.bottomAnchor),
+            divider.centerXAnchor.constraint(equalTo: mapToolsPill.centerXAnchor),
+            divider.widthAnchor.constraint(equalToConstant: 20),
+            divider.heightAnchor.constraint(equalToConstant: 1),
+            resetZoomButton.topAnchor.constraint(equalTo: divider.bottomAnchor),
+            resetZoomButton.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
+            resetZoomButton.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
+            resetZoomButton.heightAnchor.constraint(equalToConstant: 44),
+            divider2.topAnchor.constraint(equalTo: resetZoomButton.bottomAnchor),
+            divider2.centerXAnchor.constraint(equalTo: mapToolsPill.centerXAnchor),
+            divider2.widthAnchor.constraint(equalToConstant: 20),
+            divider2.heightAnchor.constraint(equalToConstant: 1),
+            searchPill.topAnchor.constraint(equalTo: divider2.bottomAnchor),
+            searchPill.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor),
+            searchPill.trailingAnchor.constraint(equalTo: mapToolsPill.trailingAnchor),
+            searchPill.heightAnchor.constraint(equalToConstant: 44),
+        ]
+        mapToolsHorizontalConstraints = [
+            mapToolsPill.widthAnchor.constraint(equalToConstant: 142),
+            mapToolsPill.heightAnchor.constraint(equalToConstant: 36),
+            locateButton.leadingAnchor.constraint(equalTo: mapToolsPill.leadingAnchor, constant: 4),
+            locateButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
+            locateButton.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
+            locateButton.widthAnchor.constraint(equalToConstant: 44),
+            divider.leadingAnchor.constraint(equalTo: locateButton.trailingAnchor),
+            divider.centerYAnchor.constraint(equalTo: mapToolsPill.centerYAnchor),
+            divider.widthAnchor.constraint(equalToConstant: 1),
+            divider.heightAnchor.constraint(equalToConstant: 20),
+            resetZoomButton.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
+            resetZoomButton.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
+            resetZoomButton.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
+            resetZoomButton.widthAnchor.constraint(equalToConstant: 44),
+            divider2.leadingAnchor.constraint(equalTo: resetZoomButton.trailingAnchor),
+            divider2.centerYAnchor.constraint(equalTo: mapToolsPill.centerYAnchor),
+            divider2.widthAnchor.constraint(equalToConstant: 1),
+            divider2.heightAnchor.constraint(equalToConstant: 20),
+            searchPill.leadingAnchor.constraint(equalTo: divider2.trailingAnchor),
+            searchPill.topAnchor.constraint(equalTo: mapToolsPill.topAnchor),
+            searchPill.bottomAnchor.constraint(equalTo: mapToolsPill.bottomAnchor),
+            searchPill.widthAnchor.constraint(equalToConstant: 44),
+        ]
+        syncMapToolsLayout(force: true)
+        updateCityPill()
+        updateSearchPill()
+        // 26G136: style the exit button too — this call was
+        // missing since 26F132, so the button stayed a bare
+        // content-less system button and rendered invisibly
+        // even when unhidden (the device readout of
+        // 2026-11-28 showed show=true / btnHid=false with
+        // nothing on screen).
+        updateMapExitButton()
+        updateTripCancelButton()
+        updatePillVisibility()
+    }
+
+    func accentColor() -> UIColor {
+        if currentCity == "sy" { return shenyangGold }
+        if currentCity == "sh" { return shanghaiRed }
+        if currentCity == "hb" { return harbinRed }
+        if currentCity == "dl" { return dalianBlue }
+        if currentCity == "jh" { return jinhuaRed }
+        if currentCity == "cz" { return changzhouRed }
+        if currentCity == "cq" { return chongqingGreen }
+        if currentCity == "cc" { return changchunRed }
+        if currentCity == "sz" { return shenzhenGreen }
+        if currentCity == "cd" { return chengduBlue }
+        if currentCity == "qd" { return qingdaoGreen }
+        if currentCity == "sjz" { return shijiazhuangRed }
+        if currentCity == "tj" { return tianjinRed }
+        if currentCity == "wx" { return wuxiRed }
+        if currentCity == "ly" { return luoyangPink }
+        if currentCity == "dg" { return dongguanBlue }
+        if currentCity == "ty" { return taiyuanBlue }
+        if currentCity == "nt" { return nantongRed }
+        if currentCity == "lz" { return lanzhouBlue }
+        if currentCity == "hhht" { return hohhotRed }
+        if currentCity == "tz" { return taizhouPurple }
+        if currentCity == "hk" { return HongKongAccent }
+        if currentCity == "xz" { return XuzhouAccent }
+        if currentCity == "xm" { return XiamenAccent }
+        if currentCity == "wuhu" { return WuhuAccent }
+        if currentCity == "wz" { return WenzhouAccent }
+        if currentCity == "wlmq" { return UrumqiAccent }
+        if currentCity == "sx" { return ShaoxingAccent }
+        if currentCity == "nb" { return NingboAccent }
+        if currentCity == "nn" { return NanningAccent }
+        if currentCity == "gy" { return GuiyangAccent }
+        if currentCity == "fs" { return FoshanAccent }
+        if currentCity == "chuzhou" { return ChuzhouAccent }
+        if currentCity == "mo" { return MacauAccent }
+        if currentCity == "gz" { return guangzhouYellow }
+        if currentCity == "nj" { return nanjingBlue }
+        if currentCity == "wh" { return wuhanBlue }
+        if currentCity == "hz" { return hangzhouRed }
+        if currentCity == "zz" { return zhengzhouRed }
+        if currentCity == "xa" { return xianBlue }
+        if currentCity == "su" { return suzhouGreen }
+        if currentCity == "hf" { return hefeiRed }
+        if currentCity == "jn" { return jinanBlue }
+        if currentCity == "cs" { return changshaRed }
+        if currentCity == "fz" { return fuzhouRed }
+        if currentCity == "km" { return kunmingRed }
+        if currentCity == "nc" { return nanchangRed }
+        return subwayBlue
+    }
+
+    // Darker accent for text/borders on light backgrounds (legibility):
+    // subway blue in Beijing, deep gold #8a6d2b in Shenyang.
+    func accentDark() -> UIColor {
+        if currentCity == "sy" { return shenyangGoldDark }
+        if currentCity == "sh" { return shanghaiRedDark }
+        if currentCity == "hb" { return harbinRedDark }
+        if currentCity == "dl" { return dalianBlueDark }
+        if currentCity == "jh" { return jinhuaRedDark }
+        if currentCity == "cz" { return changzhouRedDark }
+        if currentCity == "cq" { return chongqingGreenDark }
+        if currentCity == "cc" { return changchunRedDark }
+        if currentCity == "sz" { return shenzhenGreenDark }
+        if currentCity == "cd" { return chengduBlueDark }
+        if currentCity == "qd" { return qingdaoGreenDark }
+        if currentCity == "sjz" { return shijiazhuangRedDark }
+        if currentCity == "tj" { return tianjinRedDark }
+        if currentCity == "wx" { return wuxiRedDark }
+        if currentCity == "ly" { return luoyangPinkDark }
+        if currentCity == "dg" { return dongguanBlueDark }
+        if currentCity == "ty" { return taiyuanBlueDark }
+        if currentCity == "nt" { return nantongRedDark }
+        if currentCity == "lz" { return lanzhouBlueDark }
+        if currentCity == "hhht" { return hohhotRedDark }
+        if currentCity == "tz" { return taizhouPurpleDark }
+        if currentCity == "hk" { return HongKongAccentDark }
+        if currentCity == "xz" { return XuzhouAccentDark }
+        if currentCity == "xm" { return XiamenAccentDark }
+        if currentCity == "wuhu" { return WuhuAccentDark }
+        if currentCity == "wz" { return WenzhouAccentDark }
+        if currentCity == "wlmq" { return UrumqiAccentDark }
+        if currentCity == "sx" { return ShaoxingAccentDark }
+        if currentCity == "nb" { return NingboAccentDark }
+        if currentCity == "nn" { return NanningAccentDark }
+        if currentCity == "gy" { return GuiyangAccentDark }
+        if currentCity == "fs" { return FoshanAccentDark }
+        if currentCity == "chuzhou" { return ChuzhouAccentDark }
+        if currentCity == "mo" { return MacauAccentDark }
+        if currentCity == "gz" { return guangzhouYellowDark }
+        if currentCity == "nj" { return nanjingBlueDark }
+        if currentCity == "wh" { return wuhanBlueDark }
+        if currentCity == "hz" { return hangzhouRedDark }
+        if currentCity == "zz" { return zhengzhouRedDark }
+        if currentCity == "xa" { return xianBlueDark }
+        if currentCity == "su" { return suzhouGreenDark }
+        if currentCity == "hf" { return hefeiRedDark }
+        if currentCity == "jn" { return jinanBlueDark }
+        if currentCity == "cs" { return changshaRedDark }
+        if currentCity == "fz" { return fuzhouRedDark }
+        if currentCity == "km" { return kunmingRedDark }
+        if currentCity == "nc" { return nanchangRedDark }
+        return subwayBlue
+    }
+
+    // Search button colour (user 2026-11-15 ~20:12: "沈阳金 上海红"):
+    // the button now matches the city theme — gold in Shenyang, red in
+    // Shanghai. This reverses the 18:11 instruction (Shenyang red /
+    // Shanghai gold); the user said the red/gold button looked reversed
+    // against the gold/red theme.
+    func searchButtonColor() -> UIColor {
+        if currentCity == "sy" { return shenyangGold }
+        if currentCity == "sh" { return shanghaiRed }
+        if currentCity == "hb" { return harbinRed }
+        if currentCity == "dl" { return dalianBlue }
+        if currentCity == "jh" { return jinhuaRed }
+        if currentCity == "cz" { return changzhouRed }
+        if currentCity == "cq" { return chongqingGreen }
+        if currentCity == "cc" { return changchunRed }
+        if currentCity == "sz" { return shenzhenGreen }
+        if currentCity == "cd" { return chengduBlue }
+        if currentCity == "qd" { return qingdaoGreen }
+        if currentCity == "sjz" { return shijiazhuangRed }
+        if currentCity == "tj" { return tianjinRed }
+        if currentCity == "wx" { return wuxiRed }
+        if currentCity == "ly" { return luoyangPink }
+        if currentCity == "dg" { return dongguanBlue }
+        if currentCity == "ty" { return taiyuanBlue }
+        if currentCity == "nt" { return nantongRed }
+        if currentCity == "lz" { return lanzhouBlue }
+        if currentCity == "hhht" { return hohhotRed }
+        if currentCity == "tz" { return taizhouPurple }
+        if currentCity == "hk" { return HongKongAccent }
+        if currentCity == "xz" { return XuzhouAccent }
+        if currentCity == "xm" { return XiamenAccent }
+        if currentCity == "wuhu" { return WuhuAccent }
+        if currentCity == "wz" { return WenzhouAccent }
+        if currentCity == "wlmq" { return UrumqiAccent }
+        if currentCity == "sx" { return ShaoxingAccent }
+        if currentCity == "nb" { return NingboAccent }
+        if currentCity == "nn" { return NanningAccent }
+        if currentCity == "gy" { return GuiyangAccent }
+        if currentCity == "fs" { return FoshanAccent }
+        if currentCity == "chuzhou" { return ChuzhouAccent }
+        if currentCity == "mo" { return MacauAccent }
+        if currentCity == "gz" { return guangzhouYellowDark }
+        if currentCity == "nj" { return nanjingBlue }
+        if currentCity == "wh" { return wuhanBlue }
+        if currentCity == "hz" { return hangzhouRed }
+        if currentCity == "zz" { return zhengzhouRed }
+        if currentCity == "xa" { return xianBlue }
+        if currentCity == "su" { return suzhouGreen }
+        if currentCity == "hf" { return hefeiRed }
+        if currentCity == "jn" { return jinanBlue }
+        if currentCity == "cs" { return changshaRed }
+        if currentCity == "fz" { return fuzhouRed }
+        if currentCity == "km" { return kunmingRed }
+        if currentCity == "nc" { return nanchangRed }
+        return accentColor()
+    }
+
+    func cityLogoImage() -> UIImage? {
+        return cityLogoImage(for: currentCity)
+    }
+
+    // Map-page city pill logo (user 2026-12-12: 深浅模式抠一下图):
+    // cut-out rendering — no white backing plate, the transparent
+    // logo sits directly on the glass capsule, with a soft halo
+    // in the opposite tone so white logo parts stay readable in
+    // light mode and dark parts in dark mode.
+    func cityPillLogoImage() -> UIImage? {
+        return cityLogoImage(for: currentCity, cutout: true)
+    }
+
+    // City logo for a given city, used only by the second-level
+    // city-selection popover and the map-page city pill (user
+    // 2026-12-12: pill carries the city logo). CityLogoPolicy.useOriginalTextBadges swaps this for an
+    // original text badge in one place.
+    func cityLogoImage(for city: String, cutout: Bool = false) -> UIImage? {
+        let name: String
+        switch city {
+        case "sy": name = "ShenyangLogo"
+        case "sh": name = "ShanghaiLogo"
+        case "hb": name = "HarbinLogo"
+        case "dl": name = "DalianLogo"
+        case "jh": name = "JinhuaLogo"
+        case "cz": name = "ChangzhouLogo"
+        case "cq": name = "ChongqingLogo"
+        case "cc": name = "ChangchunLogo"
+        case "sz": name = "ShenzhenLogo"
+        case "cd": name = "ChengduLogo"
+        case "qd": name = "QingdaoLogo"
+        case "sjz": name = "ShijiazhuangLogo"
+        case "tj": name = "TianjinLogo"
+        case "wx": name = "WuxiLogo"
+        case "ly": name = "LuoyangLogo"
+        case "dg": name = "DongguanLogo"
+        case "ty": name = "TaiyuanLogo"
+        case "nt": name = "NantongLogo"
+        case "lz": name = "LanzhouLogo"
+        case "hhht": name = "HohhotLogo"
+        case "tz": name = "TaizhouLogo"
+        case "hk": name = "HongkongLogo"
+        case "xz": name = "XuzhouLogo"
+        case "xm": name = "XiamenLogo"
+        case "wuhu": name = "WuhuLogo"
+        case "wz": name = "WenzhouLogo"
+        case "wlmq": name = "UrumqiLogo"
+        case "sx": name = "ShaoxingLogo"
+        case "nb": name = "NingboLogo"
+        case "nn": name = "NanningLogo"
+        case "gy": name = "GuiyangLogo"
+        case "fs": name = "FoshanLogo"
+        case "chuzhou": name = "ChuzhouLogo"
+        case "mo": name = "MacauLogo"
+        case "gz": name = "GuangzhouLogo"
+        case "nj": name = "NanjingLogo"
+        case "wh": name = "WuhanLogo"
+        case "hz": name = "HangzhouLogo"
+        case "zz": name = "ZhengzhouLogo"
+        case "xa": name = "XianLogo"
+        case "su": name = "SuzhouLogo"
+        case "hf": name = "HefeiLogo"
+        case "jn": name = "JinanLogo"
+        case "cs": name = "ChangshaLogo"
+        case "fz": name = "FuzhouLogo"
+        case "km": name = "KunmingLogo"
+        case "nc": name = "NanchangLogo"
+        default: name = "BeijingLogo"
+        }
+        let size = CGSize(width: 26, height: 26)
+        if CityLogoPolicy.useOriginalTextBadges {
+            let renderer = UIGraphicsImageRenderer(size: size)
+            return renderer.image { _ in
+                UIColor.secondarySystemFill.setFill()
+                UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+                let text = String(L("city." + city).prefix(1)) as NSString
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.systemFont(ofSize: 12, weight: .semibold),
+                    .foregroundColor: UIColor.label,
+                ]
+                let textSize = text.size(withAttributes: attrs)
+                text.draw(at: CGPoint(x: (size.width - textSize.width) / 2,
+                                      y: (size.height - textSize.height) / 2),
+                          withAttributes: attrs)
+            }
+        }
+        guard let img = UIImage(named: name) else { return nil }
+        let dark = splashDarkResolved()
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { ctx in
+            // No circular clip: logos are transparent and aspect-fit
+            // with padding (wide logos letterboxed); a circle cut
+            // them to a half-disc over a black block.
+            if cutout {
+                // Cut-out (map pill): no backing plate — the logo
+                // floats on the glass. A soft opposite-tone halo
+                // (shadow of the logo's own alpha shape) keeps
+                // white parts readable on light glass and dark
+                // parts on dark glass. Inset leaves room so the
+                // halo is not clipped at the image edge.
+                let inset: CGFloat = 2
+                let avail = CGSize(width: size.width - inset * 2,
+                                   height: size.height - inset * 2)
+                let scale = min(avail.width / img.size.width, avail.height / img.size.height)
+                let w = img.size.width * scale, h = img.size.height * scale
+                let drawRect = CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
+                let halo = dark
+                    ? UIColor(white: 1, alpha: 0.55)
+                    : UIColor(white: 0, alpha: 0.35)
+                ctx.cgContext.setShadow(offset: .zero, blur: 1.5, color: halo.cgColor)
+                img.draw(in: drawRect)
+                ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+                img.draw(in: drawRect)
+            } else {
+                // White rounded backing matches CityLogoImage and
+                // keeps dark/white logo parts readable in both
+                // schemes (city-selection popover).
+                let rect = CGRect(origin: .zero, size: size)
+                UIColor.white.setFill()
+                UIBezierPath(roundedRect: rect, cornerRadius: size.width * 0.22).fill()
+                let scale = min(size.width / img.size.width, size.height / img.size.height)
+                let w = img.size.width * scale, h = img.size.height * scale
+                let drawRect = CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
+                img.draw(in: drawRect)
+            }
+        }
+    }
+
+    func updateCityPill() {
+        let name: String
+        name = L("city." + currentCity)
+        if #available(iOS 26.0, *) {
+            var config = metroGlassButtonConfiguration()
+            config.title = name + "  ▾"
+            config.image = cityPillLogoImage()?.withRenderingMode(.alwaysOriginal)
+            config.imagePlacement = .leading
+            config.imagePadding = 6
+            config.baseForegroundColor = accentColor()
+            config.cornerStyle = .capsule
+            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 12)
+            cityPill.configuration = config
+        } else {
+            cityPill.setTitle(name + "  ▾", for: .normal)
+            cityPill.setImage(cityPillLogoImage()?.withRenderingMode(.alwaysOriginal), for: .normal)
+            cityPill.imageEdgeInsets = UIEdgeInsets(top: 0, left: -6, bottom: 0, right: 6)
+            cityPill.titleEdgeInsets = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: -6)
+            cityPill.setTitleColor(accentColor(), for: .normal)
+            cityPill.backgroundColor = UIColor(white: 1, alpha: 0.72)
+            cityPill.applyAppleCorner(radius: 18)
+            cityPill.contentEdgeInsets = UIEdgeInsets(top: 6, left: 6, bottom: 6, right: 12)
+        }
+        // The app theme is independent of the system appearance
+        // (every native colour resolves via splashDarkResolved),
+        // but a system UIMenu follows the source view's trait —
+        // app-light + system-dark showed a dark menu over the
+        // white map (user 2026-12-12). Pin the pill to the app
+        // theme so its glass and the menu match the page.
+        // updateCityPill runs on every theme refresh
+        // (refreshSolidChrome / trait change), so this stays live.
+        cityPill.overrideUserInterfaceStyle = effectiveDarkResolved() ? .dark : .light
+        // UIMenu anchored to this pill (top-left): tapping the pill pops
+        // the city menu up right under it, not in the middle of the screen.
+        cityPill.menu = cityMenu()
+        cityPill.showsMenuAsPrimaryAction = true
+    }
+
+    // Duo map-tools menu: same three actions/handlers as
+    // the capsule buttons, nothing else changes.
+    func mapToolsMoreMenu() -> UIMenu {
+        UIMenu(children: [
+            UIAction(title: L("map.tool.locate"),
+                     image: UIImage(systemName: "location.fill")) { [weak self] _ in
+                self?.centerOnMyLocation()
+            },
+            UIAction(title: L("map.tool.reset"),
+                     image: UIImage(systemName: "arrow.counterclockwise")) { [weak self] _ in
+                self?.resetMapZoom()
+            },
+            UIAction(title: L("map.tool.search"),
+                     image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in
+                self?.openStationSearch()
+            },
+        ])
+    }
+
+    func updateSearchPill() {
+        // Native toolbar glass (user 2026-12-13 「改原生」):
+        // one system UIGlassEffect capsule (setupNativePills)
+        // with three plain icon buttons + dividers inside.
+        // Three separate glass buttons in a container effect
+        // rendered as a wavy three-circle blob on device, so
+        // the buttons themselves carry no glass. Below iOS 26
+        // the solid capsule + dividers stay. Idempotent —
+        // this runs on every theme refresh.
+        let locateImg = UIImage(named: "NavArrowIcon")?.withRenderingMode(.alwaysTemplate)
+            ?? UIImage(systemName: "location.fill")
+        let resetImg = UIImage(systemName: "arrow.counterclockwise")
+        let searchImg = UIImage(systemName: "magnifyingglass")
+        // Pin to the app theme like the city pill / exit X,
+        // so the glass variant matches the page when app and
+        // system appearances differ.
+        mapToolsPill.overrideUserInterfaceStyle =
+            effectiveDarkResolved() ? .dark : .light
+        mapToolsMoreButton?.configuration = nil
+        mapToolsMoreButton?.setImage(UIImage(systemName: "ellipsis"), for: .normal)
+        mapToolsMoreButton?.tintColor = accentColor()
+        mapToolsMoreButton?.accessibilityLabel = L("map.tool.more")
+        mapToolsMoreButton?.menu = mapToolsMoreMenu()
+        if #available(iOS 26.0, *) {
+            mapToolsPill.backgroundColor = .clear
+            mapToolsPill.clipsToBounds = false
+            for d in mapToolsDividers { d.isHidden = mapToolsIsVertical == true }
+            for (btn, img) in [(locateButton, locateImg),
+                               (resetZoomButton, resetImg),
+                               (searchPill, searchImg)] {
+                guard let btn = btn else { continue }
+                btn.configuration = nil
+                btn.setImage(img, for: .normal)
+                btn.tintColor = accentColor()
+            }
+        } else {
+            mapToolsPill.backgroundColor = solidCardColor()
+            mapToolsPill.applyAppleCorner(radius: mapToolsIsVertical == true ? 22 : 18)
+            mapToolsPill.clipsToBounds = true
+            for d in mapToolsDividers { d.isHidden = mapToolsIsVertical == true }
+            for (btn, img) in [(locateButton, locateImg),
+                               (resetZoomButton, resetImg),
+                               (searchPill, searchImg)] {
+                guard let btn = btn else { continue }
+                btn.configuration = nil
+                btn.setImage(img, for: .normal)
+                btn.tintColor = accentColor()
+            }
+        }
+    }
+
+    // 26E126 J: maps on demand. The city pill menu lists all 16
+    // cities; a downloaded city switches at once, an undownloaded
+    // one shows a "↓" affordance and downloads first, then
+    // switches (never a dead end). Beijing's default (track) map
+    // comes from its own loadProd path, so 'bj' is always ready.
+    // The set is fed by the web's mapState posts and is rebuilt
+    // whenever it changes.
+    var downloadedMapCities: Set<String> = ["bj"]
+    // Line maps actually downloaded (bj counts only when its LINE
+    // map is ready) — same number the web status line shows.
+    var downloadedLineMapCount: Int = 0
+    // 2026-12-01 (user): the map tab's top-left pill menu no
+    // longer switches city — it switches the map TYPE: 线路图
+    // (schematic line map) / 配线图 (track layout, Beijing
+    // only — hidden for every other city) / 地图 (the real
+    // MapKit map, a view mode of this same tab since the
+    // 车站地图 tab was folded in). City switching stays in
+    // Settings → Switch City (and the transfer page's city
+    // popover).
+    // Beijing's type is the web's bjMapType ('track' default);
+    // every other city only has the line map, so its effective
+    // type is always 'line' — switching away from Beijing
+    // while the track layout shows lands on that city's line
+    // map by construction (web switchCity installs it).
+    /// 建设图检索 switch （通用， default off, BETA — user
+    /// 2026-12-13). Off also hides
+    /// the 建设图 entry in this map-type menu (user
+    /// 2026-12-10: menu entry follows the Settings switch).
+    var planSearchOn: Bool {
+        if let store = settingsStore { return store.planSearch }
+        return (UserDefaults.standard.object(forKey: "metro-plan-search") as? Bool) ?? false
+    }
+
+    func currentMapType() -> String {
+        if mapGeoMode {
+            return (mapPlanGeoMode && currentCity == "bj" && planSearchOn)
+                ? "planmap" : "geo"
+        }
+        if currentCity != "bj" { return "line" }
+        if let t = settingsStore?.bjMapType {
+            if t == "plan" && !planSearchOn { return "track" }
+            return (t == "line" || t == "plan") ? t : "track"
+        }
+        let t = UserDefaults.standard.string(forKey: "metro-bj-maptype")
+        if t == "plan" && !planSearchOn { return "track" }
+        return (t == "line" || t == "plan") ? t! : "track"
+    }
+
+    // Keep the web's auto-download gate in sync: remembered
+    // 地图 (MapKit) mode must not download the line map behind
+    // it; switching back to 线路图/配线图 may auto-download.
+    func syncMapGeoModeToWeb() {
+        guard webView != nil else { return }
+        webView.evaluateJavaScript("window.__setMapGeoMode ? window.__setMapGeoMode(\(mapGeoMode), \(mapPlanGeoMode)) : (window._metroMapGeoMode = \(mapGeoMode), window._metroMapPlanGeoMode = \(mapPlanGeoMode));", completionHandler: nil)
+    }
+
+    func pickMapType(_ type: String) {
+        if type == "geo" || type == "planmap" {
+            // 地图 = the native MapKit map as a view mode of
+            // this tab (station card + set from/to unchanged).
+            // 建设地图 = same basemap with the construction
+            // lines overlaid; Beijing + switch on only, a
+            // stale menu action falls back to plain 地图.
+            mapGeoMode = true
+            mapPlanGeoMode = type == "planmap" && currentCity == "bj" && planSearchOn
+            UserDefaults.standard.set(true, forKey: "metro-map-geo")
+            UserDefaults.standard.set(mapPlanGeoMode, forKey: "metro-map-plangeo")
+            syncMapGeoModeToWeb()
+            if realMapActive {
+                realMapStore?.syncFromShell()
+            } else {
+                presentNativeRealMap()
+            }
+            cityPill.menu = cityMenu()
+            return
+        }
+        // 线路图 / 配线图: back to the web map.
+        if mapGeoMode {
+            mapGeoMode = false
+            mapPlanGeoMode = false
+            UserDefaults.standard.set(false, forKey: "metro-map-geo")
+            UserDefaults.standard.set(false, forKey: "metro-map-plangeo")
+            syncMapGeoModeToWeb()
+            dismissNativeRealMap()
+        }
+        // 线路图 / 配线图 only differ on Beijing; elsewhere the
+        // line map is already showing.
+        if currentCity != "bj" {
+            // Actively switching back to the line map: download
+            // this city's map if missing, then show it in place.
+            webView.evaluateJavaScript(
+                "window.metroApp && window.metroApp.autoDownloadCurrentMap && window.metroApp.autoDownloadCurrentMap()",
+                completionHandler: nil)
+        }
+        if currentCity == "bj" {
+            // 建设图 entry hidden while the switch is off; a
+            // stale menu action must not enter plan mode.
+            let t = (type == "line" || (type == "plan" && planSearchOn)) ? type : "track"
+            if let store = settingsStore {
+                store.setBjMapType(t)
+            } else {
+                UserDefaults.standard.set(t, forKey: "metro-bj-maptype")
+                webView.evaluateJavaScript(
+                    "try{window.localStorage.setItem('metro-bj-maptype','\(t)')}catch(e){};" +
+                    "window.metroApp && window.metroApp.pickBjMapType && window.metroApp.pickBjMapType('\(t)')",
+                    completionHandler: nil)
+            }
+        }
+        cityPill.menu = cityMenu()
+    }
+
+    func cityMenu() -> UIMenu {
+        // Deferred so the menu rebuilds on every presentation:
+        // toggling 建设图检索 in Settings shows/hides the
+        // 建设图 entry at once, with no stale menu.
+        return UIMenu(title: "", children: [
+            UIDeferredMenuElement.uncached { [weak self] completion in
+                completion(self?.cityMenuActions() ?? [])
+            }
+        ])
+    }
+
+    func cityMenuActions() -> [UIAction] {
+        let type = currentMapType()
+        var actions: [UIAction] = []
+        let line = UIAction(title: L("map.type.line"),
+                            image: UIImage(systemName: "map.fill"),
+                            state: type == "line" ? .on : .off) { [weak self] _ in
+            self?.pickMapType("line")
+        }
+        actions.append(line)
+        if currentCity == "bj" {
+            let track = UIAction(title: L("map.type.track"),
+                                 image: UIImage(named: "TrackIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "tram.fill"),
+                                 state: type == "track" ? .on : .off) { [weak self] _ in
+                self?.pickMapType("track")
+            }
+            actions.append(track)
+            // 建设图 (2026-12-06, user): Beijing construction
+            // map on this same map page. Hidden while the
+            // 通用 建设图检索 switch is off (2026-12-10, user:
+            // the menu entry follows the Settings switch).
+            if planSearchOn {
+                let plan = UIAction(title: L("map.type.plan"),
+                                    image: UIImage(systemName: "map"),
+                                    state: type == "plan" ? .on : .off) { [weak self] _ in
+                    self?.pickMapType("plan")
+                }
+                actions.append(plan)
+                // 建设地图 (2026-12-12, user): MapKit basemap
+                // with 22号线/京雄快线 overlaid. Same switch
+                // gate as the 建设图 entry.
+                let planmap = UIAction(title: L("map.type.planmap"),
+                                       image: UIImage(named: "PlanGeoIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "map.fill"),
+                                       state: type == "planmap" ? .on : .off) { [weak self] _ in
+                    self?.pickMapType("planmap")
+                }
+                actions.append(planmap)
+            }
+        }
+        let geo = UIAction(title: L("map.type.geo"),
+                           image: UIImage(named: "NavArrowIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "location.fill"),
+                           state: type == "geo" ? .on : .off) { [weak self] _ in
+            self?.pickMapType("geo")
+        }
+        actions.append(geo)
+        return actions
+    }
+
+    // Download one city's line map via the web (which switches to
+    // it when the download lands); the web's cityChanged post then
+    // mirrors the switch natively, so no local sync is needed here.
+    func downloadCityMap(_ city: String) {
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.downloadCityMap('\(city)')", completionHandler: nil)
+    }
+
+    /// Ask the web to render the map to PNG;
+    /// the result returns on the mapFileExport message.
+    func exportMapFile(city: String, type: String, filename: String) {
+        let js = "window.metroApp && window.metroApp.exportMapFile && window.metroApp.exportMapFile('\(city)', '\(type)', \(jsStringLiteral(filename)))"
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    /// mapFileExport result: write the PNG to a temp file
+    /// and present the system share sheet with the FILE
+    /// URL (so 存储到文件 appears and the filename is
+    /// kept; sharing a UIImage would offer Save Image to
+    /// Photos instead, which the user ruled out).
+    func handleMapFileExport(_ dict: [String: Any]) {
+        if dict["error"] as? Bool == true {
+            settingsStore?.mapFileExportFinished(failed: settingsActive)
+            if !settingsActive { showToast(L("map.downloadFailed")) }
+            return
+        }
+        guard let b64 = dict["pngBase64"] as? String,
+              let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters),
+              !data.isEmpty else {
+            settingsStore?.mapFileExportFinished(failed: settingsActive)
+            if !settingsActive { showToast(L("map.downloadFailed")) }
+            return
+        }
+        let rawName = (dict["filename"] as? String) ?? "map.png"
+        let safe = rawName.components(separatedBy: CharacterSet(charactersIn: "/\\:"))
+            .joined(separator: "-")
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(safe.isEmpty ? "map.png" : safe)
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            settingsStore?.mapFileExportFinished(failed: settingsActive)
+            if !settingsActive { showToast(L("map.downloadFailed")) }
+            return
+        }
+        settingsStore?.mapFileExportFinished(failed: false)
+        var top: UIViewController = self
+        while let presented = top.presentedViewController { top = presented }
+        let avc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        avc.setValue(url.lastPathComponent, forKey: "subject")
+        if let pop = avc.popoverPresentationController {
+            pop.sourceView = top.view
+            pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+            pop.permittedArrowDirections = []
+        }
+        top.present(avc, animated: true)
+    }
+
+    // Native "download all line maps" control, positioned over the
+    // web's #mapsDownloadSlot in the city sub-page (same frame
+    // pattern as placeSwitch: dict + webOffset, hidden unless the
+    // Settings tab is up and no splash/update page is showing).
+    var mapsDownloadContainer: UIView?
+    var mapsDownloadButton: UIButton?
+    var mapsDownloadProgress: UIProgressView?
+    var mapsDownloadLabel: UILabel?
+    func placeMapsDownload(frame dict: [String: Any]) {
+        let x = ((dict["x"] as? Double) ?? 0) + webOffset.x
+        let y = ((dict["y"] as? Double) ?? 0) + webOffset.y
+        let w = (dict["width"] as? Double) ?? 0
+        let h = (dict["height"] as? Double) ?? 0
+        // 26F129 D+: also hide once the slot has scrolled fully below
+        // the screen — a stale frame must never render off-row.
+        guard w > 0 && h > 0 && CGFloat(y) >= subHeaderBottomY && CGFloat(y) < view.bounds.height && currentTab == "more" && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing else {
+            mapsDownloadContainer?.isHidden = true
+            return
+        }
+        if mapsDownloadContainer == nil {
+            let c = UIView()
+            c.backgroundColor = .clear
+            let btn = UIButton(type: .system)
+            btn.setTitle(L("map.downloadAll"), for: .normal)
+            btn.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
+            btn.backgroundColor = .systemBlue
+            btn.setTitleColor(.white, for: .normal)
+            btn.layer.cornerRadius = 10
+            btn.addTarget(self, action: #selector(mapsDownloadTapped), for: .touchUpInside)
+            let prog = UIProgressView(progressViewStyle: .default)
+            prog.isHidden = true
+            let lbl = UILabel()
+            lbl.font = .systemFont(ofSize: 13)
+            lbl.textColor = .secondaryLabel
+            lbl.textAlignment = .center
+            lbl.text = L("map.downloaded").replacingOccurrences(of: "{n}", with: "\(downloadedLineMapCount)")
+            c.addSubview(btn); c.addSubview(prog); c.addSubview(lbl)
+            btn.translatesAutoresizingMaskIntoConstraints = false
+            prog.translatesAutoresizingMaskIntoConstraints = false
+            lbl.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                btn.topAnchor.constraint(equalTo: c.topAnchor), btn.leadingAnchor.constraint(equalTo: c.leadingAnchor), btn.trailingAnchor.constraint(equalTo: c.trailingAnchor), btn.heightAnchor.constraint(equalToConstant: 44),
+                prog.topAnchor.constraint(equalTo: btn.bottomAnchor, constant: 8), prog.leadingAnchor.constraint(equalTo: c.leadingAnchor), prog.trailingAnchor.constraint(equalTo: c.trailingAnchor),
+                lbl.topAnchor.constraint(equalTo: prog.bottomAnchor, constant: 6), lbl.leadingAnchor.constraint(equalTo: c.leadingAnchor), lbl.trailingAnchor.constraint(equalTo: c.trailingAnchor), lbl.bottomAnchor.constraint(equalTo: c.bottomAnchor)
+            ])
+            view.addSubview(c)
+            mapsDownloadContainer = c; mapsDownloadButton = btn; mapsDownloadProgress = prog; mapsDownloadLabel = lbl
+        }
+        let rect = CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h))
+        mapsDownloadContainer?.frame = rect
+        mapsDownloadContainer?.isHidden = false
+        // 26G135 (item 1): only churn the hierarchy when the
+        // container is not already frontmost (this runs per
+        // frame post during scroll/drag).
+        if view.subviews.last !== mapsDownloadContainer { view.bringSubviewToFront(mapsDownloadContainer!) }
+    }
+
+    @objc func mapsDownloadTapped() {
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.downloadAllMaps()", completionHandler: nil)
+    }
+
+    func updateMapsDownloadUI(done: Int, total: Int, percent: Int? = nil, progress: String = "") {
+        guard let prog = mapsDownloadProgress, let lbl = mapsDownloadLabel, let btn = mapsDownloadButton else { return }
+        if total > 0 && done < total {
+            prog.isHidden = false
+            let pct = percent ?? (total > 0 ? done * 100 / total : 0)
+            prog.progress = Float(pct) / 100
+            lbl.text = L("map.downloadingCount").replacingOccurrences(of: "{done}", with: "\(done)").replacingOccurrences(of: "{total}", with: "\(total)") + " · \(pct)%" + (progress.isEmpty ? "" : " · " + progress)
+            btn.setTitle(L("map.downloading") + " \(pct)%", for: .normal)
+            btn.isEnabled = false
+        } else {
+            // Finished (done == total) or nothing to do (total == 0):
+            // back to the idle state with the fresh count.
+            prog.isHidden = true
+            lbl.text = L("map.downloaded").replacingOccurrences(of: "{n}", with: "\(downloadedLineMapCount)")
+            btn.setTitle(L("map.downloadAll"), for: .normal)
+            btn.isEnabled = true
+        }
+    }
+
+    // MARK: - Per-city native download buttons (26E127 fix 4)
+
+    // One small Liquid Glass button per un-downloaded city row in the
+    // city sub-page (web .more-city-dl-slot), placed over the slot rect
+    // the web reports via "cityDownloadFrame" (same frame pattern as
+    // placeMapsDownload: dict + webOffset, zero rect hides). Tapping a
+    // button runs the same download-then-switch flow as tapping the row
+    // (window.metroApp.onCityRowTap); the web keeps its text span as
+    // the pure-browser fallback.
+    var cityDownloadButtons: [String: UIButton] = [:]
+    // 26F132: last reported state per city button, so the tap handler
+    // knows whether the pill currently means 下载 or 删除.
+    var cityButtonStates: [String: String] = [:]
+    func makeCityDownloadButton(key: String) -> UIButton {
+        let btn = UIButton(type: .system)
+        btn.translatesAutoresizingMaskIntoConstraints = true
+        btn.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        btn.accessibilityIdentifier = key
+        // 26G135 (user 2026-11-27 "去掉按钮的玻璃效果"): solid
+        // capsule — layered colour distinct from the card
+        // (solidCardColor, theme-aware light/dark) — replacing
+        // the 26E127 Liquid Glass. Foregrounds stay systemBlue
+        // (download) / systemRed (delete), set per state in
+        // placeCityDownloadButtons. Scope: these pills only;
+        // the depart button, action row and map card/pill keep
+        // their glass (separate helpers).
+        if #available(iOS 26.0, *) {
+            var cfg = UIButton.Configuration.filled()
+            cfg.cornerStyle = .capsule
+            cfg.baseBackgroundColor = solidCardColor()
+            cfg.baseForegroundColor = .systemBlue
+            cfg.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8)
+            cfg.title = L("map.download")
+            btn.configuration = cfg
+        } else {
+            btn.tintColor = .systemBlue
+            btn.backgroundColor = solidCardColor()
+            btn.layer.masksToBounds = true
+        }
+        btn.setTitle(L("map.download"), for: .normal)
+        btn.addTarget(self, action: #selector(cityDownloadTapped(_:)), for: .touchUpInside)
+        btn.isHidden = true
+        view.addSubview(btn)
+        cityDownloadButtons[key] = btn
+        return btn
+    }
+
+    // MARK: - Cellular path monitor (26E127 fix 7, 26F128 switch)
+
+    // NWPathMonitor watches the network path so the web's cellularGate()
+    // knows whether a download would use cellular data. The flag is
+    // injected at document start (false = Wi-Fi, the safe default) and
+    // re-asserted on every path change. 26F128: the once-per-session
+    // prompt is gone — the web's Settings > General switch
+    // (metro-allow-cellular, default on) is the control now.
+    var networkMonitor: NWPathMonitor?
+    func startNetworkMonitor() {
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let cellular = path.usesInterfaceType(.cellular)
+            DispatchQueue.main.async {
+                self?.webView?.evaluateJavaScript("window._metroIsCellular = \(cellular ? "true" : "false");", completionHandler: nil)
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "metro.networkMonitor"))
+        networkMonitor = monitor
+    }
+
+    // MARK: - Native depart-time button (26E127 fix 11, 26F128 round)
+
+    // The web reports the .tr-time-slot rect + the current title +
+    // the theme-correct walking-person icon (only when it changes).
+    // 26F128 (user 2026-11-25 "改成圆形按钮 就保留图标"): the button
+    // is a CIRCLE carrying only the walking-person glyph — no
+    // title, no ▾ (the posted title becomes the accessibility
+    // label). The web slot is square (40x40), so the circle is
+    // the slot frame. Tap opens the same departure-time picker
+    // as the web control (web showTimePicker → native timePicker).
+    // 26F131 A1 (user 2026-11-26 "把这个按钮改成液态玻璃"): the
+    // circle is now a Liquid Glass system button (iOS 26+
+    // Configuration.glass, capsule corner = circle on the square
+    // slot); below iOS 26 it keeps the 26F128 solid circle.
+    var departButton: UIButton?
+    var departButtonIcon: UIImage?
+    var departButtonIconURL = ""
+    var departButtonUsesGlass = false
+    func departButtonConfig() -> UIButton.Configuration? {
+        if #available(iOS 26.0, *) {
+            var cfg = metroGlassButtonConfiguration()
+            cfg.cornerStyle = .capsule
+            cfg.image = departButtonIcon
+            cfg.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
+            return cfg
+        }
+        return nil
+    }
+    var railButton: UIButton? // 26H03 Item L: 中国铁路 button on the route detail
+    var airportButton: UIButton? // 26H03 Item M: 航空公司 menu button on the route detail
+    var cityAppButton: UIButton? // 26H06: city transit-app button on the route detail
+    var cityAppIconSig: String = ""
+    // 26H04: map-tab not-downloaded prompt （确认/取消 glass
+    // buttons over the web slots) + loading spinner/label,
+    // driven by the "mapStateFrame" bridge.
+    var mapConfirmButton: UIButton?
+    var mapCancelButton: UIButton?
+    var mapSpinner: UIActivityIndicatorView?
+    var mapLoadingLabel: UILabel?
+    var airportMenuSig = "" // 26H03 Item M: skip UIMenu rebuild when items unchanged
+    func placeDepartButton(frame dict: [String: Any]) {
+        let x = ((dict["x"] as? Double) ?? 0) + webOffset.x
+        let y = ((dict["y"] as? Double) ?? 0) + webOffset.y
+        let w = (dict["width"] as? Double) ?? 0
+        let h = (dict["height"] as? Double) ?? 0
+        let title = (dict["title"] as? String) ?? ""
+        // 26F130 (fold-in 1): decode the icon BEFORE the visibility
+        // guard. The web posts the icon only once, and the first
+        // post lands during the splash — the old guard dropped it
+        // and the circle rendered blank forever.
+        if let icon = dict["icon"] as? String, !icon.isEmpty, icon != departButtonIconURL {
+            departButtonIconURL = icon
+            departButtonIcon = decodeDepartIcon(icon)
+        }
+        // 26H08: the native Transfer page carries its own walk
+        // button (home header + detail toolbar) — the web keeps
+        // posting the slot rect (its routeDetailOpen never flips
+        // in native mode), and without this guard the UIKit
+        // circle resurrects over the native page, offset from
+        // the SwiftUI one (the double-circle screenshot).
+        guard w > 0 && h > 0 && currentTab == "transfer" && !transferActive && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing else {
+            departButton?.isHidden = true
+            return
+        }
+        let btn = departButton ?? makeDepartButton()
+        btn.accessibilityLabel = title
+        if departButtonUsesGlass {
+            // 26F131 A1: glass path — the glyph rides the
+            // configuration; the material adapts to light/dark by
+            // itself, so no backgroundColor / cornerRadius here.
+            if btn.configuration?.image !== departButtonIcon {
+                btn.configuration?.image = departButtonIcon
+            }
+        } else {
+            btn.setImage(departButtonIcon, for: .normal)
+            btn.backgroundColor = solidCardColor()
+        }
+        btn.frame = CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h))
+        if !departButtonUsesGlass {
+            btn.layer.cornerRadius = min(btn.frame.width, btn.frame.height) / 2
+        }
+        btn.isHidden = false
+        view.bringSubviewToFront(btn)
+    }
+    func makeDepartButton() -> UIButton {
+        let btn: UIButton
+        if let cfg = departButtonConfig() {
+            departButtonUsesGlass = true
+            btn = UIButton(configuration: cfg)
+        } else {
+            departButtonUsesGlass = false
+            btn = UIButton(type: .custom)
+            btn.clipsToBounds = true
+            btn.backgroundColor = solidCardColor()
+        }
+        btn.translatesAutoresizingMaskIntoConstraints = true
+        btn.accessibilityIdentifier = "departButton"
+        btn.addTarget(self, action: #selector(departButtonTapped), for: .touchUpInside)
+        btn.isHidden = true
+        view.addSubview(btn)
+        departButton = btn
+        return btn
+    }
+    // 26H04: map-tab state overlay — the web posts one of
+    // {mode:'prompt', confirm:{...}, cancel:{...}} (current
+    // city's map deleted / not downloaded: native Liquid
+    // Glass 是/否 buttons over the web slots under the
+    // 「该线路图暂未下载，是否立即下载」 text),
+    // {mode:'loading', x, y, label} (map downloading/loading:
+    // native spinner + 加载中 label centred in the map area),
+    // or {mode:'none'}. 否 hands back to the web
+    // (dismissMapPrompt; the web owns the per-visit dismissal);
+    // 是 downloads the current city's map in place through
+    // the web's ensureMap path (downloadPromptMap;
+    // cellular/Wi-Fi gates included) — 2026-12-04 user.
+    func makeMapPromptButton(id: String, action: Selector) -> UIButton {
+        let btn = UIButton(configuration: extButtonConfig())
+        btn.translatesAutoresizingMaskIntoConstraints = true
+        btn.accessibilityIdentifier = id
+        btn.addTarget(self, action: action, for: .touchUpInside)
+        btn.isHidden = true
+        view.addSubview(btn)
+        return btn
+    }
+    @objc func mapConfirmTapped() {
+        // 是 (2026-12-04): download the current city's map in
+        // place — the web owns the download (ensureMap,
+        // cellular/Wi-Fi gates included) and fills the pane
+        // when it lands; the loading overlay takes over from
+        // here. Hide the prompt buttons at once so a second
+        // tap can't double-fire.
+        hideMapStateOverlay()
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.downloadPromptMap()", completionHandler: nil)
+    }
+    @objc func mapCancelTapped() {
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.dismissMapPrompt()", completionHandler: nil)
+    }
+    func hideMapStateOverlay() {
+        mapConfirmButton?.isHidden = true
+        mapCancelButton?.isHidden = true
+        mapSpinner?.stopAnimating()
+        mapSpinner?.isHidden = true
+        mapLoadingLabel?.isHidden = true
+    }
+    func placeMapState(frame dict: [String: Any]) {
+        guard currentTab == "map" && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing else {
+            hideMapStateOverlay()
+            return
+        }
+        let mode = (dict["mode"] as? String) ?? "none"
+        if mode == "prompt",
+           let cf = dict["confirm"] as? [String: Any],
+           let xf = dict["cancel"] as? [String: Any] {
+            mapSpinner?.stopAnimating()
+            mapSpinner?.isHidden = true
+            mapLoadingLabel?.isHidden = true
+            let confirm = mapConfirmButton ?? makeMapPromptButton(id: "mapConfirmButton", action: #selector(mapConfirmTapped))
+            mapConfirmButton = confirm
+            let cancel = mapCancelButton ?? makeMapPromptButton(id: "mapCancelButton", action: #selector(mapCancelTapped))
+            mapCancelButton = cancel
+            for (btn, f) in [(confirm, cf), (cancel, xf)] {
+                if let t = f["title"] as? String, !t.isEmpty, btn.configuration?.title != t {
+                    btn.configuration?.title = t
+                }
+                btn.frame = CGRect(x: CGFloat(((f["x"] as? Double) ?? 0) + webOffset.x),
+                                   y: CGFloat(((f["y"] as? Double) ?? 0) + webOffset.y),
+                                   width: CGFloat((f["width"] as? Double) ?? 0),
+                                   height: CGFloat((f["height"] as? Double) ?? 0))
+                if btn.isHidden { btn.isHidden = false; view.bringSubviewToFront(btn) }
+            }
+        } else if mode == "loading" {
+            mapConfirmButton?.isHidden = true
+            mapCancelButton?.isHidden = true
+            let spinner = mapSpinner ?? {
+                let s = UIActivityIndicatorView(style: .large)
+                s.color = .label
+                s.translatesAutoresizingMaskIntoConstraints = true
+                s.isHidden = true
+                view.addSubview(s)
+                mapSpinner = s
+                return s
+            }()
+            let cx = CGFloat(((dict["x"] as? Double) ?? 0) + webOffset.x)
+            let cy = CGFloat(((dict["y"] as? Double) ?? 0) + webOffset.y)
+            spinner.center = CGPoint(x: cx, y: cy)
+            if spinner.isHidden { spinner.isHidden = false; view.bringSubviewToFront(spinner) }
+            if !spinner.isAnimating { spinner.startAnimating() }
+            let label = mapLoadingLabel ?? {
+                let l = UILabel()
+                l.font = .systemFont(ofSize: 13)
+                l.textColor = .secondaryLabel
+                l.textAlignment = .center
+                l.translatesAutoresizingMaskIntoConstraints = true
+                l.isHidden = true
+                view.addSubview(l)
+                mapLoadingLabel = l
+                return l
+            }()
+            if let t = dict["label"] as? String, label.text != t { label.text = t }
+            label.sizeToFit()
+            label.center = CGPoint(x: cx, y: cy + 34)
+            if label.isHidden { label.isHidden = false; view.bringSubviewToFront(label) }
+        } else {
+            hideMapStateOverlay()
+        }
+    }
+    // 26H04 (user 2026-11-29 "改成Apple UI SDK27.2 液态玻璃效果"):
+    // shared Liquid Glass config for the two route-detail
+    // external buttons （中国铁路 + 航空公司） — the same SDK 27.2
+    // treatment as the 26F131 depart circle / quick-action row
+    // (Configuration.glass() capsule on iOS 26+, filled solid
+    // capsule below; the .glass() call must sit inside the
+    // #available check or it will not compile against the
+    // iOS 16 target). Font/insets keep the 26H03 footprint
+    // (13pt semibold, 4/10/4/10); only the rail slot grew wider
+    // on the web side to fit the icon.
+    func extButtonConfig() -> UIButton.Configuration {
+        var cfg: UIButton.Configuration
+        if #available(iOS 26.0, *) {
+            cfg = metroGlassButtonConfiguration()
+        } else {
+            cfg = UIButton.Configuration.filled()
+            cfg.baseBackgroundColor = solidCardColor()
+        }
+        cfg.baseForegroundColor = .label
+        cfg.cornerStyle = .capsule
+        cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
+        cfg.imagePadding = 6
+        cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
+            var a = attrs
+            a.font = .systemFont(ofSize: 13, weight: .semibold)
+            return a
+        }
+        return cfg
+    }
+    // 26H03 Item L: 中国铁路 button — native system UIButton
+    // over the #railBtnSlot box at the right end of the
+    // route-detail badges row. Liquid Glass capsule
+    // (extButtonConfig) with an SF Symbol left of the
+    // title. Shown only when the web reports a non-zero frame
+    // (destination is a railway station); tap hands back to
+    // the web's openRailApp (scheme-first 12306 jump).
+    func makeRailButton() -> UIButton {
+        var cfg = extButtonConfig()
+        // User-supplied 中国铁路 icon (2026-12-17, cut out
+        // locally, web/chinarail-icon.b64 decoded by build.sh
+        // to ChinaRailIcon.png), 18pt like the city-app icon;
+        // code-drawn train as fallback.
+        if let raw = UIImage(named: "ChinaRailIcon") {
+            let sz = CGSize(width: 18, height: 18)
+            let r = UIGraphicsImageRenderer(size: sz)
+            cfg.image = r.image { _ in raw.draw(in: CGRect(origin: .zero, size: sz)) }.withRenderingMode(.alwaysOriginal)
+        } else {
+            cfg.image = TrainIconView.templateImage(size: 22)
+        }
+        let btn = UIButton(configuration: cfg)
+        btn.translatesAutoresizingMaskIntoConstraints = true
+        btn.accessibilityIdentifier = "railButton"
+        btn.addTarget(self, action: #selector(railButtonTapped), for: .touchUpInside)
+        btn.isHidden = true
+        view.addSubview(btn)
+        railButton = btn
+        return btn
+    }
+    @objc func railButtonTapped() {
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.openRailApp()", completionHandler: nil)
+    }
+    func placeRailBtn(frame dict: [String: Any]) {
+        let x = ((dict["x"] as? Double) ?? 0) + webOffset.x
+        let y = ((dict["y"] as? Double) ?? 0) + webOffset.y
+        let w = (dict["width"] as? Double) ?? 0
+        let h = (dict["height"] as? Double) ?? 0
+        guard w > 0 && h > 0 && currentTab == "transfer" && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing else {
+            railButton?.isHidden = true
+            return
+        }
+        let btn = railButton ?? makeRailButton()
+        // 26G142 cheap path: write the title only on change.
+        if let t = dict["title"] as? String, !t.isEmpty, btn.configuration?.title != t {
+            btn.configuration?.title = t
+        }
+        btn.frame = CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h))
+        if btn.isHidden { btn.isHidden = false; view.bringSubviewToFront(btn) }
+    }
+    // 26H03 Item M: 航空公司 button — native system UIButton
+    // whose tap opens a UIMenu of airline apps. 26H04: same
+    // Liquid Glass capsule as the 中国铁路 button
+    // (extButtonConfig, no icon). The web sends the menu
+    // entries with every frame post; the menu is rebuilt only
+    // when the entry list changes (drag frames post often).
+    // A menu tap hands the entry index back to the web's
+    // openAirlineApp, which owns the App Store jump.
+    func makeAirportButton() -> UIButton {
+        let btn = UIButton(configuration: extButtonConfig())
+        btn.translatesAutoresizingMaskIntoConstraints = true
+        btn.accessibilityIdentifier = "airportButton"
+        btn.showsMenuAsPrimaryAction = true
+        btn.isHidden = true
+        view.addSubview(btn)
+        airportButton = btn
+        return btn
+    }
+    func placeAirportBtn(frame dict: [String: Any]) {
+        let x = ((dict["x"] as? Double) ?? 0) + webOffset.x
+        let y = ((dict["y"] as? Double) ?? 0) + webOffset.y
+        let w = (dict["width"] as? Double) ?? 0
+        let h = (dict["height"] as? Double) ?? 0
+        guard w > 0 && h > 0 && currentTab == "transfer" && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing else {
+            airportButton?.isHidden = true
+            return
+        }
+        let btn = airportButton ?? makeAirportButton()
+        if let t = dict["title"] as? String, !t.isEmpty, btn.configuration?.title != t {
+            btn.configuration?.title = t
+        }
+        if let items = dict["items"] as? [[String: Any]], !items.isEmpty {
+            let sig = items.compactMap { $0["name"] as? String }.joined(separator: "|")
+            if sig != airportMenuSig {
+                airportMenuSig = sig
+                var actions: [UIAction] = []
+                for (i, item) in items.enumerated() {
+                    let name = (item["name"] as? String) ?? ""
+                    if name.isEmpty { continue }
+                    let idx = i
+                    // SF Symbol only: airline entries keep their
+                    // name text, no airline artwork in the bundle.
+                    let img = UIImage(systemName: "airplane")
+                    actions.append(UIAction(title: name, image: img) { [weak self] _ in
+                        self?.webView.evaluateJavaScript("window.metroApp && window.metroApp.openAirlineApp(\(idx))", completionHandler: nil)
+                    })
+                }
+                btn.menu = UIMenu(children: actions)
+            }
+        }
+        btn.frame = CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h))
+        if btn.isHidden { btn.isHidden = false; view.bringSubviewToFront(btn) }
+    }
+    // 26H06: city transit-app button — same Liquid Glass
+    // capsule as 中国铁路; icon = the city's transit app
+    // icon (web sends its data URI; decoded once per change).
+    func makeCityAppButton() -> UIButton {
+        let btn = UIButton(configuration: extButtonConfig())
+        btn.translatesAutoresizingMaskIntoConstraints = true
+        btn.accessibilityIdentifier = "cityAppButton"
+        btn.addTarget(self, action: #selector(cityAppButtonTapped), for: .touchUpInside)
+        btn.isHidden = true
+        view.addSubview(btn)
+        cityAppButton = btn
+        return btn
+    }
+    @objc func cityAppButtonTapped() {
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.openTransitApp()", completionHandler: nil)
+    }
+    func placeCityAppBtn(frame dict: [String: Any]) {
+        let x = ((dict["x"] as? Double) ?? 0) + webOffset.x
+        let y = ((dict["y"] as? Double) ?? 0) + webOffset.y
+        let w = (dict["width"] as? Double) ?? 0
+        let h = (dict["height"] as? Double) ?? 0
+        guard w > 0 && h > 0 && currentTab == "transfer" && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing else {
+            cityAppButton?.isHidden = true
+            return
+        }
+        let btn = cityAppButton ?? makeCityAppButton()
+        if let t = dict["title"] as? String, !t.isEmpty, btn.configuration?.title != t {
+            btn.configuration?.title = t
+        }
+        if let icon = dict["icon"] as? String, !icon.isEmpty, icon != cityAppIconSig {
+            cityAppIconSig = icon
+            var b64 = icon
+            if let r = b64.range(of: "base64,") { b64 = String(b64[r.upperBound...]) }
+            if let data = Data(base64Encoded: b64), let raw = UIImage(data: data) {
+                let sz = CGSize(width: 18, height: 18)
+                let r = UIGraphicsImageRenderer(size: sz)
+                btn.configuration?.image = r.image { _ in raw.draw(in: CGRect(origin: .zero, size: sz)) }.withRenderingMode(.alwaysOriginal)
+            }
+        }
+        btn.frame = CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h))
+        if btn.isHidden { btn.isHidden = false; view.bringSubviewToFront(btn) }
+    }
+    @objc func departButtonTapped() {
+        // Same entry as the web control's tap: ask the web to open the departure-time picker (native SearchConditions sheet via the timePicker handler).
+        webView?.evaluateJavaScript("window.metroApp && window.metroApp.showTimePicker()", completionHandler: nil)
+    }
+    // Crop an image to the bounding box of its non-transparent
+    // pixels (alpha > 10). Returns nil when the image has no
+    // CGImage or is fully transparent.
+    func alphaCropped(_ img: UIImage) -> UIImage? {
+        guard let cg = img.cgImage else { return nil }
+        let w = cg.width, h = cg.height
+        guard w > 0 && h > 0 else { return nil }
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &pixels, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var minX = w, minY = h, maxX = -1, maxY = -1
+        for y in 0..<h {
+            for x in 0..<w {
+                if pixels[(y * w + x) * 4 + 3] > 10 {
+                    if x < minX { minX = x }
+                    if x > maxX { maxX = x }
+                    if y < minY { minY = y }
+                    if y > maxY { maxY = y }
+                }
+            }
+        }
+        guard maxX >= minX && maxY >= minY else { return nil }
+        // CGImage coordinates are top-left origin here (the bitmap
+        // was drawn unflipped), matching cropping(to:).
+        let rect = CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+        guard let cropped = cg.cropping(to: rect) else { return nil }
+        return UIImage(cgImage: cropped, scale: img.scale, orientation: img.imageOrientation)
+    }
+    func decodeDepartIcon(_ dataURL: String) -> UIImage? {
+        // The web posts the themed walking-person template
+        // (luminance→alpha: dark figure in light mode, light figure
+        // in dark mode). Decode it as-is (alwaysOriginal — the web
+        // already themed it to the app appearance, not the system
+        // one) and scale it to the button height; fall back to nil
+        // (title only) if the data URL is malformed.
+        guard let comma = dataURL.firstIndex(of: ",") else { return nil }
+        let b64 = String(dataURL[dataURL.index(after: comma)...])
+        guard let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters),
+              let img = UIImage(data: data) else { return nil }
+        // 26F130 (fold-in 1): crop to the glyph's alpha bounding box
+        // first. The source canvas is 64x64 with the figure only
+        // ~20x32 in the middle, so scaling the whole canvas to 24pt
+        // left a ~7.5pt glyph that read as a blank grey circle.
+        let glyph = alphaCropped(img) ?? img
+        let targetH: CGFloat = 24 // ~60% of the 40pt circle's diameter.
+        let scale = targetH / max(glyph.size.height, 1)
+        let target = CGSize(width: max(glyph.size.width * scale, 1), height: targetH)
+        let scaled = UIGraphicsImageRenderer(size: target).image { _ in
+            glyph.draw(in: CGRect(origin: .zero, size: target))
+        }
+        return scaled.withRenderingMode(.alwaysOriginal)
+    }
+    @objc func cityDownloadTapped(_ sender: UIButton) {
+        guard let key = sender.accessibilityIdentifier, !key.isEmpty else { return }
+        // 26F132: the same pill deletes the cached line map when the
+        // web reports state "delete" (city already downloaded).
+        if (cityButtonStates[key] ?? "").hasPrefix("delete") {
+            webView.evaluateJavaScript("window.metroApp && window.metroApp.deleteCityMap('\(key)')", completionHandler: nil)
+        } else {
+            webView.evaluateJavaScript("window.metroApp && window.metroApp.onCityRowTap('\(key)')", completionHandler: nil)
+        }
+    }
+    func placeCityDownloadButtons(frames: [[String: Any]]) {
+        let keys = Set(frames.compactMap { $0["key"] as? String })
+        for (k, b) in cityDownloadButtons where !keys.contains(k) { b.isHidden = true }
+        guard currentTab == "more" && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing else {
+            for b in cityDownloadButtons.values { b.isHidden = true }
+            return
+        }
+        for f in frames {
+            guard let key = f["key"] as? String else { continue }
+            let x = ((f["x"] as? Double) ?? 0) + webOffset.x
+            let y = ((f["y"] as? Double) ?? 0) + webOffset.y
+            let w = (f["width"] as? Double) ?? 0
+            let h = (f["height"] as? Double) ?? 0
+            let state = (f["state"] as? String) ?? "download"
+            let progressText = (f["progress"] as? String) ?? "" 
+            let btn = cityDownloadButtons[key] ?? makeCityDownloadButton(key: key)
+            // 26G135 (item 1, drag remnant): this runs on EVERY
+            // frame post — during a swipe-back drag that is once
+            // per display frame. Writing configuration.title /
+            // baseForegroundColor forces a button relayout, and
+            // bringSubviewToFront churns the hierarchy; done for
+            // every pill on every post, the native buttons
+            // trailed the compositor-driven page and step-jumped
+            // (the "残留" ghost at the pre-drag position). Now:
+            // title/enabled/foreground are written only when the
+            // pill's state actually changed, the solid background
+            // only when the theme colour differs, and the pill is
+            // brought to front only when it is not already there.
+            // The frame itself (the cheap part) is still applied
+            // on every post, so scroll-sync and drag-follow are
+            // unchanged.
+            if cityButtonStates[key] != state + "|" + progressText {
+                cityButtonStates[key] = state + "|" + progressText
+                let title: String
+                switch state {
+                case "loading":
+                    title = L("map.downloadingShort") + (progressText.isEmpty ? "" : " " + progressText)
+                    btn.isEnabled = false
+                case "error":
+                    title = L("map.retry")
+                    btn.isEnabled = true
+                case "delete":
+                    // 26F132: downloaded city — the pill deletes
+                    // the cached line map (destructive red on
+                    // the same capsule).
+                    title = L("map.delete")
+                    btn.isEnabled = true
+                default:
+                    title = L("map.download")
+                    btn.isEnabled = true
+                }
+                if #available(iOS 26.0, *) {
+                    btn.configuration?.baseForegroundColor = (state == "delete") ? .systemRed : .systemBlue
+                }
+                btn.tintColor = (state == "delete") ? .systemRed : .systemBlue
+                btn.configuration?.title = title
+                btn.setTitle(title, for: .normal)
+            }
+            // 26G135 (item 3): the solid background follows the
+            // theme — refresh only on an actual colour change
+            // (solidCardColor is resolved per appearance).
+            let bg = solidCardColor()
+            if #available(iOS 26.0, *) {
+                if btn.configuration?.baseBackgroundColor != bg {
+                    btn.configuration?.baseBackgroundColor = bg
+                }
+            } else if btn.backgroundColor != bg {
+                btn.backgroundColor = bg
+            }
+            // 26F129 D+: hide below-screen slots too (stale-frame safety).
+            if w > 0 && h > 0 && CGFloat(y) >= subHeaderBottomY && CGFloat(y) < view.bounds.height {
+                btn.frame = CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h))
+                if #unavailable(iOS 26.0) {
+                    btn.layer.cornerRadius = CGFloat(h) / 2
+                }
+                btn.isHidden = false
+                if view.subviews.last !== btn { view.bringSubviewToFront(btn) }
+            } else {
+                btn.isHidden = true
+            }
+        }
+    }
+
+    // The transfer panel's city row (web) also asks for the city menu:
+    // show it as a native action sheet in a popover anchored to the
+    // city pill (top-left), never in the middle of the screen.
+    func presentCityMenuPopover() {
+        let sheet = UIAlertController(title: L("native.switchCity"), message: nil, preferredStyle: .actionSheet)
+        // City logos (build 65): UIAlertAction has no public image API,
+        // so the logo is attached with setValue(forKey: "image") — the
+        // long-established way to put an image on an alert action.
+        func cityAction(_ city: String) -> UIAlertAction {
+            // 26E127 fix 6: only downloaded cities appear here (same rule as cityMenu) — no ↓ mark anymore; download in Settings → Switch City.
+            let a = UIAlertAction(title: (currentCity == city ? "✓ " : "") + L("city." + city), style: .default) { [weak self] _ in
+                self?.pickCity(city)
+            }
+            if let img = cityLogoImage(for: city)?.withRenderingMode(.alwaysOriginal) {
+                a.setValue(img, forKey: "image")
+            }
+            return a
+        }
+        // 26E127 fix 6: same rule as cityMenu — downloaded cities only (bj always counts), so the popover never offers a city whose map is not on the device.
+        for city in Self.allCityKeys where city == "bj" || downloadedMapCities.contains(city) {
+            sheet.addAction(cityAction(city))
+        }
+        sheet.addAction(UIAlertAction(title: L("native.cancel"), style: .cancel))
+        sheet.modalPresentationStyle = .popover
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = cityPill.frame
+            pop.permittedArrowDirections = .up
+        }
+        present(sheet, animated: true)
+    }
+
+    // Shared city-UI refresh (build 37): back-button
+    // color, pills and transfer controls for the current city. Used
+    // by pickCity() (native-initiated) and the cityChanged handler
+    // (web-initiated, incl. the startup restore). (The tab-bar tint
+    // is NOT refreshed here any more: 26E112 pins it to system blue,
+    // independent of the city.)
+    func refreshCityUI() {
+        // (The back button no longer takes city-accent colours:
+        // since 26A17 it is a native glass circle with the
+        // adaptive label tint.)
+        updateCityPill()
+        updateSearchPill()
+        updateMapExitButton() // 26G136: keep the exit button's tint on the city accent
+        updateTripCancelButton() // 26A18: same for the cancel-trip button
+        updateSideBarSelection()
+        clearTransferFields()
+        updateTransferTint()
+        // 26E110 ghost fix: do NOT refresh the action pills here —
+        // the cached transit label is still the OLD city's at this
+        // point, so refreshing painted a stale configuration first
+        // and the real one a beat later (see refreshActionButtons).
+        // Hide the pills instead; the next transferFrame post from
+        // the web carries the new city's settled label + icons and
+        // placeTransfer refreshes the contents and unhides them in
+        // the same pass. Briefly hidden beats doubled.
+        hideActionButtons()
+    }
+
+    func pickCity(_ city: String) {
+        // Always sync the web, even when native already thinks it is on
+        // this city (build 74 fix for "切到沈阳还是北京图"): native and
+        // web can drift — e.g. a switch tapped before the web finished
+        // loading is skipped by the `window.metroApp &&` guard while
+        // native still saves the city — and the old early return then
+        // made the stuck state unfixable by re-tapping the same city.
+        // The web's own guard no-ops when it is already on that city.
+        let changed = city != currentCity
+        currentCity = city
+        UserDefaults.standard.set(city, forKey: "metro-city")
+        if changed { refreshCityUI() }
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.switchCity('\(city)')", completionHandler: nil)
+        // Native Transfer page follows the city (web switchCity
+        // state reset + engine reload). Always call it, not only
+        // on `changed` (user 2026-12-07 "在这里切换城市不成功"):
+        // currentCity can already equal the tapped city while the
+        // transfer store still shows the old one (a web-initiated
+        // switch updated currentCity via cityChanged without
+        // touching the store), and gating on `changed` then made
+        // the picker tap a no-op. cityDidChange itself no-ops
+        // when the store is already on that city.
+        transferStore?.cityDidChange(city)
+    }
+
+    @objc func openStationSearch() {
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.openStations()", completionHandler: nil)
+    }
+
+    // Top-right pill location arrow: find nearby stations from the
+    // user's current location (same as the Settings nearby feature).
+    @objc func resetMapZoom() {
+        if mapGeoMode && realMapActive {
+            realMapStore?.requestFitCity()
+            return
+        }
+        webView.evaluateJavaScript("if (window.resetView) { window.resetView(); }", completionHandler: nil)
+    }
+
+    /// Geo-mode locate pending: centre the real map on the fix
+    /// instead of the web nearby-stations list.
+    var geoLocatePending = false
+
+    @objc func centerOnMyLocation() {
+        if mapGeoMode && realMapActive {
+            geoLocatePending = true
+        }
+        requestNearbyLocation()
+    }
+
+    // MARK: - Native Liquid Glass route-sort tabs
+
+    // The four route-sort tabs (推荐/耗时最短/站数最少/节省票价) are a
+    // native UISegmentedControl, which renders with Apple's Liquid Glass
+    // on iOS 26+. The web page hides its own tab row in the native app
+    // (visibility:hidden, space kept) and reports the row's frame, so
+    // this control sits exactly where the web tabs were. Position is
+    // frame-based (not Auto Layout) because the web panel moves it.
+    func setupSortTabs() {
+        sortTabs = UISegmentedControl(items: [L("tr.tab.rec"), L("tr.tab.early"), L("tr.tab.fewest"), L("tr.tab.cheap")])
+        sortTabs.selectedSegmentIndex = 0
+        sortTabs.translatesAutoresizingMaskIntoConstraints = true
+        sortTabs.isHidden = true
+        // 26F128: solid segmented colours (user "取消玻璃效果") —
+        // classic track/pill pair instead of the glass rendering.
+        sortTabs.backgroundColor = solidTrackColor()
+        sortTabs.selectedSegmentTintColor = solidPillColor()
+        sortTabs.clipsToBounds = true
+        sortTabs.addTarget(self, action: #selector(sortTabChanged(_:)), for: .valueChanged)
+        let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 15, weight: .semibold)]
+        sortTabs.setTitleTextAttributes(attrs, for: .normal)
+        sortTabs.setTitleTextAttributes(attrs, for: .selected)
+        view.addSubview(sortTabs)
+    }
+
+    @objc func sortTabChanged(_ sender: UISegmentedControl) {
+        let idx = sender.selectedSegmentIndex
+        guard idx >= 0 && idx < sortTabKeys.count else { return }
+        let key = sortTabKeys[idx]
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.setRouteTab('\(key)')", completionHandler: nil)
+    }
+
+    // Place the native sort tabs over the web tab row's reported frame.
+    // The web rect is in CSS pixels; the full-screen web view maps them
+    // 1:1 to points. A zero-size rect (no routes, or the transfer panel
+    // is hidden) hides the control.
+    func placeSortTabs(frame dict: [String: Any]) {
+        // Native Apple UI sort tabs (user 2026-11-15: "这个要Apple UI
+        // SDK27.2"): the UISegmentedControl (Liquid Glass on iOS 26+)
+        // overlays the web tab row's frame; the web hides its own row
+        // in the native app. A zero-size rect (no routes, or the panel
+        // is hidden) hides the control.
+        let x = (dict["x"] as? Double) ?? 0
+        let y = (dict["y"] as? Double) ?? 0
+        let w = (dict["width"] as? Double) ?? 0
+        let h = (dict["height"] as? Double) ?? 0
+        let tab = dict["tab"] as? String ?? ""
+        // 26E126: the route-detail page covers the transfer panel —
+        // its native chrome must hide while the detail is open, or
+        // it floats over the detail page (user screenshot, 26E125:
+        // the search card covered the detail). The web re-posts
+        // detailOpen with every frame report, so the state
+        // re-asserts itself after tab switches.
+        setRouteDetailOpenNative(dict["detailOpen"] as? Bool == true) // 26F131 E: also drives the tab bar.
+        if dict["detailOpen"] as? Bool == true {
+            sortTabs.isHidden = true
+            return
+        }
+        if w > 0 && h > 0 && currentTab == "transfer" {
+            sortTabs.frame = CGRect(x: x + webOffset.x, y: y + webOffset.y, width: w, height: h)
+            sortTabs.layer.cornerRadius = CGFloat(h) / 2 // 26F128: round the solid track to the control's capsule.
+            sortTabs.isHidden = false
+            if let idx = sortTabKeys.firstIndex(of: tab) {
+                sortTabs.selectedSegmentIndex = idx
+            }
+        } else {
+            sortTabs.isHidden = true
+        }
+    }
+
+    // MARK: - Native Apple UI dark-mode picker (build 44, 3 glass buttons since build 52)
+
+    // The 深色模式 picker (跟随系统/浅色/深色) is 3 separate native
+    // Liquid Glass buttons (user 2026-11-15 "改成3个液态玻璃按钮
+    // 不要滑动效果了") — NOT a UISegmentedControl, so there is no
+    // sliding selection pill; each button is independent and the
+    // selected one shows a static accent tint. They overlay the
+    // settings panel's .more-theme-seg row (same pattern as sortTabs);
+    // the web hides its own row in the native app and reports the frame.
+    // Glass button config for the theme picker: Liquid Glass on iOS 26+,
+    // a filled capsule below (same pattern as the top pills). The
+    // .glass() call must sit inside the #available check — calling it
+    // unconditionally does not compile against the iOS 16 target
+    // (that is what failed build 52).
+    func themeButtonConfig() -> UIButton.Configuration {
+        var cfg: UIButton.Configuration
+        if #available(iOS 26.0, *) {
+            cfg = metroGlassButtonConfiguration()
+        } else {
+            cfg = UIButton.Configuration.filled()
+        }
+        cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
+            var a = attrs
+            a.font = UIFont.systemFont(ofSize: 14, weight: .semibold)
+            return a
+        }
+        return cfg
+    }
+
+    func setupThemeButtons() {
+        let titles = [L("more.theme.system"), L("more.theme.light"), L("more.theme.dark")]
+        for (i, title) in titles.enumerated() {
+            let btn = UIButton(type: .system)
+            var cfg = themeButtonConfig()
+            cfg.title = title
+            btn.configuration = cfg
+            btn.tag = i
+            btn.translatesAutoresizingMaskIntoConstraints = true
+            btn.isHidden = true
+            btn.addTarget(self, action: #selector(themeButtonTapped(_:)), for: .touchUpInside)
+            view.addSubview(btn)
+            themeButtons.append(btn)
+        }
+        updateThemeButtons(selected: 0)
+    }
+
+    @objc func themeButtonTapped(_ sender: UIButton) {
+        let idx = sender.tag
+        guard idx >= 0 && idx < themeSegKeys.count else { return }
+        let key = themeSegKeys[idx]
+        webView.evaluateJavaScript("window.metroApp && window.metroApp.setTheme('\(key)')", completionHandler: nil)
+        updateThemeButtons(selected: idx)
+    }
+
+    // Static highlight for the selected glass button (no sliding):
+    // selected = accent-tinted glass with an accent title; unselected =
+    // plain glass with the default label colour.
+    func updateThemeButtons(selected idx: Int) {
+        for (i, btn) in themeButtons.enumerated() {
+            var cfg = btn.configuration ?? themeButtonConfig()
+            if i == idx {
+                cfg.baseForegroundColor = accentColor()
+                // 系统原生一层：选中不再往玻璃上叠 accent 底色。
+                cfg.baseBackgroundColor = nil
+            } else {
+                cfg.baseForegroundColor = .label
+                cfg.baseBackgroundColor = nil
+            }
+            btn.configuration = cfg
+        }
+    }
+
+    // Place the 3 native glass buttons over the web row's reported
+    // frame (each 1/3 of the width, 8pt gaps). A zero-size rect
+    // (settings panel not shown) hides them.
+    func placeThemeButtons(frame dict: [String: Any]) {
+        let x = ((dict["x"] as? Double) ?? 0) + webOffset.x
+        let y = ((dict["y"] as? Double) ?? 0) + webOffset.y
+        let w = (dict["width"] as? Double) ?? 0
+        let h = (dict["height"] as? Double) ?? 0
+        let theme = dict["theme"] as? String ?? ""
+        if w > 0 && h > 0 && currentTab == "more" {
+            let gap: CGFloat = 8
+            let bw = (CGFloat(w) - gap * 2) / 3
+            for (i, btn) in themeButtons.enumerated() {
+                btn.frame = CGRect(x: CGFloat(x) + CGFloat(i) * (bw + gap), y: CGFloat(y), width: bw, height: CGFloat(h))
+                btn.isHidden = false
+            }
+            if let idx = themeSegKeys.firstIndex(of: theme) {
+                updateThemeButtons(selected: idx)
+            }
+        } else {
+            for btn in themeButtons { btn.isHidden = true }
+        }
+    }
+
+    // MARK: - Native UISwitch for the Siri page (26C101)
+
+    // The 附近车站智能显示 toggle is a real UISwitch (user: "把这个
+    // 改成 Apple UI SDK 27.2"), overlaid on the web Siri page's slot
+    // element — same frame-report pattern as the theme buttons. The
+    // web keeps the state (Vue + localStorage 'metro-nearby-smart');
+    // the switch only renders it and reports user toggles back
+    // through window.__setNearbySmart.
+    func setupNearbySmartSwitch() {
+        let sw = NoScrollSwitch()
+        sw.scrollViewToFreeze = webView?.scrollView
+        nearbySmartSwitch = sw
+        nearbySmartSwitch.onTintColor = .systemGreen
+        nearbySmartSwitch.translatesAutoresizingMaskIntoConstraints = true
+        nearbySmartSwitch.isHidden = true
+        nearbySmartSwitch.addTarget(self, action: #selector(nearbySmartSwitchChanged(_:)), for: .valueChanged)
+        view.addSubview(nearbySmartSwitch)
+    }
+
+    @objc func nearbySmartSwitchChanged(_ sender: UISwitch) {
+        // Programmatic syncs are guarded out: only a genuine user
+        // toggle reaches the web.
+        guard !nearbySmartApplying else { return }
+        webView.evaluateJavaScript("window.__setNearbySmart && window.__setNearbySmart(\(sender.isOn))", completionHandler: nil)
+    }
+
+    func hideNearbySmartSwitch() {
+        nearbySmartSwitch?.isHidden = true
+        webView?.scrollView.isScrollEnabled = true // 26F128 B: never leave the page frozen if the switch hid mid-touch.
+    }
+
+    // 26F129 C: the 通用 sub-page's 允许使用蜂窝数据下载 switch
+    // gets the same native NoScrollSwitch overlay as 智能显示
+    // (web keeps the state in localStorage 'metro-allow-cellular'
+    // and reports toggles back through window.__setAllowCellular).
+    // MARK: - Native search fields (26F130 fold-in 8)
+
+    // The 搜索 / 时刻表 search boxes are real UISearchTextFields
+    // (SDK 27.2 system appearance, no glass) overlaid on the web
+    // .sp-search pills — same frame-report pattern as the switches.
+    // The web pill keeps only its layout box; the 取消 button stays
+    // web. Every edit goes back through window.__nativeSearchText
+    // so the existing web filtering runs unchanged.
+    func setupSearchFields() {
+        stationsSearchField = makeSearchField()
+        timetableSearchField = makeSearchField()
+        trainsSearchField = makeSearchField()
+        suggestSearchField = makeSearchField()
+        reservedSearchField = makeSearchField()
+        for f in [stationsSearchField, timetableSearchField, trainsSearchField,
+                  suggestSearchField, reservedSearchField] {
+            guard let f = f else { continue }
+            let glass = GlassBackgroundView(interactive: true, followsSlider: false)
+            glass.isUserInteractionEnabled = false
+            glass.isHidden = true
+            glass.translatesAutoresizingMaskIntoConstraints = true
+            // No hairline, no shadow: system search fields
+            // have neither (2026-12-13 真机「没改」— the
+            // white backing + outline read as unchanged).
+            searchFieldGlass[f] = glass
+            view.addSubview(glass)
+            view.addSubview(f)
+        }
+        refreshSearchFieldGlassChrome()
+    }
+
+    // In-app notice (user 2026-12-19): centred single-layer
+    // liquid-glass card, not a top capsule. iOS 26 glass
+    // .regular, one layer, no backing/border/shadow.
     func showToast(_ text: String) {
         let card: UIVisualEffectView
         let label: UILabel
         if let existing = toastPill, let existingLabel = toastLabel {
-            card = existing
-            label = existingLabel
+            card = existing; label = existingLabel
             card.effect = mapCardGlassEffect()
         } else {
             card = UIVisualEffectView(effect: mapCardGlassEffect())
@@ -765,22 +5395,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             label.textColor = .label
             card.contentView.addSubview(label)
             view.addSubview(card)
-            toastPill = card
-            toastLabel = label
+            toastPill = card; toastLabel = label
         }
         label.text = text
         let maxW = min(view.bounds.width - 64, 340)
-        let fit = label.sizeThatFits(
-            CGSize(width: maxW - 40, height: .greatestFiniteMagnitude))
+        let fit = label.sizeThatFits(CGSize(width: maxW - 40, height: .greatestFiniteMagnitude))
         let w = min(maxW, fit.width + 40)
         let h = fit.height + 32
-        card.frame = CGRect(x: (view.bounds.width - w) / 2,
-                            y: (view.bounds.height - h) / 2,
-                            width: w, height: h)
-        label.frame = CGRect(x: 20, y: 16,
-                             width: w - 40, height: fit.height)
-        card.alpha = 0
-        card.isHidden = false
+        card.frame = CGRect(x: (view.bounds.width - w) / 2, y: (view.bounds.height - h) / 2, width: w, height: h)
+        label.frame = CGRect(x: 20, y: 16, width: w - 40, height: fit.height)
+        card.alpha = 0; card.isHidden = false
         view.bringSubviewToFront(card)
         UIView.animate(withDuration: 0.22) { card.alpha = 1 }
         toastTimer?.invalidate()
@@ -2976,7 +7600,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func updatePillVisibility() {
         let show = currentTab == "map" && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing
         cityPill.isHidden = !show
-        if !show { cityNameHintView?.isHidden = true }
         // Tools pill stays up in 地图 (MapKit) mode too
         // (user 2026-12-13: 切换为地图模式时快速定位失效 —
         // hiding the pill removed the locate button; locate /
@@ -3207,8 +7830,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             btn.setImage(img, for: .normal)
             btn.tintColor = accentColor()
             btn.backgroundColor = solidCardColor()
-            btn.applyAppleCorner(
-                radius: DuoLayout.isDuoWindow ? 22 : 18)
+            btn.applyAppleCorner(radius: 18)
         }
     }
 
@@ -3231,8 +7853,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             btn.setTitle(title, for: .normal)
             btn.setTitleColor(accentColor(), for: .normal)
             btn.backgroundColor = solidCardColor()
-            btn.applyAppleCorner(
-                radius: DuoLayout.isDuoWindow ? 22 : 18)
+            btn.applyAppleCorner(radius: 18)
             btn.contentEdgeInsets = UIEdgeInsets(top: 6, left: 14, bottom: 6, right: 14)
         }
     }
