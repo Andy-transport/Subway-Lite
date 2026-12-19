@@ -1075,6 +1075,27 @@ struct NotesAIPage: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    // Memo-like editor (user 2026-12-19: 一样的
+                    // 界面，可像备忘录正常输入使用): typing here
+                    // edits the memo directly.
+                    ZStack(alignment: .topLeading) {
+                        TextEditor(text: $editorText)
+                            .font(.body)
+                            .frame(minHeight: 220)
+                            .scrollContentBackground(.hidden)
+                            .padding(8)
+                        if editorText.isEmpty {
+                            Text("像备忘录一样输入，例如：从西直门到国贸，途经东直门")
+                                .font(.body)
+                                .foregroundColor(.secondary)
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 16)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .background(Color.metroWhiteCard,
+                                in: RoundedRectangle(cornerRadius: 16,
+                                                     style: .continuous))
                     NotesAIModeSection(
                         editorText: $editorText,
                         cityName: cityName,
