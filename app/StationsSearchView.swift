@@ -4309,7 +4309,7 @@ struct RunningDiagramView: View {
                                     y: y(first.stationIdx) - 5)
                                 labelCtx.translateBy(x: origin.x,
                                                      y: origin.y)
-                                labelCtx.rotate(by: .degrees(-25))
+                                labelCtx.rotate(by: .degrees(45))
                                 labelCtx.draw(
                                     Text(tr.label)
                                         .font(.system(size: 9))
