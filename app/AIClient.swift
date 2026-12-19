@@ -517,6 +517,8 @@ struct AISettingsView: View {
     @State private var hasSavedKey: Bool = false
     @State private var status: String = ""
     @State private var testing: Bool = false
+    @State private var balanceText: String = ""
+    @State private var refreshingBalance: Bool = false
 
     var body: some View {
         List {
@@ -593,6 +595,25 @@ struct AISettingsView: View {
                     }
                 }
                 Section {
+                    HStack {
+                        Text("模型余额")
+                        Spacer()
+                        Text(balanceText.isEmpty ? "—" : balanceText)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    Button(refreshingBalance ? "查询中…" : "刷新余额") {
+                        refreshBalanceUI()
+                    }
+                    .disabled(refreshingBalance || !hasSavedKey)
+                } header: {
+                    Text("余额（\(provider.displayName)）")
+                } footer: {
+                    Text(provider == .deepseek || provider == .kimi
+                         ? "DeepSeek/Kimi 按官方余额接口查询，单位元。"
+                         : "该服务商普通 Key 查不了官方余额，这里按本机用量次数估算，仅供参考。")
+                }
+                Section {
                     SecureField(hasSavedKey ? "已保存（重新输入可更换）"
                                             : "粘贴 API Key",
                                 text: $keyInput)
@@ -644,8 +665,28 @@ struct AISettingsView: View {
         }
     }
 
+    private func updateBalanceText() {
+        if provider == .deepseek || provider == .kimi {
+            if let bal = MetroAIHealth.cachedBalance(provider) {
+                balanceText = String(format: "%.2f 元（官方）", bal)
+            } else {
+                balanceText = hasSavedKey ? "点刷新余额查询" : "未填 Key"
+            }
+        } else {
+            balanceText = "本机已用 \(MetroAIHealth.uses(provider)) 次（估算）"
+        }
+    }
+    private func refreshBalanceUI() {
+        refreshingBalance = true
+        Task {
+            await MetroAIHealth.refreshBalance(provider)
+            updateBalanceText()
+            refreshingBalance = false
+        }
+    }
     private func reload() {
         hasSavedKey = MetroAIKeychain.load(provider: provider) != nil
+        updateBalanceText()
         keyInput = ""
         modelInput = UserDefaults.standard.string(
             forKey: "metro-ai-model-" + provider.rawValue) ?? ""
@@ -857,6 +898,13 @@ enum MetroAIHealth {
             return .lowBalance
         }
         return .ok
+    }
+
+    static func cachedBalance(_ p: MetroAIProvider) -> Double? {
+        UserDefaults.standard.object(forKey: key(p, "balance")) as? Double
+    }
+    static func uses(_ p: MetroAIProvider) -> Int {
+        UserDefaults.standard.integer(forKey: key(p, "uses"))
     }
 
     /// DeepSeek/Kimi 官方余额接口；其余家返回 nil。
