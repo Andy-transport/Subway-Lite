@@ -3791,6 +3791,9 @@ struct TrainsView: View {
     private func trainRow(_ tr: TrainEntry, cityName: String?, cityKey: String) -> some View {
         NavigationLink(destination: TrainDetailView(train: tr, cityName: cityName, cityKey: cityKey)) {
             HStack(spacing: 10) {
+                if TrainFrontIcon.hasIcon(tr) {
+                    TrainFrontIcon(entry: tr)
+                }
                 TrainLineBadge(entry: tr, cityKey: cityKey, lang: store.effectiveLanguage)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tr.model).font(.headline)
@@ -3813,6 +3816,25 @@ struct TrainsView: View {
 /// and text colour mirror TransferEngine.badgeParts /
 /// lineTextColor. Falls back to the plain colour dot when the
 /// entry carries no line name or colour.
+/// Bundled train front illustration (26C28, user cut-outs)
+/// when the entry carries an img; nil otherwise.
+struct TrainFrontIcon: View {
+    let entry: TrainEntry
+    var size: CGFloat = 46
+    var body: some View {
+        if let img = entry.img, let ui = UIImage(named: img) {
+            Image(uiImage: ui)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+        }
+    }
+    static func hasIcon(_ entry: TrainEntry) -> Bool {
+        guard let img = entry.img else { return false }
+        return UIImage(named: img) != nil
+    }
+}
+
 struct TrainLineBadge: View {
     let entry: TrainEntry
     let cityKey: String
@@ -3951,6 +3973,9 @@ struct TrainDetailView: View {
             }
             Section {
                 HStack(spacing: 10) {
+                    if TrainFrontIcon.hasIcon(train) {
+                        TrainFrontIcon(entry: train, size: 64)
+                    }
                     TrainLineBadge(entry: train, cityKey: cityKey, lang: store.effectiveLanguage)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(train.model).font(.title3.bold())

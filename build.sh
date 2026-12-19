@@ -730,6 +730,13 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/GlassSliderMax@3
 # cut to an alpha template image; @3x so UIImage(named:) reports ~31pt,
 # SwiftUI frames it at 17pt and tints via .primary for light/dark).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SmartIcon@3x.png','wb').write(base64.b64decode(open('app/smart-icon.b64').read()))"
+# 26C28: Beijing train front illustration icons (user-supplied
+# cut-outs, order DKZ4(G)/SFM01(B)/SFM02(B)/SFM04(B)+SFM04A(B)/
+# SFM07(B)/BDK06/BDK06), decoded from .b64 like other artwork.
+for pair in dkz4g:TrainIconDKZ4G sfm01b:TrainIconSFM01B sfm02b:TrainIconSFM02B sfm04b:TrainIconSFM04B sfm07b:TrainIconSFM07B bdk06a:TrainIconBDK06A bdk06b:TrainIconBDK06B; do
+  python3 -c "import base64,sys; open('build/Payload/Subway Tools.app/'+sys.argv[2]+'.png','wb').write(base64.b64decode(open('app/train-icon-'+sys.argv[1]+'.b64').read()))" "${pair%%:*}" "${pair##*:}"
+  test -s "build/Payload/Subway Tools.app/${pair##*:}.png" || { echo "ERROR: ${pair##*:}.png missing/empty" >&2; exit 1; }
+done
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDark.jpg','wb').write(base64.b64decode(open('app/splash-dark.b64').read()))"
 # Universal launch splash (26D100): ONE pair for the whole app —
 # user-supplied 'Subway Tools' posters, picked by dark/light only.
