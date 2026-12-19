@@ -250,8 +250,24 @@ struct SettingsRootView: View {
                     settingsSidebar
                         .navigationSplitViewColumnWidth(
                             min: 320, ideal: 380, max: 460)
+                        // C33 iPad: the outer modifier
+                        // below did not reach the columns'
+                        // navigation bars — titles still
+                        // sat ~200pt down with a big blank
+                        // band above the first row (user
+                        // 2026-12-19 高度有问题，联系我们
+                        // screenshot). Ignore the top safe
+                        // area inside each column so both
+                        // title rows move up beside the
+                        // top tab capsule.
+                        .modifier(TiledTopSafeAreaModifier(
+                            ignore: DuoLayout.isWideColumnLayout(
+                                contentWidth: pageWidth)))
                 } detail: {
                     settingsDetail
+                        .modifier(TiledTopSafeAreaModifier(
+                            ignore: DuoLayout.isWideColumnLayout(
+                                contentWidth: pageWidth)))
                 }
                 .navigationSplitViewStyle(.balanced)
                 // C31 iPad: page sat too low under
