@@ -26,6 +26,8 @@ struct TFChart: View {
     var xUnit: String = ""
     var yUnit: String = ""
     var height: CGFloat = 150
+    var exportName: String = "交通函数图像"
+    var showExport: Bool = true
 
     var body: some View {
         let pts = points.filter { $0.0.isFinite && $0.1.isFinite }
@@ -66,6 +68,20 @@ struct TFChart: View {
             }
             .frame(height: height)
             HStack {
+                if showExport {
+                ExportDownloadMenu(fileBaseName: exportName) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(exportName).font(.headline)
+                        TFChart(points: points, color: color, step: step,
+                                xUnit: xUnit, yUnit: yUnit,
+                                height: 320, exportName: exportName, showExport: false)
+                        Text("轻地铁 Subway Lite · 发车时间口径 · 仅供参考，模型为估算非官方")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
+                    .padding(24)
+                }
+                }
+                Spacer()
                 Text(pts.map { $0.0 }.min().map { fmt($0) + xUnit } ?? "")
                 Spacer()
                 Text(pts.map { $0.0 }.max().map { fmt($0) + xUnit } ?? "")

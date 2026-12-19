@@ -3956,6 +3956,13 @@ struct TrainDetailView: View {
         }
         .navigationTitle(train.model)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                PhotoRecordsToolbarLink(
+                    title: train.model,
+                    recordKey: "train-\(cityKey)-\(train.model)")
+            }
+        }
         .padContentColumn()
         .onAppear {
             TrainHistoryStore.shared.record(TrainHistoryItem(

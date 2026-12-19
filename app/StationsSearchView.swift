@@ -1595,6 +1595,11 @@ struct StationsStationDetailView: View {
         .navigationTitle(engine.stNameStr(station))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                PhotoRecordsToolbarLink(
+                    title: engine.stNameStr(station),
+                    recordKey: "station-\(engine.data.city)-\(station)")
+            }
             if !tiledPane {
                 // Chinese name + English name on one
                 // baseline in the title row (user
@@ -2942,11 +2947,56 @@ struct StationsFullDayTimetableView: View {
         .background(colorScheme == .dark ? Color.black : Color(uiColor: .systemGroupedBackground))
         .navigationTitle(t("tt.timetable"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                ExportDownloadMenu(
+                    fileBaseName: "时刻表-\(station)-\(dir)") {
+                    timetableExportView(weekend: weekend)
+                }
+            }
+        }
         // No top-right calendar button (user 2026-12-17).
         // Top segments: 工作日 / 双休日 (day-type state)
         // + 切换方向 (action, user 2026-12-17); the
         // No direction/date-type card row below
         // (removed user 2026-12-17).
+    }
+
+    /// Downloadable timetable (PDF/图片， user 2026-12-19):
+    /// departure-time basis + reference-only note on the sheet.
+    @ViewBuilder private func timetableExportView(weekend: Bool) -> some View {
+        let table = engine.fullDayTable(station: station,
+                                        line: lineKey,
+                                        dir: dir,
+                                        weekend: weekend)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(engine.stNameStr(station)) · \(engine.lineNameByKey(lineKey)) · 开往\(dir)")
+                .font(.title2.bold())
+            Text((weekend ? "双休日" : "工作日")
+                 + (table?.estimated == true ? " · 预估" : ""))
+                .font(.subheadline).foregroundColor(.secondary)
+            Text(t("tt.departureNote"))
+                .font(.footnote).foregroundColor(.secondary)
+            if let table {
+                ForEach(table.byHour, id: \.hour) { row in
+                    HStack(alignment: .top, spacing: 12) {
+                        Text(String(format: "%02d时", row.hour))
+                            .font(.headline).frame(width: 56, alignment: .leading)
+                        Text(row.minutes.map {
+                            String(format: "%02d", $0)
+                        }.joined(separator: "  "))
+                            .font(.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } else {
+                Text(t("tt.nodata"))
+            }
+            Text("轻地铁 Subway Lite · 发车时间 · 时刻表仅供参考，误差约1分钟")
+                .font(.caption).foregroundColor(.secondary)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Header
@@ -4040,6 +4090,80 @@ struct RunningDiagramView: View {
     }
 
     var body: some View {
+        diagramContent
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    ExportDownloadMenu(
+                        fileBaseName: "运行图-\(lineName)") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("\(lineName)运行图")
+                                .font(.title2.bold())
+                            Text(t("tt.departureNote"))
+                                .font(.footnote)
+                                .foregroundColor(.secondary)
+                            diagramCanvasExport
+                            Text("轻地铁 Subway Lite · 发车时间 · 仅供参考")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(24)
+                    }
+                }
+            }
+    }
+
+    /// Export canvas: same trains, fixed geometry (no scroll).
+    @ViewBuilder private var diagramCanvasExport: some View {
+        let built = buildTrains()
+        let sts = stations
+        let rowH: CGFloat = 30
+        let leftW: CGFloat = 96
+        let pxPerMin: CGFloat = 2.6
+        let startMin = 240, endMin = 28 * 60
+        let width = leftW + CGFloat(endMin - startMin) * pxPerMin + 40
+        let height = CGFloat(max(sts.count, 1)) * rowH + 56
+        Canvas { ctx, _ in
+            func x(_ svcMin: Int) -> CGFloat {
+                leftW + CGFloat(svcMin - startMin) * pxPerMin
+            }
+            func y(_ idx: Int) -> CGFloat { 36 + CGFloat(idx) * rowH }
+            for h in stride(from: 4, through: 28, by: 1) {
+                let gx = x(h * 60)
+                var p = Path()
+                p.move(to: CGPoint(x: gx, y: 28))
+                p.addLine(to: CGPoint(x: gx, y: height - 12))
+                ctx.stroke(p, with: .color(.secondary.opacity(0.25)),
+                           lineWidth: 0.5)
+                ctx.draw(Text(String(format: "%02d:00", h % 24))
+                            .font(.caption2).foregroundColor(.secondary),
+                         at: CGPoint(x: gx, y: 16), anchor: .center)
+            }
+            for (i, st) in sts.enumerated() {
+                var p = Path()
+                p.move(to: CGPoint(x: leftW, y: y(i)))
+                p.addLine(to: CGPoint(x: width - 20, y: y(i)))
+                ctx.stroke(p, with: .color(.secondary.opacity(0.18)),
+                           lineWidth: 0.5)
+                ctx.draw(Text(engine.stNameStr(st))
+                            .font(.caption).foregroundColor(.primary),
+                         at: CGPoint(x: leftW - 6, y: y(i)),
+                         anchor: .trailing)
+            }
+            let lineColor = Color(hex: colorHex)
+            for tr in built.trains {
+                var p = Path()
+                for (j, pt) in tr.points.enumerated() {
+                    let c = CGPoint(x: x(pt.svcMin), y: y(pt.stationIdx))
+                    if j == 0 { p.move(to: c) } else { p.addLine(to: c) }
+                }
+                ctx.stroke(p, with: .color(tr.down ? lineColor : .orange),
+                           lineWidth: tr.short ? 1 : 1.4)
+            }
+        }
+        .frame(width: width, height: height)
+    }
+
+    @ViewBuilder private var diagramContent: some View {
         let built = buildTrains()
         let sts = stations
         let rowH: CGFloat = 30
