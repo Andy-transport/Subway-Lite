@@ -779,7 +779,7 @@ core_items() {
 # cities-batch-routes.md). Split in 2 runs of 24 cities to fit
 # the 180-min job timeout. City preset via metro-city default
 # before warm deeplink; route data is bundled, no download.
-CITY_PART=1
+CITY_PART=2
 cities_items() {
   reset_sim_defs
   local idx=0
