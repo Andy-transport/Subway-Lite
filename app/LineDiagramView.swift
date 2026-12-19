@@ -374,6 +374,16 @@ struct LineDiagramContentView: View {
     @EnvironmentObject var store: LineDiagramStore
     @Environment(\.colorScheme) private var colorScheme
     let lineKey: String
+    /// Measured canvas width for the ring diagram's
+    /// outer frame height (Duo run #21): the frame
+    /// height must follow the ACTUAL width, not the
+    /// old fixed 280pt estimate — in folded
+    /// left-landscape the real canvas is ~506pt wide,
+    /// so the 280pt-estimated height was far taller
+    /// than the ring needed and the ring body sank to
+    /// the bottom of the tall canvas （主体沉底）.
+    /// 0 = not measured yet (first frame estimates).
+    @State private var ringMeasuredWidth: CGFloat = 0
 
     var body: some View {
         let line = store.lines.first(where: { $0.key == lineKey })
@@ -714,13 +724,16 @@ struct LineDiagramContentView: View {
         // block plus breathing room, so adjacent side
         // labels never overlap vertically.
         let minArc = maxBlockH + 10
-        // Reserve above/below the capsule: 内环/外环 band
-        // (24) + top transfer bar (≤18) + gap (5) + outer
-        // stagger row (0.3 block + 2 beyond the inner row)
-        // + one label block + slack, so the outermost arc
-        // label never reaches the 内环/外环 text or the
-        // canvas edge (user 2026-12-04: 苏州街 clipped).
-        let reserve = 24 + 18 + 5 + (maxBlockH * 0.3 + 2) + maxBlockH + 12
+        // Reserve above/below the capsule: top transfer
+        // bar (≤18) + gap (5) + outer stagger row (0.3
+        // block + 2 beyond the inner row) + one label
+        // block + slack, so the outermost arc label
+        // never reaches the canvas edge (user
+        // 2026-12-04: 苏州街 clipped). The old 24pt
+        // 内环/外环 label band is gone with those labels
+        // (Duo run #21: direction lives in the segmented
+        // picker + banner only).
+        let reserve = 18 + 5 + (maxBlockH * 0.3 + 2) + maxBlockH + 12
         let dotSize: CGFloat = n <= 24 ? 15 : n <= 36 ? 13 : 11
         // Interchange pictogram at the dot size, same rule as
         // the vertical diagram (user 2026-12-02).
@@ -732,15 +745,34 @@ struct LineDiagramContentView: View {
         // aspect, corner radius ~width/4. Every other
         // loop line keeps the capsule.
         let roundedRect = store.city == "bj" && line.key == "2"
+        // Ring width: the settled fraction of the canvas,
+        // capped so each side keeps a 96pt label column
+        // (Duo run #21 标签截断： in the ~334pt tiled
+        // portrait pane the 0.54 fraction left ~55pt for
+        // side labels and 换乘13号线/首都机场线 truncated
+        // to an ellipsis). The 0.36 floor keeps the ring
+        // itself from degenerating on very narrow
+        // canvases; labels then scale via their
+        // minimumScaleFactor instead.
+        let ringWidth: (CGFloat) -> CGFloat = { w in
+            min(w * (roundedRect ? 0.54 : 0.46),
+                max(w - 192, w * 0.36))
+        }
         // Full-height canvas inside the page ScrollView
         // (user 2026-12-08: 整页滚动）: GeometryReader gets
         // no height proposal there, so pin an explicit
-        // height estimated at a narrow 280pt width (the
-        // needed ring height only shrinks as width grows,
-        // so wider screens just stretch the capsule a
-        // little — the whole ring always fits, nothing
-        // clipped in a small inner window).
-        let estRingW: CGFloat = 280 * (roundedRect ? 0.54 : 0.46)
+        // height — computed from the MEASURED canvas
+        // width once known (Duo run #21 主体沉底： the old
+        // fixed 280pt estimate made the outer frame far
+        // taller than the ring in folded left-landscape,
+        // ~506pt wide, and the ring centred itself at
+        // the bottom of the tall canvas). First frame
+        // still estimates at 280pt, then the measured
+        // width (onAppear/onChange below) re-pins the
+        // frame to the actual width's needed height.
+        let estW: CGFloat = ringMeasuredWidth > 0
+            ? ringMeasuredWidth : 280
+        let estRingW = ringWidth(estW)
         let estCorner = estRingW * 0.25
         let estNeededRingH = roundedRect
             ? max((CGFloat(n) * minArc - 2 * estRingW + 8 * estCorner - 2 * .pi * estCorner) / 2,
@@ -748,7 +780,7 @@ struct LineDiagramContentView: View {
             : max((CGFloat(n) * minArc - .pi * estRingW) / 2, 40) + estRingW
         let estCanvasH = estNeededRingH + reserve * 2 + 16
         return GeometryReader { geo in
-            let ringW = geo.size.width * (roundedRect ? 0.54 : 0.46)
+            let ringW = ringWidth(geo.size.width)
             let cornerRadius = ringW * 0.25
             // Ring height from the station count: the
             // perimeter must give every station `minArc`
@@ -760,12 +792,16 @@ struct LineDiagramContentView: View {
                 ? max((CGFloat(n) * minArc - 2 * ringW + 8 * cornerRadius - 2 * .pi * cornerRadius) / 2,
                       2 * cornerRadius + 40)
                 : max((CGFloat(n) * minArc - .pi * ringW) / 2, 40) + ringW
-            let canvasH = max(geo.size.height - 16, neededRingH + reserve * 2)
-            // The capsule stretches to fill the canvas;
-            // the rounded rect keeps its computed height
-            // (centred) so its wider aspect survives tall
-            // viewports instead of stretching back tall.
-            let ringH = roundedRect ? neededRingH : canvasH - reserve * 2
+            // Canvas is exactly the needed ring height
+            // plus the label reserve top and bottom
+            // (Duo run #21): the old max(geo.height - 16,
+            // …) stretched the canvas to the estimated
+            // outer frame, sinking the ring body to the
+            // bottom in wide-short postures. The outer
+            // frame now follows the measured width (see
+            // estW above), so canvas and frame agree.
+            let canvasH = neededRingH + reserve * 2
+            let ringH = neededRingH
             let c = CGPoint(x: geo.size.width / 2, y: canvasH / 2)
             let capsule = RingCapsule(center: c, width: ringW, height: ringH)
             let rect = RingRoundedRect(center: c, width: ringW, height: ringH,
@@ -774,7 +810,7 @@ struct LineDiagramContentView: View {
             // Half-gap phase: stations straddle the
             // top/bottom centres like the reference photo,
             // leaving both centres free for the direction
-            // arrowheads and the 内环/外环 labels.
+            // arrowheads.
             let samples = (0..<n).map { i in
                 let s = CGFloat(dir) * (CGFloat(i) + 0.5) * P / CGFloat(n)
                 return roundedRect ? rect.sample(s) : capsule.sample(s)
@@ -823,17 +859,13 @@ struct LineDiagramContentView: View {
                     }
                     .fill(lineColor)
                     .frame(width: geo.size.width, height: canvasH)
-                    // Loop-direction labels (reference photo):
-                    // 内环 above the top-centre arrowhead, 外环
-                    // below the bottom-centre one. The labels
-                    // stay fixed; the arrowheads flip with the
-                    // picker.
-                    DiagramText(store.t("ld.inner"), size: 12, bold: true, dynamic: false)
-                        .foregroundColor(.primary)
-                        .position(CGPoint(x: c.x, y: 12))
-                    DiagramText(store.t("ld.outer"), size: 12, bold: true, dynamic: false)
-                        .foregroundColor(.primary)
-                        .position(CGPoint(x: c.x, y: canvasH - 12))
+                    // No 内环/外环 labels above/below the
+                    // ring (Duo run #21: direction showed
+                    // four times — nav title, segmented
+                    // picker, banner, and here; it now
+                    // lives only in the segmented picker +
+                    // banner). The arrowheads above still
+                    // flip with the picker.
                     // Transfer bars (under the interchange icons),
                     // pointing inward toward the ring centre
                     // (user 2026-12-04); the name labels stay
@@ -863,12 +895,28 @@ struct LineDiagramContentView: View {
                 }
                 .frame(width: geo.size.width, height: canvasH)
                 // Breathing room below the canvas so the
-                // 外环 label and bottom arc labels are
-                // never flush with the screen edge at the
-                // end of the scroll (user 2026-12-06:
-                // 通长滑动显示不全 — same end-clearance
-                // rule as the vertical diagram).
+                // bottom arc labels are never flush with
+                // the screen edge at the end of the
+                // scroll (user 2026-12-06: 通长滑动显示
+                // 不全 — same end-clearance rule as the
+                // vertical diagram; the page adds its
+                // bottom-tab-bar clearance on top in
+                // unfolded portrait, run #21).
                 .padding(.bottom, 16)
+                // Feed the actual canvas width back so
+                // the outer frame height follows it
+                // (estW above; posture/rotation changes
+                // re-pin it the same way).
+                .onAppear {
+                    if ringMeasuredWidth != geo.size.width {
+                        ringMeasuredWidth = geo.size.width
+                    }
+                }
+                .onChange(of: geo.size.width) { w in
+                    if ringMeasuredWidth != w {
+                        ringMeasuredWidth = w
+                    }
+                }
         }
         .frame(height: estCanvasH)
     }
@@ -943,13 +991,20 @@ struct LineDiagramContentView: View {
         // Top/bottom widths from the horizontal gap to the
         // nearest same-side neighbour centre (either row —
         // fanned centres in different rows can sit closer
-        // in x than same-row ones).
+        // in x than same-row ones), with a 76pt minimum
+        // (Duo run #21 标签截断： the old 24pt floor let
+        // narrow-pane arc labels shrink to an ellipsis —
+        // 北京站's English line truncated in both tiled
+        // portrait postures). Wider boxes may overlap
+        // neighbours on paper; the separation pass below
+        // resolves that by moving centres, and the text
+        // scales (minimumScaleFactor) inside the box.
         for i in 0..<n where sides[i] == .top || sides[i] == .bottom {
             var gap = CGFloat.greatestFiniteMagnitude
             for j in 0..<n where j != i && sides[j] == sides[i] {
                 gap = min(gap, abs(centers[j].x - centers[i].x))
             }
-            widths[i] = gap.isFinite ? min(max(gap, 24), 170) : 170
+            widths[i] = gap.isFinite ? min(max(gap, 76), 170) : 170
         }
         // Side columns: enforce minimum vertical spacing
         // (arc-adjacent stations project closer than one

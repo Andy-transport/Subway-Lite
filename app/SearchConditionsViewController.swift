@@ -34,6 +34,8 @@ final class SearchConditionsViewController: UIViewController {
     private var avoidOut: Bool = false
     private var picker: UIDatePicker!
     private var pickerWrap: UIView!
+    private var scrollView: UIScrollView!
+    private var pickerHeightConstraint: NSLayoutConstraint!
     private var timeTitleLabel: UILabel!
     private var avoidOutSwitch: UISwitch!
     private var modeCards: [String: CardButton] = [:]
@@ -277,6 +279,32 @@ final class SearchConditionsViewController: UIViewController {
         for c in padColumnCapConstraints where c.constant != cap {
             c.constant = cap
         }
+        // Short landscape (Duo run #21 folded left-landscape
+        // 678x466, iPhone landscape): the wheel picker's
+        // intrinsic ~216pt height pushed its selected row
+        // under the pinned 现在出发 / 完成 buttons, and the
+        // wheels capture the drag that would scroll the
+        // page clear. Cap the picker height with the
+        // window height there (the wheels just show fewer
+        // rows); tall windows keep the full height. Extra
+        // scroll bottom inset lets the last section scroll
+        // clear of the bottom buttons in the same posture.
+        if pickerHeightConstraint != nil {
+            // Height CAP (<=), not a fixed height: tall
+            // windows keep the picker's intrinsic height.
+            let h = view.bounds.height < 500
+                ? max(132, view.bounds.height * 0.32) : 1000
+            if pickerHeightConstraint.constant != h {
+                pickerHeightConstraint.constant = h
+            }
+        }
+        if scrollView != nil {
+            let inset: CGFloat = view.bounds.height < 500 ? 32 : 0
+            if scrollView.contentInset.bottom != inset {
+                scrollView.contentInset.bottom = inset
+                scrollView.verticalScrollIndicatorInsets.bottom = inset
+            }
+        }
     }
 
     override func viewDidLoad() {
@@ -290,11 +318,20 @@ final class SearchConditionsViewController: UIViewController {
         avoidOut = initialAvoidOut
 
         navigationItem.title = L("search.title")
+        // Standard system back button (Duo run #21): the
+        // navigation bar itself places it in the posture's
+        // tool column — left 84pt column below the camera
+        // in folded left-landscape, right 84pt column in
+        // folded portrait, top-left elsewhere. No custom
+        // overlay button; the run #21 overlap was the
+        // CONTENT running under that column (fixed by the
+        // safe-area anchoring below), not the button.
         navigationItem.leftBarButtonItem = UIBarButtonItem(
             image: UIImage(systemName: "chevron.backward"),
             style: .plain, target: self, action: #selector(backTapped))
 
         let scroll = UIScrollView()
+        scrollView = scroll
         scroll.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scroll)
         let column = UIStackView()
@@ -359,6 +396,11 @@ final class SearchConditionsViewController: UIViewController {
             picker.leadingAnchor.constraint(equalTo: pickerWrap.leadingAnchor),
             picker.trailingAnchor.constraint(equalTo: pickerWrap.trailingAnchor),
         ])
+        // Short-landscape height cap, constant set in
+        // viewDidLayoutSubviews (see there).
+        pickerHeightConstraint = pickerWrap.heightAnchor
+            .constraint(lessThanOrEqualToConstant: 1000)
+        pickerHeightConstraint.isActive = true
         timeStack.addArrangedSubview(pickerWrap)
         column.addArrangedSubview(timeCard)
 
@@ -455,15 +497,36 @@ final class SearchConditionsViewController: UIViewController {
         view.addSubview(bottomStack)
 
         let g = view.safeAreaLayoutGuide
+        // Content inside the SAFE AREA + 16pt (Duo run
+        // #21): the scroll view used to span the full
+        // view width, so the centred column started at
+        // x=16 regardless of posture — under the left
+        // 84pt tool column (back button over 查询模式）
+        // in folded left-landscape, and invading the
+        // right 84pt column （到达 card under the back /
+        // star column) in folded portrait, while the
+        // bottom buttons already followed the safe area.
+        // Anchoring the scroll frame to the safe area
+        // makes the column leading = safeArea.leading
+        // + 16 and trailing = safeArea.trailing - 16 in
+        // every posture (left column avoided in left
+        // landscape, right column avoided elsewhere);
+        // the iPad 65% cap still centres inside it. The
+        // >= / <= guards state the same rule for the
+        // capped-column case.
         NSLayoutConstraint.activate([
             scroll.topAnchor.constraint(equalTo: g.topAnchor),
-            scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            scroll.leadingAnchor.constraint(equalTo: g.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: g.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: bottomStack.topAnchor, constant: -12),
             column.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 16),
             column.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -16),
             column.widthAnchor.constraint(lessThanOrEqualTo: scroll.frameLayoutGuide.widthAnchor, constant: -32),
+            column.leadingAnchor.constraint(greaterThanOrEqualTo: scroll.frameLayoutGuide.leadingAnchor, constant: 16),
+            column.trailingAnchor.constraint(lessThanOrEqualTo: scroll.frameLayoutGuide.trailingAnchor, constant: -16),
             bottomStack.widthAnchor.constraint(lessThanOrEqualTo: g.widthAnchor, constant: -32),
+            bottomStack.leadingAnchor.constraint(greaterThanOrEqualTo: g.leadingAnchor, constant: 16),
+            bottomStack.trailingAnchor.constraint(lessThanOrEqualTo: g.trailingAnchor, constant: -16),
             bottomStack.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -12),
         ])
 
