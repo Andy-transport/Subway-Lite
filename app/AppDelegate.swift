@@ -1382,11 +1382,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // on entering the app (cold start past splash/privacy/What's
     // New, and every return to foreground) the service-alerts
     // feed is checked for unseen notices in the CURRENT city
-    // only; any new ones are pushed as a bottom card. Seen ids
+    // only; any new ones pop one at a time as the centred
+    // 实时通知 card (C35). Seen ids
     // persist in UserDefaults; the first successful check seeds
     // them silently so the existing backlog never pops.
     var noticeCardView: UIView? = nil
-    var noticeCardPendingIDs: [String] = []
+    // C35 实时通知卡: fresh notices queue one card at a time;
+    // noticeCardCurrentID is the entry on screen. 知道了 writes
+    // it to metro-notice-seen-ids (已读), 忽略 writes it to
+    // metro-notice-ignored-ids instead — either way that entry
+    // never pops again, but only 知道了 marks it read.
+    var noticeCardQueue: [(item: NoticeAlertItem, id: String)] = []
+    var noticeCardCurrentID: String? = nil
     var noticeCheckInFlight = false
     var noticeLastCheckAt: Date? = nil
     // Location (build 63): find the nearest station. The permission
@@ -1527,6 +1534,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "native.cancel": ["取消", "取消", "Cancel"],
         "notice.newTitle": ["新的运营消息", "新的營運消息", "New service notice"],
         "notice.viewAll": ["查看全部", "查看全部", "View all"],
+        "notice.realtimeTitle": ["实时通知", "即時通知", "Live notice"],
+        "notice.ignore": ["忽略", "忽略", "Ignore"],
         "wn.confirm": ["知道了", "知道了", "Got It"],
         "glass.partial.title": ["iOS 26 流畅度", "iOS 26 流暢度", "Smoothness on iOS 26"],
         "glass.partial.desc": ["iOS 26 上液态玻璃较多时可能卡顿。关闭部分液态玻璃只会把时刻表分钟圈等数量较多的玻璃改成普通色盘，按钮、卡片和底栏的玻璃不变。之后可在设置「外观」→ Liquid Glass 里改回。", "iOS 26 上液態玻璃較多時可能卡頓。關閉部分液態玻璃只會把時刻表分鐘圈等數量較多的玻璃改成普通色盤，按鈕、卡片和底欄的玻璃不變。之後可在設定「外觀」→ Liquid Glass 裡改回。", "On iOS 26, lots of Liquid Glass can feel laggy. Turning off part of it only changes the numerous small surfaces, such as timetable minute circles, to plain tinted discs; buttons, cards and the tab bar keep their glass. You can change this later in Settings > Appearance > Liquid Glass."],
@@ -8471,8 +8480,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     /// Entering the app: fetch the service-alerts feed (the same
-    /// file 信息通知 reads) and, if the current city has notices
-    /// never shown here, push them as a bottom card. Other
+    /// file 信息通知 reads) and, if the current city (北京 in
+    /// practice — the feed's entries are Beijing's) has notices
+    /// neither read (知道了) nor ignored (忽略), pop them one
+    /// at a time as the centred 实时通知 card. No fresh notice,
+    /// no card. Other
     /// cities' notices never pop and are not marked seen, so
     /// switching city and re-entering still surfaces that city's
     /// new ones. The first successful check only seeds the seen
@@ -8504,9 +8516,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                     return
                 }
                 let seen = Set(seenList)
+                let ignored = Set(defaults.stringArray(forKey: "metro-notice-ignored-ids") ?? [])
                 let today = NoticeView.todayString()
                 let fresh = alerts
-                    .filter { $0.city == city && ($0.to == nil || $0.to! >= today) && !seen.contains(seenID($0)) }
+                    .filter { $0.city == city && ($0.to == nil || $0.to! >= today)
+                              && !seen.contains(seenID($0)) && !ignored.contains(seenID($0)) }
                     .sorted { ($0.published ?? $0.from) > ($1.published ?? $1.from) }
                 guard !fresh.isEmpty else { return }
                 // The fetch raced a gate (splash / What's New /
@@ -8521,152 +8535,190 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
     }
 
+    /// C35 实时通知卡 (user reference 2026-12-20, top banner
+    /// dropped, 知道了 blue not the reference's red): grey
+    /// scrim, one centred large-radius card — single-layer
+    /// system Liquid Glass, solid card when glass is off /
+    /// below iOS 26, no hand-built backing/border/shadow.
+    /// Every field comes from the real service-alerts entry:
+    /// type (alerts.type.*), time (published, else the
+    /// from/to validity dates), title, body, source (hidden
+    /// when the entry has none). Nothing is hard-coded.
     func showServiceNoticeCard(_ items: [NoticeAlertItem], ids: [String]) {
-        noticeCardPendingIDs = ids
+        noticeCardQueue = Array(zip(items, ids)).map { (item: $0.0, id: $0.1) }
+        presentNextServiceNoticeCard()
+    }
+
+    func presentNextServiceNoticeCard() {
+        guard noticeCardView == nil, !noticeCardQueue.isEmpty else { return }
+        let (a, id) = noticeCardQueue.removeFirst()
+        noticeCardCurrentID = id
         let dark = splashDarkResolved()
         let fg: UIColor = dark ? .white : .black
         let overlay = UIView()
         overlay.translatesAutoresizingMaskIntoConstraints = false
-        overlay.backgroundColor = UIColor.black.withAlphaComponent(0.35)
+        overlay.backgroundColor = UIColor.black.withAlphaComponent(0.45)
+        overlay.overrideUserInterfaceStyle = dark ? .dark : .light
         overlay.alpha = 0
-        overlay.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dismissServiceNoticeCard)))
-        let card = UIVisualEffectView(effect: nil)
-        card.backgroundColor = .secondarySystemGroupedBackground
+        var cardEffect: UIVisualEffect?
+        if #available(iOS 26.0, *), GlassSettings.enabled {
+            cardEffect = metroGlassEffect()
+        }
+        let card = UIVisualEffectView(effect: cardEffect)
+        card.backgroundColor = cardEffect == nil ? metroWhiteCardColor : .clear
         card.translatesAutoresizingMaskIntoConstraints = false
-        card.layer.cornerRadius = 20
+        card.layer.cornerRadius = 32
         card.clipsToBounds = true
+        if #available(iOS 26.0, *) {
+            card.cornerConfiguration = .corners(radius: .fixed(32))
+        }
         card.alpha = 0
-        card.transform = CGAffineTransform(translationX: 0, y: 24)
-        // Swallow taps so they do not fall through to the scrim.
-        card.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(serviceNoticeCardTapped)))
+        card.transform = CGAffineTransform(scaleX: 0.96, y: 0.96)
+        let content = card.contentView
         let titleLabel = UILabel()
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        titleLabel.text = L("city." + currentCity) + " · " + L("notice.newTitle")
-        titleLabel.font = .boldSystemFont(ofSize: 20)
+        titleLabel.text = L("notice.realtimeTitle")
+        titleLabel.font = .boldSystemFont(ofSize: 24)
         titleLabel.textColor = fg
+        titleLabel.textAlignment = .center
         titleLabel.numberOfLines = 0
-        let closeButton = UIButton(type: .system)
-        closeButton.translatesAutoresizingMaskIntoConstraints = false
-        closeButton.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
-        closeButton.tintColor = .secondaryLabel
-        closeButton.addTarget(self, action: #selector(dismissServiceNoticeCard), for: .touchUpInside)
+        let typeLabel = UILabel()
+        typeLabel.translatesAutoresizingMaskIntoConstraints = false
+        let typeKey = "alerts.type." + a.type
+        typeLabel.text = Self.LANG[typeKey] != nil ? L(typeKey) : a.type
+        typeLabel.font = .systemFont(ofSize: 15)
+        typeLabel.textColor = .systemBlue
+        typeLabel.numberOfLines = 1
+        typeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let timeLabel = UILabel()
+        timeLabel.translatesAutoresizingMaskIntoConstraints = false
+        timeLabel.text = a.published ?? (a.to == nil ? a.from : a.from + " – " + a.to!)
+        timeLabel.font = .systemFont(ofSize: 15)
+        timeLabel.textColor = .secondaryLabel
+        timeLabel.textAlignment = .right
+        timeLabel.numberOfLines = 1
+        let itemTitle = UILabel()
+        itemTitle.translatesAutoresizingMaskIntoConstraints = false
+        itemTitle.text = a.title
+        itemTitle.font = .boldSystemFont(ofSize: 20)
+        itemTitle.textColor = fg
+        itemTitle.numberOfLines = 0
         let scroll = UIScrollView()
         scroll.translatesAutoresizingMaskIntoConstraints = false
         let stack = UIStackView()
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .vertical
-        stack.spacing = 14
-        let today = NoticeView.todayString()
-        for (index, a) in items.enumerated() {
-            if index > 0 {
-                let divider = UIView()
-                divider.translatesAutoresizingMaskIntoConstraints = false
-                divider.backgroundColor = UIColor.separator
-                divider.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
-                stack.addArrangedSubview(divider)
-            }
-            let itemStack = UIStackView()
-            itemStack.axis = .vertical
-            itemStack.spacing = 4
-            let meta = UILabel()
-            meta.numberOfLines = 0
-            var metaText = L("alerts.type." + a.type)
-            if a.from > today { metaText += " · " + L("alerts.soon") }
-            metaText += "  " + (a.to == nil ? a.from : a.from + " – " + a.to!)
-            if let lines = a.lines, !lines.isEmpty {
-                metaText += "  " + lines.joined(separator: " / ")
-            }
-            meta.text = metaText
-            meta.font = .boldSystemFont(ofSize: 13)
-            meta.textColor = accentColor()
-            itemStack.addArrangedSubview(meta)
-            let itemTitle = UILabel()
-            itemTitle.numberOfLines = 0
-            itemTitle.text = a.title
-            itemTitle.font = .boldSystemFont(ofSize: 17)
-            itemTitle.textColor = fg
-            itemStack.addArrangedSubview(itemTitle)
-            let itemBody = UILabel()
-            itemBody.numberOfLines = 0
-            itemBody.text = a.body
-            itemBody.font = .systemFont(ofSize: 15)
-            itemBody.textColor = .secondaryLabel
-            itemStack.addArrangedSubview(itemBody)
-            if let source = a.source {
-                let sourceLabel = UILabel()
-                sourceLabel.numberOfLines = 0
-                sourceLabel.text = L("alerts.source").replacingOccurrences(of: "{s}", with: source)
-                sourceLabel.font = .systemFont(ofSize: 13)
-                sourceLabel.textColor = .secondaryLabel
-                itemStack.addArrangedSubview(sourceLabel)
-            }
-            stack.addArrangedSubview(itemStack)
+        stack.spacing = 10
+        let itemBody = UILabel()
+        itemBody.numberOfLines = 0
+        let bodyStyle = NSMutableParagraphStyle()
+        bodyStyle.lineSpacing = 4
+        itemBody.attributedText = NSAttributedString(
+            string: a.body,
+            attributes: [.font: UIFont.systemFont(ofSize: 16),
+                         .foregroundColor: UIColor.secondaryLabel,
+                         .paragraphStyle: bodyStyle])
+        stack.addArrangedSubview(itemBody)
+        if let source = a.source, !source.isEmpty {
+            let sourceLabel = UILabel()
+            sourceLabel.numberOfLines = 0
+            sourceLabel.text = L("alerts.source").replacingOccurrences(of: "{s}", with: source)
+            sourceLabel.font = .systemFont(ofSize: 13)
+            sourceLabel.textColor = .secondaryLabel
+            stack.addArrangedSubview(sourceLabel)
         }
         scroll.addSubview(stack)
-        let viewAllButton = UIButton(type: .system)
-        viewAllButton.translatesAutoresizingMaskIntoConstraints = false
-        viewAllButton.setTitle(L("notice.viewAll"), for: .normal)
-        viewAllButton.titleLabel?.font = .boldSystemFont(ofSize: 17)
-        viewAllButton.backgroundColor = UIColor.systemBlue.withAlphaComponent(0.12)
-        viewAllButton.layer.cornerRadius = 14
-        viewAllButton.addTarget(self, action: #selector(serviceNoticeViewAllTapped), for: .touchUpInside)
+        // Bottom row: horizontal hairline over the row, vertical
+        // hairline between 忽略 (grey, left) and 知道了 (blue,
+        // right) — plain text buttons on the glass card.
+        let topDivider = UIView()
+        topDivider.translatesAutoresizingMaskIntoConstraints = false
+        topDivider.backgroundColor = UIColor.separator
+        let midDivider = UIView()
+        midDivider.translatesAutoresizingMaskIntoConstraints = false
+        midDivider.backgroundColor = UIColor.separator
+        let ignoreButton = UIButton(type: .system)
+        ignoreButton.translatesAutoresizingMaskIntoConstraints = false
+        ignoreButton.setTitle(L("notice.ignore"), for: .normal)
+        ignoreButton.titleLabel?.font = .systemFont(ofSize: 17)
+        ignoreButton.setTitleColor(.secondaryLabel, for: .normal)
+        ignoreButton.addTarget(self, action: #selector(serviceNoticeIgnoreTapped), for: .touchUpInside)
         let confirmButton = UIButton(type: .system)
         confirmButton.translatesAutoresizingMaskIntoConstraints = false
         confirmButton.setTitle(L("wn.confirm"), for: .normal)
         confirmButton.titleLabel?.font = .boldSystemFont(ofSize: 17)
-        confirmButton.setTitleColor(.white, for: .normal)
-        confirmButton.backgroundColor = .systemBlue
-        confirmButton.layer.cornerRadius = 14
-        confirmButton.addTarget(self, action: #selector(dismissServiceNoticeCard), for: .touchUpInside)
-        card.contentView.addSubview(titleLabel)
-        card.contentView.addSubview(closeButton)
-        card.contentView.addSubview(scroll)
-        card.contentView.addSubview(viewAllButton)
-        card.contentView.addSubview(confirmButton)
+        confirmButton.setTitleColor(.systemBlue, for: .normal)
+        confirmButton.addTarget(self, action: #selector(serviceNoticeConfirmTapped), for: .touchUpInside)
+        content.addSubview(titleLabel)
+        content.addSubview(typeLabel)
+        content.addSubview(timeLabel)
+        content.addSubview(itemTitle)
+        content.addSubview(scroll)
+        content.addSubview(topDivider)
+        content.addSubview(ignoreButton)
+        content.addSubview(confirmButton)
+        content.addSubview(midDivider)
         overlay.addSubview(card)
         view.addSubview(overlay)
         view.bringSubviewToFront(overlay)
+        // Hug the body when short, cap and scroll when long.
+        let scrollHug = scroll.heightAnchor.constraint(equalTo: stack.heightAnchor)
+        scrollHug.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
             overlay.topAnchor.constraint(equalTo: view.topAnchor),
             overlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             overlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             overlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            card.leadingAnchor.constraint(greaterThanOrEqualTo: overlay.leadingAnchor, constant: 16),
-            card.trailingAnchor.constraint(lessThanOrEqualTo: overlay.trailingAnchor, constant: -16),
-            card.bottomAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.bottomAnchor, constant: -16),
-            card.topAnchor.constraint(greaterThanOrEqualTo: overlay.safeAreaLayoutGuide.topAnchor, constant: 16),
-            card.widthAnchor.constraint(lessThanOrEqualToConstant: 560),
             card.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
-            titleLabel.topAnchor.constraint(equalTo: card.contentView.topAnchor, constant: 20),
-            titleLabel.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 20),
-            titleLabel.trailingAnchor.constraint(equalTo: closeButton.leadingAnchor, constant: -8),
-            closeButton.topAnchor.constraint(equalTo: card.contentView.topAnchor, constant: 16),
-            closeButton.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -16),
-            closeButton.widthAnchor.constraint(equalToConstant: 32),
-            closeButton.heightAnchor.constraint(equalToConstant: 32),
-            scroll.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 12),
-            scroll.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 20),
-            scroll.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -20),
+            card.centerYAnchor.constraint(equalTo: overlay.centerYAnchor),
+            card.leadingAnchor.constraint(greaterThanOrEqualTo: overlay.leadingAnchor, constant: 24),
+            card.trailingAnchor.constraint(lessThanOrEqualTo: overlay.trailingAnchor, constant: -24),
+            card.topAnchor.constraint(greaterThanOrEqualTo: overlay.safeAreaLayoutGuide.topAnchor, constant: 20),
+            card.bottomAnchor.constraint(lessThanOrEqualTo: overlay.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+            card.widthAnchor.constraint(lessThanOrEqualToConstant: 560),
+            titleLabel.topAnchor.constraint(equalTo: content.topAnchor, constant: 28),
+            titleLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            titleLabel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            typeLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 20),
+            typeLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            timeLabel.centerYAnchor.constraint(equalTo: typeLabel.centerYAnchor),
+            timeLabel.leadingAnchor.constraint(greaterThanOrEqualTo: typeLabel.trailingAnchor, constant: 12),
+            timeLabel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            itemTitle.topAnchor.constraint(equalTo: typeLabel.bottomAnchor, constant: 8),
+            itemTitle.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            itemTitle.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            scroll.topAnchor.constraint(equalTo: itemTitle.bottomAnchor, constant: 10),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
             scroll.heightAnchor.constraint(lessThanOrEqualToConstant: 420),
+            scrollHug,
             stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
             stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
             stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
-            viewAllButton.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 16),
-            viewAllButton.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 20),
-            viewAllButton.bottomAnchor.constraint(equalTo: card.contentView.bottomAnchor, constant: -20),
-            viewAllButton.heightAnchor.constraint(equalToConstant: 50),
-            confirmButton.topAnchor.constraint(equalTo: viewAllButton.topAnchor),
-            confirmButton.leadingAnchor.constraint(equalTo: viewAllButton.trailingAnchor, constant: 12),
-            confirmButton.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -20),
-            confirmButton.bottomAnchor.constraint(equalTo: viewAllButton.bottomAnchor),
-            confirmButton.heightAnchor.constraint(equalToConstant: 50),
-            confirmButton.widthAnchor.constraint(equalTo: viewAllButton.widthAnchor)
+            topDivider.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 20),
+            topDivider.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            topDivider.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            topDivider.heightAnchor.constraint(equalToConstant: 0.5),
+            ignoreButton.topAnchor.constraint(equalTo: topDivider.bottomAnchor),
+            ignoreButton.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            ignoreButton.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            ignoreButton.heightAnchor.constraint(equalToConstant: 56),
+            confirmButton.topAnchor.constraint(equalTo: topDivider.bottomAnchor),
+            confirmButton.leadingAnchor.constraint(equalTo: ignoreButton.trailingAnchor),
+            confirmButton.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            confirmButton.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            confirmButton.heightAnchor.constraint(equalToConstant: 56),
+            confirmButton.widthAnchor.constraint(equalTo: ignoreButton.widthAnchor),
+            midDivider.topAnchor.constraint(equalTo: topDivider.bottomAnchor),
+            midDivider.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            midDivider.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            midDivider.widthAnchor.constraint(equalToConstant: 0.5)
         ])
         // Phone: full width minus margins; wide screens cap at
         // 560 above and centre.
-        let cardWidth = card.widthAnchor.constraint(equalTo: overlay.widthAnchor, constant: -32)
+        let cardWidth = card.widthAnchor.constraint(equalTo: overlay.widthAnchor, constant: -48)
         cardWidth.priority = UILayoutPriority(999)
         cardWidth.isActive = true
         noticeCardView = overlay
@@ -8677,32 +8729,37 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
     }
 
-    @objc func serviceNoticeCardTapped() {}
+    /// 忽略: close this card and never pop this entry again,
+    /// without marking it read (separate ignored-ids store).
+    @objc func serviceNoticeIgnoreTapped() {
+        dismissServiceNoticeCard(markRead: false)
+    }
 
-    /// Dismissing (知道了 / ✕ / scrim tap) marks the shown
-    /// notices seen, so they never pop again; killing the app
-    /// with the card up leaves them unseen for the next entry.
-    @objc func dismissServiceNoticeCard() {
+    /// 知道了: close and mark the entry read in the existing
+    /// metro-notice-seen-ids store.
+    @objc func serviceNoticeConfirmTapped() {
+        dismissServiceNoticeCard(markRead: true)
+    }
+
+    /// Either button records the shown entry (seen or ignored)
+    /// so it never pops again, then the next fresh entry, if
+    /// any, takes its place. Killing the app with the card up
+    /// records nothing, so it pops again on the next entry.
+    func dismissServiceNoticeCard(markRead: Bool) {
         guard let overlay = noticeCardView else { return }
         noticeCardView = nil
-        let defaults = UserDefaults.standard
-        var seen = defaults.stringArray(forKey: "metro-notice-seen-ids") ?? []
-        for id in noticeCardPendingIDs where !seen.contains(id) { seen.append(id) }
-        noticeCardPendingIDs = []
-        defaults.set(seen, forKey: "metro-notice-seen-ids")
+        if let id = noticeCardCurrentID {
+            let key = markRead ? "metro-notice-seen-ids" : "metro-notice-ignored-ids"
+            let defaults = UserDefaults.standard
+            var stored = defaults.stringArray(forKey: key) ?? []
+            if !stored.contains(id) { stored.append(id) }
+            defaults.set(stored, forKey: key)
+        }
+        noticeCardCurrentID = nil
         UIView.animate(withDuration: 0.25, animations: { overlay.alpha = 0 }) { _ in
             overlay.removeFromSuperview()
         }
-    }
-
-    @objc func serviceNoticeViewAllTapped() {
-        dismissServiceNoticeCard()
-        pendingSettingsRoute = .notice
-        if currentTab == "more" {
-            presentNativeSettings()
-        } else if let idx = tabKeys.firstIndex(of: "more") {
-            setWebTab(index: idx)
-        }
+        presentNextServiceNoticeCard()
     }
 
     // MARK: - Search Conditions screen (build 65; wired in place
