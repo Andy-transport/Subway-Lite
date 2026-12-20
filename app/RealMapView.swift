@@ -4242,9 +4242,12 @@ struct ConstructionLineBadgeView: View {
         .padding(.vertical, 3)
         // 建设地图标识透明度 slider (user 2026-12-20):
         // 45% keeps the shipped 0.55 glass tint.
+        // 提高透明度不是不染色 (user 2026-12-20): floor
+        // the tint at 0.30 so full transparency is clearer
+        // glass that still carries the line colour.
         let alpha = min(max(
             1 - Double(glass.constructionBadgeTransparency),
-            0.05), 0.95)
+            0.30), 0.95)
         if #available(iOS 26.0, *), glass.enabled {
             label.glassEffect(
                 .regular.tint(tint.opacity(alpha)),

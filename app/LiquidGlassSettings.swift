@@ -209,7 +209,13 @@ func metroConstructionBadgeGlassEffect(
 ) -> UIVisualEffect {
     if #available(iOS 26.0, *), GlassSettings.enabled {
         let glass = UIGlassEffect(style: .regular)
-        glass.tintColor = tint.withAlphaComponent(0.55)
+        // Same slider mapping as the iOS 17 badge
+        // (45% = 0.55 shipped), floored at 0.30 —
+        // 提高透明度不是不染色 (user 2026-12-20).
+        let alpha = min(max(
+            1 - GlassSettings.constructionBadgeTransparency,
+            0.30), 0.95)
+        glass.tintColor = tint.withAlphaComponent(alpha)
         return glass
     }
     return UIBlurEffect(style: .systemThickMaterial)

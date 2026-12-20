@@ -1403,7 +1403,8 @@ struct PlanMapCityView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.down.circle")
-                    Text(busy ? store.t("map.exportGenerating")
+                    Text(busy ? store.t("map.exportDownloading",
+                                        vars: ["n": "\(store.exportMapProgress ?? 0)"])
                                 : store.t("map.download"))
                 }
                 .font(.subheadline.weight(.semibold))
@@ -2058,6 +2059,12 @@ struct CardFaceView: View {
     /// not cached) and shows the offline hint in its frame.
     @State private var images: [String: UIImage] = [:]
     @State private var failed: Set<String> = []
+    /// 下载按钮百分比 (user 2026-12-20): card currently
+    /// being saved to Photos and its real byte-progress
+    /// text ("45%", or bytes when no Content-Length);
+    /// the button shows it and cannot be re-tapped.
+    @State private var savingImage: String?
+    @State private var saveProgressText: String = ""
 
     private var currentCity: SettingsData.City? {
         SettingsData.cities.first { $0.key == store.city }
@@ -2242,9 +2249,7 @@ struct CardFaceView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .aspectRatio(1536.0 / 969.0, contentMode: .fit)
             }
-            downloadButton {
-                Task { await saveCard(imageName) }
-            }
+            downloadButton(imageName)
         }
         .shadow(color: Color.black.opacity(0.16), radius: 6, y: 3)
     }
@@ -2255,12 +2260,22 @@ struct CardFaceView: View {
     /// cache reports the offline hint instead of failing
     /// silently.
     private func saveCard(_ imageName: String) async {
+        // One tap downloads directly; no re-entry while a
+        // save is running (button also disables itself).
+        guard savingImage == nil else { return }
+        savingImage = imageName
+        saveProgressText = ""
+        defer { savingImage = nil; saveProgressText = "" }
         if let img = images[imageName] ?? CardFaceRemote.cachedImage(imageName) {
             images[imageName] = img
             save(img)
             return
         }
-        if let img = await CardFaceRemote.image(imageName) {
+        if let img = await CardFaceRemote.image(imageName, progress: { p in
+            DispatchQueue.main.async {
+                if !p.text.isEmpty { saveProgressText = p.text }
+            }
+        }) {
             images[imageName] = img
             failed.remove(imageName)
             save(img)
@@ -2275,15 +2290,36 @@ struct CardFaceView: View {
     /// .glassEffect on iOS 26+, ultra-thin material
     /// circle below. Not the adjustable-glass slider —
     /// that page is preview-only.
-    private func downloadButton(action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: "arrow.down")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundColor(.primary)
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
+    private func downloadButton(_ imageName: String) -> some View {
+        let busy = savingImage == imageName
+        return Button {
+            Task { await saveCard(imageName) }
+        } label: {
+            // 下载中显示真实百分比 (user 2026-12-20):
+            // busy swaps the arrow for the byte-progress
+            // text in the same glass capsule; cached cards
+            // save instantly so this only shows on a real
+            // network download.
+            Group {
+                if busy {
+                    Text(saveProgressText.isEmpty
+                         ? store.t("map.downloadingShort")
+                         : saveProgressText)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.primary)
+                        .padding(.horizontal, 12)
+                        .frame(height: 44)
+                } else {
+                    Image(systemName: "arrow.down")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(.primary)
+                        .frame(width: 44, height: 44)
+                }
+            }
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .disabled(savingImage != nil)
         .modifier(CardFaceGlassCircle())
         .padding(14)
         .accessibilityLabel(store.t("cardface.download"))
@@ -2300,10 +2336,13 @@ struct CardFaceView: View {
 private struct CardFaceGlassCircle: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
+        // Capsule, not Circle: idle 44x44 renders as the
+        // same circle, and the busy percentage text
+        // (下载按钮百分比) gets a capsule that fits it.
         if #available(iOS 26.0, *), glass.enabled {
-            content.glassEffect(.regular.interactive(), in: Circle())
+            content.glassEffect(.regular.interactive(), in: Capsule())
         } else {
-            content.background(Color.metroWhiteCard, in: Circle())
+            content.background(Color.metroWhiteCard, in: Capsule())
         }
     }
 }

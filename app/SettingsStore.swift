@@ -434,14 +434,22 @@ enum CardFaceRemote {
     /// Cache first, then jsDelivr -> GitHub raw download.
     /// A successful download is written to the file cache
     /// before returning; every failure path returns nil.
-    static func image(_ name: String) async -> UIImage? {
+    /// 下载按钮百分比 (user 2026-12-20): the download-to-
+    /// Photos button passes progress so it can show the
+    /// real byte percentage (ProgressDownloader, percent
+    /// only from a real Content-Length) instead of
+    /// downloading silently; page-load callers pass nil.
+    static func image(_ name: String,
+                      progress: ((DownloadProgressState) -> Void)? = nil)
+        async -> UIImage? {
         if let img = cachedImage(name) { return img }
         guard let path = files[name] else { return nil }
         for url in RemoteData.urls(path: path, ref: RemoteData.cardFaceRef,
                                    forceRefresh: false) {
             var req = URLRequest(url: url)
             req.timeoutInterval = 20
-            guard let (data, response) = try? await URLSession.shared.data(for: req),
+            guard let (data, response) = try? await ProgressDownloader.data(
+                      for: req, progress: progress ?? { _ in }),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   data.count <= RemoteData.maxBytes,
                   let text = String(data: data, encoding: .utf8),
@@ -545,6 +553,11 @@ final class SettingsStore: ObservableObject {
     /// B18: "city:type" currently being exported as a file
     /// from the 线路图下载 page (button reads 生成中…).
     @Published var exportingMapFile: String? = nil
+    /// 下载按钮百分比 (user 2026-12-20): real export
+    /// progress 0...99 posted by the web at fetch-byte /
+    /// rasterize / PNG-encode checkpoints (no fake timer);
+    /// nil when idle. Button reads 下载中 N%.
+    @Published var exportMapProgress: Int? = nil
     @Published var mapExportFailed = false
     @Published var mapDownloadingAll: Bool = false
     /// Per-city line-map byte progress mirrored from the web
@@ -898,19 +911,32 @@ final class SettingsStore: ObservableObject {
     func exportMapFile(city: String, type: String, filename: String) {
         guard exportingMapFile == nil else { return }
         exportingMapFile = city + ":" + type
+        exportMapProgress = 0
         bridge?.settingsExportMapFile(city: city, type: type, filename: filename)
         // Backstop: never leave the button stuck on 生成中…
         // if the web post is lost.
         DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [weak self] in
             if self?.exportingMapFile == city + ":" + type {
                 self?.exportingMapFile = nil
+                self?.exportMapProgress = nil
             }
         }
     }
 
     func mapFileExportFinished(failed: Bool) {
         exportingMapFile = nil
+        exportMapProgress = nil
         if failed { mapExportFailed = true }
+    }
+
+    /// Web checkpoint progress for the running export;
+    /// monotonic so the button never counts backwards.
+    func mapFileExportProgress(_ pct: Int) {
+        guard exportingMapFile != nil else { return }
+        let clamped = min(99, max(0, pct))
+        if clamped > (exportMapProgress ?? 0) {
+            exportMapProgress = clamped
+        }
     }
 
     func downloadCityMap(_ key: String) {

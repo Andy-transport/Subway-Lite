@@ -1065,14 +1065,35 @@ enum ConstructionMap48 {
         return palette[Int(hash % UInt32(palette.count))]
     }
 
+    /// Published English/pinyin for construction-only
+    /// stations (1号线支线地名公告图 supplied by the user
+    /// 2026-12-20; 张郭庄/八角游乐园 already exist as
+    /// operating stations with English, so they need no
+    /// entry here). 福寿岭 gets pinyin search only.
+    static let constructionStationNames:
+        [String: (py: String, ini: String, en: String)] = [
+        "青龙湖东": ("qinglonghudong", "qlhd",
+                     "Qinglonghudong"),
+        "魏各庄": ("weigezhuang", "wgz", "Weigezhuang"),
+        "王佐": ("wangzuo", "wz", "Wangzuo"),
+        "云岗": ("yungang", "yg", "Yungang"),
+        "后吕村": ("houlyucun", "hlyc", "Houlyucun"),
+        "北宫": ("beigong", "bg", "Beigong"),
+        "园博园西": ("yuanboyuanxi", "ybyx",
+                     "Garden Expo Park West"),
+        "衙门口西": ("yamenkouxi", "ymkx", "Yamenkouxi"),
+        "福寿岭": ("fushouling", "fsl", ""),
+    ]
+
     /// Search/通长 copy of a city's data with the packed
     /// construction lines added (keys CON0, CON1, …).
     /// Lines with fewer than two stations (single-station
     /// reopenings, station order unpublished) are skipped
     /// — no invented station order. Construction-only
     /// stations join with their packed coordinates;
-    /// pinyin/English stay blank (not invented), Chinese
-    /// name search and line search still find them.
+    /// pinyin/English stay blank unless published (see
+    /// constructionStationNames), Chinese name search
+    /// and line search still find them.
     /// The shared cached operating data is never mutated.
     static func augmentedForSearch(
         _ base: TransferCityData
@@ -1117,17 +1138,41 @@ enum ConstructionMap48 {
                 continue
             }
             var seen = Set<String>()
-            let stationNames = line.stations.map(\.name).filter {
+            var stationNames = line.stations.map(\.name).filter {
                 seen.insert($0).inserted
             }
-            guard stationNames.count >= 2 else { continue }
+            // 福寿岭启用改造 is a single-station project
+            // (user 2026-12-20 crossed 苹果园 out of its
+            // station list): search/通长 show 福寿岭 only.
+            // The packed pair stays for the 建设地图 segment
+            // 福寿岭—苹果园, which still draws to the
+            // operating 苹果园 pin.
+            if city == "bj",
+               line.line.contains("福寿岭") {
+                stationNames = stationNames.filter {
+                    $0 == "福寿岭"
+                }
+            }
+            guard stationNames.count >= 2
+                    || (stationNames.count == 1
+                        && line.line.contains("福寿岭"))
+            else { continue }
             for st in line.stations
             where d.stationByName[st.name] == nil {
+                // English/pinyin for construction stations
+                // whose names are published (1号线支线
+                // 地名公告图, user 2026-12-20 「翻译补上」;
+                // English as printed there). Others stay
+                // blank — not invented.
+                let known = Self.constructionStationNames[
+                    st.name]
                 let station = TransferStation(
-                    n: st.name, py: "", ini: "",
+                    n: st.name, py: known?.py ?? "",
+                    ini: known?.ini ?? "",
                     x: (st.lon ?? 0) * 1000,
                     y: -(st.lat ?? 0) * 1000,
-                    en: "", lat: st.lat, lng: st.lon)
+                    en: known?.en ?? "",
+                    lat: st.lat, lng: st.lon)
                 d.stations.append(station)
                 d.stationByName[st.name] = station
             }
