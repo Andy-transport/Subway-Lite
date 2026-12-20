@@ -1,5 +1,5 @@
 #!/bin/bash
-# iOS 26 simulator test: 轻地铁 26C10 on iPhone 16 Pro Max / iOS 26.x.
+# iOS 26 simulator test: 轻地铁 26C40 on iPhone 16 Pro Max / iOS 26.x.
 # User 2026-12-19: 「跑一个iOS26模拟器」「iPhone16promax」「轻地铁」.
 # Runs on GitHub Actions cloud Mac (branch ios26-sim-test only).
 # Adapted from ipad-sim-app.sh (442 lines, proven) + duo-sim-app.sh
@@ -30,9 +30,10 @@
 # IS available. NEVER fall back to iOS 27 and call it iOS 26.
 # Compile toolchain stays Xcode 27.3 (same as the device build):
 # this tests the 27.3-built package running on iOS 26.
-# Code pinned to native-26h afbe1dc = 26C10 (latest delivered /
-# installable build at run #3 time; C11+ were still in progress
-# in another thread, not delivered, so not pinned); Info.plist
+# Code pinned to native-26h 6a4ae09 = 26C40 (latest delivered /
+# installable build at run #5 time, 2026-12-20 19:31 internal +
+# external TestFlight; C41 batch still in progress in another
+# thread, not delivered, so not pinned); Info.plist
 # MetroTrainBuild verified, mismatch stops the run.
 # Run history: run #1 (historical, 26C07) failed compiling at the
 # 16.0 target; run #2 (historical, 26C07) succeeded on iOS 26.5
@@ -75,6 +76,19 @@
 # auto-pushes it from 西直门 detail when the sim-shot-timetable
 # defaults flag is set (prefer 2号线, first direction with a
 # full-day table -- same choice as the detail 时刻表 button).
+# Run #4 (historical, 26C10) succeeded 27m14s: all nine pages
+# shot, one heal (06-settings disconnect, reboot same UDID).
+# Run #5 (26C40, user 2026-12-20 「跑一下」) keeps the nine
+# pages comparable and adds 10-construction-map: the C39/C40
+# 48-city 建设地图. Mechanism verified in C40 source
+# 6a4ae09: defaults metro-plan-search=true （建设图检索，
+# SettingsStore reads it at init) + metro-map-geo=true +
+# metro-map-plangeo=true + metro-map-dec2026=false, then
+# relaunch into the map tab (tab index 1); mapGeoMode/
+# mapPlanGeoMode are read from defaults at VC creation and
+# entering the map tab presents the native MapKit map in
+# planmap mode. No sim patch needed for 10; audit must
+# confirm it is the construction map, not the line map.
 set -u
 set -o pipefail
 ROOT="$PWD"
@@ -84,8 +98,8 @@ SUMMARY="$ART/summary.txt"
 : > "$SUMMARY"
 log() { echo "[ios26] $*"; echo "$*" >> "$SUMMARY"; }
 APP_ID="com.SubwayLite.Au"
-PIN_SHA="afbe1dc14beff63e73ece195c9f9d55525658cfb"
-PIN_BUILD="26C10"
+PIN_SHA="6a4ae0943c290e8395ebc01d74c4073668f85330"
+PIN_BUILD="26C40"
 export TZ="Asia/Shanghai"
 export SIMCTL_CHILD_TZ="Asia/Shanghai"
 SCRIPT_START=$(date +%s)
@@ -518,9 +532,11 @@ sed -i '' 's/reportWhatsNew() {/reportWhatsNew() { return; \/\/ simulator-screen
   web/template.html web/offline/index.html 2>/dev/null || true
 log "reportWhatsNew_patch_hits=$(grep -c simulator-screenshots web/template.html web/offline/index.html 2>/dev/null | tr '\n' ' ')"
 # Simulator-only page mechanisms (Duo core batch, anchors verified
-# present in C10 source afbe1dc by parent 2026-12-19: tab-host
-# anchor x1, metro-payment sim-clock anchor x1, showPartialGlassPage
-# x1, privacy 2026-12-08): tab/sim-time/glass deep-link hosts,
+# present in C40 source 6a4ae09, re-verified verbatim
+# 2026-12-20: tab-host anchor x1, metro-payment sim-clock
+# anchor x1, showPartialGlassPage x1, timetable state/nav
+# anchors x1 each, privacy 2026-12-08): tab/sim-time/glass
+# deep-link hosts,
 # metro-sim-clock departTime pin, notification-prompt suppression.
 # The glass host calls the real showPartialGlassPage() (see header:
 # natural first-install flow needs taps simctl cannot do, and the
@@ -845,6 +861,9 @@ deeplink() { # deeplink <name> <url> <wait-sec>: health-check first;
     if [ "$1" = "09-timetable" ]; then
       xcrun simctl spawn "$UDID" defaults write "$APP_ID" sim-shot-timetable -bool true || true
     fi
+    if [ "$1" = "10-construction-map" ]; then
+      write_construction_defaults || true
+    fi
     deeplink_once "$1" "$2" "${3:-12}" \
       || log "page_unshot $1 (retry after heal still failed; not faked)"
   else
@@ -911,6 +930,41 @@ if [ "$TIMETABLE_OK" = "1" ]; then
   fi
 else
   log "page_unshot 09-timetable (timetable sim patch missed on $PIN_BUILD source; not faked with the line station list)"
+fi
+
+echo "== 10: construction map （建设地图， C39/C40 48-city) =="
+# Mechanism (C40 source 6a4ae09, verified 2026-12-20):
+# metro-plan-search=true （建设图检索； SettingsStore reads it
+# at init, AppDelegate planSearchOn falls back to it) +
+# metro-map-geo=true + metro-map-plangeo=true +
+# metro-map-dec2026=false; mapGeoMode/mapPlanGeoMode are
+# read from defaults when the VC is created, so the
+# deeplink relaunch picks them up, and entering the map tab
+# (index 1) presents the native MapKit map in planmap mode
+# (currentMapType() == "planmap"). Beijing default city.
+# Audit: must show MapKit basemap + construction lines/pins,
+# NOT the schematic line map -- do not pass a line-map shot.
+write_construction_defaults() {
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-plan-search -bool true || return 1
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-map-geo -bool true || return 1
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-map-plangeo -bool true || return 1
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-map-dec2026 -bool false || return 1
+}
+if [ "$TAB_HOST_OK" = "1" ]; then
+  if ensure_healthy 10-construction-map; then
+    if write_construction_defaults; then
+      log "page 10-construction-map = 北京建设地图 planmap (defaults metro-plan-search/map-geo/map-plangeo=true, dec2026=false; map tab via tab host; MapKit tiles may need network)"
+      deeplink 10-construction-map "subwaymotion://tab?index=1" 22
+    else
+      log "page_unshot 10-construction-map (construction defaults write failed; not faked with the line map)"
+    fi
+    xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-map-plangeo -bool false 2>/dev/null || true
+    xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-map-geo -bool false 2>/dev/null || true
+    xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-plan-search -bool false 2>/dev/null || true
+    xcrun simctl spawn "$UDID" defaults delete "$APP_ID" metro-pending-deeplink 2>/dev/null || true
+  fi
+else
+  log "page_unshot 10-construction-map (tab-host sim patch missed on $PIN_BUILD source; not faked with the line map)"
 fi
 
 if health_check; then
