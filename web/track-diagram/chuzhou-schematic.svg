@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 2914" width="1700" height="2914" font-family="Noto Sans CJK SC,sans-serif">
+<rect width="100%" height="100%" fill="#fdfdf8"/>
+<text x="60" y="82" font-size="56" font-weight="bold" fill="#123">滁州轨道交通配线图（示意双线·站台轮廓）</text>
+<text x="62" y="128" font-size="26" fill="#555">1 条线 · 10 站 · 正线按双线绘制 · 站序/站位据现有公开数据</text>
+<path d="M 141.6 2682.5 L 141.6 2139.0" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 154.4 2682.5 L 154.4 2139.0" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 154.4 1867.2 L 154.4 2139.0" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 141.6 1867.2 L 141.6 2139.0" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 154.4 1595.5 L 154.4 1867.2" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 141.6 1595.5 L 141.6 1867.2" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 141.6 1595.5 L 141.6 1052.0" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 154.4 1595.5 L 154.4 1052.0" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 154.4 780.3 L 154.4 1052.0" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 141.6 780.3 L 141.6 1052.0" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 141.6 780.3 L 141.6 508.5" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 154.4 780.3 L 154.4 508.5" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 693.9 288.0 L 150.5 514.4" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 689.0 276.1 L 145.5 502.6" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 691.5 275.7 L 1235.0 275.7" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 691.5 288.5 L 1235.0 288.5" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 1548.3 513.7 L 1231.2 287.3" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M 1555.7 503.3 L 1238.7 276.8" fill="none" stroke="#FF631B" stroke-width="2.6" stroke-linecap="round"/>
+<line x1="161.5" y1="2682.5" x2="134.5" y2="2682.5" stroke="#FF631B" stroke-width="3.9"/>
+<line x1="1559.8" y1="497.6" x2="1544.2" y2="519.5" stroke="#FF631B" stroke-width="3.9"/>
+<rect x="120.0" y="2675.0" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 148.0 2682.5)"/>
+<rect x="120.0" y="2131.5" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 148.0 2139.0)"/>
+<rect x="120.0" y="1859.7" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 148.0 1867.2)"/>
+<rect x="120.0" y="1588.0" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 148.0 1595.5)"/>
+<rect x="120.0" y="1044.5" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 148.0 1052.0)"/>
+<rect x="120.0" y="772.8" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 148.0 780.3)"/>
+<rect x="120.0" y="501.0" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 148.0 508.5)"/>
+<rect x="120.0" y="501.0" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(157.4 148.0 508.5)"/>
+<rect x="663.5" y="274.6" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(157.4 691.5 282.1)"/>
+<rect x="1207.0" y="274.6" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(0.0 1235.0 282.1)"/>
+<rect x="1207.0" y="274.6" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(35.5 1235.0 282.1)"/>
+<rect x="1524.0" y="501.0" width="56.0" height="15.0" rx="7.5" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(35.5 1552.0 508.5)"/>
+<circle cx="148.0" cy="2682.5" r="6.1" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="148.0" cy="2139.0" r="6.1" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="148.0" cy="1867.2" r="6.1" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="148.0" cy="1595.5" r="6.1" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="148.0" cy="1052.0" r="6.1" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="148.0" cy="780.3" r="6.1" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="148.0" cy="508.5" r="6.1" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="691.5" cy="282.1" r="6.1" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="1235.0" cy="282.1" r="6.1" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="1552.0" cy="508.5" r="6.1" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<text x="161" y="2672" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">滁州高铁站</text>
+<text x="161" y="2129" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">花博园</text>
+<text x="161" y="1857" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">琅琊山</text>
+<text x="161" y="1585" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">滁州政务中心</text>
+<text x="161" y="1042" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">苏滁商务中心</text>
+<text x="161" y="770" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">大王郢</text>
+<text x="161" y="499" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">林楼</text>
+<text x="704" y="272" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">十二里半</text>
+<text x="1248" y="272" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">汊河新城</text>
+<text x="1565" y="499" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">汊河</text>
+<line x1="60" y1="2790" x2="116" y2="2790" stroke="#FF631B" stroke-width="6.2"/><text x="126" y="2797" font-size="21" fill="#222">S4线（宁滁线）</text>
+<text x="60" y="2878" font-size="22" fill="#777">正线双线为示意偏移，非实测线间距；黄色虚线框为站台示意轮廓（沿线方向，非实测几何）；示意版不含渡线/道岔/折返线/车辆段（见实际走向版）。非官方配线图。</text></svg>
