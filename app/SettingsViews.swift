@@ -267,12 +267,22 @@ struct SettingsHomeView: View {
                         Text(store.locationStatusText()).foregroundColor(.secondary)
                     }
                 }
-                SettingsNavLink(value: SettingsRoute.privacy, onSelect: onSelect, selected: selectedRoute == .privacy) {
+                Button {
+                    if let url = URL(string: "https://andy-transport.github.io/privacy.html") {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconPrivacy")
-                        Text(store.t("more.privacy"))
+                        Text(store.t("more.privacy")).foregroundColor(.primary)
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
                     }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 SettingsNavLink(value: SettingsRoute.whatsNew, onSelect: onSelect, selected: selectedRoute == .whatsNew) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconFeatures", fallbackGlyph: "SettingsIconWhatsNew")
