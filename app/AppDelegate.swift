@@ -8138,8 +8138,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             whatsNewQueue = []
         }
         whatsNewCurrentStyle = payload["style"] as? String
-        // Update notes: native SwiftUI Home-style sheet
-        // (user 2026-12-17; UpdateNotesView.swift). The
+        // Update notes: native SwiftUI black UPDATES page
+        // (26C35 redesign; UpdateNotesView.swift). The
         // welcome page below keeps its diagram hero.
         let dark = splashDarkResolved()
         let fg: UIColor = dark ? .white : .black
@@ -8189,7 +8189,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Welcome page (user 2026-12-17): user's track-layout
         // diagram hero + big title + blue capsule button.
         // Only the introduction page carries style "cardwall";
-        // the update-notes page keeps the Home-style sheet below.
+        // the update-notes page is the black UPDATES page below.
         if (payload["style"] as? String) == "cardwall" {
             // Pure white / black so the diagram artwork's own
             // background blends seamlessly into the page.
@@ -8279,12 +8279,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             },
             footnote: (payload["footnote"] as? String) ?? "",
             confirmTitle: (payload["confirm"] as? String) ?? "",
-            dark: dark,
+            language: currentLang,
             onConfirm: { [weak self] in self?.dismissWhatsNewPage() }
         )
         let hosting = UIHostingController(rootView: root)
         hosting.view.translatesAutoresizingMaskIntoConstraints = false
-        hosting.view.backgroundColor = dark ? .black : .systemGray5
+        // 26C35 update-notes redesign: pure black page in
+        // both colour schemes (UpdateNotesView.swift).
+        hosting.view.backgroundColor = .black
         addChild(hosting)
         view.addSubview(hosting.view)
         hosting.didMove(toParent: self)
