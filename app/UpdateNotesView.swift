@@ -73,25 +73,6 @@ struct UpdateNotesView: View {
             "Rolling-stock images updated.",
             "Map station position corrected.",
         ],
-    ],
-        "zh-Hant": [
-            "瀋陽交路資訊更新。",
-            "車型圖更新。",
-            "「即將開通」可查看全國城市。",
-            "上海卡面已更新。",
-            "石家莊路線圖更新。",
-            "移除西咸智軌。",
-            "北京建設地圖更新。",
-        ],
-        "en": [
-            "Shenyang service patterns updated.",
-            "Rolling-stock images updated.",
-            "Opening Soon now covers cities across the country.",
-            "Shanghai transit card design updated.",
-            "Shijiazhuang line map updated.",
-            "The Xixian smart rail line has been removed.",
-            "Beijing construction map updated.",
-        ],
     ]
 
     private static let c35Confirm: [String: String] = [
