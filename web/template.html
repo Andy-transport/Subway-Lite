@@ -7192,7 +7192,7 @@ function titlePy(py) {
 						// as the construction map after the revert.
 						mapIdbDelete('map:bjplan2050');
 						var p = mapIdbGet('map:bjplan').then(function(cached) {
-							if (cached && cached.indexOf('京雄快线') >= 0) { mapIdbDelete('map:bjplan'); cached = null; } if (cached && cached.indexOf('c35-plan-lines-2026-12') < 0) { mapIdbDelete('map:bjplan'); cached = null; } // 26C35 建设图补三期线，旧缓存失效重下 // 2026-12-19: 京雄段已从建设图去掉，旧缓存失效重下
+							if (cached && cached.indexOf('京雄快线') >= 0) { mapIdbDelete('map:bjplan'); cached = null; } // 2026-12-19: 京雄段已从建设图去掉，旧缓存失效重下；2026-12-20: 手摆三期线已去掉，不再要求旧标记，恢复版建设图可正常缓存
 						if (cached && planSvgOk(cached)) { var fixed = metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(cached))); if (fixed !== cached) mapIdbPut('map:bjplan', fixed); self.bjPlanMap = fixed; self.mapPlanState = 'ready'; return fixed; }
 							if (cached) mapIdbDelete('map:bjplan');
 							return (forceDownload ? Promise.resolve(true) : self.cellularGate()).then(function(ok) {
