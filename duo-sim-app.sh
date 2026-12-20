@@ -1,4 +1,5 @@
 #!/bin/bash
+# Rerun 2026-12-21 operating hours: core route/detail/island 23 cells + tab-ride home six forms, pin 26C41, clock 10:00.
 # iPhone Duo simulator full test (26B38 code on duo-sim-test branch).
 # Runs on Codemagic mac_mini_m2 / Xcode 27.2 OR GitHub Actions macOS
 # runner with Xcode 27.3 (user 2026-12-17: Codemagic minutes exhausted,
