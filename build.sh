@@ -738,6 +738,7 @@ for pair in dkz4g:TrainIconDKZ4G sfm01b:TrainIconSFM01B sfm02b:TrainIconSFM02B s
   test -s "build/Payload/Subway Tools.app/${pair##*:}.png" || { echo "ERROR: ${pair##*:}.png missing/empty" >&2; exit 1; }
 done
 # 26C30: BDK07 replacement front + small train spec icon (template).
+python3 -c "import base64; open('build/Payload/Subway Tools.app/TrainIconLine19New.png','wb').write(base64.b64decode(open('app/train-icon-line19-new.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/TrainIconC30_bdk07.png','wb').write(base64.b64decode(open('app/train-icon-c30-bdk07.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/TrainSpecIcon.png','wb').write(base64.b64decode(open('app/train-spec-icon.b64').read()))"
 test -s "build/Payload/Subway Tools.app/TrainIconC30_bdk07.png" || { echo "ERROR: TrainIconC30_bdk07.png missing/empty" >&2; exit 1; }
