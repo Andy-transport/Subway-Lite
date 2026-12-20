@@ -479,10 +479,17 @@ final class TransferEngine {
                 top = "号线-大兴线"
                 bottom = "Line 4-Daxing Line"
             }
-        } else if name.hasSuffix("线") {
+        } else if name.hasSuffix("线") || key.hasPrefix("CON") {
+            // Construction lines carry internal CONn keys
+            // (PlanData.augmentedForSearch) — never show the
+            // key on the badge (user 2026-12-20 crossed out
+            // CON8/CON9/CON10/CON15 and "Line CON3"): the
+            // full line name is the badge, English subtitle
+            // only when a real one is known (lineEnNames
+            // below), otherwise blank.
             left = name
             top = ""
-            bottom = "Line " + key
+            bottom = key.hasPrefix("CON") ? "" : "Line " + key
         } else {
             left = key
             top = name

@@ -2470,7 +2470,11 @@ struct TintedGlassCircle: View {
         // more opaque.
         let factor = (1 - Double(
             GlassSettings.timetableTransparency)) * 2
-        return min(max(base * factor, 0.03), 0.95)
+        // 提高透明度不是不染色 (user 2026-12-20): even at
+        // full transparency the minute circle keeps 40% of
+        // its shipped tint, so the terminus colour still
+        // reads — clearer glass, not untinted glass.
+        return min(max(base * factor, base * 0.4), 0.95)
     }
 
     var body: some View {
