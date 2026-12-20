@@ -87,6 +87,12 @@ enum SettingsData {
         UpcomingLine(key: "cq27", cityKey: "cq", badge: "27", colorHex: "0057B8", dateKey: "2027", km: "56", stations: "15", interchanges: "", approx: true),
         UpcomingLine(key: "cdS5", cityKey: "cd", badge: "S5", colorHex: "A7C6ED", dateKey: "2027", km: "", stations: "", interchanges: "", approx: false),
         UpcomingLine(key: "tjZ2", cityKey: "tj", badge: "Z2", colorHex: "006BA6", dateKey: "2027", km: "", stations: "", interchanges: "", approx: false),
+        // Shijiazhuang (user 2026-12-20): opening dates only, km/stations
+        // not confirmed here so left blank; colours per station signage.
+        UpcomingLine(key: "sjz1p2p3", cityKey: "sjz", badge: "1", colorHex: "E31D32", dateKey: "2026", km: "", stations: "", interchanges: "", approx: false),
+        UpcomingLine(key: "sjz4", cityKey: "sjz", badge: "4", colorHex: "9400D3", dateKey: "2027-09", km: "", stations: "", interchanges: "", approx: false),
+        UpcomingLine(key: "sjz5", cityKey: "sjz", badge: "5", colorHex: "FF8C00", dateKey: "2027end", km: "", stations: "", interchanges: "", approx: false),
+        UpcomingLine(key: "sjz6", cityKey: "sjz", badge: "6", colorHex: "00CED1", dateKey: "2027end", km: "", stations: "", interchanges: "", approx: false),
     ]
     static func upcoming(for cityKey: String) -> [UpcomingLine] { upcomingLines.filter { $0.cityKey == cityKey } }
 
@@ -169,5 +175,5 @@ enum SettingsData {
     /// Train string matching MetroTrainBuild in Info.plist
     /// (CFBundleVersion is its numeric form: 26A57 -> 26.1.57,
     /// A=1, future B=2, ...). Keep in step at each bump.
-    static let fallbackBuild = "26C38"
+    static let fallbackBuild = "26C39"
 }

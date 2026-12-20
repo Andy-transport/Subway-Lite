@@ -214,6 +214,10 @@ final class RealMapStore: ObservableObject {
     /// segment are 坐标待核 list-only, no invented
     /// geometry. Plain 地图 never shows any of it.
     @Published var planOverlay = false
+    /// 2026年12月线网图 sub-mode: planOverlay drawing stays
+    /// on for Beijing 22号线 only; packed construction
+    /// lines and every other entry are suppressed.
+    @Published var dec2026Overlay = false
     /// This city's construction entries for the 建设地图
     /// panel: bundled seed merged with the cloud
     /// construction-progress set (same source/cache as
@@ -422,6 +426,8 @@ final class RealMapStore: ObservableObject {
         let d = UserDefaults.standard
         planOverlay = d.bool(forKey: "metro-map-plangeo")
             && ((d.object(forKey: "metro-plan-search") as? Bool) ?? false)
+        let dec = planOverlay && c == "bj" && d.bool(forKey: "metro-map-dec2026")
+        if dec != dec2026Overlay { dec2026Overlay = dec; modelVersion += 1 }
         if planOverlay {
             loadConstructionEntries(city: c)
             loadConstructionCoords(city: c)
@@ -581,8 +587,8 @@ final class RealMapStore: ObservableObject {
     // MARK: 建设地图 coordinates (48城, 2026-12-20)
     //
     // construction-coords/construction-<city>.json: packed
-    // harvested station coordinates (WGS-84; nil = no real
-    // source, never interpolated — see
+    // harvested station coordinates (WGS-84; missing
+    // points estimated at pack time and flagged — see
     // web/gen_construction_coords.py). Beijing 22号线 /
     // 京雄快线 / 大兴机场线北延 are deliberately unpacked
     // (existing drawing / standing removal). Loaded per
@@ -662,8 +668,8 @@ final class RealMapStore: ObservableObject {
                     guard let stationName =
                         tuple.first as? String
                     else { return nil }
-                    // [name, lat, lon]; lat/lon are
-                    // numbers or JSON null (NSNull).
+                    // [name, lat, lon] or [name, lat, lon, 1];
+                    // 4th element 1 = estimated coordinate.
                     let lat = tuple.count > 1
                         ? (tuple[1] as? NSNumber)?.doubleValue
                         : nil
@@ -675,7 +681,10 @@ final class RealMapStore: ObservableObject {
                         lat: lat != nil && lon != nil
                             ? lat : nil,
                         lon: lat != nil && lon != nil
-                            ? lon : nil)
+                            ? lon : nil,
+                        estimated: tuple.count > 3
+                            && (tuple[3] as? NSNumber)?
+                                .intValue == 1)
                 }
                 return ConstructionCoordLine(
                     line: lineName,
@@ -687,18 +696,17 @@ final class RealMapStore: ObservableObject {
     }
 
     /// Packed construction lines as map paths, overlay
-    /// only. A run is a maximal chain of adjacent stations
-    /// that all carry coordinates; a missing coordinate
-    /// breaks the run (缺口断线 — the line never bridges
-    /// over a station whose real position is unknown, and
-    /// no point is interpolated). Colour: the best-matching
+    /// only. Every packed line draws in full (missing
+    /// coordinates estimated + flagged at pack time, user
+    /// 2026-12-20), smoothed Catmull-Rom. Colour: the
+    /// best-matching
     /// construction entry's colorHex, else orange. WGS-84
     /// converts through realMapDisplayCoord like every
     /// other bundled coordinate. Not clipped to the
     /// operating bounds — extensions run past them by
     /// design.
     private func constructionLinePaths() -> [LinePath] {
-        guard planOverlay,
+        guard planOverlay, !dec2026Overlay,
               constructionCoordCity == city,
               let coordLines = constructionCoordLines
         else { return [] }
@@ -707,9 +715,6 @@ final class RealMapStore: ObservableObject {
             // Standing removal, belt and braces: the pack
             // already excludes it, but 京雄快线 must never
             // draw even if a future pack re-adds it.
-            if city == "bj", line.line.contains("京雄快线") {
-                continue
-            }
             var colorHex = "FF9500"
             var bestScore = 0
             for entry in constructionEntries {
@@ -729,7 +734,8 @@ final class RealMapStore: ObservableObject {
                 if run.count >= 2 {
                     out.append(LinePath(
                         id: "construction-\(index)-\(runIndex)",
-                        colorHex: colorHex, coords: run,
+                        colorHex: colorHex,
+                        coords: Self.smoothedConstructionCoords(run),
                         plan: true))
                     runIndex += 1
                 }
@@ -754,6 +760,68 @@ final class RealMapStore: ObservableObject {
                 run.append(coord)
             }
             flushRun()
+        }
+        return out
+    }
+
+    /// Catmull-Rom smoothing through construction station
+    /// points (user 2026-12-20 「轨道尽量平滑」): same
+    /// tension/cap as segmentCurveCoords, applied over the
+    /// whole run so estimated/interpolated stations do not
+    /// kink. Endpoints keep straight tangents (reflected
+    /// neighbours). Short chords stay unsmoothed.
+    private static func smoothedConstructionCoords(
+        _ pts: [CLLocationCoordinate2D]
+    ) -> [CLLocationCoordinate2D] {
+        guard pts.count > 2 else { return pts }
+        let lat0 = pts[0].latitude
+        let mPerDegLng = 111_320 * cos(lat0 * .pi / 180)
+        func metres(_ c: CLLocationCoordinate2D)
+            -> (x: Double, y: Double) {
+            ((c.longitude - pts[0].longitude) * mPerDegLng,
+             (c.latitude - lat0) * 111_320)
+        }
+        let m = pts.map(metres)
+        var out: [CLLocationCoordinate2D] = [pts[0]]
+        for i in 0..<(m.count - 1) {
+            let p1 = m[i], p2 = m[i + 1]
+            let chord = hypot(p2.x - p1.x, p2.y - p1.y)
+            if chord >= 80 {
+                let p0 = i > 0 ? m[i - 1]
+                    : (x: 2 * p1.x - p2.x, y: 2 * p1.y - p2.y)
+                let p3 = i + 2 < m.count ? m[i + 2]
+                    : (x: 2 * p2.x - p1.x, y: 2 * p2.y - p1.y)
+                func tangent(_ a: (x: Double, y: Double),
+                             _ b: (x: Double, y: Double))
+                    -> (x: Double, y: Double) {
+                    var t = (x: 0.5 * (b.x - a.x),
+                             y: 0.5 * (b.y - a.y))
+                    let len = hypot(t.x, t.y), cap = 1.2 * chord
+                    if len > cap {
+                        t = (t.x * cap / len, t.y * cap / len)
+                    }
+                    return t
+                }
+                let m1 = tangent(p0, p2), m2 = tangent(p1, p3)
+                let steps = min(20, max(6, Int(chord / 90)))
+                for j in 1..<steps {
+                    let t = Double(j) / Double(steps)
+                    let t2 = t * t, t3 = t2 * t
+                    let x = (2 * t3 - 3 * t2 + 1) * p1.x
+                        + (t3 - 2 * t2 + t) * m1.x
+                        + (-2 * t3 + 3 * t2) * p2.x
+                        + (t3 - t2) * m2.x
+                    let y = (2 * t3 - 3 * t2 + 1) * p1.y
+                        + (t3 - 2 * t2 + t) * m1.y
+                        + (-2 * t3 + 3 * t2) * p2.y
+                        + (t3 - t2) * m2.y
+                    out.append(CLLocationCoordinate2D(
+                        latitude: lat0 + y / 111_320,
+                        longitude: pts[0].longitude
+                            + x / mPerDegLng))
+                }
+            }
+            out.append(pts[i + 1])
         }
         return out
     }
@@ -2224,7 +2292,9 @@ struct RealMapHomeView: View {
                     .environmentObject(store)
                     .padding(.horizontal, 12)
                     .padContentColumn(background: nil)
-                    .padding(.bottom, 21)
+                    // Clear the floating tab bar (user
+                    // 2026-12-20 screenshot: panel ran under it).
+                    .padding(.bottom, 104)
                     .ignoresSafeArea(.container, edges: .bottom)
                     .transition(.move(edge: .bottom)
                         .combined(with: .opacity))
@@ -2258,10 +2328,15 @@ struct ConstructionMapPanel: View {
         return SettingsData.cityName(store.city, lang: lang)
     }
 
+    private var entries: [ConstructionEntry] {
+        store.dec2026Overlay
+            ? store.constructionEntries.filter { $0.line.contains("22号线") }
+            : store.constructionEntries
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text("建设地图 · \(cityName)")
+                Text(store.dec2026Overlay ? "2026年12月线网图 · \(cityName)" : "建设地图 · \(cityName)")
                     .font(.headline)
                 if store.constructionEntries.contains(where: {
                     ConstructionMap48.isDec2026(
@@ -2280,10 +2355,10 @@ struct ConstructionMapPanel: View {
                 }
                 Spacer()
             }
-            Text("运营线为底线；建设线按真实坐标画段，缺坐标处断线不连")
+            Text(store.dec2026Overlay ? "运营线网仅新增22号线；其余建设线见建设地图" : "运营线为底线；建设线全部画出，缺坐标为估算（标注含估算坐标），轨道平滑")
                 .font(.caption2)
                 .foregroundColor(.secondary)
-            if store.constructionEntries.isEmpty {
+            if entries.isEmpty {
                 Text(store.constructionLoaded
                      ? "暂无该城市建设地图数据" : "加载中…")
                     .font(.subheadline)
@@ -2292,7 +2367,7 @@ struct ConstructionMapPanel: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(store.constructionEntries,
+                        ForEach(entries,
                                 id: \.self) { e in
                             entryRow(e)
                         }
@@ -2332,13 +2407,17 @@ struct ConstructionMapPanel: View {
                 Text(e.segment.map { "\(e.line) · \($0)" }
                      ?? e.line)
                     .font(.subheadline.weight(.semibold))
-                HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 2) {
                     if dec2026 {
                         Text(ConstructionMap48.dec2026Label)
                             .font(.caption2.weight(.bold))
                             .foregroundColor(.orange)
                     }
-                    Text(drawn == true ? "已画线"
+                    Text(drawn == true
+                         ? (ConstructionMap48.hasEstimated(
+                                city: store.city, line: e.line,
+                                coordLines: store.panelCoordLines)
+                            ? "已画线 · 含估算坐标" : "已画线")
                          : coordsNotDrawn ? "坐标已有 · 未画线"
                          : drawn == nil ? "坐标加载中…"
                          : "坐标待核 · 未画线")

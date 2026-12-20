@@ -4433,6 +4433,8 @@ struct ConstructionProgressView: View {
     static let seedEntries: [ConstructionEntry] = [
         ConstructionEntry(city: "bj", line: "22号线", segment: nil, stations: 20, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "F4C1CA"),
         ConstructionEntry(city: "bj", line: "京雄快线（一期）", segment: nil, stations: 8, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "8E8E93"),
+        ConstructionEntry(city: "bj", line: "13号线改造拆分（远期）", segment: "马连洼—东直门", stations: nil, stage: "远期规划", detail: nil, expected: nil, source: "用户2026-12-20拆分图", sourceDate: "2026-12-20", colorHex: "F8E114"),
+        ConstructionEntry(city: "bj", line: "18号线改造拆分（远期）", segment: "车公庄—天通苑东", stations: nil, stage: "远期规划", detail: nil, expected: nil, source: "用户2026-12-20拆分图", sourceDate: "2026-12-20", colorHex: "5654A2"),
         ConstructionEntry(city: "bj", line: "1号线支线", segment: "张郭庄—青龙湖", stations: 10, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "8E8E93"),
         ConstructionEntry(city: "sh", line: "22号线", segment: nil, stations: 8, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "401AA6"),
         ConstructionEntry(city: "gz", line: "12号线中段", segment: nil, stations: 7, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "59621D"),

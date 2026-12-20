@@ -600,16 +600,17 @@ enum BjPlanData {
 // track geometry already bundled per city
 // (web/track/track-<city>.json) — the same base the plain
 // 地图 draws — plus construction lines from the harvested
-// real station coordinates packed per city in
+// station coordinates packed per city in
 // web/construction-coords/construction-<city>.json
 // (web/gen_construction_coords.py; WGS-84 from OSM station
 // features / Wikidata P625 / existing latlng tables,
-// 2026-12-20). Only a segment whose two adjacent stations
-// both carry coordinates draws; a missing coordinate breaks
-// the line — no interpolation, no hand-placed geometry
-// (the removed hand-placed Beijing set must not come
-// back). Entries with no drawable segment list in the
-// panel marked 坐标待核 · 未画线. Beijing 22号线 keeps its
+// 2026-12-20). User 2026-12-20 「建设地图都加上，缺坐标
+// 就估计，轨道尽量平滑」: missing coordinates are
+// estimated at pack time (interpolate/extrapolate, flagged
+// per station) and every packed line draws in full as a
+// Catmull-Rom smoothed curve; the panel marks lines with
+// estimated points 含估算坐标. The removed hand-placed
+// Beijing set must not come back as real data. Beijing 22号线 keeps its
 // existing BjPlanData.geoCoords drawing and is not in the
 // packed data (no double-draw); 京雄快线 likewise stays
 // unpacked and off the geographic map per the standing
@@ -622,14 +623,23 @@ enum BjPlanData {
 
 /// One packed construction line from
 /// construction-coords/construction-<city>.json: station
-/// order as harvested, WGS-84 coordinates, nil where no
-/// real source exists (never interpolated).
+/// order as harvested, WGS-84 coordinates; stations with
+/// no real source carry a flagged estimated coordinate
+/// (Station.estimated) so every line draws in full.
 struct ConstructionCoordLine: Equatable {
     struct Station: Equatable {
         var name: String
         var lat: Double?
         var lon: Double?
+        /// True when the packed coordinate is an estimate
+        /// (user 2026-12-20 「缺坐标就估计」): interpolated /
+        /// extrapolated in gen_construction_coords.py, not
+        /// a real surveyed/OSM position. The panel labels
+        /// such lines 含估算坐标.
+        var estimated: Bool = false
     }
+
+    var hasEstimated: Bool { stations.contains { $0.estimated } }
     var line: String
     var segment: String?
     var stations: [Station]
@@ -657,37 +667,19 @@ enum ConstructionMap48 {
     /// while the 建设图检索 switch is on.
     static var cityKeys: [String] { SettingsData.cities.map(\.key) }
 
-    /// Year-end-2026 expected openings (user 2026-12-20):
-    /// these entries carry the 「2026年12月地图」 label on
-    /// the construction map, keeping the 预计 wording —
-    /// never shown as already open. One rule per line:
-    /// (city, substrings that must all appear in
-    /// line+segment). 15 rules; 杭州10号线二期/三期 are
-    /// separate rules so either naming in the cloud data
-    /// labels. 济南9号线 (年内全部建成 ≠ 开通) is
-    /// deliberately absent.
+    /// 2026年12月线网图 (user 2026-12-20): the December
+    /// network map adds Beijing 22号线 only — every other
+    /// construction line lives on the 建设地图. The label
+    /// rule is narrowed to that one line; the entry's own
+    /// 预计 wording stays, never shown as already open.
     static let dec2026Rules: [(city: String, must: [String])] = [
         ("bj", ["22号线"]),
-        ("bj", ["京雄快线"]),
-        ("sh", ["22号线"]),
-        ("cc", ["1号线", "南延"]),
-        ("cc", ["3号线", "南延"]),
-        ("qd", ["2号线", "二期"]),
-        ("sjz", ["1号线", "二期"]),
-        ("sjz", ["1号线", "三期"]),
-        ("gz", ["12号线", "中段"]),
-        ("gz", ["13号线", "二期"]),
-        ("hz", ["10号线", "二期"]),
-        ("hz", ["10号线", "三期"]),
-        ("hz", ["杭德"]),
-        ("jn", ["6号线"]),
-        ("nb", ["10号线"]),
     ]
 
     /// The label shown for a year-end entry. Exact user
     /// wording; the entry's own 预计… expected text stays
     /// beside it.
-    static let dec2026Label = "2026年12月地图"
+    static let dec2026Label = "2026年12月线网图"
 
     static func isDec2026(city: String, line: String,
                           segment: String?) -> Bool {
@@ -709,9 +701,6 @@ enum ConstructionMap48 {
         city: String, line: String,
         coordLines: [ConstructionCoordLine]?
     ) -> Bool? {
-        if city == "bj", line.contains("京雄快线") {
-            return false
-        }
         if city == "bj", line.contains("22号线") {
             return true
         }
@@ -852,10 +841,24 @@ enum ConstructionMap48 {
         return 0
     }
 
+    /// Whether the matching packed line contains estimated
+    /// station coordinates (panel: 含估算坐标）.
+    static func hasEstimated(
+        city: String, line: String,
+        coordLines: [ConstructionCoordLine]?
+    ) -> Bool {
+        guard let coordLines = coordLines else { return false }
+        return coordLines.contains {
+            $0.hasEstimated
+                && matchScore(entryLine: line,
+                              coordLine: $0.line) > 0
+        }
+    }
+
     /// Coordinates exist in the repo but the line is not
     /// drawn under the standing removal: 京雄快线.
     static func hasCoordsNotDrawn(city: String, line: String) -> Bool {
-        city == "bj" && line.contains("京雄快线")
+        false // 京雄快线 draws since user 2026-12-20 「京雄也画」
     }
 
     /// Beijing phase-3 approved projects (11, 首都之窗
