@@ -275,7 +275,7 @@
   },
   {
    "city": "sjz",
-   "color": "#E53E30",
+   "color": "#E31D32",
    "date": "预计2026年底",
    "date_en": "Expected end of 2026",
    "id": "sjz1p2p3",
@@ -288,7 +288,7 @@
   },
   {
    "city": "sjz",
-   "color": "#E53E30",
+   "color": "#9400D3",
    "date": "预计2027年9月",
    "date_en": "Expected September 2027",
    "id": "sjz4",
@@ -301,7 +301,7 @@
   },
   {
    "city": "sjz",
-   "color": "#E53E30",
+   "color": "#FF8C00",
    "date": "预计2027年底",
    "date_en": "Expected end of 2027",
    "id": "sjz5",
@@ -314,7 +314,7 @@
   },
   {
    "city": "sjz",
-   "color": "#E53E30",
+   "color": "#00CED1",
    "date": "预计2027年底",
    "date_en": "Expected end of 2027",
    "id": "sjz6",
