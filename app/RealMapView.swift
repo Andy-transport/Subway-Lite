@@ -210,37 +210,29 @@ final class RealMapStore: ObservableObject {
     /// solid like operating lines; a segment draws only
     /// where both adjacent stations carry coordinates,
     /// gaps break the line), and the city's construction
-    /// entries list in the panel. Entries with no drawable
-    /// segment are 坐标待核 list-only, no invented
-    /// geometry. Plain 地图 never shows any of it.
+    /// entries feed line colours. Plain 地图 never
+    /// shows any of it. (Bottom list card removed user
+    /// 2026-12-20 「不要这个卡片了」— lines/pins only.)
     @Published var planOverlay = false
     /// 2026年12月线网图 sub-mode: planOverlay drawing stays
     /// on for Beijing 22号线 only; packed construction
     /// lines and every other entry are suppressed.
     @Published var dec2026Overlay = false
-    /// This city's construction entries for the 建设地图
-    /// panel: bundled seed merged with the cloud
+    /// This city's construction entries (line colours):
+    /// bundled seed merged with the cloud
     /// construction-progress set (same source/cache as
     /// Settings 建设进度), filtered to the current city.
     @Published var constructionEntries: [ConstructionEntry] = []
     @Published var constructionLoaded = false
     /// This city's packed construction-line coordinates,
     /// loaded per city while the overlay is on. nil =
-    /// not loaded yet (panel drawn status shows
-    /// 坐标加载中, never a guess); an empty array = loaded,
+    /// not loaded yet; an empty array = loaded,
     /// city has no packed file / no construction lines.
     @Published private(set) var constructionCoordLines:
         [ConstructionCoordLine]?
     private var constructionCoordCity: String?
     private var constructionCoordLoadingCity: String?
     private var constructionCoordGeneration = 0
-    /// Packed coordinates for the panel's drawn status:
-    /// nil while this city's file has not loaded (or the
-    /// loaded file belongs to the previous city).
-    var panelCoordLines: [ConstructionCoordLine]? {
-        constructionCoordCity == city
-            ? constructionCoordLines : nil
-    }
     private var loadedPlanOverlay = false
     /// Tapped station (card open); nil = no card.
     @Published var selected: String? {
@@ -424,9 +416,10 @@ final class RealMapStore: ObservableObject {
         syncRoute()
         let c = bridge.realMapCurrentCity
         let d = UserDefaults.standard
-        planOverlay = d.bool(forKey: "metro-map-plangeo")
+        let newPlan = d.bool(forKey: "metro-map-plangeo")
             && ((d.object(forKey: "metro-plan-search") as? Bool) ?? false)
-        let dec = planOverlay && c == "bj" && d.bool(forKey: "metro-map-dec2026")
+        let dec = newPlan && c == "bj" && d.bool(forKey: "metro-map-dec2026")
+        planOverlay = newPlan
         if dec != dec2026Overlay { dec2026Overlay = dec; modelVersion += 1 }
         if planOverlay {
             loadConstructionEntries(city: c)
@@ -469,7 +462,7 @@ final class RealMapStore: ObservableObject {
     // packed coordinates, like every other entry).
     private var constructionCity: String?
     func loadConstructionEntries(city c: String) {
-        // Seed + cache first so the panel is never empty
+        // Seed + cache first so colours are never empty
         // while the cloud copy is in flight.
         let cached = cachedConstructionEntries()
         applyConstructionEntries(city: c, cloud: cached)
@@ -594,8 +587,7 @@ final class RealMapStore: ObservableObject {
     // (existing drawing / standing removal). Loaded per
     // city only while the overlay is on, parsed off the
     // main thread like the track geometry; until it lands
-    // the panel reports 坐标加载中 instead of guessing a
-    // drawn status, and the operating base draws alone.
+    // the operating base draws alone until it lands.
     private func loadConstructionCoords(city c: String) {
         if constructionCoordCity == c,
            constructionCoordLines != nil { return }
@@ -695,6 +687,29 @@ final class RealMapStore: ObservableObject {
         return []
     }
 
+    /// Drawn colour for a packed construction line: the
+    /// best-matching construction entry's colorHex, else
+    /// orange. Shared by the line paths and the station
+    /// pins so a station's ring always matches its line.
+    private func constructionColorHex(
+        for line: ConstructionCoordLine
+    ) -> String {
+        var colorHex = "FF9500"
+        var bestScore = 0
+        for entry in constructionEntries {
+            guard let hex = entry.colorHex,
+                  !hex.isEmpty else { continue }
+            let score = ConstructionMap48.matchScore(
+                entryLine: entry.line,
+                coordLine: line.line)
+            if score > bestScore {
+                bestScore = score
+                colorHex = hex
+            }
+        }
+        return colorHex
+    }
+
     /// Packed construction lines as map paths, overlay
     /// only. Every packed line draws in full (missing
     /// coordinates estimated + flagged at pack time, user
@@ -712,22 +727,7 @@ final class RealMapStore: ObservableObject {
         else { return [] }
         var out: [LinePath] = []
         for (index, line) in coordLines.enumerated() {
-            // Standing removal, belt and braces: the pack
-            // already excludes it, but 京雄快线 must never
-            // draw even if a future pack re-adds it.
-            var colorHex = "FF9500"
-            var bestScore = 0
-            for entry in constructionEntries {
-                guard let hex = entry.colorHex,
-                      !hex.isEmpty else { continue }
-                let score = ConstructionMap48.matchScore(
-                    entryLine: entry.line,
-                    coordLine: line.line)
-                if score > bestScore {
-                    bestScore = score
-                    colorHex = hex
-                }
-            }
+            let colorHex = constructionColorHex(for: line)
             var run: [CLLocationCoordinate2D] = []
             var runIndex = 0
             func flushRun() {
@@ -1130,8 +1130,19 @@ final class RealMapStore: ObservableObject {
     }
 
     struct StationPin: Identifiable {
-        var id: String { name }
+        var id: String { pinID ?? name }
+        /// Unique id when the name alone is not (a
+        /// construction station sharing an operating
+        /// station's name is deduped away, but two packed
+        /// lines can still carry same-named stations).
+        var pinID: String? = nil
         var name: String
+        /// Packed construction-line station （建设地图，
+        /// user 2026-12-20 「补齐这些线路的站点」): dot +
+        /// name label like an operating station, but not
+        /// tappable into the station card — it has no
+        /// timetable/badge data in the engine.
+        var construction: Bool = false
         var coord: CLLocationCoordinate2D
         var interchange: Bool
         var colorHex: String
@@ -1934,7 +1945,7 @@ final class RealMapStore: ObservableObject {
                 badgesByStation[name, default: []].append(badge)
             }
         }
-        return e.data.stations.compactMap { st in
+        var pins: [StationPin] = e.data.stations.compactMap { st in
             // stationDisplayCoord applies the track snap, so
             // the dot sits on the alignment (see pin snap).
             guard let coord = stationDisplayCoord(st.n) else { return nil }
@@ -1949,6 +1960,62 @@ final class RealMapStore: ObservableObject {
                                   .isAboveGround ?? false,
                               englishName: e.stationEnglishName(st.n) ?? "")
         }
+        pins.append(contentsOf: constructionStationPins(
+            operatingNames: Set(pins.map { $0.name })))
+        return pins
+    }
+
+    /// Station dots for the packed construction lines
+    /// （建设地图 only; the 2026年12月线网图 draws Beijing
+    /// 22号线 from the augmented engine data, whose
+    /// stations already pin above). Every packed station
+    /// with coordinates gets a dot in its line's colour —
+    /// estimated coordinates included, same as the drawn
+    /// line. A station
+    /// whose name already pins as an operating station is
+    /// skipped (its dot is on the map; the packed
+    /// coordinate for a same-named station is anchored to
+    /// it at pack time). Same-named stations on several
+    /// packed lines merge into one interchange dot with a
+    /// ring arc per line. Not tappable (see StationPin).
+    private func constructionStationPins(
+        operatingNames: Set<String>
+    ) -> [StationPin] {
+        guard planOverlay, !dec2026Overlay,
+              constructionCoordCity == city,
+              let coordLines = constructionCoordLines
+        else { return [] }
+        var order: [String] = []
+        var byName: [String: StationPin] = [:]
+        for line in coordLines {
+            let hex = constructionColorHex(for: line)
+            for station in line.stations {
+                guard let lat = station.lat,
+                      let lon = station.lon,
+                      !operatingNames.contains(station.name)
+                else { continue }
+                if var existing = byName[station.name] {
+                    if !existing.colorHexes.contains(hex) {
+                        existing.colorHexes.append(hex)
+                        existing.interchange =
+                            existing.colorHexes.count > 1
+                        byName[station.name] = existing
+                    }
+                    continue
+                }
+                byName[station.name] = StationPin(
+                    pinID: "construction:\(station.name)",
+                    name: station.name,
+                    construction: true,
+                    coord: realMapDisplayCoord(lat: lat,
+                                               lng: lon),
+                    interchange: false,
+                    colorHex: hex,
+                    colorHexes: [hex])
+                order.append(station.name)
+            }
+        }
+        return order.compactMap { byName[$0] }
     }
 
     /// Map-tap selection (user 2026-12-06: 「配线图和地图也要
@@ -1970,7 +2037,7 @@ final class RealMapStore: ObservableObject {
         let tap = CLLocation(latitude: coord.latitude, longitude: coord.longitude)
         var bestName: String?
         var bestDist = CLLocationDistance.greatestFiniteMagnitude
-        for pin in stationPins() {
+        for pin in stationPins() where !pin.construction {
             let d = tap.distance(from: CLLocation(latitude: pin.coord.latitude,
                                                   longitude: pin.coord.longitude))
             if d < bestDist {
@@ -2277,170 +2344,9 @@ struct RealMapHomeView: View {
             }
         }
         .animation(.easeInOut(duration: 0.22), value: store.selected)
-        // 48城建设地图 panel (2026-12-20, user): while the
-        // 建设地图 mode is up and no station card is open,
-        // this city's construction entries list over the
-        // operating-line base map. Entries without real
-        // coordinates are 坐标待核 list-only — no fake
-        // line is drawn for them. Tapping a station swaps
-        // in the station card above; closing it brings
-        // the panel back.
-        .overlay(alignment: .bottom) {
-            if store.planOverlay, store.selected == nil,
-               store.dataReady {
-                ConstructionMapPanel()
-                    .environmentObject(store)
-                    .padding(.horizontal, 12)
-                    .padContentColumn(background: nil)
-                    // Clear the floating tab bar (user
-                    // 2026-12-20 screenshot: panel ran under it).
-                    .padding(.bottom, 104)
-                    .ignoresSafeArea(.container, edges: .bottom)
-                    .transition(.move(edge: .bottom)
-                        .combined(with: .opacity))
-            }
-        }
-        .animation(.easeInOut(duration: 0.22),
-                   value: store.planOverlay)
     }
 }
 
-
-// MARK: - 建设地图 panel (48城, 2026-12-20)
-//
-// Lists the current city's construction entries over the
-// operating-line base map. Year-end-2026 expected
-// openings carry the 「2026年12月地图」 label with the
-// entry's 预计 wording kept. Drawn status follows the
-// packed coordinates: 已画线 only when a matching packed
-// line has a drawable segment (Beijing 22号线 via its
-// existing drawing), 坐标待核 · 未画线 when none does,
-// 坐标加载中 while the city's packed file is still
-// loading, and 京雄快线 坐标已有 · 未画线 under the
-// standing removal — the panel never implies a line the
-// map does not draw.
-struct ConstructionMapPanel: View {
-    @EnvironmentObject var store: RealMapStore
-
-    private var cityName: String {
-        let lang = store.bridge?.realMapSettingsStore?
-            .effectiveLanguage ?? .zhHans
-        return SettingsData.cityName(store.city, lang: lang)
-    }
-
-    private var entries: [ConstructionEntry] {
-        store.dec2026Overlay
-            ? store.constructionEntries.filter { $0.line.contains("22号线") }
-            : store.constructionEntries
-    }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(store.dec2026Overlay ? "2026年12月线网图 · \(cityName)" : "建设地图 · \(cityName)")
-                    .font(.headline)
-                if store.constructionEntries.contains(where: {
-                    ConstructionMap48.isDec2026(
-                        city: store.city, line: $0.line,
-                        segment: $0.segment)
-                }) {
-                    Text(ConstructionMap48.dec2026Label)
-                        .font(.caption2.weight(.bold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 6)
-                        .frame(height: 20)
-                        .background(Color.orange)
-                        .clipShape(RoundedRectangle(
-                            cornerRadius: 5,
-                            style: .continuous))
-                }
-                Spacer()
-            }
-            Text(store.dec2026Overlay ? "运营线网仅新增22号线；其余建设线见建设地图" : "运营线为底线；建设线全部画出，缺坐标为估算（标注含估算坐标），轨道平滑")
-                .font(.caption2)
-                .foregroundColor(.secondary)
-            if entries.isEmpty {
-                Text(store.constructionLoaded
-                     ? "暂无该城市建设地图数据" : "加载中…")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .padding(.vertical, 4)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(entries,
-                                id: \.self) { e in
-                            entryRow(e)
-                        }
-                    }
-                    .frame(maxWidth: .infinity,
-                           alignment: .leading)
-                }
-                .frame(maxHeight: 200)
-            }
-        }
-        .padding(12)
-        .background(Color(uiColor: .systemBackground)
-            .opacity(0.92))
-        .clipShape(RoundedRectangle(cornerRadius: 16,
-                                    style: .continuous))
-    }
-
-    @ViewBuilder
-    private func entryRow(_ e: ConstructionEntry) -> some View {
-        let dec2026 = ConstructionMap48.isDec2026(
-            city: store.city, line: e.line, segment: e.segment)
-        // nil while this city's packed coordinates have
-        // not loaded: 坐标加载中, never a guessed 已画线
-        // or 坐标待核. Entries themselves only list once
-        // loaded (empty list shows 加载中/暂无 above).
-        let drawn = ConstructionMap48.isDrawn(
-            city: store.city, line: e.line,
-            coordLines: store.panelCoordLines)
-        let coordsNotDrawn = ConstructionMap48
-            .hasCoordsNotDrawn(city: store.city, line: e.line)
-        HStack(alignment: .top, spacing: 8) {
-            RoundedRectangle(cornerRadius: 3)
-                .fill(Color(hex: e.colorHex ?? "FF9500"))
-                .frame(width: 22, height: 8)
-                .padding(.top, 5)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(e.segment.map { "\(e.line) · \($0)" }
-                     ?? e.line)
-                    .font(.subheadline.weight(.semibold))
-                VStack(alignment: .leading, spacing: 2) {
-                    if dec2026 {
-                        Text(ConstructionMap48.dec2026Label)
-                            .font(.caption2.weight(.bold))
-                            .foregroundColor(.orange)
-                    }
-                    Text(drawn == true
-                         ? (ConstructionMap48.hasEstimated(
-                                city: store.city, line: e.line,
-                                coordLines: store.panelCoordLines)
-                            ? "已画线 · 含估算坐标" : "已画线")
-                         : coordsNotDrawn ? "坐标已有 · 未画线"
-                         : drawn == nil ? "坐标加载中…"
-                         : "坐标待核 · 未画线")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                    if let st = e.stage, !st.isEmpty {
-                        Text(st).font(.caption2)
-                            .foregroundColor(.secondary)
-                    }
-                    if let x = e.expected, !x.isEmpty {
-                        Text(x).font(.caption2)
-                            .foregroundColor(.secondary)
-                    }
-                    if let n = e.stations {
-                        Text("\(n)站").font(.caption2)
-                            .foregroundColor(.secondary)
-                    }
-                }
-            }
-            Spacer()
-        }
-    }
-}
 
 // MARK: iOS 17+ SwiftUI Map
 
@@ -2595,7 +2501,11 @@ struct RealMap17View: View {
                                    isTo: store.toStationName == pin.name,
                                    selectedAsDestination: store.selected == pin.name
                                        && store.selectedAsDestination(pin.name))
-                        .onTapGesture { store.selected = pin.name }
+                        .onTapGesture {
+                            if !pin.construction {
+                                store.selected = pin.name
+                            }
+                        }
                 }
             }
             // Route station dots on top of the network pins,
@@ -3211,7 +3121,9 @@ struct RealMap16View: UIViewRepresentable {
 
         func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
             if let ann = view.annotation as? RealMapAnnotation {
-                store.selected = ann.pin.name
+                if !ann.pin.construction {
+                    store.selected = ann.pin.name
+                }
             } else if let ann = view.annotation as? RealMapRouteAnnotation {
                 store.selected = ann.dot.name
             }
