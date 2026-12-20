@@ -839,11 +839,39 @@ cities_items() {
     slug=$(echo "$entry" | cut -d'|' -f1)
     from=$(echo "$entry" | cut -d'|' -f2)
     to=$(echo "$entry" | cut -d'|' -f3)
+    # City-switch fix (48-city rerun): metro-city was written
+    # while the app was foreground-running, then deeplink_warm
+    # terminated it; the running app's cached defaults (bj,
+    # rewritten by splashState/cityChanged posts) clobbered the
+    # external write, so every cell cold-launched on Beijing
+    # (282/282, endpoints filled, no route). App code is fine:
+    # viewDidLoad reads metro-city -> currentCity ->
+    # _metroInitCity. Fix: terminate FIRST, then write + read
+    # back; also carry &city=$slug in the route deeplink
+    # (applyDeepLink pickCity in-process; loadCity sets
+    # dataReady=false so applyDeepLinkRoute stashes and
+    # installEngine replays - no old-engine race). After the
+    # shot, read metro-city back (pickCity/cityChanged write
+    # it); mismatch marks the cell unverified, never passed.
+    xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+    sleep 2
     reset_sim_defs
     setdef metro-city "-string $slug"
+    preset=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-city 2>/dev/null || echo unread)
+    log "city_preset form=$FORM slug=$slug readback=$preset"
+    if [ "$preset" != "$slug" ]; then
+      log "city_unverified form=$FORM slug=$slug stage=preset readback=$preset"
+    fi
     cell "city-$slug"
-    deeplink_warm "city-$FORM-$slug" "subwaymotion://route?from=$(urlenc "$from")&to=$(urlenc "$to")" 13
+    deeplink_warm "city-$FORM-$slug" "subwaymotion://route?city=$slug&from=$(urlenc "$from")&to=$(urlenc "$to")" 13
+    after=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-city 2>/dev/null || echo unread)
+    log "city_after form=$FORM slug=$slug readback=$after"
+    if [ "$after" != "$slug" ]; then
+      log "city_unverified form=$FORM slug=$slug stage=after_shot readback=$after"
+    fi
   done
+  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+  sleep 2
   reset_sim_defs
   setdef metro-city "-string bj"
 }
