@@ -5095,6 +5095,23 @@ function titlePy(py) {
 				fetchJSON: function(path, ref, timeoutMs, validate, bust) {
 					var self = this;
 					var cacheKey = 'metro-remote:' + path;
+					// Freshness guard (2026-12-20 客流无法更新排查, mirrors
+					// native RemoteData): jsDelivr branch files carry
+					// s-maxage=43200, so a mirror can serve yesterday's
+					// copy for hours after a push. A copy whose top-level
+					// `updated` stamp is older than the cached copy's is
+					// never accepted or stored, and a manual (bust) fetch
+					// races ALL sources and keeps the newest stamp
+					// instead of the first answer. Files without an
+					// `updated` stamp keep first-good behaviour.
+					function stampOf(data) {
+						return (data && typeof data === 'object' && typeof data.updated === 'string' && data.updated) ? data.updated : '';
+					}
+					var cachedStamp = '';
+					try {
+						var prevCached = window.localStorage.getItem(cacheKey);
+						if (prevCached) cachedStamp = stampOf(JSON.parse(prevCached));
+					} catch (e) {}
 					function acceptable(text) {
 						if (!text || text.length > self.maxBytes) return Promise.resolve(null);
 						var data;
@@ -5128,6 +5145,7 @@ function titlePy(py) {
 								if (timer) clearTimeout(timer);
 								return acceptable(text).then(function(data) {
 									if (data == null) return attempt(i + 1);
+									if (cachedStamp && stampOf(data) && stampOf(data) < cachedStamp) return attempt(i + 1);
 									try { window.localStorage.setItem(cacheKey, text); } catch (e) {}
 									return data;
 								});
@@ -5135,6 +5153,47 @@ function titlePy(py) {
 							.catch(function() { if (timer) clearTimeout(timer); return attempt(i + 1); });
 					}
 					if (!window.fetch) return Promise.resolve(null);
+					if (bust) {
+						// Manual refresh: try every source (sequential
+						// attempt() would stop at the first, possibly
+						// stale, mirror), keep the newest `updated`.
+						var urls = self.urls(path, ref, bust);
+						var jobs = urls.map(function(u) {
+							var ctrl = null, timer = null;
+							try {
+								if (typeof AbortController !== 'undefined') {
+									ctrl = new AbortController();
+									timer = setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, timeoutMs || 5000);
+								}
+							} catch (e) { ctrl = null; }
+							return fetch(u, { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined })
+								.then(function(r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
+								.then(function(text) {
+									if (timer) clearTimeout(timer);
+									return acceptable(text).then(function(data) {
+										if (data == null) return null;
+										if (cachedStamp && stampOf(data) && stampOf(data) < cachedStamp) return null;
+										return { data: data, text: text, stamp: stampOf(data) };
+									});
+								})
+								.catch(function() { if (timer) clearTimeout(timer); return null; });
+						});
+						return Promise.all(jobs).then(function(results) {
+							var best = null;
+							results.forEach(function(r) {
+								if (r && (!best || r.stamp > best.stamp)) best = r;
+							});
+							if (best) {
+								try { window.localStorage.setItem(cacheKey, best.text); } catch (e) {}
+								return best.data;
+							}
+							try {
+								var cached = window.localStorage.getItem(cacheKey);
+								if (cached) return acceptable(cached);
+							} catch (e) {}
+							return null;
+						});
+					}
 					return attempt(0);
 				}
 			};
@@ -8364,6 +8423,12 @@ function titlePy(py) {
 							}
 							clean[k] = entry;
 						}
+						// Per-city newest wins (2026-12-20): a stale CDN
+						// copy must never roll a city backwards.
+						var prevFlow = this.flowDaily || {};
+						for (var pk in prevFlow) {
+							if (!clean[pk] || (prevFlow[pk].date || '') > (clean[pk].date || '')) clean[pk] = prevFlow[pk];
+						}
 						this.flowDaily = clean;
 						try { window.localStorage.setItem('metro-flow-daily', JSON.stringify(clean)); } catch (e) {}
 					},
@@ -9974,6 +10039,12 @@ function titlePy(py) {
 					},
 					clearCache() {
 						try { localStorage.removeItem('metro-briefing'); } catch (e) {}
+					try { localStorage.removeItem('metro-flow-daily'); } catch (e) {}
+					try {
+						Object.keys(localStorage).forEach(function(k) {
+							if (k.indexOf('metro-remote:') === 0) localStorage.removeItem(k);
+						});
+					} catch (e) {}
 						try {
 							var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.clearCache;
 							if (h) h.postMessage({});
