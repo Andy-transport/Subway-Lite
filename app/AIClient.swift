@@ -987,8 +987,8 @@ struct NotesAIButton: View {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             action()
         } label: {
-            AIIcon(tint: state.tint, size: 26)
-                .frame(width: 40, height: 40)
+            AIIcon(tint: state.tint, size: 31)
+                .frame(width: 48, height: 48)
                 .modifier(NotesAIButtonTint(tint: state.tint,
                                             glassOn: glass.enabled))
                 .overlay(

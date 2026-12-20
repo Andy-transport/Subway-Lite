@@ -1420,63 +1420,91 @@ struct NotesRootView: View {
             Text(store.cityName)
                 .font(.title2.weight(.bold))
                 .foregroundColor(.primary)
-            Spacer()
-            if !MetroAIProvider.chinaStorefrontDisabled {
-                NotesAIButton(active: false) {
-                    aiPageOpen = true
-                }
-            }
-            if duoLandscapeReserve {
-                // Tool buttons live in the right
-                // reserve column instead
-                // (duoEditorToolStack overlay).
-                EmptyView()
-            } else if editorFocused {
-                Button {
-                    editorFocused = false
-                    store.searchTrip(syncToMap: true)
-                } label: {
-                    Image(systemName: "checkmark")
-                        .font(.title2.weight(.bold))
-                        .foregroundColor(.white)
-                        .frame(width: 48, height: 48)
-                        .background(Color.yellow, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(store.t("native.finish"))
-            } else {
-                HStack(spacing: 2) {
-                    Button {
-                        shareResultAsImage()
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.body.weight(.semibold))
-                            .frame(width: 36, height: 32)
-                            .contentShape(Rectangle())
+                // Narrow detail column (Duo unfolded
+                // portrait / iPad split): the city
+                // name truncates instead of pushing
+                // the right-hand buttons together
+                // or off the trailing edge.
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 8)
+            // C35: AI button and the yellow finish ✓
+            // (or the share/… capsule) form one
+            // trailing group with a fixed 16pt gap
+            // between the two circles, so their
+            // frames — and hit areas — never touch
+            // or overlap (user screenshot 2026-12-20:
+            // the two circles sat ~10pt apart and
+            // read as overlapping). Both buttons
+            // keep fixed sizes and the group wins
+            // layout priority over the city name, so
+            // narrow widths shrink the title/spacer
+            // first, never the gap. Duo landscape
+            // keeps the ✓ in the right reserve
+            // column (duoEditorToolStack overlay),
+            // leaving the AI button alone here.
+            HStack(alignment: .center, spacing: 16) {
+                if !MetroAIProvider.chinaStorefrontDisabled {
+                    NotesAIButton(active: false) {
+                        aiPageOpen = true
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(store.t("notes.save"))
-                    Menu {
+                    .frame(width: 48, height: 48)
+                    .fixedSize()
+                }
+                if !duoLandscapeReserve {
+                    if editorFocused {
                         Button {
+                            editorFocused = false
                             store.searchTrip(syncToMap: true)
                         } label: {
-                            Label(store.t("notes.searchTrip"), systemImage: "magnifyingglass")
+                            Image(systemName: "checkmark")
+                                .font(.title2.weight(.bold))
+                                .foregroundColor(.white)
+                                .frame(width: 48, height: 48)
+                                .background(Color.yellow, in: Circle())
+                                .contentShape(Circle())
                         }
-                        Button {
-                            store.saveCurrentChain()
-                        } label: {
-                            Label(store.t("notes.save"), systemImage: "square.and.arrow.down")
+                        .buttonStyle(.plain)
+                        .frame(width: 48, height: 48)
+                        .fixedSize()
+                        .accessibilityLabel(store.t("native.finish"))
+                    } else {
+                        HStack(spacing: 2) {
+                            Button {
+                                shareResultAsImage()
+                            } label: {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.body.weight(.semibold))
+                                    .frame(width: 36, height: 32)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(store.t("notes.save"))
+                            Menu {
+                                Button {
+                                    store.searchTrip(syncToMap: true)
+                                } label: {
+                                    Label(store.t("notes.searchTrip"), systemImage: "magnifyingglass")
+                                }
+                                Button {
+                                    store.saveCurrentChain()
+                                } label: {
+                                    Label(store.t("notes.save"), systemImage: "square.and.arrow.down")
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .font(.body.weight(.bold))
+                                    .frame(width: 36, height: 32)
+                            }
                         }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.body.weight(.bold))
-                            .frame(width: 36, height: 32)
+                        .padding(.horizontal, 6)
+                        .modifier(NativeGlassCardBackground(cornerRadius: 20))
+                        .foregroundColor(.primary)
+                        .fixedSize(horizontal: true, vertical: false)
                     }
                 }
-                .padding(.horizontal, 6)
-                .modifier(NativeGlassCardBackground(cornerRadius: 20))
-                .foregroundColor(.primary)
             }
+            .layoutPriority(1)
         }
     }
 
