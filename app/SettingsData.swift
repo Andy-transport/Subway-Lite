@@ -75,7 +75,7 @@ enum SettingsData {
         UpcomingLine(key: "bj22", cityKey: "bj", badge: "22", colorHex: "F4C1CA", dateKey: "2026", km: "", stations: "20", interchanges: "", approx: false),
         UpcomingLine(key: "bjjx", cityKey: "bj", badge: "R1", colorHex: "8E8E93", dateKey: "2027y", km: "86.21", stations: "8", interchanges: "1", approx: false),
         UpcomingLine(key: "bj1z", cityKey: "bj", badge: "1", colorHex: "8E8E93", dateKey: "2027y", km: "21", stations: "10", interchanges: "3", approx: false),
-        UpcomingLine(key: "sh22", cityKey: "sh", badge: "22", colorHex: "401AA6", dateKey: "2026", km: "42.9", stations: "8", interchanges: "", approx: true),
+        UpcomingLine(key: "sh22", cityKey: "sh", badge: "22", colorHex: "401AA6", dateKey: "2027y", km: "42.9", stations: "8", interchanges: "", approx: true),
         UpcomingLine(key: "gz12", cityKey: "gz", badge: "12", colorHex: "59621D", dateKey: "2026", km: "8.8", stations: "7", interchanges: "", approx: false),
         UpcomingLine(key: "gz13", cityKey: "gz", badge: "13", colorHex: "888600", dateKey: "2026", km: "25.3", stations: "19", interchanges: "", approx: false),
         // 26C36: colour sampled from the 大南边门 station
