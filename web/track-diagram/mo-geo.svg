@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2171 2794" width="2171" height="2794" font-family="Noto Sans CJK SC,sans-serif">
+<rect width="100%" height="100%" fill="#fdfdf8"/>
+<text x="60" y="82" font-size="56" font-weight="bold" fill="#123">澳门轨道交通配线图（实际走向）</text>
+<text x="62" y="128" font-size="26" fill="#555">3 条线 · 15 站 · 正线双线沿 OSM 轨道走向偏移绘制</text>
+<path d="M 1940.9 1711.2 L 1944.9 1745.7 L 1945.8 1754.7 L 1947.1 1758.6 L 1953.7 1770.0 L 1980.9 1814.0 L 1984.6 1820.2 L 2011.8 1864.8 L 2019.3 1876.9 L 2021.5 1880.4 L 2023.6 1885.0 L 2023.7 1889.7 L 2022.5 1893.4 L 2019.0 1897.0 L 2009.5 1902.5 L 2004.6 1903.6 L 2001.3 1903.2 L 1997.3 1901.5 L 1994.8 1899.1 L 1983.5 1880.4 L 1978.2 1872.0 L 1949.4 1825.0 L 1946.9 1821.6 L 1945.5 1818.0 L 1944.6 1814.6 L 1942.8 1799.1 L 1942.2 1791.9 L 1939.6 1769.8 L 1937.3 1750.9 L 1934.5 1725.8 L 1933.6 1716.4 L 1933.0 1712.0" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1828.5 1655.5 L 1834.1 1663.0 L 1856.6 1686.5 L 1859.6 1688.8 L 1862.6 1690.4 L 1867.0 1691.4 L 1872.7 1691.3 L 1875.8 1690.7 L 1901.8 1679.7 L 1905.8 1677.9 L 1909.4 1676.9 L 1913.3 1676.4 L 1916.5 1676.2 L 1919.8 1676.5 L 1923.9 1677.9 L 1926.8 1679.1 L 1930.2 1681.1 L 1932.8 1683.4 L 1936.1 1688.0 L 1937.8 1691.4 L 1939.2 1695.7 L 1939.9 1699.8 L 1940.9 1711.2" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1920.9 1683.7 L 1925.9 1687.2 L 1928.2 1690.0 L 1929.9 1692.7 L 1931.3 1697.8 L 1931.9 1701.6 L 1932.4 1706.1 L 1933.0 1712.0" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1984.6 1820.2 L 1985.7 1823.3 L 1987.2 1829.3 L 2003.8 1857.0 L 2011.8 1864.8" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 2008.0 1893.7 L 1957.9 1812.8 L 1955.6 1809.4 L 1952.8 1805.7 L 1949.9 1803.2" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 2006.4 1894.7 L 1954.8 1810.9" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 2013.9 1890.4 L 1965.8 1812.2 L 1963.6 1808.8 L 1959.0 1804.8" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 2009.5 1892.8 L 1961.2 1814.1 L 1959.4 1811.3 L 1957.0 1806.9" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 2012.5 1891.1 L 1965.0 1814.3 L 1962.5 1809.9 L 1960.9 1807.2 L 1959.0 1804.8" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 2005.0 1895.7 L 1959.1 1820.8 L 1957.3 1817.6 L 1954.8 1810.9" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1936.4 1770.9 L 1936.7 1766.5 L 1936.3 1761.6 L 1923.7 1739.7" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1936.4 1770.9 L 1935.9 1767.4 L 1934.2 1763.9 L 1920.9 1741.2" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1932.1 1773.7 L 1931.1 1769.2 L 1930.2 1764.2 L 1918.0 1742.8" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1932.1 1773.7 L 1917.8 1749.7" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1938.1 1789.9 L 1914.7 1751.4" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1930.1 1782.7 L 1926.9 1778.5 L 1911.8 1753.4" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1930.1 1782.7 L 1921.6 1775.4 L 1918.7 1771.6 L 1908.9 1755.5" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1983.5 1880.4 L 1982.0 1873.1 L 1980.4 1869.8 L 1957.1 1831.7 L 1949.2 1819.4 L 1947.8 1814.9 L 1945.7 1795.6 L 1945.2 1792.6 L 1944.2 1784.2 L 1943.3 1779.1 L 1937.3 1724.5 L 1936.2 1721.6 L 1934.5 1718.4 L 1933.6 1716.4" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1996.5 1907.3 L 1980.6 1881.8 L 1879.6 1717.5" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1806.5 1717.4 L 1816.5 1713.8 L 1829.8 1709.6 L 1845.2 1706.5 L 1857.6 1703.6 L 1862.1 1701.9 L 1905.9 1683.1 L 1911.6 1682.0 L 1915.2 1682.0 L 1920.9 1683.7" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 766.0 2019.7 L 771.6 2122.2 L 774.3 2176.6" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1934.5 1725.8 L 1928.6 1715.8" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 2011.0 1892.0 L 1964.1 1815.6 L 1962.3 1812.9 L 1958.4 1808.7 L 1957.0 1806.9" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1952.1 1799.1 L 1948.7 1793.7 L 1946.5 1790.2 L 1944.2 1784.2" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1952.1 1799.1 L 1957.0 1806.9" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1959.0 1804.8 L 1952.1 1799.1" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1954.8 1810.9 L 1949.9 1803.2 L 1947.8 1799.5 L 1945.7 1795.6" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1942.8 1799.1 L 1941.9 1796.1 L 1938.1 1789.9 L 1935.6 1787.3 L 1930.1 1782.7" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1942.2 1791.9 L 1940.9 1788.5 L 1937.3 1782.0 L 1932.1 1773.7" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1937.3 1782.0 L 1936.2 1779.1 L 1935.9 1775.7 L 1936.4 1770.9" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1923.7 1739.7 L 1912.3 1721.3" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1920.9 1741.2 L 1909.4 1722.7" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1918.0 1742.8 L 1906.8 1724.5" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1917.8 1749.7 L 1903.5 1726.5" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1914.7 1751.4 L 1900.8 1728.2" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1911.8 1753.4 L 1897.9 1730.1" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1908.9 1755.5 L 1894.8 1731.3" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1928.6 1715.8 L 1915.8 1695.6" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1953.7 1770.0 L 1954.6 1773.9 L 1955.5 1777.5 L 1957.2 1781.6 L 1972.5 1805.8 L 1974.7 1808.6 L 1977.2 1811.2 L 1981.1 1814.4" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1503.4 2263.8 L 1504.2 2232.8" fill="none" stroke="#9a9a9a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1398.3 2222.6 L 1387.1 2221.4 L 1380.0 2221.2 L 1374.3 2221.6 L 1370.4 2221.8 L 1367.2 2221.6 L 1326.4 2218.5 L 1323.4 2218.1 L 1319.1 2217.0 L 1315.1 2215.8 L 1309.6 2214.5" fill="none" stroke="#7d3c98" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1509.0 2261.4 L 1509.2 2258.2 L 1509.3 2254.6 L 1510.1 2250.5 L 1511.1 2246.6 L 1513.1 2241.6 L 1514.9 2239.0 L 1518.5 2235.6 L 1521.5 2233.6 L 1525.4 2231.9 L 1528.7 2231.0 L 1533.1 2230.8 L 1539.1 2231.1 L 1542.2 2231.4 L 1598.5 2236.6 L 1607.5 2237.3 L 1614.1 2237.6 L 1620.6 2237.7 L 1624.2 2237.8 L 1633.2 2238.0" fill="none" stroke="#7d3c98" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 610.4 1344.1 L 609.1 1340.9 L 606.9 1336.4 L 604.8 1332.6" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1890.6 1175.1 L 1900.5 1181.3" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1854.1 1169.4 L 1866.0 1168.8" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1957.1 1831.7 L 1954.9 1829.4 L 1951.8 1827.3 L 1949.4 1825.0" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1943.3 1779.1 L 1939.6 1769.8" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1788.7 1720.4 L 1792.3 1719.9 L 1796.1 1719.6 L 1803.6 1718.7" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1815.1 1641.6 L 1817.2 1643.7 L 1820.3 1646.2 L 1823.1 1648.4 L 1825.2 1650.0" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1573.2 2231.9 L 1577.2 2231.8 L 1580.5 2231.5 L 1585.2 2230.6 L 1588.3 2230.2 L 1590.7 2230.0" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1583.4 2232.8 L 1586.7 2233.5 L 1591.0 2234.6 L 1595.7 2235.9 L 1598.5 2236.6" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1980.6 1881.8 L 1979.1 1875.4 L 1978.2 1872.0" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1501.3 2298.9 L 1502.2 2302.5 L 1505.0 2308.6 L 1506.2 2313.1" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1505.7 2323.6 L 1504.3 2326.9 L 1501.0 2331.9 L 1498.9 2336.7" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 148.0 267.3 L 149.8 263.4 L 152.5 258.4" fill="none" stroke="#c0392b" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 822.8 2355.0 L 848.0 2356.3 L 822.8 2355.0 Z" fill="#f7dc6f" fill-opacity="0.75" stroke="#b7950b" stroke-width="1.4"/>
+<path d="M 822.5 2360.7 L 847.7 2362.0 L 822.5 2360.7 Z" fill="#f7dc6f" fill-opacity="0.75" stroke="#b7950b" stroke-width="1.4"/>
+<path d="M 152.8 293.3 L 156.7 336.3 L 160.4 359.3 L 169.8 377.8 L 184.7 397.6 L 202.1 415.4 L 217.8 426.6 L 243.2 437.0 L 255.2 443.7 L 265.3 453.2 L 270.9 461.5 L 548.1 1049.2 L 569.1 1107.4 L 589.7 1188.7 L 599.8 1248.6 L 608.4 1332.0 L 617.0 1372.4 L 624.8 1399.9" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 145.4 294.0 L 149.4 337.2 L 153.4 361.6 L 163.5 381.7 L 179.1 402.4 L 197.3 421.1 L 214.2 433.1 L 240.0 443.6 L 250.8 449.7 L 259.6 457.9 L 264.4 465.1 L 541.2 1052.1 L 562.0 1109.6 L 582.5 1190.2 L 592.5 1249.6 L 601.1 1333.2 L 609.8 1374.2 L 617.7 1401.9" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 624.8 1399.8 L 636.5 1437.2 L 648.7 1467.0 L 655.7 1477.5 L 660.7 1480.8 L 666.9 1482.7 L 674.9 1482.5 L 681.2 1480.4 L 687.2 1476.0 L 698.9 1463.2 L 705.7 1458.7 L 734.3 1447.2 L 751.2 1442.4 L 774.1 1439.9 L 854.3 1439.5" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 617.7 1402.0 L 629.5 1439.7 L 642.2 1470.4 L 650.5 1482.7 L 657.6 1487.5 L 665.9 1490.0 L 676.2 1489.8 L 684.6 1486.9 L 692.1 1481.5 L 703.7 1468.8 L 709.1 1465.3 L 736.7 1454.2 L 752.6 1449.6 L 774.5 1447.2 L 854.3 1446.8" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 854.3 1439.5 L 937.5 1439.4 L 1018.2 1443.8 L 1046.7 1449.8 L 1086.0 1467.1 L 1091.6 1471.0 L 1096.9 1479.8 L 1096.7 1493.0 L 1093.3 1499.3 L 1069.8 1523.6 L 1055.9 1551.1" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 854.3 1446.8 L 937.3 1446.8 L 1017.2 1451.1 L 1044.5 1456.8 L 1082.4 1473.6 L 1086.2 1476.1 L 1089.8 1481.7 L 1089.6 1491.0 L 1087.3 1494.9 L 1063.8 1519.3 L 1049.3 1547.8" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1055.9 1551.0 L 1026.0 1614.8 L 1024.6 1625.6 L 1029.0 1641.9 L 1035.7 1650.6 L 1045.0 1657.1 L 1148.5 1703.1" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1049.2 1547.9 L 1018.9 1612.7 L 1017.3 1626.1 L 1022.4 1645.2 L 1030.6 1655.9 L 1041.4 1663.6 L 1145.5 1709.8" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1148.4 1703.0 L 1203.1 1725.9 L 1231.0 1734.2 L 1268.4 1743.0 L 1280.0 1750.2 L 1290.7 1762.9 L 1296.0 1774.1 L 1298.2 1786.8 L 1291.6 1947.3" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1145.5 1709.8 L 1200.7 1732.9 L 1229.1 1741.4 L 1265.6 1749.8 L 1275.1 1755.8 L 1284.5 1766.9 L 1289.0 1776.3 L 1290.8 1787.2 L 1284.2 1947.0" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1291.6 1947.3 L 1287.2 2037.8 L 1288.1 2077.7 L 1285.6 2152.4 L 1290.9 2159.8 L 1300.4 2164.2 L 1344.4 2169.2 L 1352.0 2174.5 L 1363.6 2187.3" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1284.2 1946.9 L 1279.8 2037.7 L 1280.7 2077.7 L 1278.5 2154.6 L 1286.2 2165.5 L 1298.4 2171.3 L 1341.7 2176.1 L 1347.0 2180.0 L 1358.1 2192.3" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1363.5 2187.3 L 1388.8 2214.7 L 1393.7 2217.8 L 1470.0 2225.2 L 1496.5 2225.2" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1358.1 2192.3 L 1384.1 2220.4 L 1391.4 2224.8 L 1469.6 2232.6 L 1496.5 2232.6" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1496.5 2225.2 L 1542.7 2224.5 L 1583.7 2229.1 L 1634.8 2231.8 L 1650.8 2229.0 L 1669.3 2221.0 L 1695.4 2199.8 L 1702.6 2191.1 L 1707.0 2181.8 L 1715.8 2081.8" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1496.6 2232.6 L 1542.3 2231.9 L 1583.1 2236.5 L 1635.2 2239.2 L 1652.9 2236.1 L 1673.1 2227.3 L 1700.6 2205.0 L 1708.9 2195.1 L 1714.2 2183.7 L 1723.2 2082.5" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1715.9 2081.7 L 1733.1 1955.2 L 1739.5 1895.4 L 1740.1 1864.5 L 1737.9 1829.8" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1723.2 2082.7 L 1740.5 1956.1 L 1746.8 1895.9 L 1747.5 1864.4 L 1745.2 1829.3" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1737.9 1830.1 L 1733.5 1802.0 L 1725.7 1770.4 L 1725.5 1762.8 L 1729.5 1752.2 L 1740.6 1742.1 L 1813.7 1709.4 L 1821.3 1702.1 L 1826.5 1691.9 L 1828.1 1678.8 L 1826.4 1660.6 L 1822.0 1651.9 L 1803.8 1625.2" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1745.2 1829.0 L 1740.8 1800.5 L 1733.0 1769.4 L 1732.8 1764.1 L 1735.6 1756.3 L 1744.6 1748.3 L 1817.9 1715.5 L 1827.2 1706.5 L 1833.5 1694.1 L 1835.5 1678.9 L 1833.5 1658.6 L 1828.4 1648.1 L 1809.9 1621.0" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1803.7 1625.0 L 1754.2 1539.0 L 1750.8 1522.9 L 1752.4 1511.4 L 1755.8 1503.8 L 1762.9 1494.5 L 1774.6 1485.8 L 1832.7 1459.6 L 1921.4 1413.9 L 1933.4 1403.2 L 1944.5 1388.1 L 1951.7 1369.7 L 1957.3 1347.1" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1810.1 1621.3 L 1761.1 1536.4 L 1758.2 1522.7 L 1759.5 1513.4 L 1762.1 1507.6 L 1768.1 1499.8 L 1778.3 1492.2 L 1835.9 1466.2 L 1925.6 1420.0 L 1938.9 1408.2 L 1951.0 1391.6 L 1958.7 1371.9 L 1964.5 1348.9" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1957.2 1347.5 L 1961.0 1322.7 L 1974.4 1289.4 L 1990.5 1230.9 L 1990.6 1222.2 L 1987.9 1214.3 L 1979.2 1204.6 L 1971.2 1201.0 L 1938.3 1192.6" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1964.5 1348.6 L 1968.1 1324.7 L 1981.4 1291.8 L 1997.8 1232.0 L 1997.9 1221.1 L 1994.3 1210.5 L 1983.5 1198.6 L 1973.6 1194.1 L 1940.1 1185.4" fill="none" stroke="#97CA3A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1507.1 2264.0 L 1502.1 2346.6 L 1502.7 2370.5 L 1495.4 2518.0 L 1488.9 2531.7 L 1478.1 2541.5 L 1465.7 2545.2 L 1448.5 2545.2" fill="none" stroke="#8966C3" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1499.7 2263.6 L 1494.7 2346.5 L 1495.3 2370.4 L 1488.2 2516.2 L 1482.9 2527.3 L 1474.5 2535.0 L 1464.6 2537.9 L 1448.6 2537.8" fill="none" stroke="#8966C3" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1356.0 2221.7 L 1108.2 2202.2 L 1080.8 2201.7 L 1054.7 2205.1 L 1013.8 2215.6 L 872.0 2264.4 L 846.7 2265.3 L 822.1 2260.4 L 811.7 2255.4 L 801.8 2249.4 L 779.5 2225.7 L 772.3 2213.2 L 768.4 2202.3 L 765.1 2146.7" fill="none" stroke="#B82A3C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1356.6 2214.4 L 1108.6 2194.8 L 1080.4 2194.4 L 1053.3 2197.8 L 1011.7 2208.6 L 870.7 2257.1 L 847.3 2257.9 L 824.4 2253.4 L 815.2 2248.9 L 806.4 2243.7 L 785.4 2221.3 L 779.0 2210.1 L 775.7 2200.9 L 772.4 2146.2" fill="none" stroke="#B82A3C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="149.1" cy="293.7" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="621.3" cy="1400.9" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="854.3" cy="1443.2" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="1052.6" cy="1549.4" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="1147.0" cy="1706.4" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="1287.9" cy="1947.1" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="1360.8" cy="2189.8" r="5.5" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="1496.5" cy="2228.9" r="5.5" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="1719.5" cy="2082.2" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="1741.6" cy="1829.6" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="1806.9" cy="1623.1" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="1960.9" cy="1348.0" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="1939.2" cy="1189.0" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="1448.6" cy="2541.5" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<circle cx="768.7" cy="2146.5" r="3.9" fill="#fff" stroke="#333" stroke-width="2.4"/>
+<text x="161" y="284" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">媽閣</text>
+<text x="633" y="1391" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">海洋</text>
+<text x="866" y="1433" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">馬會</text>
+<text x="1065" y="1539" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">運動場</text>
+<text x="1159" y="1696" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">排角</text>
+<text x="1300" y="1937" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">路氹西</text>
+<text x="1373" y="2180" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">蓮花</text>
+<text x="1509" y="2219" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">協和醫院</text>
+<text x="1732" y="2072" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">東亞運</text>
+<text x="1754" y="1820" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">路氹東</text>
+<text x="1819" y="1613" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">科大</text>
+<text x="1973" y="1338" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">機場</text>
+<text x="1951" y="1179" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">氹仔碼頭</text>
+<text x="1461" y="2531" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">石排灣</text>
+<text x="781" y="2136" text-anchor="start" font-size="20" fill="#222" stroke="#fff" stroke-width="2.5" paint-order="stroke">橫琴</text>
+<line x1="60" y1="2625" x2="116" y2="2625" stroke="#97CA3A" stroke-width="6.2"/><text x="126" y="2632" font-size="21" fill="#222">氹仔線</text>
+<line x1="226" y1="2625" x2="282" y2="2625" stroke="#8966C3" stroke-width="6.2"/><text x="292" y="2632" font-size="21" fill="#222">石排灣線</text>
+<line x1="414" y1="2625" x2="470" y2="2625" stroke="#B82A3C" stroke-width="6.2"/><text x="480" y="2632" font-size="21" fill="#222">橫琴線</text>
+<line x1="60" y1="2716" x2="108" y2="2716" stroke="#c0392b" stroke-width="4"/><text x="116" y="2724" font-size="23" fill="#333">渡线/折返线</text>
+<line x1="274" y1="2716" x2="322" y2="2716" stroke="#7d3c98" stroke-width="4"/><text x="330" y="2724" font-size="23" fill="#333">存车线</text>
+<line x1="413" y1="2716" x2="461" y2="2716" stroke="#2471a3" stroke-width="4"/><text x="469" y="2724" font-size="23" fill="#333">联络/出入段线</text>
+<line x1="652" y1="2716" x2="700" y2="2716" stroke="#9a9a9a" stroke-width="4"/><text x="708" y="2724" font-size="23" fill="#333">车辆段内轨道</text>
+<line x1="866" y1="2716" x2="914" y2="2716" stroke="#b7950b" stroke-width="4"/><text x="922" y="2724" font-size="23" fill="#333">站台</text>
+<line x1="980" y1="2716" x2="1028" y2="2716" stroke="#a89f8d" stroke-width="4"/><text x="1036" y="2724" font-size="23" fill="#333">车辆段/停车场</text>
+<text x="60" y="2758" font-size="22" fill="#777">© OpenStreetMap contributors (ODbL) · 正线双线为示意偏移，非实测线间距；渡线/折返线、存车线、联络/出入段线、车辆段内轨道、站台、车辆段/停车场为 OSM 已测绘部分，未测绘处仍缺，不代表实际不存在。非官方配线图。</text></svg>
