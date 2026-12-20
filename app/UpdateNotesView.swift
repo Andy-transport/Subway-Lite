@@ -59,16 +59,19 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "建设地图站点补齐。",
-            "地图卡片已移除。",
+            "建设地图彩色线路、站点与标识补齐。",
+            "48城配线图上线，北京保留原图。",
+            "地图卡片已移除，隐私政策跳转官网。",
         ],
         "zh-Hant": [
-            "建設地圖站點補齊。",
-            "地圖卡片已移除。",
+            "建設地圖彩色線路、站點與標識補齊。",
+            "48城配線圖上線，北京保留原圖。",
+            "地圖卡片已移除，隱私政策跳轉官網。",
         ],
         "en": [
-            "Construction map stations completed.",
-            "Map card removed.",
+            "Construction map colours, stations and badges completed.",
+            "Track diagrams for all 48 cities; Beijing keeps its original.",
+            "Map card removed; privacy policy opens the website.",
         ],
     ]
 
@@ -81,7 +84,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C40" else { return nil }
+        guard build == "26C41" else { return nil }
         return Self.c35Lines[language]
     }
 

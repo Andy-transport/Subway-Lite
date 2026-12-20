@@ -134,7 +134,7 @@ final class StationsSearchStore: ObservableObject {
     func syncFromShell() {
         guard let bridge = bridge else { return }
         let c = bridge.stationsCurrentCity
-        if c != city || engine == nil || BjPlanData.isActive(city: c) != planActive {
+        if c != city || engine == nil || ConstructionMap48.searchDataActive(city: c) != planActive {
             cityDidChange(c)
         } else {
             syncEngineLang()
@@ -171,9 +171,15 @@ final class StationsSearchStore: ObservableObject {
             guard let self = self, gen == self.loadGeneration else { return }
             if let data = data {
                 let lang = self.bridge?.stationsSettingsStore?.effectiveLanguage ?? .zhHans
-                self.planActive = BjPlanData.isActive(city: c)
+                self.planActive = ConstructionMap48.searchDataActive(city: c)
+                // 建设地图 mode: packed construction lines
+                // join search + 通长 (user 2026-12-20);
+                // Beijing 建设图 schematic keeps the
+                // BjPlanData augmentation alone.
                 self.engine = TransferEngine(
-                    data: self.planActive ? BjPlanData.augmented(data) : data,
+                    data: ConstructionMap48.isSearchActive(city: c)
+                        ? ConstructionMap48.augmentedForSearch(data)
+                        : (self.planActive ? BjPlanData.augmented(data) : data),
                     lang: lang)
                 self.dataReady = true
                 self.dataVersion += 1
@@ -2457,7 +2463,14 @@ struct TintedGlassCircle: View {
         // User 2026-12-17: deepen the tinted glass;
         // light solid 0.45 / hollow 0.18, dark a step
         // deeper again so it still reads on black.
-        hollow ? (dark ? 0.24 : 0.18) : (dark ? 0.55 : 0.45)
+        let base = hollow ? (dark ? 0.24 : 0.18)
+                          : (dark ? 0.55 : 0.45)
+        // 时刻表透明度 slider (user 2026-12-20): 50% keeps
+        // the shipped alphas; higher = clearer, lower =
+        // more opaque.
+        let factor = (1 - Double(
+            GlassSettings.timetableTransparency)) * 2
+        return min(max(base * factor, 0.03), 0.95)
     }
 
     var body: some View {

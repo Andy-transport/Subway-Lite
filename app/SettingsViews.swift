@@ -267,11 +267,7 @@ struct SettingsHomeView: View {
                         Text(store.locationStatusText()).foregroundColor(.secondary)
                     }
                 }
-                Button {
-                    if let url = URL(string: "https://andy-transport.github.io/privacy.html") {
-                        UIApplication.shared.open(url)
-                    }
-                } label: {
+                Button { PrivacyWeb.open() } label: {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconPrivacy")
                         Text(store.t("more.privacy")).foregroundColor(.primary)
@@ -1605,10 +1601,13 @@ struct AppearancePageView: View {
     }
 }
 
-/// Liquid Glass page: only the one-tap on/off switch
-/// (default on). Off = app glass controls fall back to
-/// ordinary material / solid; the system tab bar is decided
-/// by the system and unaffected. No slider.
+/// Liquid Glass page: one-tap on/off switch (default on)
+/// plus sliders (re-added user 2026-12-20 「给这里面加
+/// 几个滑杆」: 总/通用/线路查询 opacity, 时刻表透明度,
+/// and 建设地图标识透明度 shown only while 建设图检索
+/// is on). Off = app glass controls fall back to ordinary
+/// material / solid; the system tab bar is decided by the
+/// system and unaffected.
 struct LiquidGlassToggleView: View {
     @EnvironmentObject var store: SettingsStore
 
@@ -1624,6 +1623,41 @@ struct LiquidGlassToggleView: View {
             } footer: {
                 Text(store.t("more.glass.desc"))
             }
+            Section {
+                glassSliderRow(
+                    title: store.t("more.glass.master"),
+                    value: store.glassMaster) {
+                        store.setGlassMaster(percent: $0)
+                    }
+                glassSliderRow(
+                    title: store.t("more.glass.general"),
+                    value: store.glassGeneral) {
+                        store.setGlass(scope: "general", percent: $0)
+                    }
+                glassSliderRow(
+                    title: store.t("more.glass.query"),
+                    value: store.glassQuery) {
+                        store.setGlass(scope: "query", percent: $0)
+                    }
+                glassSliderRow(
+                    title: store.t("more.glass.timetable"),
+                    value: store.glassTimetableTransparency) {
+                        store.setGlassTimetableTransparency(percent: $0)
+                    }
+                // 建设地图标识透明度：建设地图（建设图检索）
+                // 开启时才显示 (user 2026-12-20).
+                if store.planSearch {
+                    glassSliderRow(
+                        title: store.t("more.glass.constructionBadge"),
+                        value: store.glassConstructionBadgeTransparency) {
+                            store.setGlassConstructionBadgeTransparency(
+                                percent: $0)
+                        }
+                }
+            } footer: {
+                Text(store.t("more.glass.hint"))
+            }
+            .disabled(!store.liquidGlassEnabled)
             // B53 (user 2026-12-17): partial glass off is
             // iOS 26 only — iOS 27 and below 26 do not
             // show this section and are unchanged.
@@ -1643,6 +1677,27 @@ struct LiquidGlassToggleView: View {
         .navigationTitle(store.t("more.glass"))
         .navigationBarTitleDisplayMode(.inline)
         .padContentColumn()
+    }
+
+    private func glassSliderRow(
+        title: String, value: Int,
+        onChange: @escaping (Int) -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).foregroundColor(.primary)
+                Spacer()
+                Text("\(value)%")
+                    .monospacedDigit()
+                    .foregroundColor(.secondary)
+            }
+            Slider(
+                value: Binding(
+                    get: { Double(value) },
+                    set: { onChange(Int($0.rounded())) }),
+                in: 0...100, step: 1)
+        }
+        .padding(.vertical, 4)
     }
 }
 
@@ -2016,7 +2071,7 @@ struct CardFaceView: View {
         switch cityKey {
         case "bj":
             return [("CardFaceBJCITY", "cardface.bjcity.title", "cardface.bjcity.desc"),
-                    ("CardFaceBJ22", "cardface.bj22.title", "cardface.bj22.desc")]
+                    ("CardFaceBJ22V2", "cardface.bj22.title", "cardface.bj22.desc")]
         case "sy":
             return [("CardFaceSY", "cardface.sy.title", "cardface.sy.desc")]
         case "sh":
@@ -2628,6 +2683,47 @@ struct ComponentLibraryWebView: UIViewRepresentable {
         return wv
     }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+
+/// Privacy policy lives on the official site (user
+/// 2026-12-20 「隐私仍内置修跳官网」): every Settings /
+/// About entry opens this URL in the browser instead of
+/// the built-in text. The built-in privacy.body stays
+/// only in the first-launch consent card (readable
+/// before consent, no network needed) and as the
+/// offline fallback below if the browser cannot open.
+struct PrivacyWeb {
+    static let url = URL(string: "https://andy-transport.github.io/privacy.html")!
+    static func open() { UIApplication.shared.open(url) }
+}
+
+/// Fallback for the .privacy route (no row pushes it any
+/// more; kept so a seeded/restored path cannot land on
+/// the built-in page): opens the official site on
+/// appear, with a manual re-open button and the offline
+/// built-in text underneath if opening failed.
+struct PrivacyWebView: View {
+    @EnvironmentObject var store: SettingsStore
+    @State private var opened = false
+    var body: some View {
+        VStack(spacing: 16) {
+            Button { PrivacyWeb.open() } label: {
+                HStack(spacing: 8) {
+                    Text(store.t("more.privacy"))
+                    Image(systemName: "arrow.up.right")
+                }
+                .font(.headline)
+            }
+            Text(PrivacyWeb.url.absoluteString)
+                .font(.footnote).foregroundColor(.secondary)
+            LegalDocView(bodyKey: "privacy.body", titleKey: "more.privacy")
+        }
+        .navigationTitle(store.t("more.privacy"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if !opened { opened = true; PrivacyWeb.open() }
+        }
+    }
 }
 
 struct LegalDocView: View {
@@ -4437,6 +4533,7 @@ struct ConstructionProgressView: View {
         ConstructionEntry(city: "bj", line: "18号线改造拆分（远期）", segment: "车公庄—天通苑东", stations: 19, stage: "远期规划", detail: nil, expected: nil, source: "用户2026-12-20拆分图", sourceDate: "2026-12-20", colorHex: "5654A2"),
         ConstructionEntry(city: "bj", line: "20号线一期", segment: "管庄路西口—燕京桥", stations: 5, stage: "建设中", detail: nil, expected: nil, source: "北京市政府2025-02-08", sourceDate: "2026-12-20", colorHex: "8E8E93"),
         ConstructionEntry(city: "bj", line: "19号线二期", segment: "牡丹园—生命谷/清河站", stations: 8, stage: "建设中", detail: nil, expected: nil, source: "北京市政府2025-02-08", sourceDate: "2026-12-20", colorHex: "D6ABC1"),
+        ConstructionEntry(city: "bj", line: "19号线二期(南延)", segment: "新宫—海子角", stations: 6, stage: "招标中", detail: nil, expected: nil, source: "北京市政府2026-10-30", sourceDate: "2026-12-20", colorHex: "D6ABC1"),
         ConstructionEntry(city: "bj", line: "M101线一期", segment: "商务园—张家湾东", stations: 14, stage: "建设中", detail: nil, expected: nil, source: "M101线一期环评公示", sourceDate: "2026-12-20", colorHex: "8E8E93"),
         ConstructionEntry(city: "bj", line: "11号线二期", segment: "新首钢—丽泽商务区", stations: 14, stage: "招标中", detail: nil, expected: nil, source: "北京市政府2025-05-03一体化规划公示", sourceDate: "2026-12-20", colorHex: "ED796B"),
         ConstructionEntry(city: "bj", line: "25号线三期（丽金线）", segment: "东管头南—灵境胡同", stations: 8, stage: "中标待建", detail: nil, expected: nil, source: "25号线三期招标公告", sourceDate: "2026-12-20", colorHex: "E15C28"),
@@ -4910,7 +5007,7 @@ struct AboutView: View {
                     Text("《\(store.t("more.agreement"))》")
                 }
                 .buttonStyle(.plain)
-                NavigationLink(value: SettingsRoute.privacy) {
+                Button { PrivacyWeb.open() } label: {
                     Text("《\(store.t("more.privacy"))》")
                 }
                 .buttonStyle(.plain)

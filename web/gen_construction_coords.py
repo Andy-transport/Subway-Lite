@@ -40,8 +40,12 @@ would double-draw or resurrect a removed line):
   - bj 22号线: drawn from BjPlanData.geoCoords already.
   - bj 京雄快线: packed since user 2026-12-20 「京雄也画」
     (昝岗 branch station dropped from main-line order).
-  - bj 大兴机场线北延 （草桥—丽泽商务区）: already drawn as
-    part of the 大兴机场线 display stations.
+  - bj 大兴机场线北延 （草桥—丽泽商务区）: packed since
+    user 2026-12-20 「为什么建设地图大兴机场没到丽泽」 —
+    建设地图 only (packed lines never draw on the ordinary
+    map / 建设图 / 12月线网图); operating DAX stays
+    草桥—大兴机场 (26C31 丽泽只去大兴机场线 unchanged
+    outside the 建设地图).
 Stations flagged approx in the harvest count as missing
 and go through the same flagged estimation.
 
@@ -60,10 +64,12 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                    "construction-coords")
 
 # (city, line-name substring) pairs never packed, see docstring.
-EXCLUDE = [("bj", "22号线"), ("bj", "大兴机场线北延"),
+EXCLUDE = [("bj", "22号线"),
            # 13扩能剩余段已并入18号线改造拆分远期站序
            # (车公庄/西直门/四道口),避免同段双画
-           ("bj", "13号线扩能提升工程")]
+           ("bj", "13号线扩能提升工程"),
+           # 单站恢复运营不是线路,不画不挂标识
+           ("bj", "八角游乐园站恢复运营")]
 
 
 
@@ -80,6 +86,13 @@ EXCLUDE = [("bj", "22号线"), ("bj", "大兴机场线北延"),
 # tuples so the smoothed curves connect without a kink/gap.
 # (line, segment, [(name, lat, lon, estimated?), ...])
 BJ_OVERRIDES = [
+    # 大兴机场线北延: 丽泽商务区—草桥 (both operating
+    # station coords from latlng-bj, unflagged). Drawn
+    # only on the 建设地图 as a packed line in DAX colour
+    # (operatingColorHex head match 大兴机场线）.
+    ("大兴机场线北延", "丽泽商务区—草桥", [
+        ("丽泽商务区", 39.86627, 116.32563, 0),
+        ("草桥", 39.84453, 116.34528, 0)]),
     ("R4线一期北段(20号线一期)", "管庄路西口—燕京桥", [
         ("管庄路西口", 39.975923, 116.566123, 0),
         ("3号航站楼", 40.051757, 116.60985, 0),
@@ -98,6 +111,16 @@ BJ_OVERRIDES = [
     ("19号线二期(北延支线)", "上清桥南—清河站", [
         ("上清桥南", 40.018, 116.355, 1),
         ("清河站", 40.039864, 116.309172, 0)]),
+    # 19南延: 新宫—海子角6新建站(北京市政府2026-10-30,
+    # 三期批复/土建招标),坐标估算标估算
+    ("19号线二期(南延)", "新宫—海子角", [
+        ("新宫", 39.8111, 116.359, 0),
+        ("新宫南", 39.795, 116.360, 1),
+        ("西红门东", 39.785, 116.345, 1),
+        ("新媒体产业基地", 39.765, 116.355, 1),
+        ("观音寺", 39.745, 116.360, 1),
+        ("磁各庄西", 39.720, 116.365, 1),
+        ("海子角", 39.695, 116.370, 1)]),
     ("1号线支线", "青龙湖东—八角游乐园", [
         ("青龙湖东", 39.80694, 116.08694, 0),
         ("魏各庄", 39.812, 116.112, 1),
@@ -128,8 +151,8 @@ BJ_OVERRIDES = [
         ("新首钢", 39.908239, 116.158578, 0),
         ("型材", 39.898, 116.165, 1),
         ("锅炉厂南路", 39.892, 116.180, 1),
-        ("韵兴街", 39.896, 116.195, 1),
         ("衙门口西", 39.892, 116.205, 1),
+        ("体育场南街", 39.8925, 116.218, 1),
         ("衙门口东", 39.893, 116.232, 1),
         ("鲁谷大街", 39.892, 116.248, 1),
         ("吴家村", 39.888, 116.262, 1),
@@ -190,10 +213,85 @@ BJ_OVERRIDES = [
 # Harvest line names these overrides replace (old combined
 # 19北延及支线 sequence, straight-line estimates, etc.).
 BJ_OVERRIDE_REPLACES = {
+    "大兴机场线北延",
     "R4线一期北段(20号线一期)", "19号线二期(北延及北延支线)",
     "1号线支线", "M101线一期", "11号线二期",
     "25号线三期(丽金线)",
 }
+
+# Shenyang lines hand-corrected 2026-12-20 (user supplied a
+# geographic Shenyang network map, 「沈阳地铁走向参考」; only
+# the alignment sense was used, no geometry traced/copied).
+# The generic estimator had seeded 9号线二期 at the city
+# centroid (no anchors: it drew west of 中街 instead of east
+# of 建筑大学 along 浑南中路/规划沈抚二号路), extrapolated
+# 6号线 north end as a straight line ~1.5 km west of the
+# 鸭绿江北街 corridor it follows, and laid 10号线二期 east
+# end flat along lat 41.65 instead of descending south-west
+# from 张沙布 along 长青南街/创新路. Estimated stations are
+# placed on the published road corridors (OSM road geometry,
+# ODbL) and flagged; operating interchange coords reuse the
+# harvest/latlng values so junctions meet the operating pins.
+# 雪松路 is the 6/10 interchange: both lines carry the same
+# tuple (迎春街 x 雪松路) so they meet.
+SY_OVERRIDES = [
+    ("6号线一期", "鸭绿江北街—沙柳路", [
+        ("鸭绿江北街", 41.905, 123.463, 1),
+        ("文储路", 41.892, 123.462, 1),
+        ("观音路", 41.879, 123.461, 1),
+        ("西窑", 41.866, 123.458, 1),
+        ("金山北路", 41.855, 123.454, 1),
+        ("英雄公园", 41.845, 123.451, 1),
+        ("铁山路", 41.8385, 123.4508, 1),
+        ("北塔", 41.831067, 123.449327, 0),
+        ("沈阳大学", 41.816358, 123.450969, 0),
+        ("中街", 41.798969, 123.454381, 0),
+        ("大南门", 41.791347, 123.452459, 1),
+        ("市妇婴医院", 41.783726, 123.450537, 1),
+        ("大南边门", 41.776104, 123.448615, 1),
+        # 南塔: operating 3号线 pin (latlng-sy), not the
+        # harvest OSM point 857 m west, so the interchange
+        # meets; westward turn to 市图书馆 follows.
+        ("南塔", 41.765767, 123.456386, 0),
+        ("自动化所机器人中心", 41.762024, 123.443253, 0),
+        ("市图书馆", 41.757581, 123.429287, 0),
+        ("三好桥", 41.751326, 123.418551, 1),
+        ("南堤西路", 41.74507, 123.407814, 1),
+        ("长白岛", 41.738815, 123.397078, 0),
+        ("马总", 41.73458, 123.38547, 1),
+        ("竞赛", 41.730346, 123.373863, 1),
+        ("浑河站", 41.726111, 123.362255, 0),
+        ("族兴路", 41.714932, 123.357203, 1),
+        ("下河湾", 41.703752, 123.352151, 0),
+        ("满融", 41.692572, 123.347099, 1),
+        ("高楼子", 41.681393, 123.342047, 1),
+        ("葵松路", 41.670214, 123.336995, 1),
+        ("雪松路", 41.662, 123.334, 1),
+        ("沙柳路", 41.650, 123.337, 1)]),
+    ("9号线二期", "建筑大学—石庙子", [
+        ("杨官", 41.754, 123.527, 1),
+        ("祝科街", 41.7635, 123.5379, 1),
+        ("王家湾", 41.7705, 123.548, 1),
+        ("国公寨大街", 41.777, 123.565, 1),
+        ("石庙子", 41.783, 123.585, 1)]),
+    ("10号线二期", "张沙布—丁香街", [
+        ("营城子", 41.698, 123.512, 1),
+        ("孙家寨", 41.686, 123.505, 1),
+        ("南岭", 41.676, 123.498, 1),
+        ("沈本二街", 41.668, 123.488, 1),
+        ("莫子山公园", 41.661, 123.475, 1),
+        ("自动化所鲁美学院", 41.656, 123.464, 1),
+        ("创新一路", 41.64876, 123.451809, 0),
+        ("智慧大街", 41.647766, 123.440762, 1),
+        ("白塔二南街", 41.646771, 123.429716, 1),
+        ("东北大学浑南校区", 41.645777, 123.418669, 0),
+        ("沈阳南站", 41.665887, 123.403403, 0),
+        ("体育学院", 41.665643, 123.388289, 0),
+        ("国际展览中心", 41.665399, 123.373175, 1),
+        ("雪松路", 41.662, 123.334, 1),
+        ("大格", 41.661, 123.320, 1)]),
+]
+SY_OVERRIDE_REPLACES = {"6号线一期", "9号线二期", "10号线二期"}
 
 
 def lines_of(data):
@@ -338,10 +436,15 @@ def main():
         lines = []
         for line in src_lines:
             name = line.get("line") or ""
+            # 市郊铁路不进建设地图(用户2026-12-20)
+            if "市郊铁路" in name:
+                continue
             if any(c == city and sub in name
                    for c, sub in EXCLUDE):
                 continue
             if city == "bj" and name in BJ_OVERRIDE_REPLACES:
+                continue
+            if city == "sy" and name in SY_OVERRIDE_REPLACES:
                 continue
             raw = [station_tuple(s)
                    for s in line.get("stations") or []]
@@ -354,6 +457,14 @@ def main():
                          "segment": line["segment"],
                          "stations": stations}
             lines.append(entry)
+        if city == "sy":
+            for nm, seg, sts in SY_OVERRIDES:
+                lines.append({
+                    "line": nm, "segment": seg,
+                    "stations": [
+                        [n, lat, lon, 1] if est
+                        else [n, lat, lon]
+                        for n, lat, lon, est in sts]})
         if city == "bj":
             # Hand-completed Beijing lines (BJ_OVERRIDES,
             # incl. 13/18改造拆分远期): explicit station
@@ -365,9 +476,24 @@ def main():
                         [n, lat, lon, 1] if est
                         else [n, lat, lon]
                         for n, lat, lon, est in sts]})
-        packed = {"city": city, "lines": lines}
         out_path = os.path.join(
             OUT, "construction-%s.json" % city)
+        # Preserve road-aligned paths written by
+        # gen_construction_roads.py when the line and its
+        # station tuples are unchanged, so re-packing
+        # coordinates does not wipe the road alignment.
+        try:
+            with open(out_path, encoding="utf-8") as f:
+                old = {l.get("line"): l
+                       for l in json.load(f).get("lines", [])}
+        except (OSError, ValueError):
+            old = {}
+        for entry in lines:
+            prev = old.get(entry["line"])
+            if (prev and prev.get("path")
+                    and prev.get("stations") == entry["stations"]):
+                entry["path"] = prev["path"]
+        packed = {"city": city, "lines": lines}
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(packed, f, ensure_ascii=False,
                       separators=(",", ":"))

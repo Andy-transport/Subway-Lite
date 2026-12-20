@@ -18,11 +18,24 @@ extension TransferEngine {
     /// 大兴机场 — are untouched; their construction badges
     /// are filtered in stationLines.
     func planGuarded(_ stations: [TransferStation]) -> [TransferStation] {
-        guard city == "bj", !BjPlanData.isActive(city: city) else {
-            return stations
+        var out = stations
+        if city == "bj", !BjPlanData.isActive(city: city) {
+            let planOnly = BjPlanData.planOnlyStationNames
+            out = out.filter { !planOnly.contains($0.n) }
         }
-        let planOnly = BjPlanData.planOnlyStationNames
-        return stations.filter { !planOnly.contains($0.n) }
+        // Packed construction lines (CON*, user 2026-12-20
+        // 建设地图进搜索）: stations served only by them
+        // resolve/search only while the 建设地图 is
+        // selected, even on a stale augmented engine.
+        if !ConstructionMap48.isSearchActive(city: city),
+           data.lineOrder.contains(where: { $0.hasPrefix("CON") }) {
+            var operating = Set<String>()
+            for k in data.lineOrder where !k.hasPrefix("CON") {
+                operating.formUnion(data.lines[k]?.stations ?? [])
+            }
+            out = out.filter { operating.contains($0.n) }
+        }
+        return out
     }
 
     func resolveStation(_ q0: String?) -> TransferStation? {

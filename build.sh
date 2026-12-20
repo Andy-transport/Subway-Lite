@@ -864,6 +864,14 @@ mkdir -p "$APP_ROOT/construction-coords"
 for f in web/construction-coords/*.json; do cp "$f" "$APP_ROOT/construction-coords/"; done
 test -f "$APP_ROOT/construction-coords/construction-bj.json" || { echo "ERROR: construction-coords/construction-bj.json missing - 建设地图 would draw no construction lines" >&2; exit 1; }
 test -f "$APP_ROOT/construction-coords/construction-sy.json" || { echo "ERROR: construction-coords/construction-sy.json missing - 建设地图 would draw no construction lines" >&2; exit 1; }
+# 配线图 (2026-12-20 user): Beijing keeps its original
+# SierraQin diagram (web map); the other 47 cities bundle the
+# self-drawn geographic track diagrams (OSM ODbL auxiliary
+# layer where surveyed, web/track-diagram/<city>-geo.svg).
+mkdir -p "$APP_ROOT/track-diagram"
+for f in web/track-diagram/*-geo.svg; do cp "$f" "$APP_ROOT/track-diagram/"; done
+test "$(ls "$APP_ROOT/track-diagram" | wc -l | tr -d ' ')" = "47" || { echo "ERROR: track-diagram must carry 47 city diagrams" >&2; exit 1; }
+test ! -f "$APP_ROOT/track-diagram/bj-geo.svg" || { echo "ERROR: Beijing self-drawn track diagram must not replace the original" >&2; exit 1; }
 # Featured stations (user 2026-12-06 「都加」): station-page
 # 「特色站」 label + description and line-map star marks.
 # Native reads featured/<city>.json; the web build inlines

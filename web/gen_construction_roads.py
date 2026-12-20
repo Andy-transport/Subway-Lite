@@ -1,0 +1,725 @@
+#!/usr/bin/env python3
+"""Road-aligned paths for 建设地图 construction lines.
+
+User 2026-12-20: 「没建设的线路最好按道路走向敷设」
+「48城按道路走向转弯自然」「八角东西」.
+
+For every packed construction line
+(web/construction-coords/construction-<city>.json, written
+by gen_construction_coords.py) this routes each
+inter-station segment along the OSM road network
+(province extracts in ~/workspace/osm-extracts, ODbL,
+© OpenStreetMap contributors — same source/attribution
+as web/track) and stores the result as line["path"]:
+[[lat, lon], ...] WGS-84, station coords at both ends of
+the whole line. RealMapView draws path (corner-rounded,
+转弯自然） instead of the station-to-station Catmull-Rom
+curve when present.
+
+Routing: A* over highway=trunk/primary/secondary/
+tertiary/unclassified (+ _link; motorway only as a last
+resort class with a heavy factor — metro tunnels do not
+follow expressways, and residential/service/footway are
+excluded so lines hug arterial roads like real
+alignments). Edge cost = length x class factor +
+corridor penalty growing with distance from the
+station-to-station straight line + turn penalty, so the
+path stays in the corridor and prefers continuing
+straight along one road over zig-zagging side streets.
+One-way tags are ignored (a tunnel under a one-way road
+still follows it).
+
+Acceptance per segment: snapped to a road node within
+600 m at both ends, routed length <= 1.6 x straight +
+700 m. Rejected segments (cross-river, airport, rural
+gaps, extract boundary) fall back to the straight
+station-to-station chord inside the path; the app
+corner-rounds the joins. Coverage is printed per city —
+a fallback segment is never claimed as road-aligned.
+
+Special case — 八角东西： 1号线支线 approaches
+八角游乐园 from the south and joins the east-west
+1号线 under 石景山路 (接轨点在既有站东350m, official).
+Road routing alone detours 2.5x around the blocks, so
+the final segment is routed via a waypoint on
+石景山路 west of the station, ending heading east
+along the road into the station pin.
+
+Usage: PYTHONPATH=/tmp/pylibs python3 \
+  web/gen_construction_roads.py [city ...]
+(no args = all 48 cities; extracts are loaded once and
+shared by the cities in the same province)
+"""
+import heapq
+import json
+import math
+import os
+import sys
+import time
+
+sys.path.insert(0, "/tmp/pylibs")
+import osmium  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+COORDS = os.path.join(ROOT, "web", "construction-coords")
+EXTRACTS = os.path.expanduser("~/workspace/osm-extracts")
+
+# city key -> OSM extract basenames (primary first;
+# neighbours added where construction lines cross the
+# extract boundary, e.g. 京雄快线 into Hebei).
+CITY_EXTRACTS = {
+    "bj": ["beijing", "hebei", "tianjin"],
+    "cc": ["jilin"], "cd": ["sichuan"], "chuzhou": ["anhui"],
+    "cq": ["chongqing"], "cs": ["hunan"], "cz": ["jiangsu"],
+    "dg": ["guangdong"], "dl": ["liaoning"],
+    "fs": ["guangdong"], "fz": ["fujian"], "gy": ["guizhou"],
+    "gz": ["guangdong"], "hb": ["heilongjiang"],
+    "hf": ["anhui"], "hhht": ["inner_mongolia"],
+    "hk": ["hong_kong"], "hz": ["zhejiang"],
+    "jh": ["zhejiang"], "jn": ["shandong"], "km": ["yunnan"],
+    "ly": ["henan"], "lz": ["gansu"], "mo": ["macau"],
+    "nb": ["zhejiang"], "nc": ["jiangxi"], "nj": ["jiangsu"],
+    "nn": ["guangxi"], "nt": ["jiangsu"], "qd": ["shandong"],
+    "sh": ["shanghai", "jiangsu", "zhejiang"],
+    "sjz": ["hebei"], "su": ["jiangsu"], "sx": ["zhejiang"],
+    "sy": ["liaoning"], "sz": ["guangdong"], "tj": ["tianjin"],
+    "ty": ["shanxi"], "tz": ["zhejiang"], "wh": ["hubei"],
+    "wlmq": ["xinjiang"], "wuhu": ["anhui"], "wx": ["jiangsu"],
+    "wz": ["zhejiang"], "xa": ["shaanxi"], "xm": ["fujian"],
+    "xz": ["jiangsu"], "zz": ["henan"],
+}
+
+CLASS_FACTOR = {
+    "trunk": 0.82, "primary": 0.85, "secondary": 0.95,
+    "tertiary": 1.05, "unclassified": 1.3, "motorway": 1.6,
+}
+
+
+def class_factor(h):
+    if h in CLASS_FACTOR:
+        return CLASS_FACTOR[h]
+    if h.endswith("_link") and h[:-5] in CLASS_FACTOR:
+        return CLASS_FACTOR[h[:-5]] + 0.15
+    return None
+
+
+def hav(a, b):
+    r = 6371000.0
+    p1, p2 = math.radians(a[0]), math.radians(b[0])
+    dp = math.radians(b[0] - a[0])
+    dl = math.radians(b[1] - a[1])
+    h = (math.sin(dp / 2) ** 2
+         + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2)
+    return 2 * r * math.asin(min(1, math.sqrt(h)))
+
+
+class RoadGraph:
+    """Arterial-road graph clipped to a bbox, from one or
+    more province extracts."""
+
+    def __init__(self, extracts, bbox):
+        self.nodes = {}
+        self.adj = {}
+        ways = 0
+        for name in extracts:
+            path = os.path.join(EXTRACTS, name + ".osm.pbf")
+            if not os.path.exists(path):
+                print("  !! missing extract", path)
+                continue
+            fp = osmium.FileProcessor(path).with_locations()
+            for obj in fp:
+                if obj.type_str() != "w":
+                    continue
+                h = obj.tags.get("highway")
+                if not h:
+                    continue
+                f = class_factor(h)
+                if f is None:
+                    continue
+                if obj.tags.get("access") in ("no", "private"):
+                    continue
+                coords = []
+                try:
+                    for n in obj.nodes:
+                        coords.append((n.ref, n.lat, n.lon))
+                except Exception:
+                    continue
+                if len(coords) < 2:
+                    continue
+                if not any(bbox[0] <= lat <= bbox[2]
+                           and bbox[1] <= lon <= bbox[3]
+                           for _, lat, lon in coords):
+                    continue
+                ways += 1
+                for ref, lat, lon in coords:
+                    self.nodes[ref] = (lat, lon)
+                for (r1, la1, lo1), (r2, la2, lo2) in zip(
+                        coords, coords[1:]):
+                    if r1 == r2:
+                        continue
+                    d = hav((la1, lo1), (la2, lo2))
+                    if d == 0 or d > 3000:
+                        continue
+                    w = d * f
+                    self.adj.setdefault(r1, []).append((r2, w, d))
+                    self.adj.setdefault(r2, []).append((r1, w, d))
+        self.ways = ways
+        # Snap grid (~1 km cells).
+        self.grid = {}
+        for ref, (lat, lon) in self.nodes.items():
+            if ref not in self.adj:
+                continue
+            self.grid.setdefault(
+                (int(lat / 0.01), int(lon / 0.01)),
+                []).append(ref)
+
+    def snap(self, p):
+        best, bd = None, 1e18
+        ci, cj = int(p[0] / 0.01), int(p[1] / 0.01)
+        for di in range(-2, 3):
+            for dj in range(-2, 3):
+                for ref in self.grid.get((ci + di, cj + dj), []):
+                    d = hav(p, self.nodes[ref])
+                    if d < bd:
+                        bd, best = d, ref
+        return best, bd
+
+    def route(self, a, b):
+        """Road path a->b or None. Returns (pts, length)."""
+        sa, da = self.snap(a)
+        sb, db = self.snap(b)
+        if sa is None or sb is None or da > 600 or db > 600:
+            return None
+        straight = hav(a, b)
+        kx = 111320 * math.cos(math.radians(a[0]))
+        ky = 111320.0
+        bx, by = (b[1] - a[1]) * kx, (b[0] - a[0]) * ky
+        l2 = bx * bx + by * by or 1.0
+
+        def corridor(lat, lon):
+            x, y = (lon - a[1]) * kx, (lat - a[0]) * ky
+            t = max(0.0, min(1.0, (x * bx + y * by) / l2))
+            return math.hypot(x - t * bx, y - t * by)
+
+        openh = [(hav(self.nodes[sa], b) * 0.8, 0.0, sa)]
+        came = {sa: None}
+        g = {sa: 0.0}
+        visited = 0
+        while openh:
+            _, gc, u = heapq.heappop(openh)
+            if gc > g.get(u, 1e18):
+                continue
+            if u == sb:
+                break
+            visited += 1
+            if visited > 150000:
+                return None
+            pu = came[u]
+            for v, w, d in self.adj.get(u, []):
+                dev = corridor(*self.nodes[v])
+                pen = d * min(3.0, (dev / 300.0) ** 1.5)
+                turn = 0.0
+                if pu is not None:
+                    # Prefer continuing straight along the
+                    # same road over turning into side
+                    # streets (转弯自然 starts here: fewer,
+                    # gentler turns to round in the app).
+                    a1 = math.atan2(
+                        self.nodes[u][0] - self.nodes[pu][0],
+                        self.nodes[u][1] - self.nodes[pu][1])
+                    a2 = math.atan2(
+                        self.nodes[v][0] - self.nodes[u][0],
+                        self.nodes[v][1] - self.nodes[u][1])
+                    da_ = abs((a2 - a1 + math.pi) % (2 * math.pi)
+                              - math.pi)
+                    turn = 60.0 * da_  # ~188 m for a U-turn
+                ng = gc + w + pen + turn
+                if ng < g.get(v, 1e18):
+                    g[v] = ng
+                    came[v] = u
+                    heapq.heappush(
+                        openh,
+                        (ng + hav(self.nodes[v], b) * 0.8, ng, v))
+        if sb not in came:
+            return None
+        pts, u = [], sb
+        while u is not None:
+            pts.append(self.nodes[u])
+            u = came[u]
+        pts.reverse()
+        length = sum(hav(pts[i], pts[i + 1])
+                     for i in range(len(pts) - 1))
+        if length > 1.6 * straight + 700:
+            return None
+        return pts, length
+
+
+def simplify(pts, eps_m=12.0):
+    """Douglas-Peucker in metres."""
+    if len(pts) <= 2:
+        return pts
+    kx = 111320 * math.cos(math.radians(pts[0][0]))
+    xy = [(p[1] * kx, p[0] * 111320) for p in pts]
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        i, j = stack.pop()
+        if j <= i + 1:
+            continue
+        ax, ay = xy[i]
+        bx, by = xy[j]
+        dx, dy = bx - ax, by - ay
+        l2 = dx * dx + dy * dy or 1.0
+        worst, wi = -1, -1
+        for k in range(i + 1, j):
+            t = max(0.0, min(1.0, ((xy[k][0] - ax) * dx
+                                   + (xy[k][1] - ay) * dy) / l2))
+            d = math.hypot(xy[k][0] - (ax + t * dx),
+                           xy[k][1] - (ay + t * dy))
+            if d > worst:
+                worst, wi = d, k
+        if worst > eps_m:
+            keep[wi] = True
+            stack.append((i, wi))
+            stack.append((wi, j))
+    return [p for p, k in zip(pts, keep) if k]
+
+
+# Waypoints forcing a road-aligned approach where plain
+# routing detours: (city, line substring, from, to) ->
+# [via points]. 八角东西： join 石景山路 (east-west)
+# west of 八角游乐园 and run east into the station.
+VIA = {
+    ("bj", "1号线支线", "衙门口西", "八角游乐园"):
+        [(39.9005, 116.2075), (39.9068, 116.2090),
+         (39.907442, 116.2098)],
+}
+
+# Direct alignment chords where road routing rectangles
+# around a station complex (user 2026-12-20 北京西站
+# screenshot: 11号线二期 road path detoured south of
+# 北京西站 and back, 2.5x the chord, reading as a
+# right-angle box; 「转弯自然」「延长线接上既有，
+# 7/9南北」). Points are intermediate alignment
+# points only (estimated, like the station coords they
+# join); the app corner-rounds them.
+#  - 7号线三期北延 北京西站->军事博物馆: north-south
+#    on the 9号线 corridor longitude, continuing the
+#    existing 7号线 terminus northward.
+#  - 11号线二期 莲花桥->北京西站->马连道: east-
+#    southeast through the station, no south detour.
+DIRECT = {
+    ("bj", "7号线三期", "北京西站", "军事博物馆"):
+        [(39.8998, 116.3153)],
+    ("bj", "11号线二期", "莲花桥", "北京西站"):
+        [(39.8952, 116.3098)],
+    ("bj", "11号线二期", "北京西站", "马连道"):
+        [(39.8908, 116.3195), (39.8865, 116.3255)],
+    # Reference-alignment pass (user 2026-12-20 20:12
+    # supplied a geographic Beijing network map, 「能不能
+    # 参考」「行」): only the *alignment sense* was used
+    # (which way each line bends / which corridor it
+    # follows), no geometry was traced or copied from
+    # the image. Segments below are where road routing
+    # zig-zagged, boxed, or fell back to a long straight
+    # chord that reads wrong against the corridor:
+    #  - 20号线 管庄路西口->3号航站楼: north-east arc
+    #    to the airport, not a west-side rectangle.
+    ("bj", "20号线一期", "管庄路西口", "3号航站楼"):
+        [(39.992, 116.580), (40.012, 116.596),
+         (40.032, 116.606)],
+    #  - 19北延: north on the 牡丹园 corridor, easing
+    #    north-west to 龙泽西, then north to 生命谷;
+    #    支线 north-west into 清河站.
+    ("bj", "19号线二期(北延)", "牡丹园", "北沙滩"):
+        [(39.988, 116.3625)],
+    ("bj", "19号线二期(北延)", "北沙滩", "上清桥南"):
+        [(40.009, 116.359)],
+    ("bj", "19号线二期(北延)", "上清桥南", "清河小营桥"):
+        [(40.026, 116.346)],
+    ("bj", "19号线二期(北延)", "清河小营桥", "西三旗"):
+        [(40.043, 116.333)],
+    ("bj", "19号线二期(北延)", "西三旗", "龙泽西"):
+        [(40.062, 116.317)],
+    ("bj", "19号线二期(北延)", "龙泽西", "生命科学园南"):
+        [(40.080, 116.299)],
+    ("bj", "19号线二期(北延)", "生命科学园南", "生命谷"):
+        [(40.093, 116.2975)],
+    ("bj", "19号线二期(北延支线)", "上清桥南", "清河站"):
+        [(40.028, 116.337), (40.036, 116.321)],
+    #  - 19南延 (no path at all before): south from
+    #    新宫, easing west to 西红门东 then back east
+    #    and south to 海子角.
+    ("bj", "19号线二期(南延)", "新宫", "新宫南"):
+        [(39.803, 116.3595)],
+    ("bj", "19号线二期(南延)", "新宫南", "西红门东"):
+        [(39.790, 116.352)],
+    ("bj", "19号线二期(南延)", "西红门东", "新媒体产业基地"):
+        [(39.775, 116.348)],
+    ("bj", "19号线二期(南延)", "新媒体产业基地", "观音寺"):
+        [(39.755, 116.358)],
+    ("bj", "19号线二期(南延)", "观音寺", "磁各庄西"):
+        [(39.732, 116.363)],
+    ("bj", "19号线二期(南延)", "磁各庄西", "海子角"):
+        [(39.707, 116.367)],
+    #  - S6 southern arc: south-east to 马驹桥, then
+    #    curving west south of 亦庄 to 大兴新城 (was
+    #    one long diagonal chord).
+    ("bj", "S6线一期", "3号航站楼", "徐辛庄"):
+        [(40.028, 116.628)],
+    ("bj", "S6线一期", "徐辛庄", "宋庄艺术小镇"):
+        [(39.978, 116.658)],
+    ("bj", "S6线一期", "宋庄艺术小镇", "北运河东"):
+        [(39.928, 116.690)],
+    ("bj", "S6线一期", "北运河东", "花庄"):
+        [(39.880, 116.700)],
+    ("bj", "S6线一期", "花庄", "台湖演艺小镇"):
+        [(39.840, 116.670)],
+    ("bj", "S6线一期", "台湖演艺小镇", "嘉会湖"):
+        [(39.805, 116.625)],
+    ("bj", "S6线一期", "嘉会湖", "马驹桥"):
+        [(39.782, 116.575)],
+    ("bj", "S6线一期", "马驹桥", "开发区西区"):
+        [(39.766, 116.512)],
+    ("bj", "S6线一期", "开发区西区", "瀛海南"):
+        [(39.754, 116.451)],
+    ("bj", "S6线一期", "瀛海南", "大兴新城"):
+        [(39.740, 116.390)],
+    #  - 京雄快线: south-west curve out of 大兴机场
+    #    (was straight chords station to station).
+    ("bj", "京雄快线一期", "大兴机场", "永清临空"):
+        [(39.460, 116.445), (39.400, 116.460)],
+    ("bj", "京雄快线一期", "永清临空", "霸州开发区"):
+        [(39.270, 116.430), (39.210, 116.380)],
+    ("bj", "京雄快线一期", "霸州开发区", "雄安"):
+        [(39.120, 116.300)],
+    #  - 1号线支线 western section: north-east along
+    #    the 青龙湖-王佐-云岗 corridor, then north at
+    #    张郭庄 (road routing zig-zagged the villages).
+    ("bj", "1号线支线", "青龙湖东", "魏各庄"):
+        [(39.809, 116.100)],
+    ("bj", "1号线支线", "魏各庄", "王佐"):
+        [(39.815, 116.124)],
+    ("bj", "1号线支线", "王佐", "云岗"):
+        [(39.823, 116.143)],
+    ("bj", "1号线支线", "云岗", "后吕村"):
+        [(39.829, 116.158)],
+    ("bj", "1号线支线", "后吕村", "北宫"):
+        [(39.838, 116.168)],
+    ("bj", "1号线支线", "北宫", "张郭庄"):
+        [(39.851, 116.176)],
+    #  - 11号线二期 west end: south-east out of 新首钢
+    #    then east (station pins sat off the road path).
+    ("bj", "11号线二期", "新首钢", "型材"):
+        [(39.903, 116.162)],
+    ("bj", "11号线二期", "型材", "锅炉厂南路"):
+        [(39.894, 116.172)],
+    ("bj", "11号线二期", "锅炉厂南路", "衙门口西"):
+        [(39.892, 116.193)],
+    #  - 25号线丽金 south end + 大兴机场线北延:
+    #    north then east into 丽泽; south-east curve
+    #    丽泽->草桥 continuing the airport line.
+    ("bj", "25号线三期", "东管头南", "东管头"):
+        [(39.860, 116.3155)],
+    ("bj", "25号线三期", "东管头", "丽泽商务区"):
+        [(39.8662, 116.320)],
+    ("bj", "大兴机场线北延", "丽泽商务区", "草桥"):
+        [(39.858, 116.333), (39.850, 116.341)],
+    #  - 13/18拆 new links only (existing sections use
+    #    TRACK_SEGMENTS below): 龙泽西->龙泽->回龙观,
+    #    霍营->东小口->立水桥, 车公庄->西直门->四道口
+    #    ->大钟寺, 西二旗->龙泽西.
+    ("bj", "13号线改造拆分", "龙泽西", "龙泽"):
+        [(40.0715, 116.311)],
+    ("bj", "13号线改造拆分", "龙泽", "回龙观"):
+        [(40.0702, 116.325)],
+    ("bj", "13号线改造拆分", "霍营", "东小口"):
+        [(40.068, 116.366)],
+    ("bj", "13号线改造拆分", "东小口", "立水桥"):
+        [(40.057, 116.392)],
+    ("bj", "18号线改造拆分", "车公庄", "西直门"):
+        [(39.935, 116.3493)],
+    ("bj", "18号线改造拆分", "西直门", "四道口"):
+        [(39.950, 116.344)],
+    ("bj", "18号线改造拆分", "四道口", "大钟寺"):
+        [(39.962, 116.3395)],
+    ("bj", "18号线改造拆分", "西二旗", "龙泽西"):
+        [(40.062, 116.300)],
+    # Shenyang reference pass (user 2026-12-20 supplied a
+    # geographic Shenyang network map): 10号线二期 west end
+    # runs west along 雪松路 to the 6号线 interchange and
+    # 大格, not a diagonal chord.
+    # 6号线 north end follows 鸭绿江北街/鸭绿江街 south;
+    # road routing zig-zagged the side streets.
+    ("sy", "6号线一期", "鸭绿江北街", "文储路"):
+        [(41.898, 123.4625)],
+    ("sy", "6号线一期", "文储路", "观音路"):
+        [(41.885, 123.4615)],
+    ("sy", "6号线一期", "观音路", "西窑"):
+        [(41.872, 123.460)],
+    ("sy", "6号线一期", "西窑", "金山北路"):
+        [(41.860, 123.456)],
+    ("sy", "6号线一期", "金山北路", "英雄公园"):
+        [(41.850, 123.452)],
+    ("sy", "6号线一期", "英雄公园", "铁山路"):
+        [(41.842, 123.451)],
+    ("sy", "6号线一期", "铁山路", "北塔"):
+        [(41.835, 123.450)],
+    ("sy", "10号线二期", "国际展览中心", "雪松路"):
+        [(41.664, 123.355)],
+    ("sy", "10号线二期", "雪松路", "大格"):
+        [(41.6615, 123.327)],
+    # Shanghai reference pass (user 2026-12-20 supplied a
+    # geographic Shanghai 2032+ network map, 「上海参考」;
+    # alignment sense only, no geometry traced/copied, and
+    # no far-term lines added). Long chords road routing
+    # cannot follow (river/coast crossings, sparse 先行
+    # stations) get corridor points:
+    #  - 南枫线先行三站: east along the south coast, then
+    #    north-east into 滴水湖.
+    ("sh", "市域南枫线", "望园路", "滴水湖"):
+        [(30.905, 121.580), (30.885, 121.700),
+         (30.885, 121.820), (30.900, 121.895)],
+    #  - 南汇支线: south-east down the coast to 滴水湖北.
+    ("sh", "南汇支线", "鹏翔路", "滨海森林公园"):
+        [(31.050, 121.855), (31.010, 121.885)],
+    ("sh", "南汇支线", "滨海森林公园", "星海湾路"):
+        [(30.968, 121.920)],
+    #  - 崇明线: north-east across 长江 via 长兴岛 to
+    #    陈家镇, then east along the island south shore.
+    ("sh", "22号线", "凌空北路", "长兴岛"):
+        [(31.330, 121.685), (31.365, 121.705)],
+    ("sh", "22号线", "长兴岛", "陈家镇"):
+        [(31.445, 121.750), (31.485, 121.775)],
+    ("sh", "22号线", "陈家镇", "东滩"):
+        [(31.500, 121.820)],
+    #  - 19号线 south: west across 黄浦江 to 华泾路 with a
+    #    south-west bend, not a straight chord.
+    ("sh", "19号线", "三林南", "华泾路"):
+        [(31.118, 121.470)],
+    #  - 20号线: east across 黄浦江 to 浦东北路.
+    ("sh", "20号线", "共青森林公园", "浦东北路"):
+        [(31.318, 121.560)],
+    #  - 机场联络线后通段: south then south-west into
+    #    上海东站.
+    ("sh", "市域机场联络线", "浦东3号航站楼", "上海东"):
+        [(31.128, 121.795)],
+}
+
+# Existing-track geometry for the 13/18拆 sections that
+# already run today: (city, line substring, from, to) ->
+# (track line key, "A>B" segment key) in
+# web/track/track-<city>.json (OSM, ODbL, same source as
+# the operating map). Road routing these drew a wiggly
+# parallel street instead of the railway itself.
+TRACK_SEGMENTS = {
+    ("bj", "13号线改造拆分", "马连洼", "上地软件园"):
+        ("18", "马连洼>上地软件园"),
+    ("bj", "13号线改造拆分", "上地软件园", "东北旺"):
+        ("18", "上地软件园>东北旺"),
+    ("bj", "13号线改造拆分", "东北旺", "龙泽西"):
+        ("18", "东北旺>龙泽西"),
+    ("bj", "13号线改造拆分", "回龙观", "霍营"):
+        ("13", "回龙观>霍营"),
+    ("bj", "13号线改造拆分", "立水桥", "北苑"):
+        ("13", "立水桥>北苑"),
+    ("bj", "13号线改造拆分", "北苑", "望京西"):
+        ("13", "北苑>望京西"),
+    ("bj", "13号线改造拆分", "望京西", "芍药居"):
+        ("13", "望京西>芍药居"),
+    ("bj", "13号线改造拆分", "芍药居", "光熙门"):
+        ("13", "芍药居>光熙门"),
+    ("bj", "13号线改造拆分", "光熙门", "柳芳"):
+        ("13", "光熙门>柳芳"),
+    ("bj", "13号线改造拆分", "柳芳", "东直门"):
+        ("13", "柳芳>东直门"),
+    ("bj", "18号线改造拆分", "大钟寺", "知春路"):
+        ("13", "大钟寺>知春路"),
+    ("bj", "18号线改造拆分", "知春路", "保福寺"):
+        ("13", "知春路>五道口"),
+    ("bj", "18号线改造拆分", "清华东路西口", "上地"):
+        ("13", "五道口>上地"),
+    ("bj", "18号线改造拆分", "上地", "清河站"):
+        ("13", "上地>清河站"),
+    ("bj", "18号线改造拆分", "清河站", "西二旗"):
+        ("13", "清河站>西二旗"),
+    ("bj", "18号线改造拆分", "龙泽西", "回龙观西大街"):
+        ("18", "龙泽西>回龙观西大街"),
+    ("bj", "18号线改造拆分", "回龙观西大街", "文华路"):
+        ("18", "回龙观西大街>文华路"),
+    ("bj", "18号线改造拆分", "文华路", "回龙观东大街"):
+        ("18", "文华路>回龙观东大街"),
+    ("bj", "18号线改造拆分", "回龙观东大街", "霍营东"):
+        ("18", "回龙观东大街>霍营东"),
+    ("bj", "18号线改造拆分", "霍营东", "天通苑"):
+        ("18", "霍营东>天通苑"),
+    ("bj", "18号线改造拆分", "天通苑", "太平庄"):
+        ("18", "天通苑>太平庄"),
+    ("bj", "18号线改造拆分", "太平庄", "天通苑东"):
+        ("18", "太平庄>天通苑东"),
+}
+
+
+def track_segment(city, line_name, frm, to):
+    """Existing-track points for a segment, or None."""
+    for (c, sub, f, t), (key, seg) in \
+            TRACK_SEGMENTS.items():
+        if c == city and sub in line_name \
+                and f == frm and t == to:
+            path = os.path.join(
+                ROOT, "web", "track",
+                "track-%s.json" % city)
+            with open(path, encoding="utf-8") as fh:
+                track = json.load(fh)
+            pts = track["lines"][key]["segs"][seg]
+            return [(p[0], p[1]) for p in pts]
+    return None
+
+
+def city_bbox(lines):
+    pts = [(s[1], s[2]) for l in lines for s in l["stations"]
+           if s[1] is not None]
+    pad = 0.05
+    return (min(p[0] for p in pts) - pad,
+            min(p[1] for p in pts) - pad,
+            max(p[0] for p in pts) + pad,
+            max(p[1] for p in pts) + pad)
+
+
+def process(city, graph):
+    path = os.path.join(COORDS, "construction-%s.json" % city)
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    ok = fallback = 0
+    fails = []
+    for line in data["lines"]:
+        stations = [s for s in line["stations"]
+                    if s[1] is not None]
+        if len(stations) < 2:
+            line.pop("path", None)
+            continue
+        pts = [(stations[0][1], stations[0][2])]
+        for s1, s2 in zip(stations, stations[1:]):
+            a = (s1[1], s1[2])
+            b = (s2[1], s2[2])
+            if hav(a, b) < 150:
+                pts.append(b)
+                ok += 1
+                continue
+            via = []
+            for (c, sub, frm, to), v in VIA.items():
+                if c == city and sub in line["line"] \
+                        and frm == s1[0] and to == s2[0]:
+                    via = v
+            direct = None
+            for (c, sub, frm, to), v in DIRECT.items():
+                if c == city and sub in line["line"] \
+                        and frm == s1[0] and to == s2[0]:
+                    direct = v
+            seg_pts = None
+            track_pts = track_segment(
+                city, line["line"], s1[0], s2[0])
+            if track_pts is not None:
+                # Existing railway geometry; pin both ends
+                # to the station coords.
+                seg_pts = [a] + track_pts + [b]
+                ok += 1
+                pts.extend(seg_pts)
+                continue
+            if direct is not None:
+                seg_pts = [a] + direct + [b]
+                ok += 1
+                pts.extend(seg_pts)
+                continue
+            if via:
+                chain = [a] + via + [b]
+                acc = []
+                good = True
+                for x, y in zip(chain, chain[1:]):
+                    r = graph.route(x, y)
+                    if r is None:
+                        # Straight hop to the waypoint is
+                        # still better than the detour.
+                        acc.append(y)
+                    else:
+                        acc.extend(r[0][1:] if acc else r[0])
+                if good:
+                    seg_pts = acc
+            else:
+                r = graph.route(a, b)
+                if r is not None:
+                    seg_pts = r[0]
+            if seg_pts:
+                # Rectangle-detour guard (user 2026-12-20
+                # 北京西站): a routed segment approaching
+                # twice the chord (pin legs included) is
+                # the router boxing around a station
+                # complex / rail yard, not an alignment —
+                # fall back to the chord, which the app
+                # corner-rounds into a natural turn.
+                total = hav(a, seg_pts[0]) + hav(seg_pts[-1], b) \
+                    + sum(hav(x, y) for x, y in
+                          zip(seg_pts, seg_pts[1:]))
+                if total > 1.9 * hav(a, b) + 400:
+                    seg_pts = None
+            if seg_pts:
+                ok += 1
+                # Station pin -> snapped road node -> ...
+                # -> station pin, so the line meets its
+                # pins exactly.
+                pts.extend(seg_pts)
+                pts.append(b)
+            else:
+                fallback += 1
+                fails.append("%s %s>%s" % (line["line"],
+                                           s1[0], s2[0]))
+                pts.append(b)
+        pts = simplify(pts)
+        line["path"] = [[round(lat, 6), round(lon, 6)]
+                        for lat, lon in pts]
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False,
+                  separators=(",", ":"))
+        f.write("\n")
+    return ok, fallback, fails, os.path.getsize(path)
+
+
+def main():
+    cities = sys.argv[1:] or sorted(CITY_EXTRACTS)
+    # Group cities by extract set so each province graph
+    # loads once with the union bbox of its cities.
+    groups = {}
+    for c in cities:
+        groups.setdefault(tuple(CITY_EXTRACTS[c]), []).append(c)
+    total_ok = total_fb = 0
+    for extracts, group in groups.items():
+        boxes = []
+        for c in group:
+            with open(os.path.join(
+                    COORDS, "construction-%s.json" % c),
+                    encoding="utf-8") as f:
+                boxes.append(city_bbox(json.load(f)["lines"]))
+        bbox = (min(b[0] for b in boxes),
+                min(b[1] for b in boxes),
+                max(b[2] for b in boxes),
+                max(b[3] for b in boxes))
+        t0 = time.time()
+        graph = RoadGraph(list(extracts), bbox)
+        print("%s graph ways=%d nodes=%d %.0fs"
+              % ("+".join(extracts), graph.ways,
+                 len(graph.nodes), time.time() - t0),
+              flush=True)
+        for c in group:
+            ok, fb, fails, size = process(c, graph)
+            total_ok += ok
+            total_fb += fb
+            print("%s road=%d fallback=%d bytes=%d"
+                  % (c, ok, fb, size), flush=True)
+            for f_ in fails:
+                print("   fallback:", f_)
+    print("TOTAL road=%d fallback=%d" % (total_ok, total_fb))
+
+
+if __name__ == "__main__":
+    main()

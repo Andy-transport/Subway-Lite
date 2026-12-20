@@ -156,9 +156,12 @@ final class TransferEngine {
         // north end are construction-only. Construction mode
         // active = unchanged.
         let planInactive = city == "bj" && !BjPlanData.isActive(city: city)
+        let constructionInactive =
+            !ConstructionMap48.isSearchActive(city: city)
         var out: [LineBadgeInfo] = []
         for k in data.lineOrder {
             guard let l = data.lines[k], l.stations.contains(name) else { continue }
+            if constructionInactive, k.hasPrefix("CON") { continue }
             if planInactive {
                 if k == "22" || k == "JXB" { continue }
                 if k == "DAX" && !BjPlanData.operatingDaxStations.contains(name) {
@@ -192,9 +195,9 @@ final class TransferEngine {
     /// every scene stays in stationLines.
     func searchStationLines(_ name: String) -> [LineBadgeInfo] {
         let all = stationLines(name)
-        guard city == "bj" else { return all }
         func isConstruction(_ ln: LineBadgeInfo) -> Bool {
-            ln.key == "22" || ln.key == "JXB"
+            ln.key.hasPrefix("CON")
+                || ln.key == "22" || ln.key == "JXB"
                 || (ln.key == "DAX"
                     && !BjPlanData.operatingDaxStations.contains(name))
         }
