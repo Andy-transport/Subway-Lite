@@ -200,12 +200,43 @@ final class RealMapStore: ObservableObject {
     private var loadGeneration = 0
 
     @Published var city: String = "bj"
-    /// 建设地图 overlay (2026-12-12, user): Beijing + the
-    /// 建设图检索 switch on + 建设地图 picked — the map also
-    /// self-draws 22号线/京雄快线 (solid, like operating
-    /// lines — user 2026-12-12) and their stations.
-    /// Plain 地图 never shows them.
+    /// 建设地图 overlay (2026-12-12 Beijing; 48城
+    /// 2026-12-20, user): the 建设图检索 switch on +
+    /// 建设地图 picked, for any of the 48 cities — the
+    /// operating lines draw from the bundled OSM track
+    /// geometry, construction lines draw from the packed
+    /// real station coordinates
+    /// (construction-coords/construction-<city>.json,
+    /// solid like operating lines; a segment draws only
+    /// where both adjacent stations carry coordinates,
+    /// gaps break the line), and the city's construction
+    /// entries list in the panel. Entries with no drawable
+    /// segment are 坐标待核 list-only, no invented
+    /// geometry. Plain 地图 never shows any of it.
     @Published var planOverlay = false
+    /// This city's construction entries for the 建设地图
+    /// panel: bundled seed merged with the cloud
+    /// construction-progress set (same source/cache as
+    /// Settings 建设进度), filtered to the current city.
+    @Published var constructionEntries: [ConstructionEntry] = []
+    @Published var constructionLoaded = false
+    /// This city's packed construction-line coordinates,
+    /// loaded per city while the overlay is on. nil =
+    /// not loaded yet (panel drawn status shows
+    /// 坐标加载中, never a guess); an empty array = loaded,
+    /// city has no packed file / no construction lines.
+    @Published private(set) var constructionCoordLines:
+        [ConstructionCoordLine]?
+    private var constructionCoordCity: String?
+    private var constructionCoordLoadingCity: String?
+    private var constructionCoordGeneration = 0
+    /// Packed coordinates for the panel's drawn status:
+    /// nil while this city's file has not loaded (or the
+    /// loaded file belongs to the previous city).
+    var panelCoordLines: [ConstructionCoordLine]? {
+        constructionCoordCity == city
+            ? constructionCoordLines : nil
+    }
     private var loadedPlanOverlay = false
     /// Tapped station (card open); nil = no card.
     @Published var selected: String? {
@@ -389,8 +420,12 @@ final class RealMapStore: ObservableObject {
         syncRoute()
         let c = bridge.realMapCurrentCity
         let d = UserDefaults.standard
-        planOverlay = c == "bj" && d.bool(forKey: "metro-map-plangeo")
+        planOverlay = d.bool(forKey: "metro-map-plangeo")
             && ((d.object(forKey: "metro-plan-search") as? Bool) ?? false)
+        if planOverlay {
+            loadConstructionEntries(city: c)
+            loadConstructionCoords(city: c)
+        }
         // Track geometry loads independently of the engine
         // path below: if an earlier attempt failed (or the
         // engine was already up for this city), retry here
@@ -413,6 +448,314 @@ final class RealMapStore: ObservableObject {
             e.lang = lang
             dataVersion += 1
         }
+    }
+
+    // MARK: 建设地图 entries (48城, 2026-12-20)
+    //
+    // Same data as Settings 建设进度: the bundled seed
+    // merged with the cloud construction-progress.json
+    // (160 entries / 37 cities at 2026-12-20), cached
+    // under the same key so either page warms the other.
+    // Nothing is re-typed or invented here; a city with
+    // no entry simply lists none. Beijing additionally
+    // lists the phase-3 approved projects that the cloud
+    // set does not carry yet (drawn status from the
+    // packed coordinates, like every other entry).
+    private var constructionCity: String?
+    func loadConstructionEntries(city c: String) {
+        // Seed + cache first so the panel is never empty
+        // while the cloud copy is in flight.
+        let cached = cachedConstructionEntries()
+        applyConstructionEntries(city: c, cloud: cached)
+        if cached.isEmpty, constructionEntries.isEmpty {
+            // Cloud copy still in flight: 加载中…, not a
+            // premature 暂无 for a cloud-only city.
+            constructionLoaded = false
+        }
+        guard constructionCity != c else {
+            constructionLoaded = true
+            return
+        }
+        constructionCity = c
+        let urls = [
+            "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Lite@test/structure/construction-progress.json",
+            "https://fastly.jsdelivr.net/gh/Andy-transport/Subway-Lite@test/structure/construction-progress.json",
+            "https://raw.githubusercontent.com/Andy-transport/Subway-Lite/test/structure/construction-progress.json",
+        ]
+        func tryNext(_ i: Int) {
+            guard i < urls.count, let u = URL(string: urls[i]) else {
+                self.constructionLoaded = true
+                return
+            }
+            URLSession.shared.dataTask(with: u) { [weak self] data, _, _ in
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    if let data = data,
+                       let list = try? JSONDecoder().decode(
+                           [ConstructionEntry].self, from: data) {
+                        UserDefaults.standard.set(
+                            data, forKey: "metro-construction-json")
+                        // City may have switched mid-flight;
+                        // apply for the city now showing.
+                        self.applyConstructionEntries(
+                            city: self.city, cloud: list)
+                    } else {
+                        tryNext(i + 1)
+                    }
+                }
+            }.resume()
+        }
+        tryNext(0)
+    }
+
+    private func cachedConstructionEntries() -> [ConstructionEntry] {
+        guard let cached = UserDefaults.standard.data(
+                forKey: "metro-construction-json"),
+              let list = try? JSONDecoder().decode(
+                [ConstructionEntry].self, from: cached)
+        else { return [] }
+        return list
+    }
+
+    private func applyConstructionEntries(
+        city c: String, cloud: [ConstructionEntry]) {
+        var byKey: [String: ConstructionEntry] = [:]
+        var order: [String] = []
+        func key(_ e: ConstructionEntry) -> String {
+            (e.city ?? "bj") + "|" + e.line
+        }
+        for e in ConstructionProgressView.seedEntries {
+            byKey[key(e)] = e; order.append(key(e))
+        }
+        for e in cloud {
+            let k = key(e)
+            if let seed = byKey[k] {
+                var m = e
+                if m.colorHex == nil { m.colorHex = seed.colorHex }
+                if m.gatedByPlanSearch == nil {
+                    m.gatedByPlanSearch = seed.gatedByPlanSearch
+                }
+                if m.stationsList == nil {
+                    m.stationsList = seed.stationsList
+                }
+                if m.interchanges == nil {
+                    m.interchanges = seed.interchanges
+                }
+                byKey[k] = m
+            } else {
+                byKey[k] = e; order.append(k)
+            }
+        }
+        var mine = order.compactMap { byKey[$0] }.filter {
+            ($0.city ?? "bj") == c
+        }
+        if c == "bj" {
+            // Phase-3 approved projects not yet in the
+            // cloud set: no invented stage/date beyond
+            // 三期过审; drawn status from packed coords.
+            for name in ConstructionMap48.beijingPhase3
+            where !mine.contains(where: {
+                $0.line.contains(name)
+                    || name.contains($0.line)
+            }) {
+                mine.append(ConstructionEntry(
+                    city: "bj", line: name, segment: nil,
+                    stations: nil, stage: "三期过审",
+                    detail: nil, expected: nil,
+                    source: "首都之窗2022环评口径",
+                    sourceDate: nil, colorHex: "8E8E93"))
+            }
+        }
+        // Entry colours feed the drawn construction lines,
+        // and linePaths caches on modelVersion: a changed
+        // entry set (seed → cloud merge landing) must
+        // invalidate the cached paths or lines keep the
+        // fallback orange. Unchanged re-applies (every
+        // syncFromShell) do not bump.
+        let changed = mine != constructionEntries
+        constructionEntries = mine
+        constructionLoaded = true
+        if changed, planOverlay { modelVersion += 1 }
+    }
+
+    // MARK: 建设地图 coordinates (48城, 2026-12-20)
+    //
+    // construction-coords/construction-<city>.json: packed
+    // harvested station coordinates (WGS-84; nil = no real
+    // source, never interpolated — see
+    // web/gen_construction_coords.py). Beijing 22号线 /
+    // 京雄快线 / 大兴机场线北延 are deliberately unpacked
+    // (existing drawing / standing removal). Loaded per
+    // city only while the overlay is on, parsed off the
+    // main thread like the track geometry; until it lands
+    // the panel reports 坐标加载中 instead of guessing a
+    // drawn status, and the operating base draws alone.
+    private func loadConstructionCoords(city c: String) {
+        if constructionCoordCity == c,
+           constructionCoordLines != nil { return }
+        if constructionCoordLoadingCity == c { return }
+        constructionCoordLoadingCity = c
+        constructionCoordGeneration += 1
+        let gen = constructionCoordGeneration
+        DispatchQueue.global(qos: .userInitiated).async {
+            [weak self] in
+            let parsed = Self.parseConstructionCoords(c)
+            DispatchQueue.main.async {
+                guard let self = self,
+                      gen == self.constructionCoordGeneration
+                else { return }
+                self.constructionCoordLoadingCity = nil
+                // City switched mid-parse: drop it; the
+                // next sync for that city reloads. The
+                // stale city's lines must never draw (or
+                // report drawn status) for the new city.
+                guard self.city == c else { return }
+                self.constructionCoordCity = c
+                if parsed != self.constructionCoordLines {
+                    self.constructionCoordLines = parsed
+                    if self.planOverlay {
+                        self.modelVersion += 1
+                    }
+                }
+            }
+        }
+    }
+
+    /// Read + parse construction-<city>.json. Pure
+    /// file/JSON work — safe off the main thread. A city
+    /// with no packed file parses as an empty list
+    /// (loaded, nothing to draw), not as still-loading.
+    private static func parseConstructionCoords(
+        _ c: String
+    ) -> [ConstructionCoordLine] {
+        let name = "construction-\(c)"
+        var candidates: [URL] = []
+        if let u = TransferDataLoader.urlForPath(
+            "construction-coords/\(name).json") {
+            candidates.append(u)
+        }
+        if let u = Bundle.main.url(
+            forResource: name, withExtension: "json",
+            subdirectory: "construction-coords") {
+            candidates.append(u)
+        }
+        if let u = Bundle.main.url(forResource: name,
+                                   withExtension: "json") {
+            candidates.append(u)
+        }
+        if let root = Bundle.main.resourceURL {
+            candidates.append(root.appendingPathComponent(
+                "construction-coords/\(name).json"))
+        }
+        for url in candidates {
+            guard let data = try? Data(contentsOf: url),
+                  let obj = try? JSONSerialization.jsonObject(
+                      with: data) as? [String: Any],
+                  let lines = obj["lines"] as? [[String: Any]]
+            else { continue }
+            return lines.compactMap { line in
+                guard let lineName = line["line"] as? String
+                else { return nil }
+                let stations = (line["stations"]
+                    as? [[Any]] ?? []).compactMap {
+                    tuple -> ConstructionCoordLine.Station? in
+                    guard let stationName =
+                        tuple.first as? String
+                    else { return nil }
+                    // [name, lat, lon]; lat/lon are
+                    // numbers or JSON null (NSNull).
+                    let lat = tuple.count > 1
+                        ? (tuple[1] as? NSNumber)?.doubleValue
+                        : nil
+                    let lon = tuple.count > 2
+                        ? (tuple[2] as? NSNumber)?.doubleValue
+                        : nil
+                    return ConstructionCoordLine.Station(
+                        name: stationName,
+                        lat: lat != nil && lon != nil
+                            ? lat : nil,
+                        lon: lat != nil && lon != nil
+                            ? lon : nil)
+                }
+                return ConstructionCoordLine(
+                    line: lineName,
+                    segment: line["segment"] as? String,
+                    stations: stations)
+            }
+        }
+        return []
+    }
+
+    /// Packed construction lines as map paths, overlay
+    /// only. A run is a maximal chain of adjacent stations
+    /// that all carry coordinates; a missing coordinate
+    /// breaks the run (缺口断线 — the line never bridges
+    /// over a station whose real position is unknown, and
+    /// no point is interpolated). Colour: the best-matching
+    /// construction entry's colorHex, else orange. WGS-84
+    /// converts through realMapDisplayCoord like every
+    /// other bundled coordinate. Not clipped to the
+    /// operating bounds — extensions run past them by
+    /// design.
+    private func constructionLinePaths() -> [LinePath] {
+        guard planOverlay,
+              constructionCoordCity == city,
+              let coordLines = constructionCoordLines
+        else { return [] }
+        var out: [LinePath] = []
+        for (index, line) in coordLines.enumerated() {
+            // Standing removal, belt and braces: the pack
+            // already excludes it, but 京雄快线 must never
+            // draw even if a future pack re-adds it.
+            if city == "bj", line.line.contains("京雄快线") {
+                continue
+            }
+            var colorHex = "FF9500"
+            var bestScore = 0
+            for entry in constructionEntries {
+                guard let hex = entry.colorHex,
+                      !hex.isEmpty else { continue }
+                let score = ConstructionMap48.matchScore(
+                    entryLine: entry.line,
+                    coordLine: line.line)
+                if score > bestScore {
+                    bestScore = score
+                    colorHex = hex
+                }
+            }
+            var run: [CLLocationCoordinate2D] = []
+            var runIndex = 0
+            func flushRun() {
+                if run.count >= 2 {
+                    out.append(LinePath(
+                        id: "construction-\(index)-\(runIndex)",
+                        colorHex: colorHex, coords: run,
+                        plan: true))
+                    runIndex += 1
+                }
+                run = []
+            }
+            for station in line.stations {
+                guard let lat = station.lat,
+                      let lon = station.lon else {
+                    flushRun()
+                    continue
+                }
+                let coord = realMapDisplayCoord(lat: lat,
+                                                lng: lon)
+                // Identical adjacent coordinates (one
+                // harvested pair) add no segment; keep
+                // the run going through the single point.
+                if let last = run.last,
+                   last.latitude == coord.latitude,
+                   last.longitude == coord.longitude {
+                    continue
+                }
+                run.append(coord)
+            }
+            flushRun()
+        }
+        return out
     }
 
     // MARK: Real track geometry (all cities, OSM)
@@ -650,7 +993,7 @@ final class RealMapStore: ObservableObject {
             if let data = data {
                 let lang = self.bridge?.realMapSettingsStore?.effectiveLanguage ?? .zhHans
                 self.loadedPlanOverlay = self.planOverlay
-                if self.planOverlay {
+                if self.planOverlay, c == "bj" {
                     // Augmented copy carries 22号线/京雄快线;
                     // give their stations real coordinates so
                     // the lines/pins plot on the basemap.
@@ -1295,7 +1638,16 @@ final class RealMapStore: ObservableObject {
         var out: [LinePath] = []
         for k in e.data.lineOrder {
             guard let l = e.data.lines[k] else { continue }
-            if k == "JXB" || (!planOverlay && k == "22") { continue }
+            // Beijing construction lines in the augmented
+            // data: JXB never draws on the geographic map
+            // (standing removal), 22号线 draws only in
+            // 建设地图 mode. A same-named operating line in
+            // another city must not be filtered by
+            // Beijing's rule; other cities' construction
+            // lines come from the packed coordinates
+            // (constructionLinePaths, appended below).
+            if city == "bj",
+               k == "JXB" || (!planOverlay && k == "22") { continue }
             var pairs: [(String, String)] = Array(
                 zip(l.stations, l.stations.dropFirst()))
             // Ordinary data carries only the operating DAX
@@ -1324,7 +1676,7 @@ final class RealMapStore: ObservableObject {
                     out.append(LinePath(
                         id: runIndex == 0 ? k : "\(k)-\(runIndex)",
                         colorHex: l.color, coords: coords,
-                        plan: planOverlay && k == "22"))
+                        plan: planOverlay && city == "bj" && k == "22"))
                     runIndex += 1
                 }
                 coords = []
@@ -1338,7 +1690,7 @@ final class RealMapStore: ObservableObject {
                 // on the 建设地图. A dropped segment breaks
                 // the polyline into separate runs so no curve
                 // bridges across it.
-                if k == "DAX",
+                if city == "bj", k == "DAX",
                    (!BjPlanData.displayedDaxStationSet.contains(a)
                     || !BjPlanData.displayedDaxStationSet.contains(b)) {
                     flushRun()
@@ -1378,7 +1730,11 @@ final class RealMapStore: ObservableObject {
             }
             flushRun()
         }
-        return clipToCityBounds(out)
+        // Operating lines clip to the city bounds;
+        // construction lines append after the clip —
+        // extensions run past the operating bounds by
+        // design and must not be cut at them.
+        return clipToCityBounds(out) + constructionLinePaths()
     }
 
     /// B91 (user 2026-12-18): the real map shows only
@@ -1853,6 +2209,157 @@ struct RealMapHomeView: View {
             }
         }
         .animation(.easeInOut(duration: 0.22), value: store.selected)
+        // 48城建设地图 panel (2026-12-20, user): while the
+        // 建设地图 mode is up and no station card is open,
+        // this city's construction entries list over the
+        // operating-line base map. Entries without real
+        // coordinates are 坐标待核 list-only — no fake
+        // line is drawn for them. Tapping a station swaps
+        // in the station card above; closing it brings
+        // the panel back.
+        .overlay(alignment: .bottom) {
+            if store.planOverlay, store.selected == nil,
+               store.dataReady {
+                ConstructionMapPanel()
+                    .environmentObject(store)
+                    .padding(.horizontal, 12)
+                    .padContentColumn(background: nil)
+                    .padding(.bottom, 21)
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .transition(.move(edge: .bottom)
+                        .combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.22),
+                   value: store.planOverlay)
+    }
+}
+
+
+// MARK: - 建设地图 panel (48城, 2026-12-20)
+//
+// Lists the current city's construction entries over the
+// operating-line base map. Year-end-2026 expected
+// openings carry the 「2026年12月地图」 label with the
+// entry's 预计 wording kept. Drawn status follows the
+// packed coordinates: 已画线 only when a matching packed
+// line has a drawable segment (Beijing 22号线 via its
+// existing drawing), 坐标待核 · 未画线 when none does,
+// 坐标加载中 while the city's packed file is still
+// loading, and 京雄快线 坐标已有 · 未画线 under the
+// standing removal — the panel never implies a line the
+// map does not draw.
+struct ConstructionMapPanel: View {
+    @EnvironmentObject var store: RealMapStore
+
+    private var cityName: String {
+        let lang = store.bridge?.realMapSettingsStore?
+            .effectiveLanguage ?? .zhHans
+        return SettingsData.cityName(store.city, lang: lang)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text("建设地图 · \(cityName)")
+                    .font(.headline)
+                if store.constructionEntries.contains(where: {
+                    ConstructionMap48.isDec2026(
+                        city: store.city, line: $0.line,
+                        segment: $0.segment)
+                }) {
+                    Text(ConstructionMap48.dec2026Label)
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 6)
+                        .frame(height: 20)
+                        .background(Color.orange)
+                        .clipShape(RoundedRectangle(
+                            cornerRadius: 5,
+                            style: .continuous))
+                }
+                Spacer()
+            }
+            Text("运营线为底线；建设线按真实坐标画段，缺坐标处断线不连")
+                .font(.caption2)
+                .foregroundColor(.secondary)
+            if store.constructionEntries.isEmpty {
+                Text(store.constructionLoaded
+                     ? "暂无该城市建设地图数据" : "加载中…")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .padding(.vertical, 4)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(store.constructionEntries,
+                                id: \.self) { e in
+                            entryRow(e)
+                        }
+                    }
+                    .frame(maxWidth: .infinity,
+                           alignment: .leading)
+                }
+                .frame(maxHeight: 200)
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .systemBackground)
+            .opacity(0.92))
+        .clipShape(RoundedRectangle(cornerRadius: 16,
+                                    style: .continuous))
+    }
+
+    @ViewBuilder
+    private func entryRow(_ e: ConstructionEntry) -> some View {
+        let dec2026 = ConstructionMap48.isDec2026(
+            city: store.city, line: e.line, segment: e.segment)
+        // nil while this city's packed coordinates have
+        // not loaded: 坐标加载中, never a guessed 已画线
+        // or 坐标待核. Entries themselves only list once
+        // loaded (empty list shows 加载中/暂无 above).
+        let drawn = ConstructionMap48.isDrawn(
+            city: store.city, line: e.line,
+            coordLines: store.panelCoordLines)
+        let coordsNotDrawn = ConstructionMap48
+            .hasCoordsNotDrawn(city: store.city, line: e.line)
+        HStack(alignment: .top, spacing: 8) {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color(hex: e.colorHex ?? "FF9500"))
+                .frame(width: 22, height: 8)
+                .padding(.top, 5)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(e.segment.map { "\(e.line) · \($0)" }
+                     ?? e.line)
+                    .font(.subheadline.weight(.semibold))
+                HStack(spacing: 6) {
+                    if dec2026 {
+                        Text(ConstructionMap48.dec2026Label)
+                            .font(.caption2.weight(.bold))
+                            .foregroundColor(.orange)
+                    }
+                    Text(drawn == true ? "已画线"
+                         : coordsNotDrawn ? "坐标已有 · 未画线"
+                         : drawn == nil ? "坐标加载中…"
+                         : "坐标待核 · 未画线")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                    if let st = e.stage, !st.isEmpty {
+                        Text(st).font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                    if let x = e.expected, !x.isEmpty {
+                        Text(x).font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                    if let n = e.stations {
+                        Text("\(n)站").font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+            Spacer()
+        }
     }
 }
 

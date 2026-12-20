@@ -59,14 +59,21 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "沈阳交路信息更新。",
+            "iPad 界面修复：设置与列表滑动、搜索栏位置、路线方案布局。",
             "车型图更新。",
-            "「即将开通」可查看全国城市。",
-            "上海卡面已更新。",
-            "石家庄线路图更新。",
-            "移除西咸智轨。",
-            "北京建设地图更新。",
+            "地图站位修正。",
         ],
+        "zh-Hant": [
+            "iPad 介面修復：設定與列表滑動、搜尋欄位置、路線方案佈局。",
+            "車型圖更新。",
+            "地圖站位修正。",
+        ],
+        "en": [
+            "iPad interface fixes: settings and list scrolling, search bar position, route layout.",
+            "Rolling-stock images updated.",
+            "Map station position corrected.",
+        ],
+    ],
         "zh-Hant": [
             "瀋陽交路資訊更新。",
             "車型圖更新。",
@@ -96,7 +103,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C37" else { return nil }
+        guard build == "26C38" else { return nil }
         return Self.c35Lines[language]
     }
 

@@ -586,3 +586,295 @@ enum BjPlanData {
         return d
     }
 }
+
+// MARK: - 48城建设地图 (2026-12-20, user)
+//
+// First deliverable slice: the geographic 建设地图 entry is
+// no longer Beijing-only. Every one of the 48 cities
+// (SettingsData.cities) gets the entry while the 通用
+// 建设图检索 switch is on; off = the entry and the panel
+// never appear, exactly like the Beijing gate before, and
+// nothing here goes into the update notes.
+//
+// What draws: the operating network from the real OSM
+// track geometry already bundled per city
+// (web/track/track-<city>.json) — the same base the plain
+// 地图 draws — plus construction lines from the harvested
+// real station coordinates packed per city in
+// web/construction-coords/construction-<city>.json
+// (web/gen_construction_coords.py; WGS-84 from OSM station
+// features / Wikidata P625 / existing latlng tables,
+// 2026-12-20). Only a segment whose two adjacent stations
+// both carry coordinates draws; a missing coordinate breaks
+// the line — no interpolation, no hand-placed geometry
+// (the removed hand-placed Beijing set must not come
+// back). Entries with no drawable segment list in the
+// panel marked 坐标待核 · 未画线. Beijing 22号线 keeps its
+// existing BjPlanData.geoCoords drawing and is not in the
+// packed data (no double-draw); 京雄快线 likewise stays
+// unpacked and off the geographic map per the standing
+// removal (2026-12-19), listing as 坐标已有 · 未画线.
+//
+// Entry data is the existing construction-progress set
+// (cloud JSON, 160 entries / 37 cities at 2026-12-20,
+// plus the bundled seed) — reused, never re-typed here.
+// Cities with no entry show 暂无该城市建设地图数据.
+
+/// One packed construction line from
+/// construction-coords/construction-<city>.json: station
+/// order as harvested, WGS-84 coordinates, nil where no
+/// real source exists (never interpolated).
+struct ConstructionCoordLine: Equatable {
+    struct Station: Equatable {
+        var name: String
+        var lat: Double?
+        var lon: Double?
+    }
+    var line: String
+    var segment: String?
+    var stations: [Station]
+
+    /// Segments that actually draw: adjacent stations both
+    /// carrying coordinates, endpoints not identical (one
+    /// harvested pair, 深圳22号线油松/松和， shares a single
+    /// coordinate — a zero-length segment draws nothing).
+    var drawableSegments: Int {
+        var n = 0
+        for (a, b) in zip(stations, stations.dropFirst()) {
+            if let aLat = a.lat, let aLon = a.lon,
+               let bLat = b.lat, let bLon = b.lon,
+               aLat != bLat || aLon != bLon {
+                n += 1
+            }
+        }
+        return n
+    }
+}
+
+enum ConstructionMap48 {
+    /// All 48 city keys, in SettingsData order. The map
+    /// menu shows the 建设地图 entry for each of these
+    /// while the 建设图检索 switch is on.
+    static var cityKeys: [String] { SettingsData.cities.map(\.key) }
+
+    /// Year-end-2026 expected openings (user 2026-12-20):
+    /// these entries carry the 「2026年12月地图」 label on
+    /// the construction map, keeping the 预计 wording —
+    /// never shown as already open. One rule per line:
+    /// (city, substrings that must all appear in
+    /// line+segment). 15 rules; 杭州10号线二期/三期 are
+    /// separate rules so either naming in the cloud data
+    /// labels. 济南9号线 (年内全部建成 ≠ 开通) is
+    /// deliberately absent.
+    static let dec2026Rules: [(city: String, must: [String])] = [
+        ("bj", ["22号线"]),
+        ("bj", ["京雄快线"]),
+        ("sh", ["22号线"]),
+        ("cc", ["1号线", "南延"]),
+        ("cc", ["3号线", "南延"]),
+        ("qd", ["2号线", "二期"]),
+        ("sjz", ["1号线", "二期"]),
+        ("sjz", ["1号线", "三期"]),
+        ("gz", ["12号线", "中段"]),
+        ("gz", ["13号线", "二期"]),
+        ("hz", ["10号线", "二期"]),
+        ("hz", ["10号线", "三期"]),
+        ("hz", ["杭德"]),
+        ("jn", ["6号线"]),
+        ("nb", ["10号线"]),
+    ]
+
+    /// The label shown for a year-end entry. Exact user
+    /// wording; the entry's own 预计… expected text stays
+    /// beside it.
+    static let dec2026Label = "2026年12月地图"
+
+    static func isDec2026(city: String, line: String,
+                          segment: String?) -> Bool {
+        let text = line + (segment ?? "")
+        return dec2026Rules.contains {
+            $0.city == city && $0.must.allSatisfy { text.contains($0) }
+        }
+    }
+
+    /// Whether this entry's line is actually drawn on the
+    /// geographic map: Beijing 22号线 (existing geoCoords
+    /// drawing), or a packed construction-coords line
+    /// matching the entry with at least one drawable
+    /// segment. nil while the city's packed coordinates
+    /// have not loaded yet — the panel shows 坐标加载中
+    /// rather than guessing either way. 京雄快线 is never
+    /// drawn (standing removal; see hasCoordsNotDrawn).
+    static func isDrawn(
+        city: String, line: String,
+        coordLines: [ConstructionCoordLine]?
+    ) -> Bool? {
+        if city == "bj", line.contains("京雄快线") {
+            return false
+        }
+        if city == "bj", line.contains("22号线") {
+            return true
+        }
+        guard let coordLines = coordLines else { return nil }
+        return coordLines.contains {
+            $0.drawableSegments > 0
+                && matchScore(entryLine: line,
+                              coordLine: $0.line) > 0
+        }
+    }
+
+    /// Entry-line ↔ packed-line name match score (0 = no
+    /// match). The harvest copied most names from the
+    /// construction-progress entries but split some into
+    /// segment lines （长春1号线南延先期/后段） and kept
+    /// parenthetical aliases (28号线（CBD线）一期,
+    /// 市域（郊）铁路成眉线（S5） vs the S5线 entry), so
+    /// matching is scored, not exact: equal after stripping
+    /// punctuation/parentheticals, else containment (never
+    /// across a digit boundary — 18号线 must not match
+    /// 8号线）, else a digit/latin-bearing parenthetical
+    /// alias, else equality once a 一期/二期… suffix is
+    /// dropped from the one side that carries it
+    /// (13号线南延 entry vs 13号线二期（南延） harvest).
+    /// Colour selection takes the highest score; drawn
+    /// status takes any positive score with a drawable
+    /// segment. Verified against the bundled seed entries
+    /// and the Beijing phase-3 names at pack time.
+    static func matchScore(entryLine: String,
+                           coordLine: String) -> Int {
+        func stripPunct(_ s: String) -> String {
+            let punct: Set<Character> = [
+                " ", "（", "）", "(", ")", "·", "-",
+                "—", "、", "/", "，", ",",
+            ]
+            return String(s.filter { !punct.contains($0) })
+        }
+        func variants(_ s: String) -> [String] {
+            var dropped = ""
+            var depth = 0
+            for ch in s {
+                if ch == "（" || ch == "(" { depth += 1 }
+                else if ch == "）" || ch == ")" {
+                    depth = max(0, depth - 1)
+                } else if depth == 0 { dropped.append(ch) }
+            }
+            var out: [String] = []
+            for v in [stripPunct(s), stripPunct(dropped)]
+            where !v.isEmpty && !out.contains(v) {
+                out.append(v)
+            }
+            return out
+        }
+        func aliases(_ s: String) -> [String] {
+            var out: [String] = []
+            var current: String?
+            for ch in s {
+                if ch == "（" || ch == "(" {
+                    current = ""
+                } else if ch == "）" || ch == ")" {
+                    if let c = current {
+                        let a = stripPunct(c)
+                        // Pure-Chinese aliases （支线/南延）
+                        // match half the network; only
+                        // digit/latin aliases (S5, CBD线,
+                        // 20号线一期） are identifying.
+                        if a.count >= 2,
+                           a.contains(where: {
+                               $0.isNumber || $0.isLetter
+                                   && $0.isASCII
+                           }) {
+                            out.append(a)
+                        }
+                    }
+                    current = nil
+                } else if current != nil {
+                    current?.append(ch)
+                }
+            }
+            return out
+        }
+        func containsOK(_ big: String,
+                        _ small: String) -> Bool {
+            var search = big[...]
+            while let r = search.range(of: small) {
+                if r.lowerBound == big.startIndex
+                    || !big[big.index(before: r.lowerBound)]
+                        .isNumber {
+                    return true
+                }
+                search = big[r.upperBound...]
+            }
+            return false
+        }
+        let entryVariants = variants(entryLine)
+        let coordVariants = variants(coordLine)
+        var best = 0
+        for a in entryVariants {
+            for b in coordVariants {
+                if a == b {
+                    best = max(best, 100)
+                } else if b.count >= 3, containsOK(a, b) {
+                    best = max(best, 80)
+                } else if a.count >= 3, containsOK(b, a) {
+                    best = max(best, 80)
+                }
+            }
+        }
+        if best > 0 { return best }
+        for a in entryVariants {
+            for alias in aliases(coordLine)
+            where containsOK(a, alias)
+                || containsOK(alias, a) {
+                return 60
+            }
+        }
+        for b in coordVariants {
+            for alias in aliases(entryLine)
+            where containsOK(b, alias)
+                || containsOK(alias, b) {
+                return 60
+            }
+        }
+        if entryLine.contains("期") != coordLine.contains("期") {
+            func dropPhase(_ s: String) -> String {
+                var out = s
+                for p in ["一期", "二期", "三期", "四期",
+                          "五期"] {
+                    out = out.replacingOccurrences(
+                        of: p, with: "")
+                }
+                return out
+            }
+            let e = Set(entryVariants.map(dropPhase))
+            let c = Set(coordVariants.map(dropPhase))
+            if !e.isDisjoint(with: c) { return 50 }
+        }
+        return 0
+    }
+
+    /// Coordinates exist in the repo but the line is not
+    /// drawn under the standing removal: 京雄快线.
+    static func hasCoordsNotDrawn(city: String, line: String) -> Bool {
+        city == "bj" && line.contains("京雄快线")
+    }
+
+    /// Beijing phase-3 approved projects (11, 首都之窗
+    /// 2022环评口径 via the 2026-12-20 prep report).
+    /// Names verbatim from the report. Drawn status comes
+    /// from the packed coordinates like every other entry
+    /// (isDrawn) — several have drawable segments, the
+    /// rest list as 坐标待核.
+    static let beijingPhase3: [String] = [
+        "1号线支线",
+        "7号线三期",
+        "11号线二期",
+        "15号线二期",
+        "17号线二期支线",
+        "19号线二期",
+        "20号线一期",
+        "25号线三期（丽金线）",
+        "M101线一期",
+        "S6线一期",
+        "亦庄线—5/10号线联络线",
+    ]
+}

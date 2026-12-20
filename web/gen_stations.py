@@ -19,6 +19,10 @@ if not SVG.exists():
     SVG = pathlib.Path('/home/hatch/workspace/metro-app/vendor/MTR2.8.0.svg')
 NS = '{http://www.w3.org/2000/svg}'
 # Labels that look like stations but are not (legend / area / place names).
+# C38 hand fix (user 2026-12-20 screenshot): 中国美术馆 snapped to
+# 东四's marker (x 1985); stations.json hand-corrected to x 1946
+# (its own platform rect centre ~1945.5 in the SVG). Rerunning
+# this generator reintroduces the wrong snap — re-apply after.
 DENY = {'图例', '图例东', '图例桥西'}  # B63: 九号村 is an operating T1 station, no longer denied (edit only — do not rerun this generator to add it; stations.json was hand-inserted, rerunning drops en/hand coords)  # 26E124: 上地软件园/万安/上岸/东北旺 removed — real stations, hand-filled coords in stations.json (coords package 2026-11-24)
 
 def parse_transform(s):

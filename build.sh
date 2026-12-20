@@ -851,6 +851,18 @@ mkdir -p "$APP_ROOT/track"
 for f in web/track/*.json; do cp "$f" "$APP_ROOT/track/"; done
 test -f "$APP_ROOT/track/track-bj.json" || { echo "ERROR: track/track-bj.json missing - Beijing real map would fall back to smoothing" >&2; exit 1; }
 test -f "$APP_ROOT/track/track-sh.json" || { echo "ERROR: track/track-sh.json missing - Shanghai real map would fall back to smoothing" >&2; exit 1; }
+# Construction-line station coordinates for the 48城建设地图
+# (2026-12-20; web/gen_construction_coords.py packs the
+# harvested WGS-84 coordinates per city — OSM/Wikidata/
+# existing latlng, null where no real source, Beijing
+# 22号线/京雄快线/大兴机场线北延 deliberately unpacked).
+# RealMapView loads construction-coords/construction-<city>.json
+# per city while the 建设地图 overlay is on and draws only
+# segments whose adjacent stations both carry coordinates.
+mkdir -p "$APP_ROOT/construction-coords"
+for f in web/construction-coords/*.json; do cp "$f" "$APP_ROOT/construction-coords/"; done
+test -f "$APP_ROOT/construction-coords/construction-bj.json" || { echo "ERROR: construction-coords/construction-bj.json missing - 建设地图 would draw no construction lines" >&2; exit 1; }
+test -f "$APP_ROOT/construction-coords/construction-sy.json" || { echo "ERROR: construction-coords/construction-sy.json missing - 建设地图 would draw no construction lines" >&2; exit 1; }
 # Featured stations (user 2026-12-06 「都加」): station-page
 # 「特色站」 label + description and line-map star marks.
 # Native reads featured/<city>.json; the web build inlines

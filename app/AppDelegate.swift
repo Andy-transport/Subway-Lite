@@ -4252,7 +4252,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func currentMapType() -> String {
         if mapGeoMode {
-            return (mapPlanGeoMode && currentCity == "bj" && planSearchOn)
+            // 48城建设地图 (2026-12-20, user): the geographic
+            // construction map exists for every city while
+            // the 建设图检索 switch is on, not Beijing only.
+            return (mapPlanGeoMode && planSearchOn)
                 ? "planmap" : "geo"
         }
         if currentCity != "bj" { return "line" }
@@ -4277,11 +4280,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if type == "geo" || type == "planmap" {
             // 地图 = the native MapKit map as a view mode of
             // this tab (station card + set from/to unchanged).
-            // 建设地图 = same basemap with the construction
-            // lines overlaid; Beijing + switch on only, a
+            // 建设地图 = same basemap with the operating
+            // lines plus this city's construction entries
+            // (48城, 2026-12-20 user); switch on only, a
             // stale menu action falls back to plain 地图.
             mapGeoMode = true
-            mapPlanGeoMode = type == "planmap" && currentCity == "bj" && planSearchOn
+            mapPlanGeoMode = type == "planmap" && planSearchOn
             UserDefaults.standard.set(true, forKey: "metro-map-geo")
             UserDefaults.standard.set(mapPlanGeoMode, forKey: "metro-map-plangeo")
             syncMapGeoModeToWeb()
@@ -4366,16 +4370,23 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                     self?.pickMapType("plan")
                 }
                 actions.append(plan)
-                // 建设地图 (2026-12-12, user): MapKit basemap
-                // with 22号线/京雄快线 overlaid. Same switch
-                // gate as the 建设图 entry.
-                let planmap = UIAction(title: L("map.type.planmap"),
-                                       image: UIImage(named: "PlanGeoIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "map.fill"),
-                                       state: type == "planmap" ? .on : .off) { [weak self] _ in
-                    self?.pickMapType("planmap")
-                }
-                actions.append(planmap)
             }
+        }
+        // 建设地图 (2026-12-12 Beijing; 48城 2026-12-20,
+        // user): MapKit basemap, operating lines from the
+        // bundled OSM track geometry, this city's
+        // construction entries listed over it; lines draw
+        // only where real coordinates exist (Beijing
+        // 22号线), the rest are 坐标待核 list-only. Same
+        // 建设图检索 switch gate for every city: off = no
+        // entry at all.
+        if planSearchOn {
+            let planmap = UIAction(title: L("map.type.planmap"),
+                                   image: UIImage(named: "PlanGeoIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "map.fill"),
+                                   state: type == "planmap" ? .on : .off) { [weak self] _ in
+                self?.pickMapType("planmap")
+            }
+            actions.append(planmap)
         }
         let geo = UIAction(title: L("map.type.geo"),
                            image: UIImage(named: "NavArrowIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "location.fill"),
@@ -6219,14 +6230,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // visible. Glass off / below iOS 26 = thick material.
     func mapCardGlassEffect() -> UIVisualEffect {
         if #available(iOS 26.0, *), GlassSettings.enabled {
-            let glass = UIGlassEffect(style: .regular)
-            // B99: light tint only — 0.55/0.62 read as a
-            // solid plate with no glass visible (same fix
-            // as the real-map card).
+            // 26C38 (user 2026-12-20 「卡片增强透明度」on
+            // the 配线图 page): .clear glass + much lighter
+            // tint so the track layout shows through more.
+            let glass = UIGlassEffect(style: .clear)
             glass.tintColor = UIColor {
                 $0.userInterfaceStyle == .dark
-                    ? UIColor(white: 0, alpha: 0.25)
-                    : UIColor(white: 1, alpha: 0.35)
+                    ? UIColor(white: 0, alpha: 0.10)
+                    : UIColor(white: 1, alpha: 0.15)
             }
             return glass
         }

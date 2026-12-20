@@ -183,25 +183,21 @@ struct SettingsRootView: View {
         // 2026-12-18 切到设置自动进入通用）;
         // nested value links push here.
         NavigationStack(path: $detailPath) {
-            VStack(spacing: 0) {
-                // B91 iPad system-Settings
-                // style: big title card at
-                // the top of the detail
-                // column (icon + category
-                // title on a white grouped
-                // card), detail lists below
-                // keep their grouped cards.
-                // C31 iPad: detail header card
-                // removed on every page (user
-                // 2026-12-19 所有页面这个地方去掉）;
-                // the right list now scrolls as
-                // one whole pane.
-                routeView(selectedRoute ?? .general)
-            }
-            .background(Color(uiColor: .systemGroupedBackground))
-            .navigationDestination(for: SettingsRoute.self) { route in
-                routeView(route)
-            }
+            // C38 iPad (user 2026-12-20
+            // 「iPad 完全无法滑动」): the detail
+            // list is the stack root itself, no
+            // VStack wrapper — a List inside a
+            // VStack in the split-view detail
+            // column can take its full content
+            // height and clip below the pane
+            // instead of scrolling (通用 cut at
+            // 特色卡面, no drag). C31 header card
+            // stays removed.
+            routeView(selectedRoute ?? .general)
+                .background(Color(uiColor: .systemGroupedBackground))
+                .navigationDestination(for: SettingsRoute.self) { route in
+                    routeView(route)
+                }
         }
         .id(selectedRoute)
         .onChange(of: selectedRoute) { _ in
@@ -250,33 +246,28 @@ struct SettingsRootView: View {
                     settingsSidebar
                         .navigationSplitViewColumnWidth(
                             min: 320, ideal: 380, max: 460)
-                        // C33 iPad: the outer modifier
-                        // below did not reach the columns'
-                        // navigation bars — titles still
-                        // sat ~200pt down with a big blank
-                        // band above the first row (user
-                        // 2026-12-19 高度有问题，联系我们
-                        // screenshot). Ignore the top safe
-                        // area inside each column so both
-                        // title rows move up beside the
-                        // top tab capsule.
-                        .modifier(TiledTopSafeAreaModifier(
-                            ignore: DuoLayout.isWideColumnLayout(
-                                contentWidth: pageWidth)))
                 } detail: {
                     settingsDetail
-                        .modifier(TiledTopSafeAreaModifier(
-                            ignore: DuoLayout.isWideColumnLayout(
-                                contentWidth: pageWidth)))
                 }
                 .navigationSplitViewStyle(.balanced)
-                // C31 iPad: page sat too low under
-                // the top tab capsule's safe area;
-                // titles move up beside it (user
-                // 2026-12-19 整体页面太靠下整体上移）.
-                .modifier(TiledTopSafeAreaModifier(
-                    ignore: DuoLayout.isWideColumnLayout(
-                        contentWidth: pageWidth)))
+                // C38 iPad: C33's ignoresSafeArea
+                // (.container, .top) on both columns
+                // and the split view moved titles up
+                // beside the top tab capsule, but it
+                // also pulled each column's safe-area
+                // insets with it — the 车型检索 search
+                // bar (safeAreaInset) landed on top of
+                // the capsule (user 2026-12-20
+                // screenshot) and the detail list
+                // would not scroll. The lift now
+                // happens once, at the hosting
+                // controller (negative
+                // additionalSafeAreaInsets.top in
+                // updateLayoutConstraints), so the
+                // columns keep consistent insets:
+                // title beside the capsule, search
+                // bar below the title row, lists
+                // scroll.
                 .environment(\.tiledPane, true)
                 .id(detailResetToken)
             } else {
@@ -471,18 +462,6 @@ private struct DetailScrollOffsetModifier: ViewModifier {
     }
 }
 
-private struct TiledTopSafeAreaModifier: ViewModifier {
-    let ignore: Bool
-    func body(content: Content) -> some View {
-        if ignore {
-            content.ignoresSafeArea(
-                .container, edges: .top)
-        } else {
-            content
-        }
-    }
-}
-
 /// Exit button for a Settings secondary page in the
 /// tiled (unfolded Duo / iPad) split view (user
 /// 2026-12-18 「补齐所有的退出按钮」): the detail
@@ -660,8 +639,30 @@ final class SettingsHostingController: UIViewController {
         // (88pt: bar top sits ~84pt above the window
         // bottom) in that posture only; landscape
         // sidebar postures keep 0.
+        // C38 iPad title lift (replaces C33's
+        // ignoresSafeArea on the split-view
+        // columns, which broke detail scrolling
+        // and pulled the 车型检索 search bar over
+        // the top tab capsule): on the wide
+        // (iPad) layout, cancel the top safe
+        // area down to the status-bar height, so
+        // both columns' navigation title rows
+        // sit beside the capsule instead of
+        // ~200pt down, while every column inset
+        // (nav bar, safeAreaInset search bar,
+        // list scroll insets) stays consistent.
+        // Measured from the parent view's safe
+        // area, so the negative inset cannot
+        // feed back into itself. Phone / Duo /
+        // narrow windows keep 0.
+        let statusH = view.window?.windowScene?
+            .statusBarManager?.statusBarFrame.height ?? 24
+        let topLift = DuoLayout.isWideColumnLayout(
+            contentWidth: view.bounds.width)
+            ? -max(0, view.safeAreaInsets.top - statusH)
+            : 0
         hc.additionalSafeAreaInsets = UIEdgeInsets(
-            top: 0, left: 0,
+            top: topLift, left: 0,
             bottom: DuoLayout.isUnfoldedPortrait ? 88 : 0,
             right: -view.duoExcessRightInset)
         activeConstraints = constraints

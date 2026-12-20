@@ -2697,7 +2697,27 @@ struct TransferHomeView: View {
 
     var body: some View {
         Group {
-            if tiledLayout && secondaryOpen {
+            if tiledLayout && store.resultsOpen
+                && !store.detailOpen
+                && !store.meetingOpen
+                && !store.cityPickerOpen {
+                // C38 iPad (user 2026-12-20
+                // 「点击搜索之后，左边的页面应该
+                // 消失」): after searching, the
+                // home column goes away and the
+                // route results take the full
+                // width. Tapping a route brings
+                // the two-pane layout back
+                // (left = results, right =
+                // detail, next branch); closing
+                // the results (xmark) returns to
+                // the home column. Meeting point
+                // / city picker keep the home
+                // column beside them.
+                secondaryPane
+                    .frame(maxWidth: .infinity)
+                    .environment(\.tiledPane, true)
+            } else if tiledLayout && secondaryOpen {
                 HStack(spacing: 0) {
                     // B89/B91 adjacent-level navigation
                     // (user 2026-12-18, iPad then Duo
@@ -3522,8 +3542,17 @@ struct TransferHomeView: View {
         // pages keep the old 300pt floor.
         .frame(height: min(suggestContentHeight,
                            max(300, pageHeight * 0.62)))
-        .modifier(TransferFieldsGlassCard())
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        // C38 (user 2026-12-20 「边」): the
+        // panel's edges align with the fields
+        // card above it — same width (pinned
+        // to the overlay's full width instead
+        // of the rows' intrinsic width) and
+        // the same 26pt corner radius (was
+        // 16, so the top corners visibly
+        // disagreed with the card's).
+        .frame(maxWidth: .infinity)
+        .modifier(TransferFieldsGlassCard(cornerRadius: 26))
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .shadow(color: Color.black.opacity(0.18), radius: 12, y: 4)
     }
 
@@ -4616,6 +4645,34 @@ struct RouteCardView: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    // C38 iPad (user 2026-12-20
+                    // 「把预估耗时放到左边」): with
+                    // the detail open in the right
+                    // pane, the estimated-duration
+                    // range lives on the selected
+                    // route's card in the left
+                    // results pane (the detail
+                    // summary drops its copy in
+                    // that layout). Same range /
+                    // wording as the detail card.
+                    if selected, store.detailOpen,
+                       let e = store.engine,
+                       let range = e.routeDurationRange(route) {
+                        Text(e.li(["预估耗时", "預估耗時",
+                                   "Estimated time"])
+                             + " \(range.0)–\(range.1) "
+                             + e.li(["分钟", "分鐘", "min"])
+                             + " · "
+                             + e.li(["刚好赶上–刚错过一班，含停站",
+                                     "剛好趕上–剛錯過一班，含停站",
+                                     "Just catch it – just miss it, incl. stops"]))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.primary)
+                            .fixedSize(horizontal: false,
+                                       vertical: true)
+                            .frame(maxWidth: .infinity,
+                                   alignment: .leading)
+                    }
                     if let e = store.engine {
                         let warn = e.routeOpWarning(route)
                         if !warn.isEmpty {
@@ -5263,7 +5320,15 @@ struct RouteDetailView: View {
                 // Estimated duration merged into the top
                 // route card (user 2026-12-19 合二为一）:
                 // no separate big card, range on one line.
-                if let range = e.routeDurationRange(r) {
+                // C38 iPad: in the tiled two-pane
+                // layout the range moved to the
+                // selected card in the left results
+                // pane (user 2026-12-20 「把预估耗时
+                // 放到左边」), so the detail summary
+                // drops it there; phone / single-pane
+                // detail keeps it.
+                if !(tiledPane && store.resultsOpen),
+                   let range = e.routeDurationRange(r) {
                     Divider()
                     VStack(alignment: .leading, spacing: 2) {
                             Text(e.li(["预估耗时", "預估耗時", "Estimated time"]))
