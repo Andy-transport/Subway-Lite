@@ -292,6 +292,16 @@ struct SettingsRootView: View {
                 }
             }
         }
+        // Duo unfolded portrait bottom bar (full-matrix
+        // audit: tab-settings 底栏压行): the floating
+        // bottom tab bar overlays the tiled columns and
+        // a bottom safe-area inset only adds end-of-list
+        // clearance — mid-list rows still scroll under
+        // the pill. Shrink the page viewport itself by
+        // the bar clearance so no row ever sits under
+        // it; the hosting grouped background fills the
+        // strip below. Other postures: clearance 0.
+        .padding(.bottom, DuoLayout.bottomTabBarClearance)
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageWidth = g.size.width }
@@ -629,16 +639,9 @@ final class SettingsHostingController: UIViewController {
             hc.view.topAnchor.constraint(equalTo: view.topAnchor),
             hc.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ]
-        // Unfolded portrait (run #21 tab-settings
-        // 底栏压行, full/half portrait): the floating
-        // bottom tab bar overlays both tiled columns
-        // and the system safe area does not account
-        // for it, so the last sidebar/detail rows
-        // could not scroll clear. Hand the bar's
-        // clearance back as a bottom safe-area inset
-        // (88pt: bar top sits ~84pt above the window
-        // bottom) in that posture only; landscape
-        // sidebar postures keep 0.
+        // Unfolded portrait bottom-bar clearance lives
+        // in SettingsRootView's bottom padding (see
+        // there); no bottom safe-area inset here.
         // C38 iPad title lift (replaces C33's
         // ignoresSafeArea on the split-view
         // columns, which broke detail scrolling
@@ -661,9 +664,15 @@ final class SettingsHostingController: UIViewController {
             contentWidth: view.bounds.width)
             ? -max(0, view.safeAreaInsets.top - statusH)
             : 0
+        // Bottom: 0 — the root view's bottom padding
+        // (DuoLayout.bottomTabBarClearance in
+        // SettingsRootView) now shrinks the viewport
+        // above the floating bar; keeping the old 88pt
+        // safe-area inset as well would double the
+        // end-of-list gap.
         hc.additionalSafeAreaInsets = UIEdgeInsets(
             top: topLift, left: 0,
-            bottom: DuoLayout.isUnfoldedPortrait ? 88 : 0,
+            bottom: 0,
             right: -view.duoExcessRightInset)
         activeConstraints = constraints
         NSLayoutConstraint.activate(constraints)
@@ -760,7 +769,18 @@ extension MapViewController: SettingsBridge {
     /// Show the native Settings page for the 设置 tab. The web view is
     /// hidden (not destroyed) and its Settings overlays are parked.
     func presentNativeSettings() {
-        guard !splashShowing else { return }
+        // Same gate as the other native tabs: a call
+        // landing during splash / What's New / privacy
+        // consent is dropped here and replayed by
+        // presentNativeSettingsIfNeeded at the reveal
+        // (full-matrix audit: tab-settings 整页空白 in
+        // 4 postures — Settings was the only native tab
+        // with no reveal replay, so a cold-launch tab
+        // selection during the splash left its empty
+        // container on screen, pure white, until the
+        // user re-tapped the tab).
+        guard !splashShowing, !whatsNewShowing,
+              !PrivacyGate.shared.isShowing else { return }
         if appearanceView != nil { dismissAppearance() }
         if languageView != nil { dismissLanguage() }
         hideNearbySmartSwitch()
@@ -795,6 +815,19 @@ extension MapViewController: SettingsBridge {
             embedNativeHost(host, tabKey: "more")
         }
         settingsActive = true
+    }
+
+    /// Launch reveal counterpart of
+    /// presentNativeTransferIfNeeded: if a cold-launch
+    /// deep link / web tab change selected Settings
+    /// while the splash (or What's New / consent) was
+    /// still up, presentNativeSettings was dropped by
+    /// its gate — bring the page up now that the main
+    /// UI is revealed.
+    func presentNativeSettingsIfNeeded() {
+        if currentTab == "more" {
+            presentNativeSettings()
+        }
     }
 
     /// Remove the native Settings page and restore the web view.

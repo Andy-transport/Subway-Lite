@@ -341,6 +341,16 @@ struct StationsSearchRootView: View {
                 }
             }
         }
+        // Duo unfolded portrait bottom bar (full-matrix
+        // audit: tab-stations / station-detail /
+        // tongchang / timetable 底栏压 in full/half
+        // portrait): end-of-scroll clearance alone left
+        // mid-list rows scrolling under the floating
+        // pill. Shrink the page viewport by the bar
+        // clearance so no row ever sits under it; the
+        // hosting page background fills the strip
+        // below. Other postures: clearance 0.
+        .padding(.bottom, DuoLayout.bottomTabBarClearance)
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageWidth = g.size.width }
@@ -667,6 +677,7 @@ struct StationsSearchHomeView: View {
         } label: {
             Image(systemName: "chevron.left")
                 .font(.body.weight(.semibold))
+                .frame(width: 30, height: 30)
         }
         .modifier(NativeGlassCircleButtonStyle())
         .foregroundColor(.accentColor)
@@ -685,6 +696,7 @@ struct StationsSearchHomeView: View {
         } label: {
             Image(systemName: "xmark")
                 .font(.body.weight(.semibold))
+                .frame(width: 30, height: 30)
         }
         .modifier(NativeGlassCircleButtonStyle())
         .foregroundColor(.primary)
@@ -715,8 +727,10 @@ struct StationsSearchHomeView: View {
             }
             .padding(.top, DuoLayout.homeSideStackTop)
             .padding(.leading, side == .leading ? 20 : 0)
-            .padding(.trailing, side == .trailing ? 20
-                     : side == .topTrailing ? 16 : 0)
+            // Trailing 20 in every right-column posture
+            // (44pt button centred in the 84pt column /
+            // under the inner-portrait status bar).
+            .padding(.trailing, side == .leading ? 0 : 20)
             .frame(maxWidth: .infinity,
                    alignment: side == .leading
                        ? .topLeading : .topTrailing)
@@ -905,9 +919,12 @@ struct StationsSearchHomeView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(.body.weight(.semibold))
+                            .frame(width: 30, height: 30)
                     }
                     .modifier(NativeGlassCircleButtonStyle())
                     .foregroundColor(.primary)
+                    .frame(width: DuoLayout.toolButtonSize,
+                           height: DuoLayout.toolButtonSize)
                     // Duo spec (user 2026-12-19): exit
                     // centred in the right 84pt reserve
                     // column (row pads 16pt inside
@@ -1147,11 +1164,17 @@ struct StationsSearchHomeView: View {
             .cornerRadius(2)
             VStack(alignment: .leading, spacing: 2) {
                 if line.loop {
-                    DiagramText(lineDiagramStore.t(lineDiagramStore.reversed ? "ld.outer" : "ld.inner"),
-                                size: 22, bold: true, relativeTo: .title2)
-                        .foregroundColor(fg)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                    // No 内环/外环 text in the banner
+                    // (full-matrix audit: 通长内环重复
+                    // in all six postures): the direction
+                    // segmented picker directly above
+                    // already names both directions and
+                    // shows the selected one, so the
+                    // banner repeating it was the second
+                    // copy on screen. The banner keeps
+                    // the line badge on the line-colour
+                    // band; non-loop lines keep 开往X.
+                    EmptyView()
                 } else {
                     HStack(spacing: 8) {
                         DiagramText(lineDiagramStore.t("ld.to", ["name": lineDiagramStore.terminusLabel(dest)]),
@@ -1574,27 +1597,23 @@ struct StationsStationDetailView: View {
                                 } label: {
                                     Image(systemName: "xmark")
                                         .font(.body.weight(.semibold))
+                                        .frame(width: 30, height: 30)
                                 }
                                 .modifier(NativeGlassCircleButtonStyle())
                                 .foregroundColor(.primary)
-                                // Reserve-column shift only
-                                // in landscape, where the
-                                // detail content stops at
-                                // the 84pt column's leading
-                                // edge. In tiled portrait
-                                // the content runs to the
-                                // window edge (status bar
-                                // on top, no right column),
-                                // so +80 pushed this sole
-                                // remaining xmark off-screen
-                                // (run #20 full/half
-                                // portrait: no visible x);
-                                // it sits at the title
-                                // row's trailing 16pt there.
-                                .offset(x: DuoLayout.windowSize.width
-                                        > DuoLayout.windowSize.height
-                                        ? DuoLayout.tiledExitTrailingShift
-                                        : 0)
+                                .frame(width: DuoLayout.toolButtonSize,
+                                       height: DuoLayout.toolButtonSize)
+                                // Reserve-column shift in
+                                // landscape (+80 into the
+                                // 84pt column, trailing 20);
+                                // tiled portrait has no right
+                                // column, so the shift is -4
+                                // there (row pads 16, landing
+                                // the 44pt button's trailing
+                                // edge 20pt from the window
+                                // edge, below the status bar).
+                                // iPad tiling: shift 0.
+                                .offset(x: DuoLayout.tiledExitTrailingShift)
                                 .accessibilityLabel(store.t("search.cancel"))
                             }
                         }
@@ -3196,9 +3215,12 @@ struct StationsFullDayTimetableView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(.body.weight(.semibold))
+                            .frame(width: 30, height: 30)
                     }
                     .modifier(NativeGlassCircleButtonStyle())
                     .foregroundColor(.primary)
+                    .frame(width: DuoLayout.toolButtonSize,
+                           height: DuoLayout.toolButtonSize)
                     .offset(x: DuoLayout.tiledExitTrailingShift)
                     .accessibilityLabel(t("search.cancel"))
                 }

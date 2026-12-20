@@ -439,6 +439,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var subBackLeadingConstraint: NSLayoutConstraint?
     var cityPillLeadingConstraint: NSLayoutConstraint?
     var cityPillTrailingConstraint: NSLayoutConstraint? // 26C29 Duo right side
+    var cityPillHeightConstraint: NSLayoutConstraint?
+    var cityPillWidthConstraint: NSLayoutConstraint? // Duo 44pt round tool button
+    var mapExitSizeConstraints: [NSLayoutConstraint] = []
     var subBackTopConstraint: NSLayoutConstraint?
     var subHeaderGlass: UIVisualEffectView!
     var subDragSolid = false // 26G142: strip glass swapped to solid while a swipe-back drag translates it (see setSubDragOffset).
@@ -2436,6 +2439,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // owns the trailing pair on Duo — syncWebAnchoredChrome
         // skips it there so the two never toggle against
         // each other. Non-Duo keeps the settled -12.
+        // Uniform side-button size (44pt) on Duo; the
+        // city capsule keeps its 36pt height elsewhere
+        // and its intrinsic width (name + chevron).
+        cityPillHeightConstraint?.constant = vertical ? 44 : 36
+        cityPillWidthConstraint?.isActive = vertical
+        // Jump-mode exit round button: 44 on Duo like
+        // every other tool button, 36 elsewhere.
+        for c in mapExitSizeConstraints {
+            c.constant = vertical ? 44 : 36
+        }
         if vertical {
             let gapRight = view.window.map {
                 $0.bounds.width
@@ -3724,6 +3737,20 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         cityPillFallbackTop = cityPill.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10)
         mapExitFallbackTop = mapExitButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10)
         mapToolsFallbackTop = mapToolsPill.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 56)
+        // City pill height: 36 capsule on iPhone/iPad;
+        // on Duo it is a right-column round tool button
+        // and matches the 44pt ellipsis button below it
+        // (user spec: side buttons one size, one axis).
+        // syncMapToolsLayout flips both constants and
+        // the Duo-only 44 width on fold/unfold.
+        cityPillHeightConstraint = cityPill.heightAnchor.constraint(equalToConstant: 36)
+        cityPillWidthConstraint = cityPill.widthAnchor.constraint(equalToConstant: 44)
+        cityPillHeightConstraint?.isActive = true
+        mapExitSizeConstraints = [
+            mapExitButton.widthAnchor.constraint(equalToConstant: 36),
+            mapExitButton.heightAnchor.constraint(equalToConstant: 36),
+        ]
+        NSLayoutConstraint.activate(mapExitSizeConstraints)
         if pillsIsPad {
             cityPillPadTop = cityPill.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
             mapExitPadTop = mapExitButton.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
@@ -3732,12 +3759,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         NSLayoutConstraint.activate([
             cityPillLeadingConstraint!,
             cityPillFallbackTop!,
-            // City pill matches the right tools pill height (36).
-            cityPill.heightAnchor.constraint(equalToConstant: 36),
             mapExitButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: DuoLayout.isDuoWindow ? 20 : 12),
             mapExitFallbackTop!,
-            mapExitButton.widthAnchor.constraint(equalToConstant: 36),
-            mapExitButton.heightAnchor.constraint(equalToConstant: 36),
             // 26A18: cancel-trip capsule sits under the city pill in
             // the same column (leading follows the pill, incl. its
             // jump-mode shift right), 36pt tall like the tools pill
@@ -4112,7 +4135,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             config.imagePadding = 6
             config.baseForegroundColor = accentColor()
             config.cornerStyle = .capsule
-            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 12)
+            // Duo icon-only: symmetric insets so the logo
+            // centres in the 44pt disc on the column axis;
+            // elsewhere the capsule keeps its text insets.
+            config.contentInsets = DuoLayout.isDuoWindow
+                ? NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
+                : NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 12)
             cityPill.configuration = config
         } else {
             cityPill.setTitle(name + "  ▾", for: .normal)
@@ -8122,6 +8150,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         presentNativeStationsSearchIfNeeded()
         presentNativeNotesIfNeeded()
         presentNativeRealMapIfNeeded()
+        presentNativeSettingsIfNeeded()
         // 26E127 fix 8: first launch asks for location permission once, after the splash (and the What's New page, if any — that path returns above) and before the main interface is used.
         requestFirstLaunchLocation()
         checkNewServiceNotices()
@@ -8479,6 +8508,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         presentNativeStationsSearchIfNeeded()
         presentNativeNotesIfNeeded()
         presentNativeRealMapIfNeeded()
+        presentNativeSettingsIfNeeded()
         // 26E127 fix 8: the What's New page was in front of the splash — the first-launch location ask goes here, after it is dismissed.
         requestFirstLaunchLocation()
         checkNewServiceNotices()

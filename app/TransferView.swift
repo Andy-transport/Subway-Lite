@@ -2485,6 +2485,13 @@ struct TransferHomeView: View {
     // hiding it never shifts the content below (user 2026-11-30
     // "页面会弹一下").
     @State private var fieldsCardHeight: CGFloat = 0
+    // Measured home top-block height (fields card +
+    // search row + actions row) for the Duo vertical
+    // centring drop in homeColumn.
+    // Seeded near the settled block height so the
+    // first frame already drops close to centre
+    // instead of jumping down after measuring.
+    @State private var homeTopBlockHeight: CGFloat = 300
     @State private var suggestContentHeight: CGFloat = 0
     // B09: measured page size drives the compact layout.
     // compactHeight = landscape phone (390pt tall): with
@@ -2795,6 +2802,17 @@ struct TransferHomeView: View {
         // home page after folding (user 2026-12-17 Duo
         // screenshot, 推荐/耗时最短 bar covering 搜索/取消).
         .id(tiledLayout)
+        // Duo unfolded portrait bottom bar (full-matrix
+        // audit: route-options/detail + city-picker
+        // 底栏压 in full/half portrait): end-of-scroll
+        // clearance alone left mid-list cards scrolling
+        // under the floating pill. Shrink the page
+        // viewport by the bar clearance (background
+        // below still fills under the pill); the
+        // GeometryReader then measures the shrunk
+        // height, which homeColumn's centring drop
+        // keys off. Other postures: clearance 0.
+        .padding(.bottom, DuoLayout.bottomTabBarClearance)
         .duoScreenCentered()
         .background(GeometryReader { g in
             Color.clear
@@ -2858,6 +2876,30 @@ struct TransferHomeView: View {
                 }
             }
         }
+    }
+
+    /// Duo ride-home vertical drop (user 2026-12-20
+    /// 「整体下移动」 folded portrait + full-landscape
+    /// inner; full-matrix tab-ride 下半空白 in all
+    /// four unfolded postures): the top block sat at
+    /// the window top with the whole lower half blank.
+    /// Centre the measured top block in the page
+    /// height instead — folded portrait (466x678,
+    /// OCC stack 174pt in the right column) lands the
+    /// card top at the side stack's top (186pt),
+    /// clear of the status/punch-hole column, and the
+    /// right-column buttons do not move. Only with no
+    /// secondary pane open (tiled left column keeps
+    /// its settled top alignment beside the pane) and
+    /// only on tall-enough Duo windows (folded
+    /// left-landscape 466pt tall keeps its layout);
+    /// iPhone/iPad unchanged. The scroll area below
+    /// shrinks by the drop and still scrolls.
+    private var homeTopDrop: CGFloat {
+        guard DuoLayout.isDuoWindow, !secondaryOpen,
+              pageHeight >= 550, homeTopBlockHeight > 0
+        else { return 0 }
+        return max(0, (pageHeight - homeTopBlockHeight) / 2)
     }
 
     private var homeColumn: some View {
@@ -2934,6 +2976,14 @@ struct TransferHomeView: View {
             .padding(.horizontal, 16)
             .padding(.top, tightHeight ? 4 : 12)
             .padding(.bottom, tightHeight ? 8 : 12)
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { homeTopBlockHeight = g.size.height }
+                    .onChange(of: g.size.height) {
+                        homeTopBlockHeight = $0
+                    }
+            })
+            .padding(.top, homeTopDrop)
             // Above the results ScrollView so the suggestion
             // overlay (anchored to the fields card) draws over
             // the results, as before.
@@ -3013,7 +3063,7 @@ struct TransferHomeView: View {
             VStack(spacing: 12) {
                 duoCityButton
                 duoWalkButton
-                historyButton
+                historyButton(labelSize: 30)
                 if let dt = store.departLabel {
                     Text(dt)
                         .font(.caption2)
@@ -3101,9 +3151,13 @@ struct TransferHomeView: View {
         Button {
             store.bridge?.transferPresentSearchConditions(current: store.departTime, date: store.searchDate)
         } label: {
+            // Label 30pt like the city logo button above
+            // it, so the glass disc is the same 44pt
+            // (user spec: side buttons one size); the
+            // header walk button keeps its 26/40 sizing.
             Image(systemName: "figure.walk")
                 .font(.body.weight(.semibold))
-                .frame(width: 26, height: 26)
+                .frame(width: 30, height: 30)
         }
         .modifier(TransferActionButtonStyle(nativeGlass: true, nativeCircle: true))
         .modifier(CircleButtonShape())
@@ -3185,7 +3239,7 @@ struct TransferHomeView: View {
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }
-            historyButton
+            historyButton()
             // Walk button sized to match the back button (user
             // 2026-11-30 "改成和返回按钮一样大"): the sub-view
             // back button is a 40pt glass circle with a 17pt
@@ -3970,13 +4024,16 @@ struct TransferHomeView: View {
 
     // Search-history button beside the walk button
     // (user 2026-12-19): same 44pt native-glass circle.
-    private var historyButton: some View {
+    // labelSize 30 in the Duo side stack (44pt disc,
+    // same as city/walk); 26 in the non-Duo header row
+    // (40pt disc matching its walk button).
+    private func historyButton(labelSize: CGFloat = 26) -> some View {
         Button {
             historyOpen = true
         } label: {
             Image(systemName: "clock.arrow.circlepath")
                 .font(.body.weight(.semibold))
-                .frame(width: 26, height: 26)
+                .frame(width: labelSize, height: labelSize)
         }
         .modifier(TransferActionButtonStyle(nativeGlass: true, nativeCircle: true))
         .modifier(CircleButtonShape())
@@ -4211,9 +4268,12 @@ struct RouteResultsView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(.body.weight(.semibold))
+                            .frame(width: 30, height: 30)
                     }
                     .modifier(NativeGlassCircleButtonStyle())
                     .foregroundColor(.primary)
+                    .frame(width: DuoLayout.toolButtonSize,
+                           height: DuoLayout.toolButtonSize)
                     .offset(x: DuoLayout.tiledExitTrailingShift)
                     .accessibilityLabel(store.t("search.cancel"))
                     }
@@ -4393,9 +4453,12 @@ struct TransferCityPickerView: View {
                         } label: {
                             Image(systemName: "xmark")
                                 .font(.body.weight(.semibold))
+                                .frame(width: 30, height: 30)
                         }
                         .modifier(NativeGlassCircleButtonStyle())
                         .foregroundColor(.primary)
+                        .frame(width: DuoLayout.toolButtonSize,
+                               height: DuoLayout.toolButtonSize)
                         .offset(x: DuoLayout.tiledExitTrailingShift)
                         .accessibilityLabel(settings.t("search.cancel"))
                     }
@@ -5205,9 +5268,12 @@ struct RouteDetailView: View {
                         } label: {
                             Image(systemName: "xmark")
                                 .font(.body.weight(.semibold))
+                                .frame(width: 30, height: 30)
                         }
                         .modifier(NativeGlassCircleButtonStyle())
                         .foregroundColor(.primary)
+                        .frame(width: DuoLayout.toolButtonSize,
+                               height: DuoLayout.toolButtonSize)
                         .offset(x: DuoLayout.tiledExitTrailingShift)
                         .accessibilityLabel(store.t("search.cancel"))
                     }

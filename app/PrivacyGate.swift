@@ -759,6 +759,10 @@ final class PrivacyGate: NSObject {
         host.updateSideBarLayout()
         host.updatePillVisibility()
         host.presentNativeTransferIfNeeded()
+        host.presentNativeStationsSearchIfNeeded()
+        host.presentNativeNotesIfNeeded()
+        host.presentNativeRealMapIfNeeded()
+        host.presentNativeSettingsIfNeeded()
         host.checkNewServiceNotices()
     }
 

@@ -382,6 +382,29 @@ enum MeetingSearchHistory {
 
 // MARK: - Meeting point page (user redesign 2026-12-16)
 
+/// Duo button-placement spec (user 2026-12-19): the
+/// tiled header's trailing tool button （历史 / 清空）
+/// is a 44pt round glass button centred in the right
+/// 84pt reserve column, below the status stack (the
+/// header already drops by tiledHeaderTopInset) and
+/// above the sidebar group; tiledHeader shifts it
+/// +80 so its trailing edge sits 20pt from the
+/// window edge. Non-Duo tiled (iPad) keeps the plain
+/// 36pt in-content button unchanged.
+private struct MeetingDuoToolButtonStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        if DuoLayout.isDuoWindow {
+            content
+                .modifier(NativeGlassCircleButtonStyle())
+                .foregroundColor(.primary)
+                .frame(width: DuoLayout.toolButtonSize,
+                       height: DuoLayout.toolButtonSize)
+        } else {
+            content
+        }
+    }
+}
+
 struct MeetingPointView: View {
     @EnvironmentObject var store: TransferStore
     @EnvironmentObject var settings: SettingsStore
@@ -448,7 +471,14 @@ struct MeetingPointView: View {
                 }
                 .accessibilityLabel(store.t("search.cancel"))
                 Spacer()
-                if let trailing { trailing } else {
+                if let trailing {
+                    // Duo: into the right 84pt reserve
+                    // column (see MeetingDuoToolButtonStyle);
+                    // shift is 0 on iPad tiling.
+                    trailing
+                        .modifier(MeetingDuoToolButtonStyle())
+                        .offset(x: DuoLayout.tiledExitTrailingShift)
+                } else {
                     Color.clear.frame(width: 36, height: 36)
                 }
             }
@@ -470,7 +500,7 @@ struct MeetingPointView: View {
                         navRoute = .history
                     } label: {
                         Image(systemName: "clock.arrow.circlepath")
-                            .frame(width: 36, height: 36)
+                            .frame(width: 30, height: 30)
                             .contentShape(Rectangle())
                     }
                     .disabled(computing)
@@ -645,7 +675,7 @@ struct MeetingPointView: View {
                         clearHistory()
                     } label: {
                         Image(systemName: "trash")
-                            .frame(width: 36, height: 36)
+                            .frame(width: 30, height: 30)
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel(store.t("tr.history.clear"))))
