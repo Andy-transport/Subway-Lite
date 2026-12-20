@@ -396,7 +396,7 @@ struct SettingsRootView: View {
             case .general: GeneralView()
             case .appearance: AppearancePageView()
             case .location: LocView()
-            case .privacy: LegalDocView(bodyKey: "privacy.body", titleKey: "more.privacy")
+            case .privacy: PrivacyWebView()
             case .agreement: LegalDocView(bodyKey: "agreement.body", titleKey: "more.agreement")
             case .sdkList: LegalDocView(bodyKey: "sdk.body", titleKey: "more.sdkList")
             case .dataSources: LegalDocView(bodyKey: "datasources.body", titleKey: "more.dataSources")

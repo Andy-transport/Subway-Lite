@@ -678,23 +678,51 @@ final class RealMapStore: ObservableObject {
                             && (tuple[3] as? NSNumber)?
                                 .intValue == 1)
                 }
+                let path = (line["path"] as? [[Any]] ?? [])
+                    .compactMap { pair -> [Double]? in
+                        guard pair.count >= 2,
+                              let lat = (pair[0] as? NSNumber)?
+                                  .doubleValue,
+                              let lon = (pair[1] as? NSNumber)?
+                                  .doubleValue
+                        else { return nil }
+                        return [lat, lon]
+                    }
                 return ConstructionCoordLine(
                     line: lineName,
                     segment: line["segment"] as? String,
-                    stations: stations)
+                    stations: stations, path: path)
             }
         }
         return []
     }
 
-    /// Drawn colour for a packed construction line: the
-    /// best-matching construction entry's colorHex, else
-    /// orange. Shared by the line paths and the station
-    /// pins so a station's ring always matches its line.
+    /// Drawn colour for a packed construction line
+    /// (建设地图 only, user 2026-12-20 「建设地图中线路
+    /// 也用彩色」「只加建设地图，不加建设图」): every
+    /// line draws in colour, never the old single orange
+    /// fallback or a grey seed colour. Priority: (1) the
+    /// best-matching construction entry's colorHex when it
+    /// is actually coloured (石家庄 4紫/5红橙/6青绿 user
+    /// colours, 13拆黄/18拆紫, 11/19/25 operating
+    /// colours all ride this); (2) the operating line of
+    /// the same designation in this city, so an extension
+    /// （沈阳9号线二期， 香港东涌线延段） continues its own
+    /// line's colour; (3) a stable vivid palette colour
+    /// hashed from city+line, for new lines with no
+    /// official colour on record （沈阳6号线， 北京20号线/
+    /// M101, the 11 planning cities) — a distinguishing
+    /// colour only, not claimed as the official one.
+    /// Grey seed colours (8E8E93: 京雄/20/M101/1号线支线，
+    /// the 11 cities' planning lines) stay grey in the
+    /// 建设进度 list and the 建设图 badges; only this
+    /// map overrides them, via (2)/(3). Shared by the
+    /// line paths and the station pins so a station's
+    /// ring always matches its line.
     private func constructionColorHex(
         for line: ConstructionCoordLine
     ) -> String {
-        var colorHex = "FF9500"
+        var bestHex: String?
         var bestScore = 0
         for entry in constructionEntries {
             guard let hex = entry.colorHex,
@@ -704,10 +732,113 @@ final class RealMapStore: ObservableObject {
                 coordLine: line.line)
             if score > bestScore {
                 bestScore = score
-                colorHex = hex
+                bestHex = hex
             }
         }
-        return colorHex
+        if let hex = bestHex, Self.isColouredHex(hex) {
+            return hex
+        }
+        if let hex = operatingColorHex(forPacked: line.line) {
+            return hex
+        }
+        return Self.constructionPaletteHex(
+            city: city, line: line.line)
+    }
+
+    /// True when a hex colour carries real chroma. The
+    /// grey placeholders (8E8E93 and friends, channel
+    /// spread ~5) fail; pale official colours （北京22
+    /// F4C1CA spread 46, 上海22 A7C6ED spread 70) pass.
+    private static func isColouredHex(_ hex: String) -> Bool {
+        let h = hex.hasPrefix("#")
+            ? String(hex.dropFirst()) : hex
+        guard h.count == 6,
+              let v = UInt32(h, radix: 16) else { return false }
+        let r = Int((v >> 16) & 0xFF)
+        let g = Int((v >> 8) & 0xFF)
+        let b = Int(v & 0xFF)
+        return max(r, g, b) - min(r, g, b) >= 24
+    }
+
+    /// Colour of the operating line this packed line
+    /// extends, matched by designation at the head of the
+    /// packed name: "9号线二期" → 9号线， "1号线支线" →
+    /// 1号线-八通线 (head token before the hyphen),
+    /// "亦庄线东延" → 亦庄线， "S2线东延" → S2线.
+    /// 京雄快线 is the 大兴机场线 through extension
+    /// （合二为一）, so it takes that line's colour.
+    /// Longest operating name wins; a digit boundary is
+    /// never crossed (18号线 must not take 8号线's colour).
+    private func operatingColorHex(
+        forPacked packed: String
+    ) -> String? {
+        guard let e = engine else { return nil }
+        var head = packed
+        if packed.hasPrefix("京雄快线") {
+            head = "大兴机场线"
+        }
+        var best: (name: String, color: String)?
+        for k in e.data.lineOrder {
+            guard let l = e.data.lines[k],
+                  Self.isColouredHex(l.color) else { continue }
+            // Full name and its pre-hyphen head token
+            // （1号线-八通线 → 1号线） are both matchable.
+            var names = [l.name]
+            if let dash = l.name.firstIndex(of: "-") {
+                names.append(String(l.name[..<dash]))
+            }
+            for name in names where name.count >= 2 {
+                guard head.hasPrefix(name) else { continue }
+                let rest = head.dropFirst(name.count)
+                // "18号线…" against name "8号线" cannot
+                // happen (prefix), but "1号线" must not
+                // claim "10号线…": the character after a
+                // digit-ending name may not be a digit.
+                if let last = name.last, last.isNumber,
+                   let next = rest.first, next.isNumber {
+                    continue
+                }
+                if best == nil
+                    || name.count > best!.name.count {
+                    best = (name, l.color)
+                }
+            }
+        }
+        return best?.color
+    }
+
+    /// Stable vivid colour for a construction line with
+    /// no entry/operating colour: FNV-1a over
+    /// city|designation into a 16-colour palette, so the
+    /// same line keeps its colour across launches and
+    /// neighbouring new lines usually differ. The key is
+    /// the designation head （济南6号线西段/中段 both key
+    /// as 6号线； split segments packed under one name,
+    /// 香港北环线两段/宁波10号线两段， likewise share),
+    /// never the segment, so one line never draws in
+    /// two palette colours.
+    private static func constructionPaletteHex(
+        city: String, line: String
+    ) -> String {
+        let palette = [
+            "D32F2F", "F57C00", "FBC02D", "7CB342",
+            "00897B", "00ACC1", "1E88E5", "3949AB",
+            "8E24AA", "D81B60", "00BFA5", "C0CA33",
+            "FF7043", "5E35B1", "039BE5", "43A047",
+        ]
+        var key = line
+        if let r = line.range(of: "号线") {
+            key = String(line[..<r.upperBound])
+        } else if let paren = line.firstIndex(
+            where: { $0 == "（" || $0 == "(" }) {
+            key = String(line[..<paren])
+        }
+        var hash: UInt32 = 2166136261
+        for byte in (city + "|" + key).utf8 {
+            hash ^= UInt32(byte)
+            hash = hash &* 16777619
+        }
+        return palette[Int(hash % UInt32(palette.count))]
     }
 
     /// Packed construction lines as map paths, overlay
@@ -715,11 +846,46 @@ final class RealMapStore: ObservableObject {
     /// coordinates estimated + flagged at pack time, user
     /// 2026-12-20), smoothed Catmull-Rom. Colour: the
     /// best-matching
-    /// construction entry's colorHex, else orange. WGS-84
+    /// construction entry's colour (see
+    /// constructionColorHex). WGS-84
     /// converts through realMapDisplayCoord like every
     /// other bundled coordinate. Not clipped to the
     /// operating bounds — extensions run past them by
     /// design.
+    /// Metres between two display coords (local flat
+    /// approximation, plenty at station scale).
+    private static func metresBetween(
+        _ a: CLLocationCoordinate2D,
+        _ b: CLLocationCoordinate2D
+    ) -> Double {
+        let kx = 111_320 * cos(a.latitude * .pi / 180)
+        return hypot((b.longitude - a.longitude) * kx,
+                     (b.latitude - a.latitude) * 111_320)
+    }
+
+    /// 延长线接上既有 (user 2026-12-20): a packed
+    /// station that is also an operating station draws
+    /// at the operating pin (track-snapped, the dot on
+    /// the map) when the packed coordinate is within
+    /// 120 m of it, so an extension meets the existing
+    /// line at its terminus/interchange dot instead of
+    /// stopping beside it （北京西站 7号线三期北延接
+    /// 既有7号线终点、北行与9号线同为南北走向）.
+    /// Farther apart the packed point stays where it
+    /// is — bending the line that far would kink it —
+    /// and constructionTransferLinks() draws the thin
+    /// 换乘通道 pin -> packed point instead (120–500 m;
+    /// beyond that it is a same-name different station
+    /// or bad data, no connector).
+    private func constructionDrawCoord(
+        name: String, packed: CLLocationCoordinate2D
+    ) -> CLLocationCoordinate2D {
+        guard let pin = stationDisplayCoord(name),
+              Self.metresBetween(packed, pin) <= 120
+        else { return packed }
+        return pin
+    }
+
     private func constructionLinePaths() -> [LinePath] {
         guard planOverlay, !dec2026Overlay,
               constructionCoordCity == city,
@@ -728,6 +894,63 @@ final class RealMapStore: ObservableObject {
         var out: [LinePath] = []
         for (index, line) in coordLines.enumerated() {
             let colorHex = constructionColorHex(for: line)
+            // Road-aligned path (48城按道路走向）: draw
+            // the packed OSM-road routing with rounded
+            // corners （转弯自然） instead of cutting
+            // across blocks station-to-station.
+            if line.path.count >= 2 {
+                // Snap interchange vertices onto the
+                // operating pin (see constructionDrawCoord)
+                // and drop road stubs within 50 m of the
+                // pin, so the line enters the dot directly
+                // instead of jogging around the station box.
+                var snaps: [(packed: CLLocationCoordinate2D,
+                             pin: CLLocationCoordinate2D)] = []
+                for station in line.stations {
+                    guard let lat = station.lat,
+                          let lon = station.lon else { continue }
+                    let packed = realMapDisplayCoord(
+                        lat: lat, lng: lon)
+                    let drawn = constructionDrawCoord(
+                        name: station.name, packed: packed)
+                    if Self.metresBetween(packed, drawn) > 1 {
+                        snaps.append((packed, drawn))
+                    }
+                }
+                var coords: [CLLocationCoordinate2D] = []
+                for p in line.path {
+                    let c = realMapDisplayCoord(
+                        lat: p[0], lng: p[1])
+                    var mapped = c
+                    var stub = false
+                    for s in snaps {
+                        if Self.metresBetween(c, s.packed) <= 25 {
+                            mapped = s.pin
+                            break
+                        }
+                        if Self.metresBetween(c, s.pin) <= 50 {
+                            stub = true
+                        }
+                    }
+                    if stub, mapped.latitude == c.latitude,
+                       mapped.longitude == c.longitude {
+                        continue
+                    }
+                    if let last = coords.last,
+                       Self.metresBetween(last, mapped) < 1 {
+                        continue
+                    }
+                    coords.append(mapped)
+                }
+                if coords.count >= 2 {
+                    out.append(LinePath(
+                        id: "construction-\(index)-road",
+                        colorHex: colorHex,
+                        coords: Self.roundedRoadCoords(coords),
+                        plan: true))
+                    continue
+                }
+            }
             var run: [CLLocationCoordinate2D] = []
             var runIndex = 0
             func flushRun() {
@@ -747,8 +970,10 @@ final class RealMapStore: ObservableObject {
                     flushRun()
                     continue
                 }
-                let coord = realMapDisplayCoord(lat: lat,
-                                                lng: lon)
+                let coord = constructionDrawCoord(
+                    name: station.name,
+                    packed: realMapDisplayCoord(lat: lat,
+                                                lng: lon))
                 // Identical adjacent coordinates (one
                 // harvested pair) add no segment; keep
                 // the run going through the single point.
@@ -761,6 +986,62 @@ final class RealMapStore: ObservableObject {
             }
             flushRun()
         }
+        return out
+    }
+
+    /// Corner rounding for road-aligned construction
+    /// paths （转弯自然， user 2026-12-20): each interior
+    /// vertex is replaced by a quadratic Bézier trimmed
+    /// at most 70 m back along both adjoining segments
+    /// (never more than 40% of either), so road corners
+    /// read as a train taking the curve, not a kink —
+    /// while long straights stay straight and the path
+    /// still hugs the road. Endpoints (station pins)
+    /// are kept exact.
+    private static func roundedRoadCoords(
+        _ pts: [CLLocationCoordinate2D]
+    ) -> [CLLocationCoordinate2D] {
+        guard pts.count > 2 else { return pts }
+        let lat0 = pts[0].latitude
+        let mPerDegLng = 111_320 * cos(lat0 * .pi / 180)
+        func metres(_ c: CLLocationCoordinate2D)
+            -> (x: Double, y: Double) {
+            ((c.longitude - pts[0].longitude) * mPerDegLng,
+             (c.latitude - lat0) * 111_320)
+        }
+        func coord(_ x: Double, _ y: Double)
+            -> CLLocationCoordinate2D {
+            CLLocationCoordinate2D(
+                latitude: lat0 + y / 111_320,
+                longitude: pts[0].longitude + x / mPerDegLng)
+        }
+        let m = pts.map(metres)
+        var out: [CLLocationCoordinate2D] = [pts[0]]
+        for i in 1..<(m.count - 1) {
+            let p = m[i]
+            let d1 = hypot(p.x - m[i - 1].x, p.y - m[i - 1].y)
+            let d2 = hypot(m[i + 1].x - p.x, m[i + 1].y - p.y)
+            let trim = min(70.0, 0.4 * min(d1, d2))
+            guard trim > 4, d1 > 0, d2 > 0 else {
+                out.append(pts[i])
+                continue
+            }
+            let a = (x: p.x - (p.x - m[i - 1].x) / d1 * trim,
+                     y: p.y - (p.y - m[i - 1].y) / d1 * trim)
+            let b = (x: p.x + (m[i + 1].x - p.x) / d2 * trim,
+                     y: p.y + (m[i + 1].y - p.y) / d2 * trim)
+            out.append(coord(a.x, a.y))
+            for j in 1..<6 {
+                let t = Double(j) / 6
+                let x = (1 - t) * (1 - t) * a.x
+                    + 2 * (1 - t) * t * p.x + t * t * b.x
+                let y = (1 - t) * (1 - t) * a.y
+                    + 2 * (1 - t) * t * p.y + t * t * b.y
+                out.append(coord(x, y))
+            }
+            out.append(coord(b.x, b.y))
+        }
+        out.append(pts[pts.count - 1])
         return out
     }
 
@@ -1129,6 +1410,34 @@ final class RealMapStore: ObservableObject {
         var coords: [CLLocationCoordinate2D]
     }
 
+    /// One 建设地图 line badge （每线挂标识， user
+    /// 2026-12-20): line name on a tinted liquid-glass
+    /// capsule, placed in open space beside its line
+    /// (see constructionLineBadges).
+    struct ConstructionLineBadge: Identifiable {
+        var id: String
+        var text: String
+        var colorHex: String
+        var coord: CLLocationCoordinate2D
+    }
+
+    /// One station footprint outline （车站轮廓， user
+    /// 2026-12-20 「地图和建设地图车站轮廓」): a rounded
+    /// platform box (~190 x 36 m, geographic so it scales
+    /// with zoom like a real station) centred on the pin
+    /// and oriented along its line through the neighbouring
+    /// stations. One outline per serving line, so an
+    /// interchange shows its crossing platform boxes.
+    /// Schematic footprint, not surveyed station geometry.
+    struct StationOutline: Identifiable {
+        var id: String
+        var name: String
+        var colorHex: String
+        var construction: Bool = false
+        var center: CLLocationCoordinate2D
+        var coords: [CLLocationCoordinate2D]
+    }
+
     struct StationPin: Identifiable {
         var id: String { pinID ?? name }
         /// Unique id when the name alone is not (a
@@ -1303,13 +1612,266 @@ final class RealMapStore: ObservableObject {
     }
 
     /// Thin transfer-channel segments for unsnapped
-    /// interchanges (computed with the snap table).
+    /// interchanges (computed with the snap table),
+    /// plus the 建设地图 channels below.
     func transferLinks() -> [TransferLinkPath] {
         if snappedModelVersion != modelVersion {
             computeSnappedCoords()
             snappedModelVersion = modelVersion
         }
         return transferLinkPaths
+            + constructionTransferLinks()
+    }
+
+    private var constructionLinkCache: [TransferLinkPath] = []
+    private var constructionLinkCacheKey = ""
+
+    /// 建设地图换乘通道 (user 2026-12-20 「建设地图的
+    /// 换乘通道处理好」): where a packed construction
+    /// station is an interchange but its packed point
+    /// sits away from the dot — an operating station
+    /// whose pin snapped onto another box of the
+    /// complex, or two construction lines whose
+    /// harvested points differ — draw the same thin
+    /// solid channel as operating interchanges, pin ->
+    /// packed point, instead of leaving the lines
+    /// visually disconnected or bending them into a
+    /// rectangle around the station. Within 120 m the
+    /// line itself snaps onto the pin
+    /// (constructionDrawCoord, 延长线接上既有） and no
+    /// channel is needed; beyond 500 m it is a
+    /// same-name different station / bad coordinate
+    /// (offline audit: 8 operating + 16 construction
+    /// pairs) and no connector streaks across the map.
+    /// Construction-only interchanges pin at the first
+    /// packed point (the constructionStationPins dot).
+    private func constructionTransferLinks()
+        -> [TransferLinkPath] {
+        guard planOverlay, !dec2026Overlay,
+              constructionCoordCity == city,
+              let coordLines = constructionCoordLines
+        else { return [] }
+        let key = "\(modelVersion)|\(city)|\(coordLines.count)"
+        if key == constructionLinkCacheKey {
+            return constructionLinkCache
+        }
+        var occurrences: [String: [(line: String,
+                                     coord: CLLocationCoordinate2D)]] = [:]
+        var order: [String] = []
+        for line in coordLines {
+            for station in line.stations {
+                guard let lat = station.lat,
+                      let lon = station.lon else { continue }
+                if occurrences[station.name] == nil {
+                    order.append(station.name)
+                }
+                occurrences[station.name, default: []].append(
+                    (line.line,
+                     realMapDisplayCoord(lat: lat, lng: lon)))
+            }
+        }
+        var out: [TransferLinkPath] = []
+        for name in order {
+            guard let occ = occurrences[name] else { continue }
+            let operatingPin = stationDisplayCoord(name)
+            let pin = operatingPin ?? occ[0].coord
+            // A lone construction station with no
+            // operating namesake is not an interchange.
+            if operatingPin == nil,
+               Set(occ.map { $0.line }).count < 2 {
+                continue
+            }
+            var kept: [CLLocationCoordinate2D] = []
+            for o in occ {
+                let d = Self.metresBetween(pin, o.coord)
+                // Operating namesake: <=120 m snaps the
+                // line onto the pin, no channel.
+                // Construction-only: the pin is one
+                // line's own point, channel from >30 m.
+                let floor = operatingPin != nil ? 120.0 : 30.0
+                guard d > floor, d <= 500,
+                      !kept.contains(where: {
+                          Self.metresBetween($0, o.coord) <= 15
+                      }) else { continue }
+                kept.append(o.coord)
+                out.append(TransferLinkPath(
+                    id: "construction-link|\(name)|\(o.line)",
+                    coords: [pin, o.coord]))
+            }
+        }
+        constructionLinkCache = out
+        constructionLinkCacheKey = key
+        return out
+    }
+
+    private var constructionBadgeCache: [ConstructionLineBadge] = []
+    private var constructionBadgeCacheKey = ""
+
+    /// 建设地图每线挂标识 (user 2026-12-20 「建设地图
+    /// 每线挂标识液态玻璃不特别透明浅色染色不浅找空地
+    /// 不覆盖远离」): one badge per packed construction
+    /// line, placed in the emptiest spot beside the
+    /// line — candidates sampled along the line and
+    /// offset perpendicular to both sides (260/420 m,
+    /// 远离线路本身）, scored by clearance from every
+    /// station pin, every drawn line vertex and the
+    /// badges already placed (longest lines first), so
+    /// the badge sits in open space and covers neither
+    /// stations, lines nor another badge where the
+    /// geometry allows. The capsule itself is tinted
+    /// liquid glass (see ConstructionLineBadgeView):
+    /// regular glass, line-colour tint at 0.55 — light
+    /// tint, but not pale and not particularly
+    /// transparent, so the name stays readable.
+    func constructionLineBadges() -> [ConstructionLineBadge] {
+        guard planOverlay, !dec2026Overlay,
+              constructionCoordCity == city,
+              let coordLines = constructionCoordLines
+        else { return [] }
+        let key = "\(modelVersion)|\(city)|\(coordLines.count)"
+        if key == constructionBadgeCacheKey {
+            return constructionBadgeCache
+        }
+        typealias Pt = (x: Double, y: Double)
+        let pins = stationPins()
+        var origin = pins.first?.coord
+        if origin == nil {
+            for line in coordLines {
+                if let s = line.stations.first(where: {
+                    $0.lat != nil && $0.lon != nil
+                }), let lat = s.lat, let lon = s.lon {
+                    origin = realMapDisplayCoord(lat: lat,
+                                                 lng: lon)
+                    break
+                }
+            }
+        }
+        guard let origin else { return [] }
+        let kx = 111_320 * cos(origin.latitude * .pi / 180)
+        let ky = 111_320.0
+        func pt(_ c: CLLocationCoordinate2D) -> Pt {
+            ((c.longitude - origin.longitude) * kx,
+             (c.latitude - origin.latitude) * ky)
+        }
+        func coord(_ p: Pt) -> CLLocationCoordinate2D {
+            CLLocationCoordinate2D(
+                latitude: origin.latitude + p.y / ky,
+                longitude: origin.longitude + p.x / kx)
+        }
+        // Obstacles: station pins + drawn line vertices
+        // (subsampled; clearance is approximate by design).
+        var obstacles: [Pt] = pins.map { pt($0.coord) }
+        for path in linePaths() {
+            let step = max(1, path.coords.count / 120)
+            for i in stride(from: 0, to: path.coords.count,
+                            by: step) {
+                obstacles.append(pt(path.coords[i]))
+            }
+        }
+        if obstacles.count > 2200 {
+            let step = obstacles.count / 2200 + 1
+            obstacles = stride(from: 0, to: obstacles.count,
+                               by: step).map { obstacles[$0] }
+        }
+        // Drawn polyline per packed line (road path or
+        // station order, snapped like the drawing).
+        struct Candidate {
+            var index: Int
+            var text: String
+            var colorHex: String
+            var pts: [Pt]
+            var length: Double
+        }
+        var lines: [Candidate] = []
+        for (index, line) in coordLines.enumerated() {
+            var coords: [CLLocationCoordinate2D] = []
+            if line.path.count >= 2 {
+                coords = line.path.map {
+                    realMapDisplayCoord(lat: $0[0], lng: $0[1])
+                }
+            } else {
+                coords = line.stations.compactMap { s in
+                    guard let lat = s.lat, let lon = s.lon
+                    else { return nil }
+                    return constructionDrawCoord(
+                        name: s.name,
+                        packed: realMapDisplayCoord(
+                            lat: lat, lng: lon))
+                }
+            }
+            guard coords.count >= 2 else { continue }
+            let pts = coords.map(pt)
+            var length = 0.0
+            for (a, b) in zip(pts, pts.dropFirst()) {
+                length += hypot(b.x - a.x, b.y - a.y)
+            }
+            guard length > 300 else { continue }
+            lines.append(Candidate(
+                index: index, text: line.line,
+                colorHex: constructionColorHex(for: line),
+                pts: pts, length: length))
+        }
+        var placed: [(index: Int, badge: ConstructionLineBadge,
+                      pt: Pt)] = []
+        for line in lines.sorted(by: { $0.length > $1.length }) {
+            // Arc-length samples with direction.
+            var samples: [(pt: Pt, dir: Pt, arc: Double)] = []
+            var arc = 0.0
+            for (a, b) in zip(line.pts, line.pts.dropFirst()) {
+                let seg = hypot(b.x - a.x, b.y - a.y)
+                guard seg > 0 else { continue }
+                let dir: Pt = ((b.x - a.x) / seg,
+                               (b.y - a.y) / seg)
+                var d = 0.0
+                while d < seg {
+                    samples.append((
+                        (a.x + dir.x * d, a.y + dir.y * d),
+                        dir, arc + d))
+                    d += max(200.0, line.length / 28)
+                }
+                arc += seg
+            }
+            var best: (score: Double, pt: Pt)?
+            for s in samples {
+                // Stay away from the termini (interchange
+                // clusters) where possible.
+                let endClear = min(s.arc, line.length - s.arc)
+                for offset in [260.0, 420.0, -260.0, -420.0] {
+                    let cand: Pt = (
+                        s.pt.x - s.dir.y * offset,
+                        s.pt.y + s.dir.x * offset)
+                    var clearance = 900.0
+                    for o in obstacles {
+                        let d = hypot(cand.x - o.x,
+                                      cand.y - o.y)
+                        if d < clearance { clearance = d }
+                        if clearance < 60 { break }
+                    }
+                    for p in placed {
+                        let d = hypot(cand.x - p.pt.x,
+                                      cand.y - p.pt.y)
+                        clearance = min(clearance, d * 0.8)
+                    }
+                    let score = clearance
+                        + min(endClear, 800) * 0.12
+                        - abs(s.arc - line.length / 2) * 0.02
+                        - abs(offset) * 0.05
+                    if best == nil || score > best!.score {
+                        best = (score, cand)
+                    }
+                }
+            }
+            guard let chosen = best else { continue }
+            placed.append((line.index, ConstructionLineBadge(
+                id: "construction-badge-\(line.index)",
+                text: line.text, colorHex: line.colorHex,
+                coord: coord(chosen.pt)), chosen.pt))
+        }
+        let out = placed.sorted { $0.index < $1.index }
+            .map { $0.badge }
+        constructionBadgeCache = out
+        constructionBadgeCacheKey = key
+        return out
     }
 
     private func computeSnappedCoords() {
@@ -1675,6 +2237,7 @@ final class RealMapStore: ObservableObject {
     // the arrays only change when the city/route does.
     private var cachedLinePaths: [LinePath] = []
     private var cachedPins: [StationPin] = []
+    private var cachedOutlines: [StationOutline] = []
     private var cachedModelVersion = -1
     private var cachedRouteSegs: [RouteSegPath] = []
     private var cachedRouteDots: [RouteDot] = []
@@ -1702,6 +2265,7 @@ final class RealMapStore: ObservableObject {
         let paths = computeLinePaths()
         cachedLinePaths = paths
         cachedPins = computeStationPins()
+        cachedOutlines = computeStationOutlines()
         cachedModelVersion = modelVersion
         return paths
     }
@@ -1727,6 +2291,21 @@ final class RealMapStore: ObservableObject {
             // (constructionLinePaths, appended below).
             if city == "bj",
                k == "JXB" || (!planOverlay && k == "22") { continue }
+            // 建设地图 only (not the 2026年12月线网图，
+            // not the ordinary map, not the 建设图）:
+            // the far-term 13/18 split replaces both
+            // operating lines — 13号线 马连洼—东直门 in
+            // 13's colour, 18号线 车公庄—天通苑东 in
+            // 18's (packed lines, seed colours F8E114 /
+            // 5654A2 = the operating sign colours).
+            // Drawing the operating 13/18 underneath
+            // left the extra pre-split segments （西直门—
+            // 龙泽 old 13 alignment, 马连洼—龙泽西 18)
+            // double-drawn in the wrong colour, so the
+            // operating paths are deleted here; their
+            // stations keep pins via computeStationPins.
+            if city == "bj", planOverlay, !dec2026Overlay,
+               k == "13" || k == "18" { continue }
             var pairs: [(String, String)] = Array(
                 zip(l.stations, l.stations.dropFirst()))
             // Ordinary data carries only the operating DAX
@@ -1914,6 +2493,179 @@ final class RealMapStore: ObservableObject {
         return cachedPins
     }
 
+    func stationOutlines() -> [StationOutline] {
+        if cachedModelVersion == modelVersion {
+            return cachedOutlines
+        }
+        _ = linePaths()
+        return cachedOutlines
+    }
+
+    /// Station footprint outlines for the geographic map
+    /// and the 建设地图 alike (user 2026-12-20): operating
+    /// lines always, packed construction lines only in
+    /// 建设地图 mode (never the ordinary map, never the
+    /// 2026年12月线网图 beyond its operating 22号线, which
+    /// the engine data already carries). Direction comes
+    /// from the station's neighbours in station order —
+    /// the platform axis — never from invented geometry;
+    /// a station with no located neighbour gets no box.
+    private func computeStationOutlines() -> [StationOutline] {
+        guard let e = engine else { return [] }
+        var out: [StationOutline] = []
+        var seen = Set<String>()
+        func add(name: String, colorHex: String,
+                 construction: Bool,
+                 center: CLLocationCoordinate2D,
+                 toward: [CLLocationCoordinate2D]) {
+            let kx = 111_320 * cos(center.latitude * .pi / 180)
+            var dx = 0.0, dy = 0.0
+            for c in toward {
+                let vx = (c.longitude - center.longitude) * kx
+                let vy = (c.latitude - center.latitude) * 111_320
+                let len = hypot(vx, vy)
+                guard len > 1 else { continue }
+                dx += vx / len
+                dy += vy / len
+            }
+            let len = hypot(dx, dy)
+            guard len > 0.01 else { return }
+            dx /= len; dy /= len
+            // Dedupe the same platform box drawn twice
+            // (packed line duplicating an operating segment,
+            // split lines re-listing a station): same name,
+            // colour and axis within ~6 degrees.
+            var angle = atan2(dy, dx)
+            if angle < 0 { angle += .pi }
+            let key = "\(name)|\(colorHex.lowercased())|"
+                + "\(Int((angle * 180 / .pi / 6).rounded()))"
+            guard seen.insert(key).inserted else { return }
+            let halfLen = 95.0, halfWid = 18.0, radius = 14.0
+            let px = -dy, py = dx
+            var coords: [CLLocationCoordinate2D] = []
+            // Rounded-rectangle corners, 4 samples each.
+            let corners: [(Double, Double, Double)] = [
+                (halfLen - radius, halfWid - radius, 0),
+                (-(halfLen - radius), halfWid - radius, .pi / 2),
+                (-(halfLen - radius), -(halfWid - radius), .pi),
+                (halfLen - radius, -(halfWid - radius),
+                 3 * .pi / 2),
+            ]
+            for (cx, cy, start) in corners {
+                for step in 0...4 {
+                    let a = start + Double(step) / 4 * .pi / 2
+                    let lx = cx + radius * cos(a)
+                    let ly = cy + radius * sin(a)
+                    let mx = dx * lx + px * ly
+                    let my = dy * lx + py * ly
+                    coords.append(CLLocationCoordinate2D(
+                        latitude: center.latitude + my / 111_320,
+                        longitude: center.longitude + mx / kx))
+                }
+            }
+            out.append(StationOutline(
+                id: "outline|\(out.count)|\(name)",
+                name: name, colorHex: colorHex,
+                construction: construction,
+                center: center, coords: coords))
+        }
+        let planInactive = e.city == "bj"
+            && !BjPlanData.isActive(city: e.city)
+        let bjSplit = e.city == "bj" && planOverlay
+            && !dec2026Overlay
+        for k in e.data.lineOrder {
+            guard let l = e.data.lines[k] else { continue }
+            if k == "JXB" || (planInactive && k == "22") {
+                continue
+            }
+            if bjSplit, k == "13" || k == "18" { continue }
+            let names = l.stations.filter {
+                k != "DAX"
+                    || BjPlanData.displayedDaxStationSet
+                        .contains($0)
+            }
+            for (i, name) in names.enumerated() {
+                guard let center = stationDisplayCoord(name)
+                else { continue }
+                var toward: [CLLocationCoordinate2D] = []
+                if i > 0, let c = stationDisplayCoord(
+                    names[i - 1]) { toward.append(c) }
+                if i + 1 < names.count,
+                   let c = stationDisplayCoord(names[i + 1]) {
+                    toward.append(c)
+                }
+                if l.loop, names.count > 2 {
+                    if i == 0, let c = stationDisplayCoord(
+                        names[names.count - 1]) {
+                        toward.append(c)
+                    }
+                    if i == names.count - 1,
+                       let c = stationDisplayCoord(names[0]) {
+                        toward.append(c)
+                    }
+                }
+                // Neighbours on both sides: axis is
+                // next-minus-prev, not the sum of unit
+                // vectors (which cancels on a straight
+                // line). Recompute as signed offsets.
+                if toward.count == 2 {
+                    let a = toward[0], b = toward[1]
+                    toward = [CLLocationCoordinate2D(
+                        latitude: center.latitude
+                            + (b.latitude - a.latitude),
+                        longitude: center.longitude
+                            + (b.longitude - a.longitude))]
+                }
+                add(name: name, colorHex: l.color,
+                    construction: false, center: center,
+                    toward: toward)
+            }
+        }
+        // Packed construction lines （建设地图 only).
+        if planOverlay, !dec2026Overlay,
+           constructionCoordCity == city,
+           let coordLines = constructionCoordLines {
+            func packedCoord(
+                _ st: ConstructionCoordLine.Station
+            ) -> CLLocationCoordinate2D? {
+                if let c = stationDisplayCoord(st.name) {
+                    return c
+                }
+                guard let lat = st.lat, let lon = st.lon
+                else { return nil }
+                return realMapDisplayCoord(lat: lat, lng: lon)
+            }
+            for line in coordLines {
+                let hex = constructionColorHex(for: line)
+                let sts = line.stations
+                for (i, st) in sts.enumerated() {
+                    guard let center = packedCoord(st)
+                    else { continue }
+                    var toward: [CLLocationCoordinate2D] = []
+                    if i > 0, let c = packedCoord(sts[i - 1]) {
+                        toward.append(c)
+                    }
+                    if i + 1 < sts.count,
+                       let c = packedCoord(sts[i + 1]) {
+                        toward.append(c)
+                    }
+                    if toward.count == 2 {
+                        let a = toward[0], b = toward[1]
+                        toward = [CLLocationCoordinate2D(
+                            latitude: center.latitude
+                                + (b.latitude - a.latitude),
+                            longitude: center.longitude
+                                + (b.longitude - a.longitude))]
+                    }
+                    add(name: st.name, colorHex: hex,
+                        construction: true, center: center,
+                        toward: toward)
+                }
+            }
+        }
+        return out
+    }
+
     private func computeStationPins() -> [StationPin] {
         guard let e = engine else { return [] }
         // One pass over the lines building station -> badges,
@@ -1926,9 +2678,17 @@ final class RealMapStore: ObservableObject {
             && !BjPlanData.isActive(city: e.city)
         var badgesByStation: [String: [LineBadgeInfo]] = [:]
         badgesByStation.reserveCapacity(e.data.stations.count)
+        // 建设地图 13/18 split (see computeLinePaths):
+        // operating 13/18 badges are replaced by the
+        // split assignment below, so 马连洼/上地软件园/
+        // 东北旺 pin in 13's colour and 上地/西二旗 in
+        // 18's, matching the drawn split lines.
+        let bjSplit = e.city == "bj" && planOverlay
+            && !dec2026Overlay
         for k in e.data.lineOrder {
             guard let l = e.data.lines[k] else { continue }
             if k == "JXB" || (planInactive && k == "22") { continue }
+            if bjSplit, k == "13" || k == "18" { continue }
             let displayName = k == "DAX" ? "大兴机场线" : l.name
             let badge = LineBadgeInfo(
                 key: k, name: displayName, color: l.color,
@@ -1943,6 +2703,33 @@ final class RealMapStore: ObservableObject {
                     continue
                 }
                 badgesByStation[name, default: []].append(badge)
+            }
+        }
+        if bjSplit, constructionCoordCity == city,
+           let coordLines = constructionCoordLines {
+            // Split badges from the packed station order
+            // itself (no second hand-typed list to drift),
+            // coloured with the operating lines' sign
+            // colours. Stations with no operating pin
+            // （东小口/四道口/保福寺/清华东路西口） are
+            // covered by constructionStationPins below.
+            for line in coordLines {
+                let key: String
+                if line.line.hasPrefix("13号线改造拆分") {
+                    key = "13"
+                } else if line.line.hasPrefix("18号线改造拆分") {
+                    key = "18"
+                } else { continue }
+                guard let op = e.data.lines[key] else { continue }
+                let badge = LineBadgeInfo(
+                    key: key, name: op.name, color: op.color,
+                    text: e.lineTextColor(op.color, key))
+                for station in line.stations
+                where !(badgesByStation[station.name]?
+                    .contains { $0.key == key } ?? false) {
+                    badgesByStation[station.name, default: []]
+                        .append(badge)
+                }
             }
         }
         var pins: [StationPin] = e.data.stations.compactMap { st in
@@ -2440,6 +3227,24 @@ struct RealMap17View: View {
                             style: StrokeStyle(lineWidth: 3, lineCap: .round,
                                                lineJoin: .round))
             }
+            // Station footprint outlines （车站轮廓， user
+            // 2026-12-20): rounded platform box per serving
+            // line over the lines, under transfer channels /
+            // route / pins. Same zoom gate + culling as the
+            // pins; selected / endpoint stations always.
+            ForEach(visibleOutlines()) { outline in
+                MapPolygon(coordinates: outline.coords)
+                    .foregroundStyle(
+                        (colorScheme == .dark
+                            ? Color.white : Color.white)
+                            .opacity(colorScheme == .dark
+                                ? 0.16 : 0.5))
+                    .stroke(
+                        transferColor(fromHex: outline.colorHex)
+                            .opacity(outline.construction
+                                ? 0.85 : 0.95),
+                        lineWidth: 1.4)
+            }
             // Transfer channels (user 2026-12-13): thin
             // solid grey from the pin to each far line's
             // platform point at non-crossing interchanges,
@@ -2506,6 +3311,17 @@ struct RealMap17View: View {
                                 store.selected = pin.name
                             }
                         }
+                }
+            }
+            // 建设地图 line badges （每线挂标识）: tinted
+            // liquid-glass capsules in open space beside
+            // each construction line (placement in the
+            // store), under the route dots, never tappable.
+            ForEach(visibleConstructionBadges()) { badge in
+                Annotation("", coordinate: badge.coord,
+                           anchor: .center) {
+                    ConstructionLineBadgeView(badge: badge)
+                        .allowsHitTesting(false)
                 }
             }
             // Route station dots on top of the network pins,
@@ -2664,6 +3480,47 @@ struct RealMap17View: View {
         }
     }
 
+    /// Station outlines to render: same zoom gate and
+    /// padded culling as visiblePins (selected / endpoint
+    /// stations always render theirs).
+    private func visibleOutlines()
+        -> [RealMapStore.StationOutline] {
+        let all = store.stationOutlines()
+        func keep(_ o: RealMapStore.StationOutline) -> Bool {
+            store.selected == o.name
+                || store.fromStationName == o.name
+                || store.toStationName == o.name
+        }
+        guard showPins else { return all.filter(keep) }
+        guard let c = cullRegion else { return all }
+        let padLat = c.span.latitudeDelta * 0.95
+        let padLng = c.span.longitudeDelta * 0.95
+        return all.filter {
+            keep($0)
+                || (abs($0.center.latitude - c.center.latitude)
+                        <= padLat
+                    && abs($0.center.longitude
+                        - c.center.longitude) <= padLng)
+        }
+    }
+
+    /// Construction line badges in/near the camera
+    /// region (same padded cull as pins; no zoom gate —
+    /// the badge is how a construction line is
+    /// identified at full-city view too).
+    private func visibleConstructionBadges()
+        -> [RealMapStore.ConstructionLineBadge] {
+        let all = store.constructionLineBadges()
+        guard let c = cullRegion else { return all }
+        let padLat = c.span.latitudeDelta * 0.95
+        let padLng = c.span.longitudeDelta * 0.95
+        return all.filter {
+            abs($0.coord.latitude - c.center.latitude) <= padLat
+                && abs($0.coord.longitude - c.center.longitude)
+                    <= padLng
+        }
+    }
+
     private func needsRecull(_ r: MKCoordinateRegion) -> Bool {
         guard let c = cullRegion else { return true }
         return abs(r.center.latitude - c.center.latitude) > c.span.latitudeDelta * 0.45
@@ -2799,6 +3656,17 @@ struct RealMap16View: UIViewRepresentable {
                 line.colorHex = path.colorHex
                 return line
             }
+            // Station footprint outlines （车站轮廓）: one
+            // rounded platform polygon per serving line,
+            // over the lines, under transfer channels /
+            // route / pins (same order as iOS 17).
+            for outline in store.stationOutlines() {
+                let poly = RealMapPolygon(
+                    coordinates: outline.coords,
+                    count: outline.coords.count)
+                poly.outline = outline
+                overlays.append(poly)
+            }
             // Transfer channels: thin solid grey pin ->
             // platform point at non-crossing interchanges
             // (same as the iOS 17 path; dynamic colour).
@@ -2835,6 +3703,9 @@ struct RealMap16View: UIViewRepresentable {
             map.addOverlays(overlays)
             map.addAnnotations(
                 store.stationPins().map { RealMapAnnotation(pin: $0) }
+                + store.constructionLineBadges().map {
+                    RealMapConstructionBadgeAnnotation(badge: $0)
+                }
                 + store.routeDots().map { RealMapRouteAnnotation(dot: $0) })
             lastPinSpan = nil
             lastPinSelected = nil
@@ -2989,6 +3860,19 @@ struct RealMap16View: UIViewRepresentable {
             lastPinEndpoints = epKey
             let showPins = span < realMapPinSpanThreshold
             let showLabels = span < realMapLabelSpanThreshold
+            // Station outlines share the pin zoom gate
+            // (selected / endpoint always), via renderer
+            // alpha so overlays are not rebuilt per zoom.
+            for overlay in map.overlays {
+                guard let poly = overlay as? RealMapPolygon,
+                      let o = poly.outline,
+                      let r = map.renderer(for: poly)
+                else { continue }
+                let keep = store.selected == o.name
+                    || store.fromStationName == o.name
+                    || store.toStationName == o.name
+                r.alpha = (showPins || keep) ? 1 : 0
+            }
             for ann in map.annotations {
                 guard let a = ann as? RealMapAnnotation,
                       let v = map.view(for: a) else { continue }
@@ -3004,6 +3888,21 @@ struct RealMap16View: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let poly = overlay as? RealMapPolygon,
+               let o = poly.outline {
+                let r = MKPolygonRenderer(polygon: poly)
+                r.fillColor = UIColor { trait in
+                    trait.userInterfaceStyle == .dark
+                        ? UIColor(white: 1, alpha: 0.16)
+                        : UIColor(white: 1, alpha: 0.5)
+                }
+                r.strokeColor = UIColor(transferColor(
+                    fromHex: o.colorHex)).withAlphaComponent(
+                        o.construction ? 0.85 : 0.95)
+                r.lineWidth = 1.4
+                r.lineJoin = .round
+                return r
+            }
             if let line = overlay as? RealMapPolyline {
                 let r = MKPolylineRenderer(polyline: line)
                 r.strokeColor = line.strokeUIColor ?? UIColor(transferColor(fromHex: line.colorHex))
@@ -3046,6 +3945,60 @@ struct RealMap16View: UIViewRepresentable {
                     deepenedRouteColor(fromHex: ann.dot.colorHex))]
                 ring.lineWidth = big ? 2.5 : 2
                 ring.setNeedsDisplay()
+                return view
+            }
+            if let ann = annotation
+                as? RealMapConstructionBadgeAnnotation {
+                // 建设地图 line badge, iOS 16 mirror of
+                // ConstructionLineBadgeView: tinted
+                // liquid-glass capsule (tint 0.55, not
+                // pale / not particularly transparent),
+                // placed in open space by the store.
+                let id = "constructionBadge"
+                let view = mapView
+                    .dequeueReusableAnnotationView(
+                        withIdentifier: id)
+                    ?? MKAnnotationView(annotation: ann,
+                                        reuseIdentifier: id)
+                view.annotation = ann
+                view.canShowCallout = false
+                view.isUserInteractionEnabled = false
+                view.backgroundColor = .clear
+                let tint = UIColor(transferColor(
+                    fromHex: ann.badge.colorHex))
+                let chip = (view.subviews.first {
+                    $0.tag == 81
+                } as? UIVisualEffectView) ?? {
+                    let c = UIVisualEffectView(effect: nil)
+                    c.tag = 81
+                    c.layer.cornerRadius = 9
+                    c.clipsToBounds = true
+                    let l = UILabel()
+                    l.tag = 82
+                    l.font = .systemFont(ofSize: 10,
+                                         weight: .semibold)
+                    l.textAlignment = .center
+                    c.contentView.addSubview(l)
+                    view.addSubview(c)
+                    return c
+                }()
+                chip.effect = metroConstructionBadgeGlassEffect(
+                    tint: tint)
+                let label = chip.contentView.subviews.first {
+                    $0.tag == 82
+                } as? UILabel
+                label?.text = ann.badge.text
+                label?.textColor = .label
+                let w = (ann.badge.text as NSString).size(
+                    withAttributes: [
+                        .font: UIFont.systemFont(
+                            ofSize: 10, weight: .semibold)
+                    ]).width + 16
+                view.frame = CGRect(x: 0, y: 0,
+                                    width: w, height: 18)
+                chip.frame = view.bounds
+                label?.frame = chip.bounds
+                view.centerOffset = .zero
                 return view
             }
             guard let ann = annotation as? RealMapAnnotation else { return nil }
@@ -3143,6 +4096,10 @@ struct RealMap16View: UIViewRepresentable {
     }
 }
 
+final class RealMapPolygon: MKPolygon {
+    var outline: RealMapStore.StationOutline?
+}
+
 final class RealMapPolyline: MKPolyline {
     var colorHex: String = ""
     /// Explicit stroke colour (route halo); nil = colour
@@ -3159,6 +4116,15 @@ final class RealMapRouteAnnotation: NSObject, MKAnnotation {
     let dot: RealMapStore.RouteDot
     init(dot: RealMapStore.RouteDot) { self.dot = dot }
     var coordinate: CLLocationCoordinate2D { dot.coord }
+    var title: String? { nil }
+}
+
+final class RealMapConstructionBadgeAnnotation: NSObject, MKAnnotation {
+    let badge: RealMapStore.ConstructionLineBadge
+    init(badge: RealMapStore.ConstructionLineBadge) {
+        self.badge = badge
+    }
+    var coordinate: CLLocationCoordinate2D { badge.coord }
     var title: String? { nil }
 }
 
@@ -3243,6 +4209,50 @@ final class RealMapRingView: UIView {
             arc.lineWidth = lineWidth
             (colors.isEmpty ? UIColor.systemGray : colors[i]).setStroke()
             arc.stroke()
+        }
+    }
+}
+
+// MARK: Construction line badge (iOS 17)
+
+/// 建设地图 line badge (user 2026-12-20 「每线挂标识
+/// 液态玻璃不特别透明浅色染色不浅」): single-layer
+/// system liquid glass, tinted with the line colour at
+/// 0.55 — a light tint, but not pale and not
+/// particularly transparent, so the name reads over
+/// the basemap. No hand-built backing/border/shadow
+/// under the glass. Glass off / pre-26: the same tint
+/// as a filled capsule (white card rule does not apply
+/// — the tint IS the identification).
+struct ConstructionLineBadgeView: View {
+    @ObservedObject private var glass = GlassTintModel.shared
+    let badge: RealMapStore.ConstructionLineBadge
+
+    var body: some View {
+        let tint = transferColor(fromHex: badge.colorHex)
+        let label = HStack(spacing: 4) {
+            Circle().fill(tint).frame(width: 6, height: 6)
+            Text(badge.text)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundColor(.primary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        // 建设地图标识透明度 slider (user 2026-12-20):
+        // 45% keeps the shipped 0.55 glass tint.
+        let alpha = min(max(
+            1 - Double(glass.constructionBadgeTransparency),
+            0.05), 0.95)
+        if #available(iOS 26.0, *), glass.enabled {
+            label.glassEffect(
+                .regular.tint(tint.opacity(alpha)),
+                in: Capsule())
+        } else {
+            label.background(
+                tint.opacity(min(alpha * 1.49, 0.95)),
+                in: Capsule())
         }
     }
 }

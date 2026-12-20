@@ -643,6 +643,14 @@ struct ConstructionCoordLine: Equatable {
     var line: String
     var segment: String?
     var stations: [Station]
+    /// Road-aligned drawing path [[lat, lon], ...]
+    /// (WGS-84, gen_construction_roads.py routing each
+    /// inter-station segment along OSM arterial roads;
+    /// user 2026-12-20 「48城按道路走向转弯自然」).
+    /// Empty when no path was packed — the map falls
+    /// back to the smoothed station-to-station curve.
+    /// Drawing only: station pins/order never change.
+    var path: [[Double]] = []
 
     /// Segments that actually draw: adjacent stations both
     /// carrying coordinates, endpoints not identical (one
@@ -880,4 +888,265 @@ enum ConstructionMap48 {
         "S6线一期",
         "亦庄线—5/10号线联络线",
     ]
+    // MARK: 建设地图线路进搜索/通长 (2026-12-20, user
+    // 「切换到建设地图，在搜索中显示这条线路」+「通长」)
+    //
+    // While the geographic 建设地图 is the selected map
+    // (通用 建设图检索 switch on + planmap overlay, not
+    // the 2026年12月线网图 which adds 22号线 only), the
+    // Search tab and the embedded 车站通长 list every
+    // packed construction line of the current city with
+    // its station order, and construction-only stations
+    // become searchable. Beijing keeps its existing
+    // BjPlanData augmentation (22号线/京雄快线/插入站）
+    // underneath; the packed lines ride on top, minus
+    // 京雄快线 which that augmentation already carries.
+    // No edges are added: these lines are display/search
+    // only and must never become routable on the 乘车
+    // page, which keeps its own (Beijing-only) plan data.
+
+    /// 建设地图 (planmap) is the selected map mode.
+    static func isSearchActive(city: String) -> Bool {
+        let d = UserDefaults.standard
+        guard (d.object(forKey: "metro-plan-search") as? Bool) == true,
+              d.bool(forKey: "metro-map-geo"),
+              d.bool(forKey: "metro-map-plangeo") else { return false }
+        // 2026年12月线网图 adds Beijing 22号线 only; the
+        // full construction set belongs to 建设地图.
+        if city == "bj", d.bool(forKey: "metro-map-dec2026") {
+            return false
+        }
+        return true
+    }
+
+    /// Search/通长 data carries construction lines in
+    /// either plan mode (Beijing 建设图 schematic, or
+    /// 建设地图 in any city). Stores reload on change.
+    static func searchDataActive(city: String) -> Bool {
+        BjPlanData.isActive(city: city) || isSearchActive(city: city)
+    }
+
+    /// Packed construction lines for a city, parsed from
+    /// the bundled construction-coords file (same file
+    /// the 建设地图 draws). Cached per city; a missing
+    /// file is an empty list, never invented lines.
+    private static var packedCache: [String: [ConstructionCoordLine]] = [:]
+    static func packedLines(city c: String) -> [ConstructionCoordLine] {
+        if let hit = packedCache[c] { return hit }
+        var out: [ConstructionCoordLine] = []
+        let name = "construction-\(c)"
+        var candidates: [URL] = []
+        if let u = TransferDataLoader.urlForPath(
+            "construction-coords/\(name).json") {
+            candidates.append(u)
+        }
+        if let u = Bundle.main.url(
+            forResource: name, withExtension: "json",
+            subdirectory: "construction-coords") {
+            candidates.append(u)
+        }
+        if let root = Bundle.main.resourceURL {
+            candidates.append(root.appendingPathComponent(
+                "construction-coords/\(name).json"))
+        }
+        for url in candidates {
+            guard let data = try? Data(contentsOf: url),
+                  let obj = try? JSONSerialization.jsonObject(
+                      with: data) as? [String: Any],
+                  let lines = obj["lines"] as? [[String: Any]]
+            else { continue }
+            out = lines.compactMap { line in
+                guard let lineName = line["line"] as? String
+                else { return nil }
+                let stations = (line["stations"]
+                    as? [[Any]] ?? []).compactMap {
+                    tuple -> ConstructionCoordLine.Station? in
+                    guard let stationName = tuple.first as? String
+                    else { return nil }
+                    let lat = tuple.count > 1
+                        ? (tuple[1] as? NSNumber)?.doubleValue : nil
+                    let lon = tuple.count > 2
+                        ? (tuple[2] as? NSNumber)?.doubleValue : nil
+                    return ConstructionCoordLine.Station(
+                        name: stationName,
+                        lat: lat != nil && lon != nil ? lat : nil,
+                        lon: lat != nil && lon != nil ? lon : nil,
+                        estimated: tuple.count > 3
+                            && (tuple[3] as? NSNumber)?.intValue == 1)
+                }
+                return ConstructionCoordLine(
+                    line: lineName,
+                    segment: line["segment"] as? String,
+                    stations: stations)
+            }
+            break
+        }
+        packedCache[c] = out
+        return out
+    }
+
+    /// Colour for a packed line in search/通长， mirroring
+    /// the 建设地图 rule (user 2026-12-20 彩色）: coloured
+    /// seed-entry colour first （石家庄4紫/5红橙/6青绿、
+    /// 13拆黄/18拆紫、沈阳6黄）, then the operating line
+    /// of the same designation (extension continues its
+    /// colour), else a stable palette colour hashed from
+    /// city+designation — distinguishing only, never
+    /// claimed as the official colour. Grey seed colours
+    /// (8E8E93, 11城规划线等） fall through to colour.
+    static func searchColorHex(
+        city: String, packed: ConstructionCoordLine,
+        base: TransferCityData
+    ) -> String {
+        func coloured(_ hex: String) -> Bool {
+            let h = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+            guard h.count == 6, let v = UInt32(h, radix: 16)
+            else { return false }
+            let r = Int((v >> 16) & 0xFF)
+            let g = Int((v >> 8) & 0xFF)
+            let b = Int(v & 0xFF)
+            return max(r, g, b) - min(r, g, b) >= 24
+        }
+        var bestHex: String?
+        var bestScore = 0
+        for entry in ConstructionProgressView.seedEntries
+        where (entry.city ?? "bj") == city {
+            guard let hex = entry.colorHex, !hex.isEmpty
+            else { continue }
+            let score = matchScore(entryLine: entry.line,
+                                   coordLine: packed.line)
+            if score > bestScore {
+                bestScore = score
+                bestHex = hex
+            }
+        }
+        if let hex = bestHex, coloured(hex) { return hex }
+        var head = packed.line
+        if head.hasPrefix("京雄快线") { head = "大兴机场线" }
+        var best: (name: String, color: String)?
+        for k in base.lineOrder {
+            guard let l = base.lines[k], coloured(l.color)
+            else { continue }
+            var names = [l.name]
+            if let dash = l.name.firstIndex(of: "-") {
+                names.append(String(l.name[..<dash]))
+            }
+            for name in names where name.count >= 2 {
+                guard head.hasPrefix(name) else { continue }
+                let rest = head.dropFirst(name.count)
+                if let last = name.last, last.isNumber,
+                   let next = rest.first, next.isNumber {
+                    continue
+                }
+                if best == nil || name.count > best!.name.count {
+                    best = (name, l.color)
+                }
+            }
+        }
+        if let best = best { return best.color }
+        let palette = [
+            "D32F2F", "F57C00", "FBC02D", "7CB342",
+            "00897B", "00ACC1", "1E88E5", "3949AB",
+            "8E24AA", "D81B60", "00BFA5", "C0CA33",
+            "FF7043", "5E35B1", "039BE5", "43A047",
+        ]
+        var key = packed.line
+        if let r = key.range(of: "号线") {
+            key = String(key[..<r.upperBound])
+        } else if let paren = key.firstIndex(
+            where: { $0 == "（" || $0 == "(" }) {
+            key = String(key[..<paren])
+        }
+        var hash: UInt32 = 2166136261
+        for byte in (city + "|" + key).utf8 {
+            hash ^= UInt32(byte)
+            hash = hash &* 16777619
+        }
+        return palette[Int(hash % UInt32(palette.count))]
+    }
+
+    /// Search/通长 copy of a city's data with the packed
+    /// construction lines added (keys CON0, CON1, …).
+    /// Lines with fewer than two stations (single-station
+    /// reopenings, station order unpublished) are skipped
+    /// — no invented station order. Construction-only
+    /// stations join with their packed coordinates;
+    /// pinyin/English stay blank (not invented), Chinese
+    /// name search and line search still find them.
+    /// The shared cached operating data is never mutated.
+    static func augmentedForSearch(
+        _ base: TransferCityData
+    ) -> TransferCityData {
+        let city = base.city
+        let d: TransferCityData
+        if city == "bj" {
+            d = BjPlanData.augmented(base)
+        } else {
+            d = TransferCityData(city: city)
+            d.stations = base.stations
+            d.stationByName = base.stationByName
+            d.lines = base.lines
+            d.lineOrder = base.lineOrder
+            d.edges = base.edges
+            d.transfers = base.transfers
+            d.transferOrder = base.transferOrder
+            d.timetable = base.timetable
+            d.fullTimetable = base.fullTimetable
+            d.shHeadway = base.shHeadway
+            d.shLastExt = base.shLastExt
+            d.shShortDirs = base.shShortDirs
+            d.shExpress16 = base.shExpress16
+            d.bjTransferTimes = base.bjTransferTimes
+            d.bjTransferDist = base.bjTransferDist
+            d.bjTransferForm = base.bjTransferForm
+            d.bjDistances = base.bjDistances
+            d.bjCarriage = base.bjCarriage
+            d.bjDoors = base.bjDoors
+            d.bjVtExits = base.bjVtExits
+            d.bjThroughFS9 = base.bjThroughFS9
+            d.bjRestroom = base.bjRestroom
+        }
+        let packed = packedLines(city: city)
+        var nameCounts: [String: Int] = [:]
+        for line in packed { nameCounts[line.line, default: 0] += 1 }
+        var index = 0
+        for line in packed {
+            // 京雄快线 already rides the BjPlanData
+            // augmentation as 大兴机场线 through stations.
+            if city == "bj", line.line.hasPrefix("京雄快线") {
+                continue
+            }
+            var seen = Set<String>()
+            let stationNames = line.stations.map(\.name).filter {
+                seen.insert($0).inserted
+            }
+            guard stationNames.count >= 2 else { continue }
+            for st in line.stations
+            where d.stationByName[st.name] == nil {
+                let station = TransferStation(
+                    n: st.name, py: "", ini: "",
+                    x: (st.lon ?? 0) * 1000,
+                    y: -(st.lat ?? 0) * 1000,
+                    en: "", lat: st.lat, lng: st.lon)
+                d.stations.append(station)
+                d.stationByName[st.name] = station
+            }
+            var displayName = line.line
+            if (nameCounts[line.line] ?? 0) > 1,
+               let segment = line.segment, !segment.isEmpty {
+                displayName = line.line + "·" + segment
+            }
+            let key = "CON\(index)"
+            index += 1
+            guard d.lines[key] == nil else { continue }
+            d.lines[key] = TransferLine(
+                key: key, name: displayName,
+                color: searchColorHex(city: city, packed: line,
+                                      base: base),
+                stations: stationNames, loop: false)
+            d.lineOrder.append(key)
+        }
+        return d
+    }
+
 }

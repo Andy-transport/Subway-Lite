@@ -330,6 +330,11 @@ final class AppearanceView: UIView {
             glassLabel.centerYAnchor.constraint(equalTo: glassRow.centerYAnchor),
             glassChevron.trailingAnchor.constraint(equalTo: glassRow.trailingAnchor, constant: -16),
             glassChevron.centerYAnchor.constraint(equalTo: glassRow.centerYAnchor),
+            // 2026-12-20 fix (user: Liquid Glass 进不去): the
+            // row had no bottom anchor into contentView, so the
+            // scroll content height ended at the caption and the
+            // row sat half-clipped at the fold, unreachable.
+            glassRow.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -24),
 
         ])
 

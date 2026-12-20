@@ -28,6 +28,10 @@ final class GlassTintModel: ObservableObject {
     /// foreground post re-rendered nothing, so they stayed
     /// washed out. A fresh identity rebuilds the glass.
     @Published var refreshTick: Int = 0
+    @Published var timetableTransparency: CGFloat =
+        GlassSettings.timetableTransparency
+    @Published var constructionBadgeTransparency: CGFloat =
+        GlassSettings.constructionBadgeTransparency
     private var bag = Set<AnyCancellable>()
 
     private init() {
@@ -46,6 +50,14 @@ final class GlassTintModel: ObservableObject {
                 if self.tint != tint { self.tint = tint }
                 if self.enabled != enabled { self.enabled = enabled }
                 if self.partialOff != partialOff { self.partialOff = partialOff }
+                let tt = GlassSettings.timetableTransparency
+                if self.timetableTransparency != tt {
+                    self.timetableTransparency = tt
+                }
+                let bt = GlassSettings.constructionBadgeTransparency
+                if self.constructionBadgeTransparency != bt {
+                    self.constructionBadgeTransparency = bt
+                }
                 self.refreshTick &+= 1
             }
             .store(in: &bag)

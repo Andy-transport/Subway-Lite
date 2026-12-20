@@ -193,7 +193,7 @@ final class LineDiagramStore: ObservableObject {
         let c = bridge.lineDiagramCurrentCity
         if c != city || engine == nil {
             cityDidChange(c)
-        } else if BjPlanData.isActive(city: c) != planActive {
+        } else if ConstructionMap48.searchDataActive(city: c) != planActive {
             // Plan-mode toggle only: swap the engine data,
             // keep the shown line / direction untouched.
             loadCity(c)
@@ -226,9 +226,13 @@ final class LineDiagramStore: ObservableObject {
             guard let self = self, gen == self.loadGeneration else { return }
             if let data = data {
                 let lang = self.bridge?.lineDiagramSettingsStore?.effectiveLanguage ?? .zhHans
-                self.planActive = BjPlanData.isActive(city: c)
+                self.planActive = ConstructionMap48.searchDataActive(city: c)
+                // 建设地图 mode: packed construction lines
+                // get a 通长 diagram too (user 2026-12-20).
                 self.engine = TransferEngine(
-                    data: self.planActive ? BjPlanData.augmented(data) : data,
+                    data: ConstructionMap48.isSearchActive(city: c)
+                        ? ConstructionMap48.augmentedForSearch(data)
+                        : (self.planActive ? BjPlanData.augmented(data) : data),
                     lang: lang)
                 self.dataReady = true
                 self.dataVersion += 1

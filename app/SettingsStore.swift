@@ -374,7 +374,7 @@ enum CardFaceRemote {
     /// Bundled-name (UI identity) -> remote .b64 path.
     static let files: [String: String] = [
         "CardFaceBJCITY": "web/cardface-bj-city.b64",
-        "CardFaceBJ22": "web/cardface-bj-22.b64",
+        "CardFaceBJ22V2": "web/cardface-bj-22-v2.b64", // 2026-12-20 user供图换蜜桃版; new name/file busts cache-first file cache + jsDelivr
         "CardFaceBJXiong": "web/cardface-bj-xiong.b64",
         "CardFaceSY": "web/cardface-sy.b64",
         "CardFaceSH": "web/cardface-sh.b64",
@@ -493,6 +493,8 @@ final class SettingsStore: ObservableObject {
     @Published var glassTab: Int = 0
     @Published var glassGeneral: Int = 0
     @Published var glassQuery: Int = 40
+    @Published var glassTimetableTransparency: Int = 50
+    @Published var glassConstructionBadgeTransparency: Int = 45
     // Line-map download switches live in the web (localStorage),
     // mirrored here. They govern line-map downloads ONLY
     // (2026-12-13, 26A71 report: renamed 线路图蜂窝下载 /
@@ -654,6 +656,10 @@ final class SettingsStore: ObservableObject {
         if let v = d.object(forKey: "metro-plan-search") as? Bool {
             planSearch = v
         }
+        glassTimetableTransparency = Int(
+            (GlassSettings.timetableTransparency * 100).rounded())
+        glassConstructionBadgeTransparency = Int(
+            (GlassSettings.constructionBadgeTransparency * 100).rounded())
         liquidGlassEnabled = GlassSettings.enabled
         liquidGlassPartialOff = GlassSettings.partialOff
         if let v = d.object(forKey: "metro-info-refresh") as? Bool {
@@ -761,7 +767,21 @@ final class SettingsStore: ObservableObject {
     func setGlassMaster(percent: Int) {
         let v = max(0, min(100, percent))
         glassTab = v; glassGeneral = v; glassQuery = v
+        GlassSettings.tint = CGFloat(v) / 100
         bridge?.settingsApplyGlass(scope: "master", percent: v)
+    }
+
+    func setGlassTimetableTransparency(percent: Int) {
+        let v = max(0, min(100, percent))
+        glassTimetableTransparency = v
+        GlassSettings.timetableTransparency = CGFloat(v) / 100
+    }
+
+    func setGlassConstructionBadgeTransparency(percent: Int) {
+        let v = max(0, min(100, percent))
+        glassConstructionBadgeTransparency = v
+        GlassSettings.constructionBadgeTransparency =
+            CGFloat(v) / 100
     }
 
     var glassMaster: Int { Int(((Double(glassTab) + Double(glassGeneral) + Double(glassQuery)) / 3).rounded()) }

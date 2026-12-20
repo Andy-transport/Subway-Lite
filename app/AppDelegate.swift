@@ -4344,8 +4344,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             syncMapGeoModeToWeb()
             dismissNativeRealMap()
         }
-        // 线路图 / 配线图 only differ on Beijing; elsewhere the
-        // line map is already showing.
+        if type == "track" && currentCity != "bj" {
+            presentTrackDiagram(city: currentCity)
+            cityPill.menu = cityMenu()
+            return
+        }
+        // 线路图 / 配线图 only differ on Beijing in the web map;
+        // elsewhere the line map is already showing.
         if currentCity != "bj" {
             // Actively switching back to the line map: download
             // this city's map if missing, then show it in place.
@@ -4370,6 +4375,20 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         cityPill.menu = cityMenu()
     }
 
+    /// Non-Beijing 配线图 viewer: bundled self-drawn SVG
+    /// (track-diagram/<city>-geo.svg in the app bundle).
+    func presentTrackDiagram(city: String) {
+        guard let url = Bundle.main.url(forResource: city + "-geo",
+                                        withExtension: "svg",
+                                        subdirectory: "track-diagram")
+        else { showToast(L("map.downloadFailed")); return }
+        let vc = TrackDiagramViewController(fileURL: url,
+                                            title: L("map.type.track"))
+        let nav = UINavigationController(rootViewController: vc)
+        nav.modalPresentationStyle = .fullScreen
+        present(nav, animated: true)
+    }
+
     func cityMenu() -> UIMenu {
         // Deferred so the menu rebuilds on every presentation:
         // toggling 建设图检索 in Settings shows/hides the
@@ -4390,13 +4409,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             self?.pickMapType("line")
         }
         actions.append(line)
+        // 配线图 all cities (2026-12-20 user): Beijing keeps its
+        // original SierraQin diagram in the web map; the other
+        // 47 cities open the bundled self-drawn geographic
+        // track diagram (web/track-diagram/<city>-geo.svg,
+        // OSM auxiliary layer where surveyed).
+        let track = UIAction(title: L("map.type.track"),
+                             image: UIImage(named: "TrackIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "tram.fill"),
+                             state: type == "track" ? .on : .off) { [weak self] _ in
+            self?.pickMapType("track")
+        }
+        actions.append(track)
         if currentCity == "bj" {
-            let track = UIAction(title: L("map.type.track"),
-                                 image: UIImage(named: "TrackIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "tram.fill"),
-                                 state: type == "track" ? .on : .off) { [weak self] _ in
-                self?.pickMapType("track")
-            }
-            actions.append(track)
             // 建设图 (2026-12-06, user): Beijing construction
             // map on this same map page. Hidden while the
             // 通用 建设图检索 switch is off (2026-12-10, user:
@@ -6619,12 +6643,20 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // style applies with the tint. Same mapping as the
     // AppearanceView preview and the web CSS vars.
     func tintedGlassEffect(clear: Bool, opacity: Double) -> UIVisualEffect {
-        // 2026-12-13 用户「都改原生」: system glass, untinted.
-        // The slider no longer tints UIKit glass surfaces
-        // (back/sub-header/flow-refresh general surfaces stay
-        // .regular; transfer-card query surfaces stay .clear,
-        // the designed thinnest material). opacity is kept
-        // for call-site compatibility and ignored.
+        // 2026-12-20 user re-added the sliders: tint the
+        // single system glass layer itself (no backing
+        // overlay). opacity 0 = untinted native glass.
+        if #available(iOS 26.0, *), GlassSettings.enabled {
+            let glass = UIGlassEffect(
+                style: clear ? .clear : .regular)
+            let a = GlassSettings.maxTintAlpha
+                * CGFloat(min(max(opacity, 0), 1))
+            if a > 0.001 {
+                glass.tintColor = GlassSettings.tintBase
+                    .withAlphaComponent(a)
+            }
+            return glass
+        }
         return metroGlassEffect(clear: clear)
     }
 
@@ -10580,7 +10612,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // (jsDelivr -> GitHub raw) first. Whitelisted ids
             // only; offline without cache saves nothing (the
             // web page shows the offline hint in the frame).
-            let names = ["bj22": "CardFaceBJ22", "bjxiong": "CardFaceBJXiong",
+            let names = ["bj22v2": "CardFaceBJ22V2", "bjxiong": "CardFaceBJXiong",
                          "sy": "CardFaceSY", "km": "CardFaceKM", "nc": "CardFaceNC", "hk": "CardFaceHK", "xz": "CardFaceXZ", "xm": "CardFaceXM", "wuhu": "CardFaceWUHU", "wz": "CardFaceWZ", "wlmq": "CardFaceWLMQ", "sx": "CardFaceSX", "nb": "CardFaceNB", "mo": "CardFaceMO",
                          "hb": "CardFaceHB", "dl": "CardFaceDL", "jh": "CardFaceJH", "cz": "CardFaceCZ", "cq": "CardFaceCQ", "sz": "CardFaceSZ", "cc": "CardFaceCC", "cd": "CardFaceCD", "qd": "CardFaceQD", "sjz": "CardFaceSJZ", "tj": "CardFaceTJ", "wx": "CardFaceWX", "ly": "CardFaceLY", "dg": "CardFaceDG", "ty": "CardFaceTY", "nt": "CardFaceNT", "lz": "CardFaceLZ", "hhht": "CardFaceHHHT", "tz": "CardFaceTZ", "gz": "CardFaceGZ", "gz13": "CardFaceGZ13", "bjcity": "CardFaceBJCITY", "sh": "CardFaceSH", "sh-red": "CardFaceSHRED"]
             if let name = names[cid] {
@@ -11038,4 +11070,37 @@ final class PhoneTabBarView: UIView {
             titleLabels[i].frame = CGRect(x: cellX, y: 42, width: cellW, height: 14)
         }
     }
+}
+
+
+// MARK: - 配线图 viewer (non-Beijing self-drawn diagrams)
+
+final class TrackDiagramViewController: UIViewController {
+    private let fileURL: URL
+    private var webView: WKWebView!
+
+    init(fileURL: URL, title: String) {
+        self.fileURL = fileURL
+        super.init(nibName: nil, bundle: nil)
+        self.title = title
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:)") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .close, target: self,
+            action: #selector(closeTapped))
+        let config = WKWebViewConfiguration()
+        webView = WKWebView(frame: view.bounds, configuration: config)
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        webView.scrollView.minimumZoomScale = 0.2
+        webView.scrollView.maximumZoomScale = 8
+        webView.scrollView.bouncesZoom = true
+        view.addSubview(webView)
+        webView.loadFileURL(fileURL,
+                            allowingReadAccessTo: fileURL.deletingLastPathComponent())
+    }
+    @objc private func closeTapped() { dismiss(animated: true) }
 }

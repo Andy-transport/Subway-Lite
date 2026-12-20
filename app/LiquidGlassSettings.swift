@@ -92,6 +92,46 @@ enum GlassSettings {
         }
     }
 
+    /// Timetable minute-circle transparency (user
+    /// 2026-12-20 slider, 0 = opaque … 1 = clear;
+    /// 0.5 = the shipped tint alphas unchanged).
+    static var timetableTransparency: CGFloat {
+        get {
+            if let v = UserDefaults.standard.object(
+                forKey: "metro-glass-timetable-transparency") as? Double {
+                return CGFloat(min(max(v, 0), 1))
+            }
+            return 0.5
+        }
+        set {
+            UserDefaults.standard.set(
+                Double(min(max(newValue, 0), 1)),
+                forKey: "metro-glass-timetable-transparency")
+            NotificationCenter.default.post(
+                name: .glassTintChanged, object: nil)
+        }
+    }
+
+    /// Construction-map line-badge transparency (user
+    /// 2026-12-20 slider, 0 = opaque … 1 = clear;
+    /// 0.45 = the shipped 0.55 glass tint unchanged).
+    static var constructionBadgeTransparency: CGFloat {
+        get {
+            if let v = UserDefaults.standard.object(
+                forKey: "metro-glass-construction-badge-transparency") as? Double {
+                return CGFloat(min(max(v, 0), 1))
+            }
+            return 0.45
+        }
+        set {
+            UserDefaults.standard.set(
+                Double(min(max(newValue, 0), 1)),
+                forKey: "metro-glass-construction-badge-transparency")
+            NotificationCenter.default.post(
+                name: .glassTintChanged, object: nil)
+        }
+    }
+
     /// Effective partial-off: stored choice AND exactly
     /// iOS 26. On iOS 27 / below 26 this is always false,
     /// so those versions render exactly as before.
@@ -155,6 +195,24 @@ var metroWhiteCardColor: UIColor {
         $0.userInterfaceStyle == .dark
             ? .secondarySystemGroupedBackground : .white
     }
+}
+
+/// 建设地图 line-badge glass (user 2026-12-20
+/// 「液态玻璃不特别透明浅色染色不浅」): single-layer
+/// system glass tinted with the line colour at 0.55
+/// alpha — light tint, not pale, not particularly
+/// transparent. Glass off / pre-26: thick material
+/// (the caller adds the tint as the label background
+/// only in that fallback).
+func metroConstructionBadgeGlassEffect(
+    tint: UIColor
+) -> UIVisualEffect {
+    if #available(iOS 26.0, *), GlassSettings.enabled {
+        let glass = UIGlassEffect(style: .regular)
+        glass.tintColor = tint.withAlphaComponent(0.55)
+        return glass
+    }
+    return UIBlurEffect(style: .systemThickMaterial)
 }
 
 func metroGlassEffect(clear: Bool = false) -> UIVisualEffect {

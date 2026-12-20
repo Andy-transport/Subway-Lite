@@ -95,6 +95,12 @@ extension TransferEngine {
             // hides it, 建设图 mode lists it. Timetable stays
             // cancelled via dirsFor below.
             if k == "JXB" || (planInactive && k == "22") { continue }
+            // Packed construction lines (CON*) list only
+            // while the 建设地图 is selected (user
+            // 2026-12-20); a stale augmented engine must
+            // not leak them into ordinary search/通长.
+            if k.hasPrefix("CON"),
+               !ConstructionMap48.isSearchActive(city: city) { continue }
             guard let l = data.lines[k] else { continue }
             // DAX display stations (2026-12-19 user: 丽泽商务区
             // added back, 京雄快线/昝岗 stay removed): exactly
