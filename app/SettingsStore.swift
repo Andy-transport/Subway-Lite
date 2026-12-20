@@ -298,7 +298,7 @@ enum RemoteData {
     static func fetch(path: String, ref: String = dataRef,
                       forceRefresh: Bool = false, timeout: TimeInterval = 15,
                       progress: @escaping (DownloadProgressState) -> Void = { _ in },
-                      validate: (Data) -> Bool = { _ in true }) async -> Data? {
+                      validate: @escaping (Data) -> Bool = { _ in true }) async -> Data? {
         func acceptable(_ data: Data) -> Bool {
             guard !data.isEmpty, data.count <= maxBytes, validate(data) else { return false }
             if let expected = expectedSHA256[path] {
