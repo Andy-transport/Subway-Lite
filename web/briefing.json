@@ -272,6 +272,58 @@
    "summary_en": "According to the Jilin Provincial Development and Reform Commission, the south extension of Changchun Line 1 has entered no-load trial operation and will open in stages: the first four stations (Hongshi, Xingchuanglu, Xingbolu, Xingqilu) are planned to open by the end of 2026, with Liujia and Yongchunnan to follow by the end of 2027. The 7 km extension, with a total investment of ¥6.654 billion, runs south along Renmin Avenue from Hongzuizi on Line 1 Phase 1 to Yongchunnan with six underground stations (5.1 km in the first section), widening Line 1's coverage, linking the main urban area with the Yongchun New Area, and improving public transport in the city's south.",
    "title": "长春1号线南延进入空载试运行，先期段预计年底开通",
    "title_en": "Changchun Line 1 south extension enters trial operation; first section expected by year-end"
+  },
+  {
+   "city": "sjz",
+   "color": "#E53E30",
+   "date": "预计2026年底",
+   "date_en": "Expected end of 2026",
+   "id": "sjz1p2p3",
+   "source": "石家庄轨道交通",
+   "source_en": "Shijiazhuang Metro",
+   "summary": "在建，预计2026年底开通。",
+   "summary_en": "Under construction.",
+   "title": "石家庄1号线二期北段、三期预计2026年底开通",
+   "title_en": "Shijiazhuang Line 1 Phase 2 North and Phase 3 expected to open by end of 2026"
+  },
+  {
+   "city": "sjz",
+   "color": "#E53E30",
+   "date": "预计2027年9月",
+   "date_en": "Expected September 2027",
+   "id": "sjz4",
+   "source": "石家庄轨道交通",
+   "source_en": "Shijiazhuang Metro",
+   "summary": "在建，预计2027年9月开通。",
+   "summary_en": "Under construction.",
+   "title": "石家庄4号线一期预计2027年9月开通",
+   "title_en": "Shijiazhuang Line 4 Phase 1 expected to open in September 2027"
+  },
+  {
+   "city": "sjz",
+   "color": "#E53E30",
+   "date": "预计2027年底",
+   "date_en": "Expected end of 2027",
+   "id": "sjz5",
+   "source": "石家庄轨道交通",
+   "source_en": "Shijiazhuang Metro",
+   "summary": "在建，预计2027年底开通。",
+   "summary_en": "Under construction.",
+   "title": "石家庄5号线一期预计2027年底开通",
+   "title_en": "Shijiazhuang Line 5 Phase 1 expected to open by end of 2027"
+  },
+  {
+   "city": "sjz",
+   "color": "#E53E30",
+   "date": "预计2027年底",
+   "date_en": "Expected end of 2027",
+   "id": "sjz6",
+   "source": "石家庄轨道交通",
+   "source_en": "Shijiazhuang Metro",
+   "summary": "在建，预计2027年底开通。",
+   "summary_en": "Under construction.",
+   "title": "石家庄6号线一期预计2027年底开通",
+   "title_en": "Shijiazhuang Line 6 Phase 1 expected to open by end of 2027"
   }
  ],
  "updated": "2026-12-06"

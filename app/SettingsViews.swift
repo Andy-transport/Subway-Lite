@@ -4443,6 +4443,11 @@ struct ConstructionProgressView: View {
         ConstructionEntry(city: "cq", line: "27号线一期", segment: nil, stations: 15, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "0057B8"),
         ConstructionEntry(city: "cd", line: "S5线", segment: nil, stations: nil, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "A7C6ED"),
         ConstructionEntry(city: "tj", line: "Z2线", segment: nil, stations: nil, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "006BA6"),
+        ConstructionEntry(city: "sjz", line: "1号线二期北段", segment: "福泽—东洋", stations: 2, stage: "建设中", detail: nil, expected: "预计2026年底", source: "石家庄轨道交通", sourceDate: "2026-12-20", colorHex: "8E8E93"),
+        ConstructionEntry(city: "sjz", line: "1号线三期", segment: "西王（不含）—槐安西路", stations: 2, stage: "建设中", detail: nil, expected: "预计2026年底", source: "石家庄轨道交通", sourceDate: "2026-12-20", colorHex: "8E8E93"),
+        ConstructionEntry(city: "sjz", line: "4号线一期", segment: "玉村南路—东垣东路", stations: 20, stage: "建设中", detail: nil, expected: "预计2027年9月", source: "石家庄轨道交通", sourceDate: "2026-12-20", colorHex: "8E8E93"),
+        ConstructionEntry(city: "sjz", line: "5号线一期", segment: "宫北路—谈固北大街", stations: 19, stage: "建设中", detail: nil, expected: "预计2027年底", source: "石家庄轨道交通", sourceDate: "2026-12-20", colorHex: "8E8E93"),
+        ConstructionEntry(city: "sjz", line: "6号线一期", segment: "二十里铺—东佐路", stations: 9, stage: "建设中", detail: nil, expected: "预计2027年底", source: "石家庄轨道交通", sourceDate: "2026-12-20", colorHex: "8E8E93"),
     ]
 
     private func load() {
