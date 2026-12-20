@@ -581,6 +581,14 @@ struct TimetableStationView: View {
                         id: \.terminus) { row in
                     StationsShortDirRow(engine: engine, row: row)
                 }
+                // 26C35 Shenyang Line 1 大小交路 note.
+                if let syNote = engine.syLine1RoutingNote(
+                    line: ln.key, station: station) {
+                    Text(syNote)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 // Shanghai official headway table, verbatim.
                 ShHeadwaySection(engine: engine, station: station,
                                  lineKey: ln.key, now: now)
@@ -705,6 +713,15 @@ struct TimetableLineView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
+            if let syNote = engine.syLine1LineNote(line: lineKey) {
+                // 26C35 Shenyang Line 1 大小交路 annotation.
+                Text(syNote)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
             TimelineView(.periodic(from: Date(), by: 30)) { context in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {

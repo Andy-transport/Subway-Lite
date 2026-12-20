@@ -321,6 +321,7 @@ enum CardFaceRemote {
         "CardFaceBJXiong": "web/cardface-bj-xiong.b64",
         "CardFaceSY": "web/cardface-sy.b64",
         "CardFaceSH": "web/cardface-sh.b64",
+        "CardFaceSHRED": "web/cardface-sh-red.b64",
         "CardFaceKM": "web/cardface-km.b64",
         "CardFaceNC": "web/cardface-nc.b64",
         "CardFaceHK": "web/cardface-hk.b64",

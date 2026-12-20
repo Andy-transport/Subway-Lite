@@ -1257,6 +1257,23 @@ extension TransferEngine {
         let tm = routeTiming(r)
         guard tm.rank <= 1, tm.rideMin > 0 else { return nil }
         var headway = 6
+        // 26C35 Shenyang Line 1 大小交路： the just-missed
+        // wait follows the section ridden — east of
+        // 东大营街 (or crossing it) only big-routing trains
+        // run, so the wait doubles (peaks 6/8, else the
+        // estimated model doubled; still 预估).
+        if city == "sy",
+           let seg = r.segments.first(where: { !$0.virtual }),
+           seg.line == "1",
+           let entry = segDirEntry(seg, nextStation: nil) {
+            let weekend = svcContext(for: departBase()).weekend
+            let hw = estimatedHeadway(line: seg.line,
+                                      station: seg.from,
+                                      dir: entry.dir,
+                                      weekend: weekend,
+                                      destination: seg.to)
+            headway = max(1, Int(hw(Double(tm.baseSvc)).rounded()))
+        }
         if city == "bj",
            let seg = r.segments.first(where: { !$0.virtual }),
            let dirs = data.fullTimetable[seg.from]?[seg.line] {

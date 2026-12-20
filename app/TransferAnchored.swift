@@ -286,11 +286,15 @@ extension TransferEngine {
         // headway model as the estimated day table (西郊线
         // 12, 亦庄T1 15, …) instead of a flat 6-minute grid
         // that made transfers look twice as frequent.
+        // 26C35: destination is passed so a Shenyang Line 1
+        // ride crossing 东大营街 only anchors to big-routing
+        // trains (doubled headway), not every small train.
         let hwAt = shHeadwayContext(line: ttKey, station: seg.from,
                                     dir: d.dir, now: now)
             ?? estimatedHeadway(line: ttKey, station: seg.from,
                                 dir: d.dir,
-                                weekend: svcContext(for: now).weekend)
+                                weekend: svcContext(for: now).weekend,
+                                destination: seg.to)
         var byMin: [Int: DepCandidate] = [:]
         var t = Double(f)
         var steps = 0

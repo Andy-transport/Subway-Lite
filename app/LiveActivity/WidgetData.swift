@@ -374,6 +374,34 @@ enum WidgetData {
         }
     }
 
+    /// Shenyang Line 1 大小交路 headway (26C35): big
+    /// 十三号街—双马 / small 十三号街—东大营街 alternate
+    /// 1:1 since 2025-06-30; east of 东大营街 only big
+    /// trains run, so the grid doubles there (weekday
+    /// peaks official minimums 3/6 morning, 4/8 evening;
+    /// other periods the assumed 6-minute grid, doubled
+    /// east — 预估, first/last unchanged). Nil elsewhere.
+    static func syLine1HeadwayAt(city: String, line: String,
+                                 station: String, dir: String,
+                                 at date: Date) -> ((Double) -> Double)? {
+        guard city == "sy", line == "1" else { return nil }
+        let eastOnly: Set<String> = ["农业大学", "前陵", "东陵公园",
+                                     "水泉", "伯官北大街", "植物园", "双马"]
+        let factor: Double = (eastOnly.contains(station)
+            || (station == "东大营街" && dir == "双马")) ? 2 : 1
+        let cal = Calendar.current
+        let hour = cal.component(.hour, from: date)
+        let svcDate = hour < 4
+            ? (cal.date(byAdding: .day, value: -1, to: date) ?? date) : date
+        let wd = cal.component(.weekday, from: svcDate)
+        let weekend = wd == 1 || wd == 7
+        return { t in
+            if !weekend, t >= 420, t < 570 { return 3 * factor }
+            if !weekend, t >= 1020, t < 1170 { return 4 * factor }
+            return 6 * factor
+        }
+    }
+
     /// Real next departure from the Beijing full-day table, or
     /// nil when the direction has no usable full table (caller
     /// keeps the grid estimate, labelled 预估）. Same 04:00

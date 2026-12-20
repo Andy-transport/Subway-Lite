@@ -931,11 +931,79 @@ extension TransferEngine {
         return (f, l, true)
     }
 
+    // MARK: Shenyang Line 1 大小交路 (26C35)
+    //
+    // Since the east extension opened 2025-06-30, Line 1
+    // runs 大交路 十三号街—双马 and 小交路 十三号街—东大营街
+    // alternating 1:1 (辽宁日报 2025-07-01). The 7 stations
+    // east of 东大营街 see only the big routing, so their
+    // headway is twice the small-routing range: weekday
+    // morning peak 3/6 min, evening peak 4/8 min (official
+    // minimums); other periods keep the existing estimated
+    // model for the small range and double it east of
+    // 东大营街 (labelled 预估 wherever shown — no per-train
+    // minutes are invented; first/last stay sy.json's).
+    // Data mirror: web/timetable/sy-line1-routing.json.
+
+    /// 2 when only big-routing trains serve the ride
+    /// (either endpoint east of 东大营街， or eastbound
+    /// departures from 东大营街 itself), 1 inside the
+    /// small-routing range, nil when not Shenyang Line 1.
+    func syLine1HeadwayFactor(line: String, station: String,
+                              dir: String,
+                              destination: String? = nil) -> Double? {
+        guard data.city == "sy", line == "1",
+              let sts = data.lines[line]?.stations,
+              let si = sts.firstIndex(of: station),
+              let di = sts.firstIndex(of: "东大营街") else { return nil }
+        if let destination, let ti = sts.firstIndex(of: destination) {
+            return (si > di || ti > di) ? 2 : 1
+        }
+        if si > di { return 2 }
+        if si == di, dir == "双马" { return 2 }
+        return 1
+    }
+
+    /// Station-detail 交路 annotation for Shenyang Line 1;
+    /// nil elsewhere.
+    func syLine1RoutingNote(line: String, station: String) -> String? {
+        guard data.city == "sy", line == "1",
+              let sts = data.lines[line]?.stations,
+              let si = sts.firstIndex(of: station),
+              let di = sts.firstIndex(of: "东大营街") else { return nil }
+        if si > di {
+            return li(["交路：本站只有大交路（十三号街—双马），间隔约为小交路范围的2倍（预估）",
+                       "交路：本站只有大交路（十三號街—雙馬），間隔約為小交路範圍的2倍（預估）",
+                       "Routing: big routing only here (Shisanjie–Shuangma); headway about twice the small-routing section (estimated)"])
+        }
+        if si == di {
+            return li(["交路：本站为小交路终点；东行只有大交路开往双马，西行大小交路1:1交替",
+                       "交路：本站為小交路終點；東行只有大交路開往雙馬，西行大小交路1:1交替",
+                       "Routing: small-routing terminus; eastbound big routing only to Shuangma, westbound big/small alternate 1:1"])
+        }
+        return li(["交路：大小交路1:1交替（大 十三号街—双马／小 十三号街—东大营街）；东行去东大营街以东请乘开往双马的列车",
+                   "交路：大小交路1:1交替（大 十三號街—雙馬／小 十三號街—東大營街）；東行去東大營街以東請乘開往雙馬的列車",
+                   "Routing: big/small alternate 1:1 (big Shisanjie–Shuangma / small Shisanjie–Dongdayingjie); east of Dongdayingjie take a Shuangma train"])
+    }
+
+    /// Line-detail 交路 annotation for Shenyang Line 1;
+    /// nil elsewhere.
+    func syLine1LineNote(line: String) -> String? {
+        guard data.city == "sy", line == "1" else { return nil }
+        return li(["交路：大交路 十三号街—双马 · 小交路 十三号街—东大营街，1:1交替（2025-06-30起）；东大营街以东7站只有大交路，间隔约为小交路范围2倍（工作日早高峰3/6分、晚高峰4/8分，其余时段预估）",
+                   "交路：大交路 十三號街—雙馬 · 小交路 十三號街—東大營街，1:1交替（2025-06-30起）；東大營街以東7站只有大交路，間隔約為小交路範圍2倍（工作日早高峰3/6分、晚高峰4/8分，其餘時段預估）",
+                   "Routing: big Shisanjie–Shuangma · small Shisanjie–Dongdayingjie, alternating 1:1 since 2025-06-30; the 7 stations east of Dongdayingjie have big-routing trains only, about twice the headway (weekday peaks 3/6 and 4/8 min, other periods estimated)"])
+    }
+
     /// Headway model (service-minute -> minutes between
     /// trains) for estimated tables / next trains.
+    /// `destination` lets route planning price the wait by
+    /// the section actually ridden (Shenyang Line 1 rides
+    /// crossing 东大营街 wait for a big-routing train).
     func estimatedHeadway(line: String, station: String,
                           dir: String,
-                          weekend: Bool) -> (Double) -> Double {
+                          weekend: Bool,
+                          destination: String? = nil) -> (Double) -> Double {
         if data.city == "sh",
            let hw = shHeadwayContext(line: line, station: station,
                                      dir: dir, now: Date(),
@@ -998,9 +1066,34 @@ extension TransferEngine {
         // stated interval.
         let fixedInterval = data.city == "bj"
             && ["T1", "XJ", "DAX", "AP"].contains(line)
+        // Shenyang Line 1 大小交路： factor 2 east of
+        // 东大营街 (see syLine1HeadwayFactor); weekday
+        // peaks use the official minimums 3/6 (morning)
+        // and 4/8 (evening) instead of the generic peak.
+        let syFactor = syLine1HeadwayFactor(
+            line: line, station: station, dir: dir,
+            destination: destination)
         return { t in
             // t: service-day minutes (04:00 = 240).
             if fixedInterval { return base.1 }
+            if let syFactor {
+                if !weekend, t >= 420, t < 570 {
+                    return 3 * syFactor
+                }
+                if !weekend, t >= 1020, t < 1170 {
+                    return 4 * syFactor
+                }
+                if weekend {
+                    if t < 480 || t >= 1320 {
+                        return min(12, base.2 * 1.6) * syFactor
+                    }
+                    return base.2 * syFactor
+                }
+                if t < 420 || t >= 1320 {
+                    return min(14, base.1 * 1.5) * syFactor
+                }
+                return base.1 * syFactor
+            }
             if weekend {
                 if t < 480 || t >= 1320 {
                     return min(12, base.2 * 1.6)

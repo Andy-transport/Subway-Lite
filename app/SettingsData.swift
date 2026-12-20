@@ -78,7 +78,10 @@ enum SettingsData {
         UpcomingLine(key: "sh22", cityKey: "sh", badge: "22", colorHex: "401AA6", dateKey: "2026", km: "42.9", stations: "8", interchanges: "", approx: true),
         UpcomingLine(key: "gz12", cityKey: "gz", badge: "12", colorHex: "59621D", dateKey: "2026", km: "8.8", stations: "7", interchanges: "", approx: false),
         UpcomingLine(key: "gz13", cityKey: "gz", badge: "13", colorHex: "888600", dateKey: "2026", km: "25.3", stations: "19", interchanges: "", approx: false),
-        UpcomingLine(key: "sy6", cityKey: "sy", badge: "6", colorHex: "FEDC00", dateKey: "2027", km: "", stations: "", interchanges: "", approx: false),
+        // 26C35: colour sampled from the 大南边门 station
+        // sign photo (~#F5B921); 34.51 km / 29 stations
+        // verified against public sources 2026-12-20.
+        UpcomingLine(key: "sy6", cityKey: "sy", badge: "6", colorHex: "F5B921", dateKey: "2027", km: "34.51", stations: "29", interchanges: "", approx: false),
         UpcomingLine(key: "sy9", cityKey: "sy", badge: "9", colorHex: "0095D2", dateKey: "2027", km: "", stations: "", interchanges: "", approx: false),
         UpcomingLine(key: "sz13", cityKey: "sz", badge: "13", colorHex: "DE7C00", dateKey: "2027", km: "4.1", stations: "3", interchanges: "", approx: true),
         UpcomingLine(key: "cq27", cityKey: "cq", badge: "27", colorHex: "0057B8", dateKey: "2027", km: "56", stations: "15", interchanges: "", approx: true),
@@ -166,5 +169,5 @@ enum SettingsData {
     /// Train string matching MetroTrainBuild in Info.plist
     /// (CFBundleVersion is its numeric form: 26A57 -> 26.1.57,
     /// A=1, future B=2, ...). Keep in step at each bump.
-    static let fallbackBuild = "26C34"
+    static let fallbackBuild = "26C35"
 }

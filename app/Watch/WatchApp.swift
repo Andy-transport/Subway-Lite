@@ -123,6 +123,9 @@ func watchNextEstimate(city: String, station: String, line: String,
     return nextTrainEstimate(first: dir.first, last: last, at: date,
                              headwayAt: WidgetData.shHeadwayAt(city: city, line: line,
                                                                 station: station,
+                                                                dir: dir.dir, at: date)
+                                ?? WidgetData.syLine1HeadwayAt(city: city, line: line,
+                                                                station: station,
                                                                 dir: dir.dir, at: date))
 }
 

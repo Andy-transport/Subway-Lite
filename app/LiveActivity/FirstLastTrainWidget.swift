@@ -486,6 +486,9 @@ struct FirstLastTrainView: View {
                         first: d.first, last: effLast, at: entry.date,
                         headwayAt: WidgetData.shHeadwayAt(city: entry.cityKey, line: line.key,
                                                           station: entry.stationName, dir: d.dir,
+                                                          at: entry.date)
+                            ?? WidgetData.syLine1HeadwayAt(city: entry.cityKey, line: line.key,
+                                                          station: entry.stationName, dir: d.dir,
                                                           at: entry.date),
                         limit: 3)
                 }
@@ -1182,6 +1185,10 @@ struct FirstLastTrainView: View {
                                                       at: entry.date)
                     ?? nextTrainEstimate(first: d.first, last: effLast, at: entry.date,
                                          headwayAt: WidgetData.shHeadwayAt(
+                                            city: entry.cityKey, line: line.key,
+                                            station: entry.stationName, dir: d.dir,
+                                            at: entry.date)
+                                            ?? WidgetData.syLine1HeadwayAt(
                                             city: entry.cityKey, line: line.key,
                                             station: entry.stationName, dir: d.dir,
                                             at: entry.date))

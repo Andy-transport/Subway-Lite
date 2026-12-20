@@ -1053,6 +1053,9 @@ enum SubwayTimetable {
                 // the headway in force at each departure.
                 let hwAt = shHeadwayAt(lineKey: lineKey, station: matchedStation,
                                        dir: d.dir, serviceStart: serviceStart)
+                    ?? syLine1HeadwayAt(city: city, lineKey: lineKey,
+                                        station: matchedStation,
+                                        dir: d.dir, serviceStart: serviceStart)
                 var next = firstDate
                 var steps = 0
                 while next < now && steps < 4000 {
@@ -1191,6 +1194,29 @@ enum SubwayTimetable {
         return { t in
             if let ext = ext, t >= extFrom { return pick(ext, t) }
             return pick(base, t)
+        }
+    }
+
+    /// Shenyang Line 1 大小交路 headway (26C35, mirror of
+    /// WidgetData.syLine1HeadwayAt): east of 东大营街 only
+    /// big-routing trains run, grid doubles there; weekday
+    /// peaks official minimums 3/6 and 4/8, else the
+    /// assumed 6-minute grid (预估). Nil elsewhere.
+    private static func syLine1HeadwayAt(city: String, lineKey: String,
+                                         station: String, dir: String,
+                                         serviceStart: Date)
+        -> ((Double) -> Double)? {
+        guard city == "sy", lineKey == "1" else { return nil }
+        let eastOnly: Set<String> = ["农业大学", "前陵", "东陵公园",
+                                     "水泉", "伯官北大街", "植物园", "双马"]
+        let factor: Double = (eastOnly.contains(station)
+            || (station == "东大营街" && dir == "双马")) ? 2 : 1
+        let wd = Calendar.current.component(.weekday, from: serviceStart)
+        let weekend = wd == 1 || wd == 7
+        return { t in
+            if !weekend, t >= 420, t < 570 { return 3 * factor }
+            if !weekend, t >= 1020, t < 1170 { return 4 * factor }
+            return 6 * factor
         }
     }
 
