@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 3954" width="1700" height="3954" font-family="Noto Sans CJK SC,sans-serif">
+<rect width="100%" height="100%" fill="#fdfdf8"/>
+<text x="60" y="82" font-size="56" font-weight="bold" fill="#123">芜湖轨道交通配线图（示意双线·站台轮廓）</text>
+<text x="62" y="128" font-size="26" fill="#555">2 条线 · 35 站 · 正线按双线绘制 · 站序/站位据现有公开数据</text>
+<path d="M 170.7 348.1 L 170.7 485.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 348.1 L 152.7 485.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 485.8 L 170.7 623.4" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 485.8 L 152.7 623.4" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 623.4 L 170.7 761.1" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 623.4 L 152.7 761.1" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 761.1 L 170.7 898.7" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 761.1 L 152.7 898.7" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 1036.4 L 152.7 898.7" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 1036.4 L 170.7 898.7" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 1174.1 L 152.7 1036.4" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 1174.1 L 170.7 1036.4" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 1174.1 L 170.7 1311.7" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 1174.1 L 152.7 1311.7" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 1449.4 L 152.7 1311.7" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 1449.4 L 170.7 1311.7" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 1449.4 L 170.7 1587.0" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 1449.4 L 152.7 1587.0" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 1724.7 L 152.7 1587.0" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 1724.7 L 170.7 1587.0" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 1724.7 L 170.7 1862.3" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 1724.7 L 152.7 1862.3" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 1862.3 L 170.7 2017.2" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 1862.3 L 152.7 2017.2" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 2017.2 L 170.7 2154.9" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 2017.2 L 152.7 2154.9" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 2292.5 L 152.7 2154.9" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 2292.5 L 170.7 2154.9" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 2430.2 L 152.7 2292.5" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 2430.2 L 170.7 2292.5" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 2430.2 L 170.7 2567.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 2430.2 L 152.7 2567.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 2705.5 L 152.7 2567.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 2705.5 L 170.7 2567.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 2843.2 L 152.7 2705.5" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 2843.2 L 170.7 2705.5" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 2843.2 L 170.7 2980.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 2843.2 L 152.7 2980.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 3118.5 L 152.7 2980.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 3118.5 L 170.7 2980.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 3118.5 L 170.7 3256.1" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 3118.5 L 152.7 3256.1" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 3256.1 L 170.7 3393.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 3256.1 L 152.7 3393.8" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 3393.8 L 170.7 3531.4" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 3393.8 L 152.7 3531.4" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 152.7 3651.9 L 152.7 3531.4" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 170.7 3651.9 L 170.7 3531.4" fill="none" stroke="#CC0605" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="142.8" y1="348.1" x2="180.6" y2="348.1" stroke="#CC0605" stroke-width="4.5"/>
+<line x1="180.6" y1="3651.9" x2="142.8" y2="3651.9" stroke="#CC0605" stroke-width="4.5"/>
+<path d="M 368.2 2576.8 L 161.7 2576.8" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 368.2 2558.8 L 161.7 2558.8" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 361.8 2561.5 L 516.7 2406.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 374.6 2574.2 L 529.4 2419.3" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 514.1 2413.0 L 514.1 2258.1" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 532.1 2413.0 L 532.1 2258.1" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 617.4 2055.1 L 531.4 2261.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 600.8 2048.2 L 514.8 2254.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 764.0 2060.6 L 609.1 2060.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 764.0 2042.6 L 609.1 2042.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 764.0 2042.6 L 918.8 2042.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 764.0 2060.6 L 918.8 2060.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 918.8 2042.6 L 1073.7 2042.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 918.8 2060.6 L 1073.7 2060.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 1228.6 2060.6 L 1073.7 2060.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 1228.6 2042.6 L 1073.7 2042.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 1228.6 2042.6 L 1383.4 2042.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 1228.6 2060.6 L 1383.4 2060.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 1538.3 2060.6 L 1383.4 2060.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<path d="M 1538.3 2042.6 L 1383.4 2042.6" fill="none" stroke="#2271B3" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="161.7" y1="2586.7" x2="161.7" y2="2548.9" stroke="#2271B3" stroke-width="4.5"/>
+<line x1="1538.3" y1="2032.7" x2="1538.3" y2="2070.5" stroke="#2271B3" stroke-width="4.5"/>
+<rect x="133.7" y="340.1" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 348.1)"/>
+<rect x="133.7" y="477.8" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 485.8)"/>
+<rect x="133.7" y="615.5" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 623.4)"/>
+<rect x="133.7" y="753.1" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 761.1)"/>
+<rect x="133.7" y="890.8" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 898.7)"/>
+<rect x="133.7" y="1028.4" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 1036.4)"/>
+<rect x="133.7" y="1166.1" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 1174.1)"/>
+<rect x="133.7" y="1303.7" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 1311.7)"/>
+<rect x="133.7" y="1441.4" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 1449.4)"/>
+<rect x="133.7" y="1579.1" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 1587.0)"/>
+<rect x="133.7" y="1716.7" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 1724.7)"/>
+<rect x="133.7" y="1854.4" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 1862.3)"/>
+<rect x="133.7" y="2009.2" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 2017.2)"/>
+<rect x="133.7" y="2146.9" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 2154.9)"/>
+<rect x="133.7" y="2284.6" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 2292.5)"/>
+<rect x="133.7" y="2422.2" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 2430.2)"/>
+<rect x="133.7" y="2559.9" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 2567.8)"/>
+<rect x="133.7" y="2559.9" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(0.0 161.7 2567.8)"/>
+<rect x="133.7" y="2697.5" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 2705.5)"/>
+<rect x="133.7" y="2835.2" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 2843.2)"/>
+<rect x="133.7" y="2972.8" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 2980.8)"/>
+<rect x="133.7" y="3110.5" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 3118.5)"/>
+<rect x="133.7" y="3248.2" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 3256.1)"/>
+<rect x="133.7" y="3385.8" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 3393.8)"/>
+<rect x="133.7" y="3523.5" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 3531.4)"/>
+<rect x="133.7" y="3643.9" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 161.7 3651.9)"/>
+<rect x="340.2" y="2559.9" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(0.0 368.2 2567.8)"/>
+<rect x="340.2" y="2559.9" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(135.0 368.2 2567.8)"/>
+<rect x="495.1" y="2405.0" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(135.0 523.1 2413.0)"/>
+<rect x="495.1" y="2405.0" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 523.1 2413.0)"/>
+<rect x="495.1" y="2250.1" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(90.0 523.1 2258.1)"/>
+<rect x="581.1" y="2043.7" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(112.6 609.1 2051.6)"/>
+<rect x="581.1" y="2043.7" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(0.0 609.1 2051.6)"/>
+<rect x="736.0" y="2043.7" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(0.0 764.0 2051.6)"/>
+<rect x="890.8" y="2043.7" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(0.0 918.8 2051.6)"/>
+<rect x="1045.7" y="2043.7" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(0.0 1073.7 2051.6)"/>
+<rect x="1200.6" y="2043.7" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(0.0 1228.6 2051.6)"/>
+<rect x="1355.4" y="2043.7" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(0.0 1383.4 2051.6)"/>
+<rect x="1510.3" y="2043.7" width="56.0" height="15.9" rx="8.0" fill="#f7dc6f" fill-opacity="0.45" stroke="#b7950b" stroke-width="1.6" stroke-dasharray="5 3" transform="rotate(0.0 1538.3 2051.6)"/>
+<circle cx="161.7" cy="348.1" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="485.8" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="623.4" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="761.1" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="898.7" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="1036.4" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="1174.1" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="1311.7" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="1449.4" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="1587.0" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="1724.7" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="1862.3" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="2017.2" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="2154.9" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="2292.5" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="2430.2" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="2567.8" r="12.2" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="2705.5" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="2843.2" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="2980.8" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="3118.5" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="3256.1" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="3393.8" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="3531.4" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="161.7" cy="3651.9" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="368.2" cy="2567.8" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="523.1" cy="2413.0" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="523.1" cy="2258.1" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="609.1" cy="2051.6" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="764.0" cy="2051.6" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="918.8" cy="2051.6" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="1073.7" cy="2051.6" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="1228.6" cy="2051.6" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="1383.4" cy="2051.6" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<circle cx="1538.3" cy="2051.6" r="8.5" fill="#fff" stroke="#333" stroke-width="2.6"/>
+<text x="178" y="335" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">保顺路</text>
+<text x="178" y="473" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">华山路</text>
+<text x="178" y="611" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">泰山路</text>
+<text x="178" y="748" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">衡山路</text>
+<text x="178" y="886" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">龙山路</text>
+<text x="178" y="1024" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">鞍山路</text>
+<text x="178" y="1161" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">港湾路</text>
+<text x="178" y="1299" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">裕安路</text>
+<text x="178" y="1437" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">武夷山路</text>
+<text x="178" y="1574" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">港一路</text>
+<text x="178" y="1712" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">天柱山路</text>
+<text x="178" y="1849" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">天门山路</text>
+<text x="178" y="2004" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">赤铸山路</text>
+<text x="178" y="2142" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">赭山路</text>
+<text x="178" y="2280" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">赭山公园</text>
+<text x="178" y="2417" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">中山北路</text>
+<text x="178" y="2555" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">鸠兹广场</text>
+<text x="178" y="2693" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">环城北路</text>
+<text x="178" y="2830" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">奥体中心</text>
+<text x="178" y="2968" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">红花山路</text>
+<text x="178" y="3106" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">博览中心</text>
+<text x="178" y="3243" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">文津东路</text>
+<text x="178" y="3381" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">珩琅山路</text>
+<text x="178" y="3519" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">芜湖南站</text>
+<text x="178" y="3639" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">白马山</text>
+<text x="385" y="2555" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">文化路</text>
+<text x="540" y="2400" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">神山口</text>
+<text x="540" y="2245" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">芜湖火车站</text>
+<text x="626" y="2039" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">神山公园</text>
+<text x="781" y="2039" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">云从路</text>
+<text x="936" y="2039" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">政务中心</text>
+<text x="1090" y="2039" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">海晏路</text>
+<text x="1245" y="2039" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">方特·徽州路</text>
+<text x="1400" y="2080" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">梦溪路</text>
+<text x="1555" y="2039" text-anchor="start" font-size="26" fill="#222" stroke="#fff" stroke-width="3.2" paint-order="stroke">万春湖路</text>
+<line x1="60" y1="3828" x2="116" y2="3828" stroke="#CC0605" stroke-width="7.0"/><text x="126" y="3836" font-size="24" fill="#222">1号线</text>
+<line x1="235" y1="3828" x2="291" y2="3828" stroke="#2271B3" stroke-width="7.0"/><text x="301" y="3836" font-size="24" fill="#222">2号线</text>
+<text x="60" y="3918" font-size="22" fill="#777">正线双线为示意偏移，非实测线间距；黄色虚线框为站台示意轮廓（沿线方向，非实测几何）；示意版不含渡线/道岔/折返线/车辆段（见实际走向版）。非官方配线图。</text></svg>
