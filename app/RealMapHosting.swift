@@ -197,6 +197,7 @@ extension MapViewController: RealMapBridge {
             mapPlanGeoMode = false
             UserDefaults.standard.set(false, forKey: "metro-map-geo")
             UserDefaults.standard.set(false, forKey: "metro-map-plangeo")
+        UserDefaults.standard.set(false, forKey: "metro-map-dec2026")
             syncMapGeoModeToWeb()
         }
         dismissNativeRealMap()

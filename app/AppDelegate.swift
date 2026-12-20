@@ -571,6 +571,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // basemap + 22号线/京雄快线 overlay, Beijing only, entry
     // hidden while the 建设图检索 switch is off.
     var mapPlanGeoMode = UserDefaults.standard.bool(forKey: "metro-map-plangeo")
+    // 2026年12月线网图 (2026-12-20 user): operating network +
+    // only the newly added Beijing 22号线; all other
+    // construction lines live on 建设地图 only.
+    var mapDec2026Mode = UserDefaults.standard.bool(forKey: "metro-map-dec2026")
     var tabBar: UITabBar!
     // B27: long-press tab-name labels beside the floating
     // Duo sidebar (icons only at rest); nil while hidden.
@@ -1476,6 +1480,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "map.type.line": ["线路图", "線路圖", "Line Map"],
         "map.type.track": ["配线图", "配線圖", "Track Layout"],
         "map.type.plan": ["建设图", "建設圖", "Construction Map"],
+        "map.type.dec2026": ["2026年12月线网图", "2026年12月線網圖", "December 2026 Network Map"],
         "map.type.planmap": ["建设地图", "建設地圖", "Construction Map (Geo)"],
         "map.type.geo": ["地图", "地圖", "Map"],
         "map.tool.locate": ["定位", "定位", "Locate"],
@@ -4283,6 +4288,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // 48城建设地图 (2026-12-20, user): the geographic
             // construction map exists for every city while
             // the 建设图检索 switch is on, not Beijing only.
+            if mapDec2026Mode && planSearchOn && currentCity == "bj" { return "dec2026" }
             return (mapPlanGeoMode && planSearchOn)
                 ? "planmap" : "geo"
         }
@@ -4305,7 +4311,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     func pickMapType(_ type: String) {
-        if type == "geo" || type == "planmap" {
+        if type == "geo" || type == "planmap" || type == "dec2026" {
             // 地图 = the native MapKit map as a view mode of
             // this tab (station card + set from/to unchanged).
             // 建设地图 = same basemap with the operating
@@ -4313,9 +4319,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // (48城, 2026-12-20 user); switch on only, a
             // stale menu action falls back to plain 地图.
             mapGeoMode = true
-            mapPlanGeoMode = type == "planmap" && planSearchOn
+            mapDec2026Mode = type == "dec2026" && planSearchOn && currentCity == "bj"
+            mapPlanGeoMode = (type == "planmap" || mapDec2026Mode) && planSearchOn
             UserDefaults.standard.set(true, forKey: "metro-map-geo")
             UserDefaults.standard.set(mapPlanGeoMode, forKey: "metro-map-plangeo")
+            UserDefaults.standard.set(mapDec2026Mode, forKey: "metro-map-dec2026")
             syncMapGeoModeToWeb()
             if realMapActive {
                 realMapStore?.syncFromShell()
@@ -4329,8 +4337,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if mapGeoMode {
             mapGeoMode = false
             mapPlanGeoMode = false
+            mapDec2026Mode = false
             UserDefaults.standard.set(false, forKey: "metro-map-geo")
             UserDefaults.standard.set(false, forKey: "metro-map-plangeo")
+            UserDefaults.standard.set(false, forKey: "metro-map-dec2026")
             syncMapGeoModeToWeb()
             dismissNativeRealMap()
         }
@@ -4408,6 +4418,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // 22号线), the rest are 坐标待核 list-only. Same
         // 建设图检索 switch gate for every city: off = no
         // entry at all.
+        if planSearchOn && currentCity == "bj" {
+            let dec2026 = UIAction(title: L("map.type.dec2026"),
+                                   image: UIImage(systemName: "calendar"),
+                                   state: type == "dec2026" ? .on : .off) { [weak self] _ in
+                self?.pickMapType("dec2026")
+            }
+            actions.append(dec2026)
+        }
         if planSearchOn {
             let planmap = UIAction(title: L("map.type.planmap"),
                                    image: UIImage(named: "PlanGeoIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "map.fill"),

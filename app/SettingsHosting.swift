@@ -690,6 +690,7 @@ extension MapViewController: SettingsBridge {
         if !on && mapPlanGeoMode {
             mapPlanGeoMode = false
             UserDefaults.standard.set(false, forKey: "metro-map-plangeo")
+        UserDefaults.standard.set(false, forKey: "metro-map-dec2026")
             syncMapGeoModeToWeb()
         }
         // Rebuild every native page's data set at once, not
