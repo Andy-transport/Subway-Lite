@@ -26,4 +26,4 @@ workflows:
     jobs:
       - build
 
-# trigger 26C37 53f1ff3 shenyang logo removal
+# trigger 26C38 e287639c BDK06 fleet ranges
