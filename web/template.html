@@ -3087,7 +3087,7 @@
 						<span class="more-chev">›</span>
 					</div>
 					<div class="more-loc-hint" v-if="locPermHint">{{ t('more.loc.hint') }}</div>
-					<div class="more-row" @click="openSubPage('showPrivacySub')"><img class="more-row-icon" src="data:image/png;base64,/*__SETICON_PRIVACY__*/" alt=""><span>{{ t('more.privacy') }}</span><span class="more-chev">›</span></div>
+					<div class="more-row" @click="openPrivacySite()"><img class="more-row-icon" src="data:image/png;base64,/*__SETICON_PRIVACY__*/" alt=""><span>{{ t('more.privacy') }}</span><span class="more-chev">›</span></div>
 					<div class="more-row" @click="openSubPage('showWhatsNewSub')"><img class="more-row-icon" src="data:image/png;base64,/*__SETICON_FEATURES__*/" alt=""><span>{{ t('more.whatsnew.title') }}</span><span class="more-row-value">1.0.0</span><span class="more-chev">›</span></div>
 					<div class="more-row" @click="openSubPage('showUpcomingSub')"><img class="more-row-icon" src="data:image/png;base64,/*__SETICON_UPCOMING__*/" alt=""><span>{{ t('more.upcoming') }}</span><span class="more-row-value">{{ t('more.upcoming.count', {n: currentCityUpcoming().length}) }}</span><span class="more-chev">›</span></div>
 					<div class="more-row" @click="openSubPage('showRankingSub')"><img class="more-row-icon" src="data:image/png;base64,/*__SETICON_MILEAGE__*/" alt=""><span>{{ t('more.ranking') }}</span><span class="more-chev">›</span></div>
@@ -3380,7 +3380,7 @@
 						<template v-if="city === 'bj'">
 							<div class="cardface-item"><div class="cardface-wrap"><img id="cf-img-bjcity" class="cardface-img" data-cardface="bjcity" alt=""><div class="cardface-offline" id="cf-off-bjcity" hidden>{{ t('cardface.offline') }}</div><button class="cardface-dl" :aria-label="t('cardface.download')" @click="downloadCardFace('bjcity')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M6 10l6 6 6-6"/><path d="M4 21h16"/></svg></button></div><div class="cardface-title">{{ t('cardface.bjcity.title') }}</div><div class="cardface-desc">{{ t('cardface.bjcity.desc') }}</div></div>
 							<div class="cardface-item">
-								<div class="cardface-wrap"><img id="cf-img-bj22" class="cardface-img" data-cardface="bj22" alt=""><div class="cardface-offline" id="cf-off-bj22" hidden>{{ t('cardface.offline') }}</div><button class="cardface-dl" :aria-label="t('cardface.download')" @click="downloadCardFace('bj22')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M6 10l6 6 6-6"/><path d="M4 21h16"/></svg></button></div>
+								<div class="cardface-wrap"><img id="cf-img-bj22v2" class="cardface-img" data-cardface="bj22v2" alt=""><div class="cardface-offline" id="cf-off-bj22v2" hidden>{{ t('cardface.offline') }}</div><button class="cardface-dl" :aria-label="t('cardface.download')" @click="downloadCardFace('bj22v2')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M6 10l6 6 6-6"/><path d="M4 21h16"/></svg></button></div>
 								<div class="cardface-title">{{ t('cardface.bj22.title') }}</div>
 								<div class="cardface-desc">{{ t('cardface.bj22.desc') }}</div>
 							</div>
@@ -5234,7 +5234,7 @@ function titlePy(py) {
 			// (offline + not cached -> cardface.offline hint).
 			// Native mirrors this via CardFaceRemote + file cache.
 			function cardFacePath(id) {
-				var special = { bjcity: 'bj-city', bj22: 'bj-22', bjxiong: 'bj-xiong' };
+				var special = { bjcity: 'bj-city', bj22v2: 'bj-22-v2', bjxiong: 'bj-xiong' };
 				return 'web/cardface-' + (special[id] || id) + '.b64';
 			}
 			function cardFaceB64Valid(text) {
@@ -10037,6 +10037,11 @@ function titlePy(py) {
 						var s = this.trainOfficialSite();
 						if (s) openExternal(s.url);
 					},
+					// Privacy policy on the official site
+					// (2026-12-20), not the built-in sub-page.
+					openPrivacySite() {
+						openExternal('https://andy-transport.github.io/privacy.html');
+					},
 					clearCache() {
 						try { localStorage.removeItem('metro-briefing'); } catch (e) {}
 					try { localStorage.removeItem('metro-flow-daily'); } catch (e) {}
@@ -11003,8 +11008,8 @@ function titlePy(py) {
 							// the dark tint is neutral grey — pushing
 							// the slider frosts, never darkens.
 							// 2026-12-13 用户「都改原生」: slider tint frozen at 0;
-							el.style.setProperty('--glass-general', '0');
-							el.style.setProperty('--glass-query', '0');
+							el.style.setProperty('--glass-general', String(this.glass.general / 100 * 0.65)); // 2026-12-20 sliders re-added
+							el.style.setProperty('--glass-query', String(this.glass.query / 100 * 0.65));
 						} catch (e) {}
 						if (post) {
 							try {
