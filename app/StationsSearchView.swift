@@ -955,6 +955,17 @@ struct StationsSearchHomeView: View {
                         .padding(.horizontal, 16)
                         .padding(.bottom, 8)
                 }
+                if let syNote = e.syLine1LineNote(line: lineKey) {
+                    // 26C35 Shenyang Line 1 大小交路
+                    // annotation (same slot as the 22号线
+                    // 交路 note above).
+                    Text(syNote)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+                }
                 // 列表 / 通长 toggle (user 2026-12-03: 车站通长融入
                 // 搜索） — the diagram is the former standalone tab's
                 // content, embedded here; the mode is remembered.
@@ -1861,6 +1872,16 @@ struct StationsStationDetailView: View {
                 ForEach(engine.shShortDirRows(line: ln.key, station: station),
                         id: \.terminus) { row in
                     StationsShortDirRow(engine: engine, row: row)
+                }
+                // 26C35 Shenyang Line 1 大小交路 note
+                // (east stations: big routing only,
+                // doubled estimated headway).
+                if let syNote = engine.syLine1RoutingNote(
+                    line: ln.key, station: station) {
+                    Text(syNote)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 // Shanghai official headway table, verbatim.
                 ShHeadwaySection(engine: engine, station: station,

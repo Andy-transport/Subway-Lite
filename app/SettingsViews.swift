@@ -2010,7 +2010,8 @@ struct CardFaceView: View {
         case "sy":
             return [("CardFaceSY", "cardface.sy.title", "cardface.sy.desc")]
         case "sh":
-            return [("CardFaceSH", "cardface.sh.title", "cardface.sh.desc")]
+            return [("CardFaceSH", "cardface.sh.title", "cardface.sh.desc"),
+                    ("CardFaceSHRED", "cardface.shred.title", "cardface.shred.desc")]
         case "km":
             return [("CardFaceKM", "cardface.km.title", "cardface.km.desc")]
         case "nc":
@@ -2855,40 +2856,73 @@ struct WhatsNewDetailView: View {
 
 struct UpcomingView: View {
     @EnvironmentObject var store: SettingsStore
+    /// 26C35 menu: 查看全国城市 (all entries grouped by
+    /// city) / 查看当前所在市 (the existing page; 当前所在市
+    /// = the city selected in the app, store.city).
+    @State private var scope: Scope = .current
+    enum Scope: Hashable { case all, current }
     private var lines: [SettingsData.UpcomingLine] { SettingsData.upcoming(for: store.city) }
+    /// Cities with upcoming entries, in city-list order.
+    private var groupedCities: [SettingsData.City] {
+        SettingsData.cities.filter {
+            !SettingsData.upcoming(for: $0.key).isEmpty
+        }
+    }
 
     var body: some View {
         List {
-            Section(SettingsData.cityName(store.city, lang: store.effectiveLanguage)) {
-                if lines.isEmpty {
-                    Text(store.t("more.upcoming.none")).foregroundColor(.secondary)
+            Section {
+                Picker("", selection: $scope) {
+                    Text(store.t("more.upcoming.all")).tag(Scope.all)
+                    Text(store.t("more.upcoming.current")).tag(Scope.current)
                 }
-                ForEach(lines, id: \.key) { line in
-                    HStack(spacing: 12) {
-                        LineBadgeView(parts: badgeParts(for: line),
-                                      colorHex: line.colorHex,
-                                      textHex: badgeTextHex(for: line))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(store.t("upcoming.\(line.key)")).font(.headline)
-                            Text(metaText(for: line)).font(.subheadline).foregroundColor(.secondary)
+                .pickerStyle(.segmented)
+            }
+            if scope == .all {
+                ForEach(groupedCities, id: \.key) { city in
+                    Section(SettingsData.cityName(city.key, lang: store.effectiveLanguage)) {
+                        ForEach(SettingsData.upcoming(for: city.key),
+                                id: \.key) { line in
+                            upcomingRow(line)
                         }
-                        Spacer()
-                        Text(store.t("upcoming.date.\(line.dateKey)"))
-                            .font(.subheadline).foregroundColor(.secondary)
                     }
-                    .padding(.vertical, 2)
+                }
+            } else {
+                Section(SettingsData.cityName(store.city, lang: store.effectiveLanguage)) {
+                    if lines.isEmpty {
+                        Text(store.t("more.upcoming.none")).foregroundColor(.secondary)
+                    }
+                    ForEach(lines, id: \.key) { line in
+                        upcomingRow(line)
+                    }
                 }
             }
-            if store.city == "bj" {
+            if scope == .all || store.city == "bj" {
                 Section { Text(store.t("upcoming.note.bjjx")).font(.footnote).foregroundColor(.secondary) }
             }
-            if store.city == "sh" {
+            if scope == .all || store.city == "sh" {
                 Section { Text(store.t("upcoming.note.sh22")).font(.footnote).foregroundColor(.secondary) }
             }
         }
         .navigationTitle(store.t("more.upcoming"))
         .navigationBarTitleDisplayMode(.inline)
         .padContentColumn()
+    }
+
+    private func upcomingRow(_ line: SettingsData.UpcomingLine) -> some View {
+        HStack(spacing: 12) {
+            LineBadgeView(parts: badgeParts(for: line),
+                          colorHex: line.colorHex,
+                          textHex: badgeTextHex(for: line))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(store.t("upcoming.\(line.key)")).font(.headline)
+                Text(metaText(for: line)).font(.subheadline).foregroundColor(.secondary)
+            }
+            Spacer()
+            Text(store.t("upcoming.date.\(line.dateKey)"))
+                .font(.subheadline).foregroundColor(.secondary)
+        }
+        .padding(.vertical, 2)
     }
 
     /// Official badge parts for an upcoming line (user 2026-12-02:
@@ -4189,6 +4223,14 @@ struct ConstructionEntry: Decodable, Hashable {
     let expected: String?
     let source: String?
     let sourceDate: String?
+    // 26C35: line colour for the 建设地图 strip, the
+    // 建设图检索 gate (Shenyang Line 6), and the verified
+    // station order for the schematic strip map. All
+    // optional so older cloud JSON still decodes.
+    var colorHex: String? = nil
+    var gatedByPlanSearch: Bool? = nil
+    var stationsList: [String]? = nil
+    var interchanges: [String]? = nil
 }
 struct ConstructionProgressView: View {
     @EnvironmentObject var store: SettingsStore
@@ -4196,36 +4238,77 @@ struct ConstructionProgressView: View {
     @State private var loaded = false
     // 26C31: year-end lines already in cloud JSON
     // (bj22调试/gz12中段+13二期12-30/qd2二期/sjz1二期北段+三期).
-    private var merged: [ConstructionEntry] { entries }
+    // 26C35: bundled seed (mirror of
+    // web/structure/construction-progress.json) so every
+    // city entry is reachable offline — 8 cities carry
+    // the verified 即将开通 entries, the rest show 暂无
+    // rather than invented data. Cloud entries merge over
+    // the seed by city+line, keeping seed station order /
+    // colour / gate when the cloud row lacks them.
+    private var merged: [ConstructionEntry] {
+        var byKey: [String: ConstructionEntry] = [:]
+        var order: [String] = []
+        func key(_ e: ConstructionEntry) -> String {
+            (e.city ?? "bj") + "|" + e.line
+        }
+        for e in Self.seedEntries {
+            byKey[key(e)] = e; order.append(key(e))
+        }
+        for e in entries {
+            let k = key(e)
+            if let seed = byKey[k] {
+                var m = e
+                if m.colorHex == nil { m.colorHex = seed.colorHex }
+                if m.gatedByPlanSearch == nil {
+                    m.gatedByPlanSearch = seed.gatedByPlanSearch
+                }
+                if m.stationsList == nil {
+                    m.stationsList = seed.stationsList
+                }
+                if m.interchanges == nil {
+                    m.interchanges = seed.interchanges
+                }
+                byKey[k] = m
+            } else {
+                byKey[k] = e; order.append(k)
+            }
+        }
+        return order.compactMap { byKey[$0] }
+    }
+    /// Shenyang Line 6 construction map is gated by the
+    /// 建设图检索 switch (26C35): normal mode shows no
+    /// trace of it here. The hard city+line check keeps
+    /// the gate even if a cloud row omits the flag.
+    private func isGated(_ e: ConstructionEntry) -> Bool {
+        if e.gatedByPlanSearch == true { return true }
+        return (e.city ?? "bj") == "sy" && e.line.contains("6号线")
+    }
     var body: some View {
         List {
-            let mine = merged.filter { ($0.city ?? "bj") == store.city }
+            let mine = merged.filter {
+                ($0.city ?? "bj") == store.city
+                    && (store.planSearch || !isGated($0))
+            }
             // 26C31 建设地图 (user: 每城都加): schematic
             // strip map of this city's construction lines
             // from the same entries — no invented geography;
-            // cities without data show 暂无.
-            Section("建设地图") {
+            // cities without data show 暂无. 26C35: entries
+            // with a verified station order render the full
+            // strip (Shenyang Line 6, yellow #F5B921 sampled
+            // from the 大南边门 sign photo, gated above).
+            Section("建设地图 · \(SettingsData.cityName(store.city, lang: store.effectiveLanguage))") {
                 if mine.isEmpty {
                     Text("暂无该城市建设地图数据")
                         .foregroundColor(.secondary)
                 } else {
                     ForEach(mine, id: \.self) { e in
-                        HStack(spacing: 8) {
-                            Circle().fill(Color.orange)
-                                .frame(width: 8, height: 8)
-                            Rectangle().fill(Color.orange.opacity(0.5))
-                                .frame(height: 3)
-                            Circle().stroke(Color.orange, lineWidth: 2)
-                                .frame(width: 8, height: 8)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(e.segment.map { "\(e.line) \($0)" } ?? e.line)
-                                    .font(.subheadline.weight(.semibold))
-                                Text([e.stage, e.expected].compactMap { $0 }
-                                    .joined(separator: " · "))
-                                    .font(.caption).foregroundColor(.secondary)
-                            }
-                        }
-                        .padding(.vertical, 2)
+                        constructionStrip(e)
+                    }
+                    if mine.contains(where: {
+                        !($0.stationsList ?? []).isEmpty
+                    }) {
+                        Text("示意按站序排列，不代表地理位置与比例")
+                            .font(.caption2).foregroundColor(.secondary)
                     }
                 }
             }
@@ -4235,8 +4318,13 @@ struct ConstructionProgressView: View {
             }
             ForEach(mine, id: \.self) { e in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(e.segment.map { "\(e.line) · \($0)" } ?? e.line)
-                        .font(.headline)
+                    HStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(Color(hex: e.colorHex ?? "FF9500"))
+                            .frame(width: 22, height: 8)
+                        Text(e.segment.map { "\(e.line) · \($0)" } ?? e.line)
+                            .font(.headline)
+                    }
                     if let st = e.stage, !st.isEmpty {
                         Text(st).font(.subheadline).foregroundColor(.orange)
                     }
@@ -4263,6 +4351,90 @@ struct ConstructionProgressView: View {
         .onAppear { load() }
         .padContentColumn()
     }
+
+    /// One construction line in the 建设地图 section: full
+    /// station-order strip when verified stations exist,
+    /// otherwise the endpoint schematic.
+    @ViewBuilder
+    private func constructionStrip(_ e: ConstructionEntry) -> some View {
+        let color = Color(hex: e.colorHex ?? "FF9500")
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 3).fill(color)
+                    .frame(width: 22, height: 8)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(e.segment.map { "\(e.line) \($0)" } ?? e.line)
+                        .font(.subheadline.weight(.semibold))
+                    Text([e.stage, e.expected].compactMap { $0 }
+                        .joined(separator: " · "))
+                        .font(.caption).foregroundColor(.secondary)
+                }
+            }
+            if let list = e.stationsList, !list.isEmpty {
+                let inter = Set(e.interchanges ?? [])
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(Array(list.enumerated()),
+                                id: \.offset) { _, name in
+                            VStack(spacing: 4) {
+                                ZStack {
+                                    Rectangle()
+                                        .fill(color.opacity(0.65))
+                                        .frame(height: 3)
+                                    Circle()
+                                        .fill(inter.contains(name)
+                                              ? Color(uiColor: .systemBackground)
+                                              : color)
+                                        .overlay(Circle().stroke(
+                                            color, lineWidth: 2))
+                                        .frame(width: inter.contains(name) ? 12 : 9,
+                                               height: inter.contains(name) ? 12 : 9)
+                                }
+                                .frame(height: 14)
+                                Text(name)
+                                    .font(.caption2)
+                                    .fontWeight(inter.contains(name)
+                                                ? .semibold : .regular)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false,
+                                               vertical: true)
+                            }
+                            .frame(width: 48)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    Circle().fill(color).frame(width: 8, height: 8)
+                    Rectangle().fill(color.opacity(0.5)).frame(height: 3)
+                    Circle().stroke(color, lineWidth: 2)
+                        .frame(width: 8, height: 8)
+                }
+                .padding(.vertical, 2)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// Bundled seed mirroring
+    /// web/structure/construction-progress.json (26C35).
+    /// Only verified entries; missing fields stay blank.
+    static let seedEntries: [ConstructionEntry] = [
+        ConstructionEntry(city: "bj", line: "22号线", segment: nil, stations: 20, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "F4C1CA"),
+        ConstructionEntry(city: "bj", line: "京雄快线（一期）", segment: nil, stations: 8, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "8E8E93"),
+        ConstructionEntry(city: "bj", line: "1号线支线", segment: "张郭庄—青龙湖", stations: 10, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "8E8E93"),
+        ConstructionEntry(city: "sh", line: "22号线", segment: nil, stations: 8, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "401AA6"),
+        ConstructionEntry(city: "gz", line: "12号线中段", segment: nil, stations: 7, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "59621D"),
+        ConstructionEntry(city: "gz", line: "13号线二期西段", segment: nil, stations: 19, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "888600"),
+        ConstructionEntry(city: "sy", line: "6号线一期", segment: "鸭绿江北街—沙柳路", stations: 29, stage: "建设中", detail: "全长34.51公里，全部地下线；黄色标识取自大南边门站牌图取样（约#F5B921）。建设图开关（通用·建设图检索）开启时显示。", expected: "预计2027年", source: "沈阳地铁6号线公开资料（中文维基百科引沈阳市发改委2023-02-10批复、沈阳市民政局站名）", sourceDate: "2026-12-20", colorHex: "F5B921", gatedByPlanSearch: true, stationsList: ["鸭绿江北街", "文储路", "观音路", "西窑", "金山北路", "英雄公园", "铁山路", "北塔", "沈阳大学", "中街", "大南门", "市妇婴医院", "大南边门", "南塔", "自动化所机器人中心", "市图书馆", "三好桥", "南堤西路", "长白岛", "马总", "竞赛", "浑河站", "族兴路", "下河湾", "满融", "高楼子", "葵松路", "雪松路", "沙柳路"], interchanges: ["北塔", "沈阳大学", "中街", "南塔", "市图书馆", "长白岛", "浑河站", "雪松路"]),
+        ConstructionEntry(city: "sy", line: "9号线二期", segment: nil, stations: nil, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "0095D2"),
+        ConstructionEntry(city: "sz", line: "13号线南延", segment: nil, stations: 3, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "DE7C00"),
+        ConstructionEntry(city: "cq", line: "27号线一期", segment: nil, stations: 15, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "0057B8"),
+        ConstructionEntry(city: "cd", line: "S5线", segment: nil, stations: nil, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "A7C6ED"),
+        ConstructionEntry(city: "tj", line: "Z2线", segment: nil, stations: nil, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "006BA6"),
+    ]
+
     private func load() {
         if let cached = UserDefaults.standard.data(forKey: "metro-construction-json"),
            let list = try? JSONDecoder().decode([ConstructionEntry].self, from: cached) {
