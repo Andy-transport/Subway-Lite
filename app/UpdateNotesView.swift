@@ -182,6 +182,12 @@ struct UpdateNotesView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24)
+                // Duo outer occlusion (camera/time/Wi-Fi
+                // right reserve column) covered line ends
+                // (user 2026-12-20 screenshot): keep text
+                // left of the 84pt reserve column.
+                .padding(.trailing,
+                         DuoLayout.isDuoWindow ? 60 : 0)
                 .padding(.top, topInset + 64)
                 .padding(.bottom, 24)
             }
