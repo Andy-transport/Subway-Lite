@@ -10464,7 +10464,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // web page shows the offline hint in the frame).
             let names = ["bj22": "CardFaceBJ22", "bjxiong": "CardFaceBJXiong",
                          "sy": "CardFaceSY", "km": "CardFaceKM", "nc": "CardFaceNC", "hk": "CardFaceHK", "xz": "CardFaceXZ", "xm": "CardFaceXM", "wuhu": "CardFaceWUHU", "wz": "CardFaceWZ", "wlmq": "CardFaceWLMQ", "sx": "CardFaceSX", "nb": "CardFaceNB", "mo": "CardFaceMO",
-                         "hb": "CardFaceHB", "dl": "CardFaceDL", "jh": "CardFaceJH", "cz": "CardFaceCZ", "cq": "CardFaceCQ", "sz": "CardFaceSZ", "cc": "CardFaceCC", "cd": "CardFaceCD", "qd": "CardFaceQD", "sjz": "CardFaceSJZ", "tj": "CardFaceTJ", "wx": "CardFaceWX", "ly": "CardFaceLY", "dg": "CardFaceDG", "ty": "CardFaceTY", "nt": "CardFaceNT", "lz": "CardFaceLZ", "hhht": "CardFaceHHHT", "tz": "CardFaceTZ", "gz": "CardFaceGZ", "gz13": "CardFaceGZ13", "bjcity": "CardFaceBJCITY", "sh": "CardFaceSH"]
+                         "hb": "CardFaceHB", "dl": "CardFaceDL", "jh": "CardFaceJH", "cz": "CardFaceCZ", "cq": "CardFaceCQ", "sz": "CardFaceSZ", "cc": "CardFaceCC", "cd": "CardFaceCD", "qd": "CardFaceQD", "sjz": "CardFaceSJZ", "tj": "CardFaceTJ", "wx": "CardFaceWX", "ly": "CardFaceLY", "dg": "CardFaceDG", "ty": "CardFaceTY", "nt": "CardFaceNT", "lz": "CardFaceLZ", "hhht": "CardFaceHHHT", "tz": "CardFaceTZ", "gz": "CardFaceGZ", "gz13": "CardFaceGZ13", "bjcity": "CardFaceBJCITY", "sh": "CardFaceSH", "sh-red": "CardFaceSHRED"]
             if let name = names[cid] {
                 if let img = CardFaceRemote.cachedImage(name) {
                     UIImageWriteToSavedPhotosAlbum(
