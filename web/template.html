@@ -6437,7 +6437,7 @@ function titlePy(py) {
 							// display names (see lineName).
 							if (this.city === 'bj' && !m[2] && m[1] === '1') { top = '号线-八通线'; bottom = 'Line 1-Batong Line'; }
 							else if (this.city === 'bj' && !m[2] && m[1] === '4') { top = '号线-大兴线'; bottom = 'Line 4-Daxing Line'; }
-						} else if (name.slice(-1) === '线') {
+						} else if (name.slice(-1) === '线' || key.indexOf('CON') === 0) {
 							// 26E114 (user): a named line's name and 线
 							// render as ONE run in .ln-num. Splitting
 							// them across .ln-num / .ln-zh put the
@@ -6448,7 +6448,9 @@ function titlePy(py) {
 							// render site; numeric badges unchanged.
 							left = name;
 							top = '';
-							bottom = 'Line ' + key;
+							// CONn is the internal construction-line key,
+							// never badge text (user 2026-12-20).
+							bottom = key.indexOf('CON') === 0 ? '' : 'Line ' + key;
 						} else {
 							left = key;
 							top = name;
@@ -7301,7 +7303,7 @@ function titlePy(py) {
 						if (close < 0) return clean;
 						return clean.slice(0, close) + parts.join('') + clean.slice(close);
 					},
-					renderSvgPngBase64(svg) {
+					renderSvgPngBase64(svg, onProgress) {
 						return new Promise(function(resolve) {
 							try {
 								var m = svg.match(/viewBox\s*=\s*"([\-0-9.]+)[ ,]+([\-0-9.]+)[ ,]+([0-9.]+)[ ,]+([0-9.]+)"/);
@@ -7310,11 +7312,23 @@ function titlePy(py) {
 								// Explicit px size on the root so the
 								// Image gets the viewBox's intrinsic
 								// size (some maps carry cm widths).
+								// 配线图下载继续提高清晰度 (user 2026-12-20): long
+								// edge 8192 -> 12288, scale cap 4 -> 6, and the
+								// TARGET pixel size is stamped on the SVG root
+								// (below) so WebKit rasterizes the vector at
+								// export resolution instead of upscaling a
+								// viewBox-sized raster. Pixel cap bounds canvas
+								// memory; draw() still halves on encode failure.
+								var exportScale = Math.min(6, 12288 / Math.max(w, h));
+								var tw = Math.max(1, Math.round(w * exportScale));
+								var th = Math.max(1, Math.round(h * exportScale));
+								if (tw * th > 100663296) { var tk = Math.sqrt(100663296 / (tw * th)); tw = Math.max(1, Math.floor(tw * tk)); th = Math.max(1, Math.floor(th * tk)); }
 								var str = svg.replace(/<svg([^>]*)>/, function(tag, attrs) {
 									attrs = attrs.replace(/\swidth\s*=\s*"[^"]*"/, '').replace(/\sheight\s*=\s*"[^"]*"/, '');
 									if (!/xmlns\s*=/.test(attrs)) attrs += ' xmlns="http://www.w3.org/2000/svg"';
-									return '<svg' + attrs + ' width="' + Math.round(w) + '" height="' + Math.round(h) + '">';
+									return '<svg' + attrs + ' width="' + tw + '" height="' + th + '">';
 								});
+								if (onProgress) onProgress(55); // SVG sized + serialized
 								// B61: load via a Blob URL, not a data:
 								// URI. Line maps are 0.5-8.7 MB of SVG;
 								// encodeURIComponent inflated that ~3x
@@ -7329,17 +7343,19 @@ function titlePy(py) {
 								var settled = false;
 								function finish(v) { if (!settled) { settled = true; resolve(v); } }
 								function draw(img) {
-									var scale = Math.min(4, 8192 / Math.max(w, h)); // 26C29 配线图导出提高分辨率：长边最高8192px（原4096）
+									var scale = exportScale; // long edge <=12288px (8192 in 26C29, 4096 before)
 									for (var attempt = 0; attempt < 3; attempt++) {
 										try {
 											var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
-											if (cw * ch > 67108864) { var k = Math.sqrt(67108864 / (cw * ch)); cw = Math.max(1, Math.floor(cw * k)); ch = Math.max(1, Math.floor(ch * k)); }
+											if (cw * ch > 100663296) { var k = Math.sqrt(100663296 / (cw * ch)); cw = Math.max(1, Math.floor(cw * k)); ch = Math.max(1, Math.floor(ch * k)); }
 											var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
 											var ctx = cv.getContext('2d');
 											if (!ctx) return null;
 											ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
 											ctx.drawImage(img, 0, 0, cw, ch);
+											if (onProgress) onProgress(80); // rasterized; PNG encode next
 											var b64 = cv.toDataURL('image/png').split(',')[1] || null;
+											if (b64 && onProgress) onProgress(92); // PNG encoded
 											if (b64) return b64;
 										} catch (e) {}
 										scale /= 2;
@@ -7355,6 +7371,7 @@ function titlePy(py) {
 									}, 30000);
 									img.onload = function() {
 										clearTimeout(timer);
+										if (onProgress) onProgress(68); // SVG decoded at target size
 										var b64 = draw(img);
 										if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }
 										if (b64) finish(b64);
@@ -7380,6 +7397,28 @@ function titlePy(py) {
 					},
 					exportMapFile(key, type, filename) {
 						var self = this;
+						// 下载按钮百分比 (user 2026-12-20): real
+						// checkpoints only, no fake timer. Fetch
+						// stage 0-45 maps actual byte progress
+						// (mapBytesProgress from
+						// fetchTextWithProgress) when uncached; a
+						// cached map jumps to the render
+						// checkpoints (55/68/80/92 in
+						// renderSvgPngBase64). Native owns the
+						// final write/share stage. Monotonic.
+						var lastPct = -1;
+						function postProgress(pct) {
+							pct = Math.max(0, Math.min(99, Math.floor(pct)));
+							if (pct <= lastPct) return;
+							lastPct = pct;
+							post({ progress: pct, filename: filename || '' });
+						}
+						var byteKey = (type === 'plan' || type === 'plan2050') ? 'bjplan' : key;
+						var byteIv = setInterval(function() {
+							var bp = self.mapBytesProgress && self.mapBytesProgress[byteKey];
+							if (bp && bp.total > 0) postProgress(bp.loaded / bp.total * 45);
+						}, 200);
+						postProgress(2);
 						function post(payload) {
 							try {
 								var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mapFileExport;
@@ -7411,14 +7450,16 @@ function titlePy(py) {
 							getSvg = this.ensureMap(key, true);
 						}
 						return getSvg.then(function(svg) {
+							clearInterval(byteIv);
 							if (!svg) { fail(); return false; }
+							postProgress(48); // SVG in hand (fetched or cached)
 							var out = (type === 'plan' || type === 'plan2050') ? self.mapPlanWatermarkForExport(svg, type === 'plan2050' ? '远期规划2050+' : '建设图') : metroStripMapWatermark(svg);
-							return self.renderSvgPngBase64(out).then(function(b64) {
+							return self.renderSvgPngBase64(out, postProgress).then(function(b64) {
 								if (!b64) { fail(); return false; }
 								post({ filename: filename || 'map.png', pngBase64: b64 });
 								return true;
 							});
-						}).catch(function() { fail(); return false; });
+						}).catch(function() { clearInterval(byteIv); fail(); return false; });
 					},
 					deletePlanMap() {
 						mapIdbDelete('map:bjplan2050'); mapIdbDelete('map:bjplan');
