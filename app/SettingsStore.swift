@@ -266,12 +266,35 @@ enum RemoteData {
         UserDefaults.standard.set(data, forKey: cacheKey(path))
     }
 
-    /// Fetch one data file: primary + backups in order, each response
-    /// must be HTTP 200, non-empty, within size ceiling, pass the
-    /// caller's validation and (when a manifest hash is configured)
-    /// the SHA-256 check. First good copy wins and becomes the local
-    /// cache; if every source fails, the last good cached copy is
-    /// returned (re-validated), else nil.
+    /// Top-level `updated` stamp (ISO date string) of a JSON data
+    /// file, nil when the file carries none (alerts array, images).
+    /// ISO dates compare correctly as plain strings.
+    static func updatedStamp(_ data: Data) -> String? {
+        guard let obj = try? JSONSerialization.jsonObject(with: data),
+              let dict = obj as? [String: Any],
+              let stamp = dict["updated"] as? String, !stamp.isEmpty
+        else { return nil }
+        return stamp
+    }
+
+    /// Fetch one data file: primary + backups, each response must be
+    /// HTTP 200, non-empty, within size ceiling, pass the caller's
+    /// validation and (when a manifest hash is configured) the
+    /// SHA-256 check.
+    ///
+    /// Freshness (2026-12-20 客流无法更新排查): jsDelivr branch
+    /// files carry s-maxage=43200, so a mirror can serve yesterday's
+    /// copy for hours after a push (purge usually masks this; a
+    /// missed/failed purge does not). First-good-wins therefore let
+    /// a stale mirror beat the fresh raw copy and even overwrite a
+    /// newer local cache. Now: a copy whose `updated` stamp is
+    /// older than the cached copy's is never accepted or stored,
+    /// and a manual (forceRefresh) fetch races ALL sources in
+    /// parallel and keeps the newest stamp instead of the first
+    /// answer. Files without an `updated` stamp keep the old
+    /// first-good behaviour. If every source fails or is older
+    /// than the cache, the last good cached copy is returned
+    /// (re-validated), else nil.
     static func fetch(path: String, ref: String = dataRef,
                       forceRefresh: Bool = false, timeout: TimeInterval = 15,
                       progress: @escaping (DownloadProgressState) -> Void = { _ in },
@@ -283,19 +306,53 @@ enum RemoteData {
             }
             return true
         }
-        for url in urls(path: path, ref: ref, forceRefresh: forceRefresh) {
+        let cachedData = cached(path).flatMap { acceptable($0) ? $0 : nil }
+        let cachedStamp = cachedData.flatMap { updatedStamp($0) }
+        func notOlderThanCache(_ data: Data) -> Bool {
+            guard let cachedStamp, let stamp = updatedStamp(data) else { return true }
+            return stamp >= cachedStamp
+        }
+        func download(_ url: URL) async -> Data? {
             var req = URLRequest(url: url)
             req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             req.timeoutInterval = timeout
             req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
             guard let (data, response) = try? await ProgressDownloader.data(for: req, progress: progress),
                   (response as? HTTPURLResponse)?.statusCode == 200,
-                  acceptable(data) else { continue }
-            storeCache(data, path: path)
+                  acceptable(data), notOlderThanCache(data) else { return nil }
             return data
         }
-        if let data = cached(path), acceptable(data) { return data }
-        return nil
+        let allURLs = urls(path: path, ref: ref, forceRefresh: forceRefresh)
+        if forceRefresh {
+            // Manual refresh: race every source, keep the newest
+            // `updated` stamp (ties keep source order: fastly,
+            // gcore, raw, cdn). Stale mirrors can no longer win.
+            let results: [(Int, Data)] = await withTaskGroup(
+                of: (Int, Data?).self) { group in
+                for (i, url) in allURLs.enumerated() {
+                    group.addTask { (i, await download(url)) }
+                }
+                var out: [(Int, Data)] = []
+                for await (i, data) in group {
+                    if let data { out.append((i, data)) }
+                }
+                return out.sorted { $0.0 < $1.0 }
+            }
+            if let best = results.max(by: {
+                (updatedStamp($0.1) ?? "") < (updatedStamp($1.1) ?? "")
+            }) {
+                storeCache(best.1, path: path)
+                return best.1
+            }
+        } else {
+            for url in allURLs {
+                if let data = await download(url) {
+                    storeCache(data, path: path)
+                    return data
+                }
+            }
+        }
+        return cachedData
     }
 }
 
@@ -1129,8 +1186,16 @@ final class SettingsStore: ObservableObject {
     func clearCache() {
         bridge?.settingsClearCache()
         // Native briefing/trains caches live in UserDefaults too; clear them.
+        // Flow-daily + RemoteData caches included (2026-12-20: they
+        // were missed, so 清除缓存 never actually cleared 客流 data
+        // and a stale copy survived every clear).
         UserDefaults.standard.removeObject(forKey: "metro-briefing")
         UserDefaults.standard.removeObject(forKey: "metro-trains")
+        UserDefaults.standard.removeObject(forKey: "metro-flow-daily")
+        for key in UserDefaults.standard.dictionaryRepresentation().keys
+        where key.hasPrefix("metro-remote-cache:") {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
         cacheCleared = true
     }
 
@@ -1702,13 +1767,13 @@ struct FlowCity: Decodable, Hashable {
     let busiestStations: [FlowBusyStation]?
 }
 struct FlowSeed: Decodable { let cities: [FlowCity] }
-struct FlowDailyLine: Decodable, Hashable { let line: String; let dailyWan: Double? }
+struct FlowDailyLine: Codable, Hashable { let line: String; let dailyWan: Double? }
 /// One day of a city's flow history (flow-daily.json `history`,
 /// appended daily by the daily-flow-sync cron, last 30 days;
 /// 2026-12-06). Feeds the 本周平均客流 row.
-struct FlowDailyHistory: Decodable, Hashable { let date: String; let dailyWan: Double?; let lines: [FlowDailyLine]? }
-struct FlowDailyEntry: Decodable, Hashable { let date: String?; let dailyWan: Double?; let source: String?; let lines: [FlowDailyLine]?; let history: [FlowDailyHistory]? }
-struct FlowDailySeed: Decodable { let updated: String?; let cities: [String: FlowDailyEntry] }
+struct FlowDailyHistory: Codable, Hashable { let date: String; let dailyWan: Double?; let lines: [FlowDailyLine]? }
+struct FlowDailyEntry: Codable, Hashable { let date: String?; let dailyWan: Double?; let source: String?; let lines: [FlowDailyLine]?; let history: [FlowDailyHistory]? }
+struct FlowDailySeed: Codable { let updated: String?; let cities: [String: FlowDailyEntry] }
 
 final class FlowStore: ObservableObject {
     @Published var cities: [FlowCity] = []
@@ -1727,8 +1792,25 @@ final class FlowStore: ObservableObject {
         }
         if let data = UserDefaults.standard.data(forKey: "metro-flow-daily"),
            let seed = try? JSONDecoder().decode(FlowDailySeed.self, from: data), !seed.cities.isEmpty {
-            daily = seed.cities
+            // Per-city newest wins (2026-12-20): the bundled seed
+            // must not be clobbered by an older cache after an app
+            // update, nor a newer cache by the seed.
+            daily = Self.merged(current: daily, incoming: seed.cities)
         }
+    }
+
+    /// Merge incoming daily entries over current ones city by
+    /// city, keeping whichever entry carries the newer data
+    /// `date` (ISO strings compare directly; missing date loses).
+    /// A stale CDN copy can therefore never roll a city backwards.
+    static func merged(current: [String: FlowDailyEntry],
+                       incoming: [String: FlowDailyEntry]) -> [String: FlowDailyEntry] {
+        var out = current
+        for (key, entry) in incoming {
+            if let old = out[key], (old.date ?? "") > (entry.date ?? "") { continue }
+            out[key] = entry
+        }
+        return out
     }
 
     /// Ranked list (web flowList): sorted by daily average desc, rank = position.
@@ -1759,8 +1841,20 @@ final class FlowStore: ObservableObject {
             guard let data = data,
                   let seed = try? JSONDecoder().decode(FlowDailySeed.self, from: data), !seed.cities.isEmpty else { return }
             DispatchQueue.main.async {
-                self?.daily = seed.cities
-                UserDefaults.standard.set(data, forKey: "metro-flow-daily")
+                guard let self else { return }
+                // Per-city newest wins; only persist when the merged
+                // result is at least as new as what was fetched, so
+                // the stored cache can never regress either. The
+                // merged dictionary is re-encoded from the fetched
+                // seed shape when it differs from the raw download.
+                let mergedDaily = Self.merged(current: self.daily, incoming: seed.cities)
+                self.daily = mergedDaily
+                if mergedDaily == seed.cities {
+                    UserDefaults.standard.set(data, forKey: "metro-flow-daily")
+                } else if let encoded = try? JSONEncoder().encode(
+                    FlowDailySeed(updated: seed.updated, cities: mergedDaily)) {
+                    UserDefaults.standard.set(encoded, forKey: "metro-flow-daily")
+                }
             }
         }
     }

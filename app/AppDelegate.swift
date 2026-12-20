@@ -10600,7 +10600,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             completionHandler: {})
         // Briefing cache only (localStorage 'metro-briefing'); leave
         // metro-city / metro-lang / metro-search-history untouched.
-        webView.evaluateJavaScript("try{localStorage.removeItem('metro-briefing');}catch(e){}", completionHandler: nil)
+        // Flow-daily + remote-data caches too (2026-12-20: they were
+        // missed, so 清除缓存 never cleared stale 客流 data).
+        webView.evaluateJavaScript("try{localStorage.removeItem('metro-briefing');localStorage.removeItem('metro-flow-daily');Object.keys(localStorage).forEach(function(k){if(k.indexOf('metro-remote:')===0)localStorage.removeItem(k);});}catch(e){}", completionHandler: nil)
     }
 
     // MARK: - subwaymotion:// deep links

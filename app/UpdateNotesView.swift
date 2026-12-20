@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Update-notes page (native SwiftUI)
 //
-// 26C35 redesign (user reference image, 2026-12-20): pure
+// 26C36 redesign (user reference image, 2026-12-20): pure
 // black page in BOTH colour schemes — white serrated seal
 // badge at the top left (the existing what's-new icon
 // inside, not redrawn), small blue "UPDATES" label and the
@@ -14,7 +14,7 @@ import SwiftUI
 // to the old solid fill. No hand-built backing, border or
 // shadow under the glass.
 //
-// Copy: for build 26C35 the page shows the C35 notes below
+// Copy: for build 26C36 the page shows the C35 notes below
 // (Simplified / Traditional / English, written for this
 // build) instead of the web payload, because the payload
 // copy lives in web/template.html, which this batch must
@@ -55,7 +55,7 @@ struct UpdateNotesView: View {
             as? String ?? SettingsData.fallbackBuild
     }
 
-    // MARK: 26C35 copy (zh-Hans / zh-Hant / en)
+    // MARK: 26C36 copy (zh-Hans / zh-Hant / en)
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
@@ -96,7 +96,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C35" else { return nil }
+        guard build == "26C36" else { return nil }
         return Self.c35Lines[language]
     }
 
