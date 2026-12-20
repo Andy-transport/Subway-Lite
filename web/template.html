@@ -19376,11 +19376,31 @@ function titlePy(py) {
 						// right of the pill). A sheet too tall
 						// for the below-pill area drops as low as
 						// the rect allows instead.
+						// 26C29+: the native city button is a
+						// 44pt round button IN the reserve
+						// column (right, or left in folded
+						// left-landscape) above the ellipsis
+						// button — outside this content rect,
+						// which already excludes the 84pt
+						// column. The old top-left pill model
+						// pushed the sheet below a pill row
+						// that no longer exists there
+						// (folded portrait: sheet top at
+						// ~271pt, upper third blank, sheet
+						// read small/pale). Only inner
+						// portrait has no reserve column:
+						// its buttons sit top-right below
+						// the status bar (trailing 20,
+						// 44pt), so model that rect and let
+						// the sheet centre below it there.
 						var pillTop = duo.winH >= duo.winW
 							? (duo.winW < 550 ? 186 : 94)
 							: (duo.winW >= 900 ? 136 : 94);
-						var pillLeft = duo.x >= 84 ? 104 : 20;
-						var pillRight = pillLeft + 120;
+						var pillInReserve = duo.x >= 84
+							|| duo.x + duo.w <= duo.winW - 84;
+						var pillLeft = pillInReserve
+							? duo.winW + 100 : duo.winW - 64;
+						var pillRight = pillLeft + 44;
 						var pillBottom = pillTop + 44;
 						if (sx < pillRight + 8 && sx + sheetW > pillLeft
 							&& sy < pillBottom + 8 && sy + sheetH > pillTop) {
