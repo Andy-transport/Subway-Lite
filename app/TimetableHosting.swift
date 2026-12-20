@@ -149,6 +149,32 @@ extension MapViewController: TimetableBridge {
 
     /// Web closeTimetable: resets the web timetable state and
     /// switches to the map tab (tabChanged dismisses this page).
+    /// Beijing only: tapping a line in the timetable pops the
+    /// centred realtime card for current official notices on
+    /// that line in the event / severe-weather / speed-
+    /// reduction / extra-trains categories.
+    func timetableLinePicked(_ lineName: String) {
+        guard currentCity == "bj", noticeCardView == nil else { return }
+        Task { [weak self] in
+            let alerts = await fetchBranchJSON([NoticeAlertItem].self,
+                                               path: "web/service-alerts.json",
+                                               forceRefresh: true)
+            DispatchQueue.main.async {
+                guard let self = self, let alerts = alerts,
+                      self.currentCity == "bj", self.noticeCardView == nil else { return }
+                let keywords = ["活动", "演唱会", "赛事", "马拉松", "展会", "天气", "雨雪", "暴雨", "大风", "冰冻", "降雪", "降雨", "降速", "限速", "减速", "加车", "增开", "加开", "增派"]
+                let today = NoticeView.todayString()
+                let hits = alerts.filter { a in
+                    a.city == "bj" && a.from <= today && (a.to == nil || a.to! >= today)
+                        && (a.lines ?? []).contains(lineName)
+                        && keywords.contains { (a.title + a.body).contains($0) }
+                }.sorted { ($0.published ?? $0.from) > ($1.published ?? $1.from) }
+                guard !hits.isEmpty else { return }
+                self.showServiceNoticeCard(hits, ids: hits.map { $0.city + "|" + $0.title + "|" + $0.from + "|" + $0.body })
+            }
+        }
+    }
+
     func timetableClose() {
         webView.evaluateJavaScript("window.metroApp && window.metroApp.closeTimetable()", completionHandler: nil)
     }

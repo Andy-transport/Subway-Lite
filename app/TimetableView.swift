@@ -20,6 +20,7 @@ protocol TimetableBridge: AnyObject {
     var timetableSettingsStore: SettingsStore? { get }
     func timetableEvaluateJS(_ js: String, completion: ((Any?) -> Void)?)
     func timetableClose()
+    func timetableLinePicked(_ lineName: String)
 }
 
 final class TimetableStore: ObservableObject {
@@ -158,8 +159,9 @@ final class TimetableStore: ObservableObject {
 
     // MARK: Picks (web pickTtLine / pickTtStation)
 
-    func pickLine(_ key: String) {
+    func pickLine(_ key: String, name: String = "") {
         lineKey = key
+        if !name.isEmpty { bridge?.timetableLinePicked(name) }
         station = nil
         query = ""
     }
@@ -368,7 +370,7 @@ struct TimetableHomeView: View {
                     .padding(.vertical, 8)
                 ForEach(lines, id: \.key) { ln in
                     Button {
-                        store.pickLine(ln.key)
+                        store.pickLine(ln.key, name: ln.name)
                     } label: {
                         HStack(spacing: 10) {
                             LineBadgeView(parts: e.badgeParts(lineKey: ln.key, lineName: ln.name),
