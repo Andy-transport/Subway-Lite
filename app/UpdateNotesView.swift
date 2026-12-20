@@ -134,10 +134,8 @@ struct UpdateNotesView: View {
                  pageWidth: proxy.size.width)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Color.black)
+        .background(Color(UIColor.systemBackground))
         .ignoresSafeArea()
-        // Black page with white text in both schemes.
-        .environment(\.colorScheme, .dark)
     }
 
     private func page(bottomInset: CGFloat, topInset: CGFloat,
@@ -151,7 +149,6 @@ struct UpdateNotesView: View {
         return VStack(spacing: 0) {
             ScrollView(showsIndicators: false) {
                 HStack(alignment: .top, spacing: 16) {
-                    badge
                     VStack(alignment: .leading, spacing: 0) {
                         Text("UPDATES")
                             .font(.system(size: 12, weight: .bold))
@@ -161,16 +158,16 @@ struct UpdateNotesView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(version)
                                 .font(.system(size: 30))
-                                .foregroundColor(.white)
-                            Text(build)
+                                .foregroundColor(.primary)
+                            Text("Build \(build)")
                                 .font(.system(size: 14))
-                                .foregroundColor(Color.white.opacity(0.55))
+                                .foregroundColor(.secondary)
                         }
                         .padding(.top, 2)
                         if c35Copy == nil, !subtitle.isEmpty {
                             Text(subtitle)
                                 .font(.system(size: 15))
-                                .foregroundColor(Color.white.opacity(0.55))
+                                .foregroundColor(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.top, 6)
                         }
@@ -179,7 +176,7 @@ struct UpdateNotesView: View {
                                     id: \.offset) { _, line in
                                 Text("- \(line)")
                                     .font(.system(size: 17))
-                                    .foregroundColor(.white)
+                                    .foregroundColor(.primary)
                                     .lineSpacing(4)
                                     .fixedSize(horizontal: false,
                                                vertical: true)
@@ -191,7 +188,7 @@ struct UpdateNotesView: View {
                         if c35Copy == nil, !footnote.isEmpty {
                             Text(footnote)
                                 .font(.system(size: 13))
-                                .foregroundColor(Color.white.opacity(0.55))
+                                .foregroundColor(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.top, 24)
                         }
@@ -238,7 +235,7 @@ struct UpdateNotesView: View {
         Button(action: onConfirm) {
             Text(confirmText)
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundColor(.white)
+                .foregroundColor(.primary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 54)
                 .contentShape(
@@ -262,7 +259,7 @@ private struct UpdateNotesConfirmGlass: ViewModifier {
         if #available(iOS 26.0, *), glass.enabled {
             content.glassEffect(.regular.interactive(), in: shape)
         } else {
-            content.background(Color(white: 0.13), in: shape)
+            content.background(Color(UIColor.secondarySystemBackground), in: shape)
         }
     }
 }
