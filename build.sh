@@ -864,6 +864,10 @@ mkdir -p "$APP_ROOT/construction-coords"
 for f in web/construction-coords/*.json; do cp "$f" "$APP_ROOT/construction-coords/"; done
 test -f "$APP_ROOT/construction-coords/construction-bj.json" || { echo "ERROR: construction-coords/construction-bj.json missing - 建设地图 would draw no construction lines" >&2; exit 1; }
 test -f "$APP_ROOT/construction-coords/construction-sy.json" || { echo "ERROR: construction-coords/construction-sy.json missing - 建设地图 would draw no construction lines" >&2; exit 1; }
+# C44 station structure geometry (Beijing OSM platform faces/edges)
+mkdir -p "$APP_ROOT/structure-geo"
+for f in web/structure-geo/*.json; do cp "$f" "$APP_ROOT/structure-geo/"; done
+test -f "$APP_ROOT/structure-geo/structure-bj.json" || { echo "ERROR: structure-geo/structure-bj.json missing - 北京车站结构 would fall back to schematic boxes" >&2; exit 1; }
 # 配线图 Beijing only (2026-12-21 user): Beijing keeps its
 # original SierraQin diagram in the web map; the other 47
 # cities self-drawn diagrams are cancelled and must not
