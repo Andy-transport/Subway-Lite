@@ -1810,6 +1810,11 @@ struct LineBadgeView: View {
     var large: Bool = false
     var locked: Bool = false
     var lockedRing: Bool = true
+    /// Which transparency slider drives this badge
+    /// (C44): default 查询 (search / line-query lists);
+    /// ride-home call sites pass .home, map station
+    /// cards pass .map.
+    var scope: LineBadgeScope = .query
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var glass = GlassTintModel.shared
 
@@ -1901,7 +1906,7 @@ struct LineBadgeView: View {
         // official solid plate as before.
         .modifier(LineBadgeGlassPlate(
             bg: bg, radius: radius, glassOn: glass.enabled,
-            transparency: glass.constructionBadgeTransparency))
+            scope: scope))
         .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .overlay {
             if locked && lockedRing {
@@ -1921,20 +1926,28 @@ struct LineBadgeGlassPlate: ViewModifier {
     let bg: Color
     let radius: CGFloat
     let glassOn: Bool
-    /// 线路标识透明度 slider (user 2026-12-21 玻璃开关
-    /// 透明度): same slider as the construction-map
-    /// badges; 45% keeps the 0.75 tint, floored at 0.35
-    /// so full transparency stays tinted glass, never
-    /// colourless (提高透明度不是不染色).
-    var transparency: CGFloat = 0.45
+    /// Which transparency slider drives this plate
+    /// (C44): 查询 / 主页 / 地图， default 查询.
+    var scope: LineBadgeScope = .query
+    @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *), glassOn {
-            let alpha = min(max(1.2 - Double(transparency),
-                                0.35), 0.95)
+            // Tint strength FIXED at 0.75; the scope
+            // slider moves only the badge's overall
+            // opacity (user 2026-12-21 09:23 「改的是
+            // 透明度，你不应该改染色」, superseding the
+            // C43 tint-follows-slider mapping). Opacity
+            // 1 - 0.5 * transparency: 0% fully opaque,
+            // the inherited ~45% near the shipped look,
+            // 100% half-transparent with the tint — and
+            // the line colour identity — unchanged.
+            let transparency =
+                glass.badgeTransparency(scope: scope)
             content.glassEffect(
-                .regular.tint(bg.opacity(alpha)),
+                .regular.tint(bg.opacity(0.75)),
                 in: RoundedRectangle(cornerRadius: radius,
                                      style: .continuous))
+                .opacity(1 - 0.5 * Double(transparency))
         } else {
             content
                 .background(bg, in: RoundedRectangle(
@@ -1994,6 +2007,10 @@ struct TransferBadgeRows: View {
 
     let items: [Item]
     var minRows: Int = 1
+    /// Both call sites are on the ride home (fields-card
+    /// badges + suggestion badges), so 主页透明度 drives
+    /// them (C44).
+    var scope: LineBadgeScope = .home
     let onTap: (String) -> Void
     @State private var columnWidth: CGFloat =
         max(160, DuoLayout.windowWidth - 150)
@@ -2078,7 +2095,8 @@ struct TransferBadgeRows: View {
                             LineBadgeView(parts: item.parts,
                                           colorHex: item.colorHex,
                                           textHex: item.textHex,
-                                          locked: item.locked)
+                                          locked: item.locked,
+                                          scope: scope)
                         }
                         .buttonStyle(.plain)
                         .modifier(LineBadgeButtonShape())

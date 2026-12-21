@@ -3079,6 +3079,21 @@ struct StationsFullDayTimetableView: View {
                     // grid (user 2026-12-17), in the scroll
                     // flow — no longer pinned over the grid.
                     topControls(table: table, weekend: weekend, dayType: dayType)
+                    // Pick-a-train reason line directly
+                    // above the grid (C44): why some
+                    // minutes are grey, with the earliest
+                    // catchable time when the route leg
+                    // provides one (pickReadySvcMin).
+                    if pickEnabled(weekend: weekend) {
+                        Text(pickReadySvcMin.map {
+                            t("trd.pickReadyAfter",
+                              ["t": fmt($0 % 1440)])
+                        } ?? t("trd.pickGreyReason"))
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity,
+                                   alignment: .leading)
+                    }
                     gridCard(table: table, weekend: weekend)
                     legend(table: table)
                     if table.estimated {
@@ -3725,6 +3740,23 @@ struct StationsFullDayTimetableView: View {
                                 isNext: Bool,
                                 weekend: Bool) -> some View {
         let key = hour * 60 + minute
+        // Pick-a-train unusable minute (C44, user
+        // 2026-12-21 10:33 分钟发淡): only the circle /
+        // fill fades — the digits stay readable at
+        // .secondary or stronger. (Was whole-chip
+        // .opacity(0.35), which washed the digits out
+        // on the light card.) Usable and current-pick
+        // minutes are unchanged; ordinary (non-pick)
+        // entry never dims.
+        let pickSvcMin = svc(key)
+        let pickUsable = (pickUsableSvcMins?.contains(pickSvcMin)
+                          ?? true)
+            && (pickReadySvcMin == nil
+                || pickSvcMin >= pickReadySvcMin!)
+        let dimmed = pickEnabled(weekend: weekend)
+            && !pickUsable && pickCurrentSvcMin != pickSvcMin
+        let digitColor: Color = dimmed ? .secondary : .primary
+        let fillOpacity: Double = dimmed ? 0.35 : 1
         // Short-route tinted-glass circles unchanged
         // (user 2026-12-17): same palette, alpha and
         // digit-colour rule as before the relayout.
@@ -3740,9 +3772,10 @@ struct StationsFullDayTimetableView: View {
         let chip = Group {
         if let dwellHex {
             circled
-                .foregroundColor(.primary)
+                .foregroundColor(digitColor)
                 .background(TintedGlassSquare(
-                    color: StationsDirRow.hexColor(dwellHex)))
+                    color: StationsDirRow.hexColor(dwellHex))
+                    .opacity(fillOpacity))
         } else if let pattern = table.express[key] {
             // B99 (user 2026-12-18 不是交路/通过不停也用
             // 方形玻璃): express / through-nonstop minutes
@@ -3752,9 +3785,10 @@ struct StationsFullDayTimetableView: View {
                 .first(where: { $0.terminus == pattern })?.color
                 ?? "#DB3029"
             circled
-                .foregroundColor(.primary)
+                .foregroundColor(digitColor)
                 .background(TintedGlassSquare(
-                    color: StationsDirRow.hexColor(hex)))
+                    color: StationsDirRow.hexColor(hex))
+                    .opacity(fillOpacity))
         } else if let origin = table.origin[key],
                   table.terminus[key] == nil {
             // Origin mark （始发空车 / 列车始发站为… / 始发站
@@ -3766,16 +3800,18 @@ struct StationsFullDayTimetableView: View {
                 .first(where: { $0.terminus == origin })?.color
                 ?? "#888888"
             circled
-                .foregroundColor(.primary)
+                .foregroundColor(digitColor)
                 .background(TintedGlassCircle(
                     color: StationsDirRow.hexColor(hex),
-                    hollow: true))
+                    hollow: true)
+                    .opacity(fillOpacity))
         } else if let term = table.terminus[key], term == "始发空车",
            let lg = table.legend.first(where: { $0.terminus == term }) {
             circled
-                .foregroundColor(.primary)
+                .foregroundColor(digitColor)
                 .background(TintedGlassCircle(color: StationsDirRow.hexColor(lg.color),
-                                              hollow: true))
+                                              hollow: true)
+                    .opacity(fillOpacity))
         } else if let term = table.terminus[key] {
             // Known terminus always gets a palette colour,
             // even if a data file's legend omitted it —
@@ -3786,26 +3822,29 @@ struct StationsFullDayTimetableView: View {
             let hex = ShortRoutePalette.adjusted(
                 paletteHex, dark: colorScheme == .dark)
             circled
-                .foregroundColor(StationsDirRow.glassTextColor(
-                    hex, dark: colorScheme == .dark,
-                    glassEnabled: true))
-                .background(TintedGlassCircle(color: StationsDirRow.hexColor(hex)))
+                .foregroundColor(dimmed ? .secondary
+                    : StationsDirRow.glassTextColor(
+                        hex, dark: colorScheme == .dark,
+                        glassEnabled: true))
+                .background(TintedGlassCircle(color: StationsDirRow.hexColor(hex))
+                    .opacity(fillOpacity))
         } else if table.short.contains(key) {
             circled
-                .foregroundColor(.primary)
-                .background(TintedGlassCircle(color: Color(uiColor: .systemGray)))
+                .foregroundColor(digitColor)
+                .background(TintedGlassCircle(color: Color(uiColor: .systemGray))
+                    .opacity(fillOpacity))
         } else if isNext {
             // Next departure highlighted as in the mock;
             // circled minutes above keep their circle.
             Text(String(format: "%02d", minute))
                 .font(.subheadline.weight(.bold).monospacedDigit())
-                .foregroundColor(.white)
+                .foregroundColor(dimmed ? .secondary : .white)
                 .frame(width: 34, height: 26)
-                .background(Color.blue, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(Color.blue.opacity(fillOpacity), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         } else {
             Text(String(format: "%02d", minute))
                 .font(.subheadline.monospacedDigit())
-                .foregroundColor(.primary)
+                .foregroundColor(digitColor)
                 .frame(width: 30, height: 26)
         }
         }
@@ -3822,21 +3861,20 @@ struct StationsFullDayTimetableView: View {
                                      style: .continuous)
                         .strokeBorder(Color.blue, lineWidth: 2)
                         .frame(width: 30, height: 26)
+                        .opacity(fillOpacity)
                 } else if table.origin[key] != nil
                             || table.terminus[key] != nil
                             || table.short.contains(key) {
                     Circle()
                         .strokeBorder(Color.blue, lineWidth: 2)
                         .frame(width: 30, height: 26)
+                        .opacity(fillOpacity)
                 }
             }
         }
         if pickEnabled(weekend: weekend), let onPick = onPickSvcMin {
-            let svcMin = svc(key)
-            let usable = (pickUsableSvcMins?.contains(svcMin) ?? true)
-                && (pickReadySvcMin == nil || svcMin >= pickReadySvcMin!)
             Button {
-                onPick(svcMin)
+                onPick(pickSvcMin)
                 dismiss()
             } label: {
                 chip
@@ -3844,10 +3882,9 @@ struct StationsFullDayTimetableView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!usable)
-            .opacity(usable ? 1 : 0.35)
+            .disabled(!pickUsable)
             .overlay {
-                if pickCurrentSvcMin == svcMin {
+                if pickCurrentSvcMin == pickSvcMin {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(Color.accentColor, lineWidth: 2)
                         .frame(width: 34, height: 30)
