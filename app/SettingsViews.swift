@@ -2844,6 +2844,42 @@ struct ComponentLibraryWebView: UIViewRepresentable {
 struct PrivacyWeb {
     static let url = URL(string: "https://andy-transport.github.io/privacy.html")!
     static func open() { UIApplication.shared.open(url) }
+    /// Legal notice lives in the lower half of the same
+    /// official page (user 2026-12-21 「法律声明改跳官网，
+    /// 和隐私一样」); the #legal anchor lands on that
+    /// section. Built-in agreement.body stays as the
+    /// offline fallback (AgreementWebView).
+    static let agreementURL = URL(string: "https://andy-transport.github.io/privacy.html#legal")!
+    static func openAgreement() { UIApplication.shared.open(agreementURL) }
+}
+
+/// Fallback for the .agreement route (no row pushes it any
+/// more; kept so a seeded/restored path opens the official
+/// site instead of landing on the built-in page), mirroring
+/// PrivacyWebView: opens on appear, manual re-open button,
+/// offline built-in text underneath if opening failed.
+struct AgreementWebView: View {
+    @EnvironmentObject var store: SettingsStore
+    @State private var opened = false
+    var body: some View {
+        VStack(spacing: 16) {
+            Button { PrivacyWeb.openAgreement() } label: {
+                HStack(spacing: 8) {
+                    Text(store.t("more.agreement"))
+                    Image(systemName: "arrow.up.right")
+                }
+                .font(.headline)
+            }
+            Text(PrivacyWeb.agreementURL.absoluteString)
+                .font(.footnote).foregroundColor(.secondary)
+            LegalDocView(bodyKey: "agreement.body", titleKey: "more.agreement")
+        }
+        .navigationTitle(store.t("more.agreement"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if !opened { opened = true; PrivacyWeb.openAgreement() }
+        }
+    }
 }
 
 /// Fallback for the .privacy route (no row pushes it any
@@ -4031,6 +4067,8 @@ struct TrainsView: View {
                 Section {
                     Text(store.t("more.trains.hint"))
                         .font(.footnote).foregroundColor(.secondary)
+                    Text(store.t("more.trains.note"))
+                        .font(.footnote).foregroundColor(.secondary)
                 }
             }
         }
@@ -5161,7 +5199,7 @@ struct AboutView: View {
                 .font(.footnote).foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
             HStack(spacing: 18) {
-                NavigationLink(value: SettingsRoute.agreement) {
+                Button { PrivacyWeb.openAgreement() } label: {
                     Text("《\(store.t("more.agreement"))》")
                 }
                 .buttonStyle(.plain)

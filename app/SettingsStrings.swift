@@ -523,6 +523,7 @@ enum SettingsStrings {
         "more.trains.f.type": ["列车类型", "列車類型", "Train type"],
         "more.trains.f.years": ["制造年份", "製造年份", "Built"],
         "more.trains.hint": ["输入列车型号（如 DKZ4）或线路（如1号线）搜索本城市列车。", "輸入列車型號（如 DKZ4）或線路（如1號線）搜尋本城市列車。", "Enter a train model (e.g. DKZ4) or a line (e.g. Line 1) to search this city's trains."],
+        "more.trains.note": ["部分车型参数为同型式标准值、非逐车确证，仅供参考，以运营方公布为准。", "部分車型參數為同型式標準值、非逐車確證，僅供參考，以營運方公布為準。", "Some train parameters are standard values for the type, not verified per vehicle; for reference only, subject to the operator's published figures."],
         "more.trains.nodata": ["暂无数据", "暫無數據", "No data available"],
         "more.trains.none": ["未找到相关列车。", "未找到相關列車。", "No matching train."],
         "more.trains.ph": ["输入城市名、列车型号或线路（如沈阳地铁1号线）", "輸入城市名、列車型號或線路（如瀋陽地鐵1號線）", "Enter a city, train model or line (e.g. Shenyang Metro Line 1)"],
