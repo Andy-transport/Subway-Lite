@@ -5355,6 +5355,26 @@ function titlePy(py) {
 			// it drops too, the stripped copy is cached
 			// back, and later loads take the fast path
 			// without parsing the 8.7 MB SVG.
+			// C49 (user 2026-12-21 「建设图恢复原图，新增线
+			// 全去掉」): a hand-placed 三期 copy (25/28号线 +
+			// 底部京雄灰线) reached devices and stayed in the
+			// IndexedDB cache, because the old invalidation
+			// only looked for the literal 京雄快线 — the added
+			// labels are split texts (25 + 号线 / Line 25) and
+			// the 京雄 segment is bare grey geometry. The
+			// repo original (web/beijing/map-plan.svg) has
+			// none of these markers, so any copy carrying
+			// them is stale: loadPlanMap rejects it (cache
+			// deleted, download falls through to the next
+			// host) instead of displaying added lines. This
+			// guards the 建设图 schematic surface only;
+			// 建设地图 / 12月线网图 / search keep 京雄 etc.
+			function metroPlanHasAddedLines(svg) {
+				if (typeof svg !== 'string') return false;
+				if (/(?:25|28)号线|Line (?:25|28)\b/.test(svg)) return true;
+				if (/<text[^>]*>\s*(?:25|28)\s*<\/text>/.test(svg)) return true;
+				return ['京雄', '雄安', '永清临空', '霸州开发区', '昝岗'].some(function(n) { return svg.indexOf(n) !== -1; });
+			}
 			function metroStripPlanJingxiong(svg) {
 				if (typeof svg !== 'string') return svg;
 				var jxNames = ['京雄', '雄安', '永清临空', '霸州开发区', '昝岗', '雄州', '金融岛'];
@@ -5364,6 +5384,21 @@ function titlePy(py) {
 					var tre = /translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)\s*\)/g, tm;
 					while ((tm = tre.exec(svg)) !== null) {
 						if (parseFloat(tm[1]) < 40 && parseFloat(tm[2]) > 505) { hasQuad = true; break; }
+					}
+					// C49: bare grey 京雄 geometry with no label
+					// or station group left (the bottom grey
+					// line in the user screenshot) has no
+					// translate to trigger on — scan segment
+					// path coordinates for the quadrant too.
+					// The original has no path point there.
+					if (!hasQuad) {
+						var pre = /<path[^>]*\bd="([^"]*)"/g, pm;
+						while (!hasQuad && (pm = pre.exec(svg)) !== null) {
+							var cre = /(-?[\d.]+)[ ,](-?[\d.]+)/g, cm;
+							while ((cm = cre.exec(pm[1])) !== null) {
+								if (parseFloat(cm[1]) < 40 && parseFloat(cm[2]) > 505) { hasQuad = true; break; }
+							}
+						}
 					}
 				}
 				if (!hasName && !hasQuad) return svg;
@@ -7267,6 +7302,7 @@ function titlePy(py) {
 					// 建设图检索 elsewhere.
 					loadPlanMap(forceDownload) {
 						var self = this;
+						if (this.bjPlanMap && metroPlanHasAddedLines(this.bjPlanMap)) this.bjPlanMap = ''; // C49: added-lines copy must not resurface from memory
 						if (this.bjPlanMap) { this.bjPlanMap = metroStripPlanJingxiong(metroStripMapWatermark(this.bjPlanMap)); return Promise.resolve(this.bjPlanMap); }
 						if (this._planInflight) return this._planInflight;
 						// RMP exports name the root <svg id="canvas">;
@@ -7289,14 +7325,15 @@ function titlePy(py) {
 							// image wrapper cached by B19-B32, and
 							// never an error page.
 							return !!svg && metroSvgValid(svg)
-								&& svg.indexOf('data:image/jpeg') < 0;
+								&& svg.indexOf('data:image/jpeg') < 0
+								&& !metroPlanHasAddedLines(svg); // C49: 25/28/京雄 added-lines copy is stale, never display it
 						}
 						self.mapPlanState = 'loading';
 						// Drop the PPT cache: it must not resurface
 						// as the construction map after the revert.
 						mapIdbDelete('map:bjplan2050');
 						var p = mapIdbGet('map:bjplan').then(function(cached) {
-							if (cached && cached.indexOf('京雄快线') >= 0) { mapIdbDelete('map:bjplan'); cached = null; } // 2026-12-19: 京雄段已从建设图去掉，旧缓存失效重下；2026-12-20: 手摆三期线已去掉，不再要求旧标记，恢复版建设图可正常缓存
+							if (cached && metroPlanHasAddedLines(cached)) { mapIdbDelete('map:bjplan'); cached = null; } // C49 (2026-12-21): 手摆三期/京雄新增线旧缓存失效重下（拆字标签也算）；恢复版原图无标记，正常缓存
 						if (cached && planSvgOk(cached)) { var fixed = metroStripPlanJingxiong(metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(cached)))); if (fixed !== cached) mapIdbPut('map:bjplan', fixed); self.bjPlanMap = fixed; self.mapPlanState = 'ready'; return fixed; }
 							if (cached) mapIdbDelete('map:bjplan');
 							return (forceDownload ? Promise.resolve(true) : self.cellularGate()).then(function(ok) {
@@ -7308,8 +7345,11 @@ function titlePy(py) {
 								// then native-26h, validating inside
 								// the chain so a bad-but-200 body
 								// falls through to the next host.
-								var planChain = METRO_REMOTE.urls('web/beijing/map-plan.svg', METRO_REMOTE.dataRef)
-									.concat(METRO_REMOTE.urls('web/beijing/map-plan.svg', 'native-26h'));
+								// C49: bust the CDN cache on this rare
+							// manual download so a stale mirror of
+							// the added-lines copy cannot resurface.
+							var planChain = METRO_REMOTE.urls('web/beijing/map-plan.svg', METRO_REMOTE.dataRef, true)
+									.concat(METRO_REMOTE.urls('web/beijing/map-plan.svg', 'native-26h', true));
 								var tryPlan = function(i) {
 									if (i >= planChain.length) throw new Error('plan map download failed');
 									return self.fetchTextWithProgress(planChain[i], 90000, function(prog) {
