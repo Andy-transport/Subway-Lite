@@ -1801,7 +1801,36 @@ final class RealMapStore: ObservableObject {
     /// coord; the track-snap table below overrides it.
     private var displayCoordCache: [String: CLLocationCoordinate2D] = [:]
 
+    // Approximate positions and bends read from the geographic
+    // construction reference. Keep BjPlanData (search / December face)
+    // and operating interchange coordinates unchanged.
+    private static let construction22ReferenceStations:
+        [String: (Double, Double)] = [
+        "燕郊": (39.93418, 116.80977),
+        "神威大街": (39.97059, 116.80627),
+        "潮白大街": (39.99057, 116.80510),
+        "高楼": (40.00498, 116.86941),
+        "齐心庄": (39.99319, 116.93807),
+    ]
+    private static let construction22ReferenceBends:
+        [String: [(Double, Double)]] = [
+        "潞源东>燕郊":
+            [(39.90955, 116.75619), (39.91132, 116.77849), (39.91353, 116.79964), (39.91464, 116.80920), (39.91619, 116.81209), (39.91863, 116.81267), (39.92507, 116.81151)],
+        "燕郊>神威大街":
+            [(39.94461, 116.80831), (39.95949, 116.80686)],
+        "神威大街>潮白大街":
+            [(39.97969, 116.80569)],
+        "潮白大街>高楼":
+            [(39.99679, 116.80481), (39.99990, 116.80713), (40.00212, 116.81292), (40.00300, 116.82248), (40.00366, 116.84189)],
+        "高楼>齐心庄":
+            [(40.00342, 116.88013), (39.99876, 116.88766), (39.99321, 116.89549), (39.99054, 116.90099), (39.98965, 116.90708), (39.99053, 116.92127), (39.99186, 116.93054)],
+    ]
+
     private func stationDisplayCoord(_ name: String) -> CLLocationCoordinate2D? {
+        if city == "bj", planOverlay, !dec2026Overlay,
+           let (lat, lng) = Self.construction22ReferenceStations[name] {
+            return realMapDisplayCoord(lat: lat, lng: lng)
+        }
         if let snapped = snappedCoord(for: name) { return snapped }
         if let hit = displayCoordCache[name] { return hit }
         guard let st = engine?.data.stationByName[name],
@@ -2921,6 +2950,19 @@ final class RealMapStore: ObservableObject {
                    (!BjPlanData.displayedDaxStationSet.contains(a)
                     || !BjPlanData.displayedDaxStationSet.contains(b)) {
                     flushRun()
+                    continue
+                }
+                if city == "bj", planOverlay, !dec2026Overlay, k == "22",
+                   let bends = Self.construction22ReferenceBends["\(a)>\(b)"],
+                   let start = stationDisplayCoord(a),
+                   let end = stationDisplayCoord(b) {
+                    if coords.isEmpty { coords.append(start) }
+                    coords.append(contentsOf: Self.roundedRoadCoords(
+                        [start] + bends.map {
+                            realMapDisplayCoord(lat: $0.0, lng: $0.1)
+                        } + [end], protected: [start, end]).dropFirst())
+                    prevName = b
+                    prevCoord = end
                     continue
                 }
                 if let seg = trimmedTrackCoords(line: k, from: a, to: b) {

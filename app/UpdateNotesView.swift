@@ -59,13 +59,13 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "北京建设地图 28 号线、京雄快线走向按参考图调整。",
+            "北京建设地图全线路按参考图校对。",
         ],
         "zh-Hant": [
-            "北京建設地圖 28 號線、京雄快線走向按參考圖調整。",
+            "北京建設地圖全線路按參考圖校對。",
         ],
         "en": [
-            "Beijing Line 28 and Jingxiong Express construction-map alignments adjusted against reference maps.",
+            "Beijing construction map checked line by line against reference maps.",
         ],
     ]
 
