@@ -59,19 +59,13 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "2026年12月线网图补齐22号线全段及各站结构框。",
-            "北京建设地图多条线路走向按参考图纠偏。",
-            "主页默认恢复玻璃半透，运行图下载清晰度提高。",
+            "北京建设地图 10 条线路走向按参考图调整。",
         ],
         "zh-Hant": [
-            "2026年12月線網圖補齊22號線全段及各站結構框。",
-            "北京建設地圖多條線路走向按參考圖糾偏。",
-            "主頁預設恢復玻璃半透，運行圖下載清晰度提高。",
+            "北京建設地圖 10 條線路走向按參考圖調整。",
         ],
         "en": [
-            "The December 2026 network map now shows the full Line 22 and station structures.",
-            "Several Beijing construction-map alignments corrected against reference maps.",
-            "Home cards default to translucent glass again; timetable diagram downloads are sharper.",
+            "Ten Beijing construction-map alignments adjusted against reference maps.",
         ],
     ]
 
@@ -84,7 +78,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C50" else { return nil }
+        guard build == "26C51" else { return nil }
         return Self.c35Lines[language]
     }
 
