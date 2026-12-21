@@ -4412,9 +4412,14 @@ struct RunningDiagramView: View {
         diagramContent
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
+                    // C49: exportScale 2 — the 3960pt
+                    // canvas rendered at 1x before, so
+                    // labels blurred on zoom; now
+                    // 7920px wide, same layout.
                     ExportDownloadMenu(
                         fileBaseName: "运行图-\(lineName)",
-                        exportWidth: 3960) {
+                        exportWidth: 3960,
+                        exportScale: 2) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("\(lineName)运行图")
                                 .font(.title2.bold())

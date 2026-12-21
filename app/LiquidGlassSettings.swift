@@ -192,12 +192,17 @@ enum GlassSettings {
     }
 
     /// 主页透明度: ride-home line badges and the two
-    /// home cards. Default (C46, user 2026-12-21
-    /// 12:47): 1.0 = 100% opaque / 实白 when no value
-    /// is stored — the C45 inherit-legacy/0.45 default
-    /// left fresh installs with half-transparent cards.
-    /// A stored slider value is kept as-is; the legacy
-    /// single-slider key no longer seeds this scope.
+    /// home cards （出发/到达卡 + 四入口卡； search /
+    /// cancel buttons do not follow). Default (C49,
+    /// user 2026-12-21, superseding the C46 100%
+    /// opaque / 实白 default): 0.45 = half-transparent
+    /// glass when no value is stored — fresh installs
+    /// and users who never moved the 主页 slider get
+    /// 45%; a stored slider value is kept as-is. The
+    /// legacy single-slider key does not seed this
+    /// scope. Tint hue/strength unchanged — the value
+    /// moves transparency only (see
+    /// TransferFieldsGlassCard).
     static var badgeHomeTransparency: CGFloat {
         get {
             if let v = UserDefaults.standard.object(
@@ -205,7 +210,7 @@ enum GlassSettings {
                 as? Double {
                 return CGFloat(min(max(v, 0), 1))
             }
-            return 1.0
+            return 0.45
         }
         set {
             setBadgeTransparency(

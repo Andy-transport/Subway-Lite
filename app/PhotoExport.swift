@@ -358,17 +358,36 @@ struct ExportShareItem: Identifiable {
 }
 
 enum ExportRenderer {
+    /// Raster scale for an export canvas: narrow exports
+    /// (timetable / traffic-function, 900pt) render at
+    /// 2x; wide exports default to 1x unless the caller
+    /// asks for more (running diagram passes 2, C49).
+    static func scale(width: CGFloat,
+                      requested: CGFloat? = nil) -> CGFloat {
+        requested ?? (width > 1500 ? 1 : 2)
+    }
+
     @MainActor
-    static func image<V: View>(_ view: V, width: CGFloat = 900) -> UIImage? {
+    static func image<V: View>(_ view: V, width: CGFloat = 900,
+                               scale requestedScale: CGFloat? = nil)
+        -> UIImage? {
         // 26C31: width is the export canvas width; the
         // running-diagram canvas is ~3896pt wide and the
         // old fixed 900pt frame centre-cropped the left
         // station-name column out of the download.
+        // C49 (user 2026-12-21 运行图下载清晰度提高）:
+        // the wide canvas used to render at scale 1, so
+        // its 9-11pt labels landed at 9-11 px and
+        // blurred on zoom; the running diagram now
+        // requests scale 2 (same layout, twice the
+        // pixels per side). Other exports keep their
+        // previous scale.
         let renderer = ImageRenderer(content:
             view.frame(width: width)
                 .background(Color.white)
                 .environment(\.colorScheme, .light))
-        renderer.scale = width > 1500 ? 1 : 2
+        renderer.scale = scale(width: width,
+                               requested: requestedScale)
         return renderer.uiImage
     }
 
@@ -412,14 +431,27 @@ enum ExportRenderer {
 struct ExportDownloadMenu<V: View>: View {
     let fileBaseName: String
     var exportWidth: CGFloat = 900
+    /// Raster scale override (C49 running diagram: 2).
+    /// Nil keeps the previous width-based default.
+    /// The PDF embeds the same raster, so its scale
+    /// follows this value too — page size in points
+    /// stays the canvas size, effective DPI doubles.
+    var exportScale: CGFloat? = nil
     @ViewBuilder var exportView: () -> V
     @State private var shareItem: ExportShareItem?
     @State private var status: String = ""
 
+    private var resolvedScale: CGFloat {
+        ExportRenderer.scale(width: exportWidth,
+                             requested: exportScale)
+    }
+
     var body: some View {
         Menu {
             Button {
-                guard let img = ExportRenderer.image(exportView(), width: exportWidth)
+                guard let img = ExportRenderer.image(
+                    exportView(), width: exportWidth,
+                    scale: exportScale)
                 else { status = "生成图片失败"; return }
                 ExportRenderer.saveToPhotos(img) { ok in
                     status = ok ? "已存入相册" : "存相册失败，请检查相册权限"
@@ -428,7 +460,9 @@ struct ExportDownloadMenu<V: View>: View {
                 Label("图片模式 · 存相册", systemImage: "photo")
             }
             Button {
-                guard let img = ExportRenderer.image(exportView(), width: exportWidth),
+                guard let img = ExportRenderer.image(
+                        exportView(), width: exportWidth,
+                        scale: exportScale),
                       let data = img.pngData(),
                       let url = ExportRenderer.tempFile(
                         data: data, name: fileBaseName + ".png")
@@ -438,9 +472,12 @@ struct ExportDownloadMenu<V: View>: View {
                 Label("图片模式 · 存文件", systemImage: "doc.image")
             }
             Button {
-                guard let img = ExportRenderer.image(exportView(), width: exportWidth),
+                guard let img = ExportRenderer.image(
+                        exportView(), width: exportWidth,
+                        scale: exportScale),
                       let url = ExportRenderer.tempFile(
-                        data: ExportRenderer.pdfData(from: img, scale: exportWidth > 1500 ? 1 : 2),
+                        data: ExportRenderer.pdfData(
+                            from: img, scale: resolvedScale),
                         name: fileBaseName + ".pdf")
                 else { status = "生成 PDF 失败"; return }
                 shareItem = ExportShareItem(url: url)

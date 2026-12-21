@@ -1633,6 +1633,13 @@ final class RealMapStore: ObservableObject {
         /// Construction line （建设地图）: drawn solid, same
         /// style as operating lines (user 2026-12-12).
         var plan: Bool = false
+        /// Dashed stroke (C49): only the 22号线
+        /// 红庙以西暂缓段 （东大桥—金台夕照—红庙，
+        /// 预计2029) on the 2026年12月线网图 face, so
+        /// the not-yet-opening segment never reads as
+        /// part of the December opening. Every other
+        /// line path stays solid.
+        var dashed: Bool = false
     }
 
     /// One thin transfer-channel segment: the pin
@@ -1670,6 +1677,9 @@ final class RealMapStore: ObservableObject {
     /// 每个线路的颜色」). Opened stations only — packed
     /// construction lines get no outline at all, and a
     /// deferred-opening station is skipped per line.
+    /// Sole exception (C49): 22号线 on the
+    /// 2026年12月线网图 face only (see
+    /// computeStationOutlines).
     /// Kinds:
     ///   face — a real OSM platform/station face polygon
     ///     (Beijing structure file), solid stroke + line-
@@ -2755,6 +2765,80 @@ final class RealMapStore: ObservableObject {
         return paths
     }
 
+    /// 22号线 stations west of 红庙 (C49): 东大桥
+    /// (6/17号线） and 金台夕照 (10号线）, 暂缓开通
+    /// expected 2029 — the full line is 22 stations,
+    /// 东大桥—平谷. Only the 2026年12月线网图 face
+    /// draws this segment and these stations'
+    /// 22号线 structure boxes; BjPlanData.line22
+    /// （红庙—平谷， the December opening) is
+    /// deliberately not widened, so search / 通长 /
+    /// 建设地图 / 建设图 keep exactly their previous
+    /// station set.
+    static let dec2026Line22WestStations = ["东大桥", "金台夕照"]
+
+    /// The dashed 东大桥—金台夕照—红庙 path for the
+    /// 2026年12月线网图 face, or nil when any station
+    /// has no coordinate (never invent one). Smoothed
+    /// with the same Catmull-Rom tension as
+    /// segmentCurveCoords, endpoints reflected so the
+    /// tangents run straight into the termini; the
+    /// curve passes exactly through every station.
+    private func dec2026Line22WestPath() -> LinePath? {
+        let names = Self.dec2026Line22WestStations + ["红庙"]
+        var pts: [CLLocationCoordinate2D] = []
+        for name in names {
+            guard let c = stationDisplayCoord(name)
+            else { return nil }
+            pts.append(c)
+        }
+        let origin = pts[0]
+        let kx = 111_320 * cos(origin.latitude * .pi / 180)
+        func metres(_ c: CLLocationCoordinate2D)
+            -> (x: Double, y: Double) {
+            ((c.longitude - origin.longitude) * kx,
+             (c.latitude - origin.latitude) * 111_320)
+        }
+        let m = pts.map(metres)
+        // Reflected phantom endpoints.
+        let ext = [(x: 2 * m[0].x - m[1].x,
+                    y: 2 * m[0].y - m[1].y)]
+            + m
+            + [(x: 2 * m[2].x - m[1].x,
+                y: 2 * m[2].y - m[1].y)]
+        var coords: [CLLocationCoordinate2D] = [pts[0]]
+        for i in 1...2 {
+            let p0 = ext[i - 1], p1 = ext[i]
+            let p2 = ext[i + 1], p3 = ext[i + 2]
+            let chord = hypot(p2.x - p1.x, p2.y - p1.y)
+            let steps = min(20, max(6, Int(chord / 90)))
+            for s in 1...steps {
+                let t = Double(s) / Double(steps)
+                let t2 = t * t, t3 = t2 * t
+                let h00 = 2 * t3 - 3 * t2 + 1
+                let h10 = t3 - 2 * t2 + t
+                let h01 = -2 * t3 + 3 * t2
+                let h11 = t3 - t2
+                let x = h00 * p1.x
+                    + h10 * 0.5 * (p2.x - p0.x)
+                    + h01 * p2.x
+                    + h11 * 0.5 * (p3.x - p1.x)
+                let y = h00 * p1.y
+                    + h10 * 0.5 * (p2.y - p0.y)
+                    + h01 * p2.y
+                    + h11 * 0.5 * (p3.y - p1.y)
+                coords.append(CLLocationCoordinate2D(
+                    latitude: origin.latitude + y / 111_320,
+                    longitude: origin.longitude + x / kx))
+            }
+        }
+        return LinePath(
+            id: "22-west",
+            colorHex: engine?.data.lines["22"]?.color
+                ?? "F5C1CA",
+            coords: coords, plan: true, dashed: true)
+    }
+
     private func computeLinePaths() -> [LinePath] {
         // 26A94: self-draw every operating line again (the
         // basemap's transit lines are invisible at ordinary
@@ -2880,6 +2964,25 @@ final class RealMapStore: ObservableObject {
             }
             flushRun()
         }
+        // C49 (user 2026-12-21): 2026年12月线网图补
+        // 22号线红庙以西缺段 — 东大桥—金台夕照—红庙
+        // (the line's full west end; both stations are
+        // 暂缓开通， expected 2029, while 红庙—平谷
+        // opens December 2026). Scoped to this face
+        // only: the 建设地图 keeps drawing 22号线
+        // 红庙—平谷 from the augmented data as before,
+        // and the schematic 建设图 (web surface) is
+        // untouched — 22号线 is not added back there.
+        // Dashed, in 22号线's colour, station-to-station
+        // through the operating pins （东大桥/金台夕照）
+        // and 红庙's plan coordinate; no OSM track
+        // geometry for this segment is packed, so the
+        // alignment is the smoothed station chord, like
+        // the rest of 22号线 on this face.
+        if city == "bj", planOverlay, dec2026Overlay,
+           let west = dec2026Line22WestPath() {
+            out.append(west)
+        }
         // Operating lines clip to the city bounds;
         // construction lines append after the clip —
         // extensions run past the operating bounds by
@@ -2955,7 +3058,8 @@ final class RealMapStore: ObservableObject {
                         id: runIndex == 0 ? path.id
                             : "\(path.id)-clip\(runIndex)",
                         colorHex: path.colorHex,
-                        coords: run, plan: path.plan))
+                        coords: run, plan: path.plan,
+                        dashed: path.dashed))
                     runIndex += 1
                 }
                 run = []
@@ -3585,9 +3689,18 @@ final class RealMapStore: ObservableObject {
     /// are web surfaces that never reach this view and
     /// stay structure-free). Opened stations only. Packed
     /// construction lines never get an outline, the
-    /// augmented 22号线/京雄快线 never get one, and a
+    /// augmented 京雄快线 never gets one, and a
     /// deferred-opening station is skipped on its deferred
-    /// line. Beijing with the structure file landed draws
+    /// line. Sole exception (C49, user 2026-12-21):
+    /// on the 2026年12月线网图 face only, every
+    /// 22号线 station （东大桥—平谷， incl. the
+    /// 红庙以西暂缓段） carries a structure box in
+    /// 22号线's colour — a packed geometry tagged
+    /// line 22 draws as its real face / edge band,
+    /// otherwise the dashed estimated outline. The
+    /// ordinary map and the 建设地图 keep the
+    /// unopened-no-structure rule for 22号线, and no
+    /// other unopened line is excepted. Beijing with the structure file landed draws
     /// the packed rings in each line's own colour — real
     /// face, widened edge band, or estimated outline
     /// (C47 留空大概画） — and a station+line whose packed
@@ -3744,19 +3857,33 @@ final class RealMapStore: ObservableObject {
         for k in e.data.lineOrder {
             guard let l = e.data.lines[k] else { continue }
             // Beijing 京雄快线 never draws on the geographic
-            // map; Beijing 22号线 is unopened, so it never
-            // carries structure even in 建设地图/12月线网图
-            // mode. City-gated: another city's 22号线
-            // （上海） is an ordinary opened line.
+            // map; Beijing 22号线 is unopened, so it
+            // carries no structure on the ordinary map
+            // or the 建设地图. Sole exception (C49):
+            // the 2026年12月线网图 face draws every
+            // 22号线 station's box, west segment
+            // included. City-gated: another city's
+            // 22号线 （上海） is an ordinary opened line.
+            let dec22 = e.city == "bj" && k == "22"
+                && planOverlay && dec2026Overlay
             if e.city == "bj",
-               k == "JXB" || k == "22" { continue }
+               k == "JXB" || (k == "22" && !dec22) {
+                continue
+            }
             let splitSuppressed = bjSplit
                 && (k == "13" || k == "18")
-            let names = l.stations.filter {
-                k != "DAX"
-                    || BjPlanData.displayedDaxStationSet
-                        .contains($0)
-            }
+            // Dec-2026 face: the full 22-station order
+            // 东大桥—金台夕照—红庙—…—平谷， so the
+            // west stations get boxes and every box's
+            // neighbour chord runs along the real line.
+            let names = dec22
+                ? Self.dec2026Line22WestStations
+                    + l.stations
+                : l.stations.filter {
+                    k != "DAX"
+                        || BjPlanData.displayedDaxStationSet
+                            .contains($0)
+                }
             for (i, name) in names.enumerated() {
                 // Deferred-opening station on this line:
                 // not opened, no structure.
@@ -3766,8 +3893,41 @@ final class RealMapStore: ObservableObject {
                 if useStructure {
                     // Packed ring per-line matched above
                     // (real face / edge band / packed est).
-                    let geoms = structureByStationLine[
+                    var geoms = structureByStationLine[
                         "\(name)|\(k)"] ?? []
+                    if dec22, geoms.isEmpty {
+                        // C49 Dec-2026 exception: only a
+                        // packed geometry explicitly
+                        // tagged line 22 may draw as
+                        // 22号线's real face / edge band.
+                        // An interchange's operating-line
+                        // geometry （管庄 1号线 face,
+                        // 北运河东 6号线 face) is never
+                        // re-dyed pink — it stays with
+                        // its own line, and 22号线 falls
+                        // through to the dashed estimated
+                        // outline below. The current pack
+                        // carries no line-22 geometry, so
+                        // every 22号线 box is estimated
+                        // until a future pack lands one;
+                        // validation (caps / one ring /
+                        // centring) is the same
+                        // validatedStructureGeoms path,
+                        // with no track to attribute
+                        // against (single serving line,
+                        // tagged as that line).
+                        let tagged = (structureGeoms[name]
+                            ?? []).filter { $0.line == "22" }
+                        if !tagged.isEmpty {
+                            geoms = validatedStructureGeoms(
+                                tagged,
+                                serving: [(key: "22",
+                                           names: names,
+                                           index: i,
+                                           loop: false)])
+                                .map { $0.geom }
+                        }
+                    }
                     if !geoms.isEmpty {
                         for geom in geoms {
                             out.append(StationOutline(
@@ -3790,9 +3950,13 @@ final class RealMapStore: ObservableObject {
                     // the shared pin) along the track
                     // tangent (C47 留空大概画，虚线标估算；
                     // deferred stations already skipped
-                    // above, unopened lines never reach
-                    // here). No coordinate at all = blank,
-                    // never a guessed position.
+                    // above; unopened lines reach here
+                    // only via the C49 Dec-2026 22号线
+                    // exception, centred on the station
+                    // pin along the neighbour chord —
+                    // 22号线 has no packed track). No
+                    // coordinate at all = blank, never a
+                    // guessed position.
                     guard let center = platformPoints[name]?[k]
                             ?? linePinCoord(name, line: k)
                             ?? stationDisplayCoord(name)
@@ -3854,8 +4018,19 @@ final class RealMapStore: ObservableObject {
                     ?? chordAxis(center: center,
                                  prev: prev, next: next)
                 else { continue }
-                add(name: name, colorHex: l.color,
-                    center: center, axis: axis)
+                // C49: without the structure pack the
+                // Dec-2026 22号线 boxes still read as
+                // estimates (dashed 180x28 m), never as
+                // the solid schematic platform box.
+                if dec22 {
+                    add(name: name, colorHex: l.color,
+                        center: center, axis: axis,
+                        kind: .estimated,
+                        halfLen: 90.0, halfWid: 14.0)
+                } else {
+                    add(name: name, colorHex: l.color,
+                        center: center, axis: axis)
+                }
             }
         }
         return out
@@ -4450,8 +4625,13 @@ struct RealMap17View: View {
             ForEach(store.linePaths()) { path in
                 MapPolyline(coordinates: path.coords)
                     .stroke(transferColor(fromHex: path.colorHex),
-                            style: StrokeStyle(lineWidth: 3, lineCap: .round,
-                                               lineJoin: .round))
+                            style: StrokeStyle(
+                                lineWidth: 3, lineCap: .round,
+                                lineJoin: .round,
+                                // C49: 22号线红庙以西暂缓段
+                                // dashed on the Dec-2026
+                                // face; all else solid.
+                                dash: path.dashed ? [8, 6] : []))
             }
             // Station structure outlines （车站结构， user
             // 2026-12-21): opened stations only, over the
@@ -4913,6 +5093,10 @@ struct RealMap16View: UIViewRepresentable {
             var overlays: [MKOverlay] = store.linePaths().map { path in
                 let line = RealMapPolyline(coordinates: path.coords, count: path.coords.count)
                 line.colorHex = path.colorHex
+                // C49: 22号线红庙以西暂缓段 dashed
+                // (Dec-2026 face only); dashPattern
+                // default [8, 6] matches the SwiftUI path.
+                line.dashed = path.dashed
                 return line
             }
             // Station structure outlines （车站结构）: one
