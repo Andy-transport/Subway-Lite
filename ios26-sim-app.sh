@@ -1,5 +1,5 @@
 #!/bin/bash
-# iOS 26 simulator test: 轻地铁 26C40 on iPhone 16 Pro Max / iOS 26.x.
+# iOS 26 simulator test: 轻地铁 26C54 (run #6, iOS26 crash report 2026-12-21) on iPhone 16 Pro Max / iOS 26.x.
 # User 2026-12-19: 「跑一个iOS26模拟器」「iPhone16promax」「轻地铁」.
 # Runs on GitHub Actions cloud Mac (branch ios26-sim-test only).
 # Adapted from ipad-sim-app.sh (442 lines, proven) + duo-sim-app.sh
@@ -98,8 +98,8 @@ SUMMARY="$ART/summary.txt"
 : > "$SUMMARY"
 log() { echo "[ios26] $*"; echo "$*" >> "$SUMMARY"; }
 APP_ID="com.SubwayLite.Au"
-PIN_SHA="6a4ae0943c290e8395ebc01d74c4073668f85330"
-PIN_BUILD="26C40"
+PIN_SHA="7cfabb316a0fd60fb34c0ee89fa2ff74d5358940"
+PIN_BUILD="26C54"
 export TZ="Asia/Shanghai"
 export SIMCTL_CHILD_TZ="Asia/Shanghai"
 SCRIPT_START=$(date +%s)
@@ -973,6 +973,14 @@ if health_check; then
 else
   log "WARN simulator connection lost at end (heals_used=$HEAL_COUNT); app crash NOT established"
 fi
+
+# Run #6 crash evidence: collect any .ips/.crash for the app
+# from runner + simulator diagnostic dirs into artifacts.
+mkdir -p "$ART/crash-reports"
+find "$HOME/Library/Logs/DiagnosticReports" "$HOME/Library/Developer/CoreSimulator/Devices" -maxdepth 6 \( -iname "*Subway*" -o -iname "*轻地铁*" \) \( -name "*.ips" -o -name "*.crash" \) -exec cp {} "$ART/crash-reports/" \; 2>/dev/null || true
+CRASH_N=$(ls "$ART/crash-reports" 2>/dev/null | wc -l | tr -d ' ')
+log "crash_reports_collected=$CRASH_N"
+ls "$ART/crash-reports" >> "$SUMMARY" 2>/dev/null || true
 log "heals_used=$HEAL_COUNT/$HEAL_MAX"
 echo "== Shot sizes =="
 for f in "$ART"/*.png; do
