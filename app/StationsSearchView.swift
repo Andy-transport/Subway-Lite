@@ -471,6 +471,29 @@ struct StationsSearchHomeView: View {
         store.lineKey != nil || store.station != nil
     }
 
+    /// Active vertical hinge division (half-folded Duo),
+    /// same rule as TransferView.hingeDivision: only an
+    /// ACTIVE division counts, flat / iPad / pre-27.1
+    /// report none and keep the 40% column. Without this
+    /// the fixed 40% left column could end mid-crease
+    /// and the detail pane's cards straddle the fold
+    /// (KKA Duo guide §3 折叠避让).
+    private var hingeDivision: CGRect? {
+        DuoLayout.reservedFrames(kind: .division)
+            .first { $0.isActive
+                && $0.frame.height > $0.frame.width
+                && $0.frame.minX > 300
+                && $0.frame.minX < pageWidth - 300 }?
+            .frame
+    }
+    private var tiledLeftWidth: CGFloat {
+        hingeDivision?.minX
+            ?? max(340, min(460, pageWidth * 0.40))
+    }
+    private var hingeGapWidth: CGFloat {
+        hingeDivision?.width ?? 0
+    }
+
     private var secondaryPane: some View {
         NavigationStack {
             Group {
@@ -501,7 +524,15 @@ struct StationsSearchHomeView: View {
             if tiled && secondaryOpen {
                 HStack(spacing: 0) {
                     homeColumn
-                        .frame(width: max(340, min(460, pageWidth * 0.40)))
+                        .frame(width: tiledLeftWidth)
+                    // Half-folded: leave the crease strip
+                    // blank so the detail pane starts
+                    // clear of the hinge (see
+                    // hingeDivision); 0 when flat.
+                    if hingeGapWidth > 0 {
+                        Color.clear
+                            .frame(width: hingeGapWidth)
+                    }
                     Divider()
                     secondaryPane
                         .frame(maxWidth: .infinity)

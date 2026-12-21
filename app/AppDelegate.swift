@@ -307,6 +307,16 @@ extension UIView {
             .first { $0.isActive }
             .map { convert($0.frame, to: window) }
     }
+    /// C50 Duo P1: centre-X offset so a centred dialog card
+    /// sits wholly on the wider side of an active vertical
+    /// hinge instead of straddling the crease. 0 flat/pre-27.1.
+    var duoDialogCenterXOffset: CGFloat {
+        guard let hinge = duoHingeFrame, let win = window,
+              hinge.height > hinge.width else { return 0 }
+        let leftW = hinge.minX, rightW = win.bounds.width - hinge.maxX
+        let centre = leftW >= rightW ? leftW / 2 : hinge.maxX + rightW / 2
+        return centre - win.bounds.width / 2
+    }
     /// Total right reservation the system makes for the
     /// Duo sidebar: host-frame gap to the window edge
     /// plus the right safe-area inset.
@@ -8769,7 +8779,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             overlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             overlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             overlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            card.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
+            card.centerXAnchor.constraint(equalTo: overlay.centerXAnchor, constant: overlay.duoDialogCenterXOffset),
             card.centerYAnchor.constraint(equalTo: overlay.centerYAnchor),
             card.leadingAnchor.constraint(greaterThanOrEqualTo: overlay.leadingAnchor, constant: 24),
             card.trailingAnchor.constraint(lessThanOrEqualTo: overlay.trailingAnchor, constant: -24),
