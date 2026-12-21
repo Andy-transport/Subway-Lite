@@ -1191,16 +1191,19 @@ final class RealMapStore: ObservableObject {
     // that line's colour (user 2026-12-21: 有真实面的画
     // 真面，边线站加宽示意并标注，无数据留空；未开通站
     // 不标结构；每个线路标每个线路的颜色）. Beijing
-    // coverage in the packed file: 82/423 stations with a
-    // real face, 234/423 with a face or an edge band, the
-    // rest blank — nothing is traced from Amap's station
-    // bodies. Attribution is per-line geometric matching
-    // in the generator AND re-validated here at draw time
-    // (validatedStructureGeoms, C45): a geometry whose
-    // centre is not on its line's track or whose axis does
-    // not run along it is re-attributed to the serving line
-    // it actually matches, or dropped blank — never dyed a
-    // guessed colour （王府井 1号线横框曾染 8号线绿）. Other
+    // coverage in the packed file (C46): 177/423 stations
+    // with a real face, 269/423 with a face or an edge
+    // band, the rest blank — nothing is traced from Amap's
+    // station bodies. Attribution is per-line geometric
+    // matching in the generator AND re-validated here at
+    // draw time (validatedStructureGeoms, C45/C46): a
+    // geometry whose centre is not on its line's track or
+    // whose axis does not run along it is re-attributed to
+    // the serving line it actually matches, or dropped
+    // blank — never dyed a guessed colour （王府井 1号线
+    // 横框曾染 8号线绿）; each station+line then draws ONE
+    // ring capped at 260x60 m and centred on its track
+    // （东四十条 double-band cross, C45 device fault). Other
     // cities have no structure file yet and
     // keep the schematic platform box for opened stations
     // only (construction boxes are gone everywhere).
@@ -1643,16 +1646,18 @@ final class RealMapStore: ObservableObject {
     /// Kinds:
     ///   face — a real OSM platform/station face polygon
     ///     (Beijing structure file), solid stroke + line-
-    ///     colour fill. Its size is the surveyed size
-    ///     （草桥大兴机场线面 274x87 m), never capped to the
-    ///     schematic box — but a face outside the C45 size
-    ///     caps (principal length 40–340 m, width ≤100 m)
-    ///     is a whole-complex outline, not a platform, and
-    ///     is dropped blank (validatedStructureGeoms).
-    ///   edge — an OSM platform edge line widened to a
-    ///     band at pack time; dashed stroke + lighter
-    ///     fill so the schematic never reads as a
-    ///     surveyed face.
+    ///     colour fill. One ring per station+line, capped
+    ///     at 260x60 m and centred on the line's track
+    ///     (C46: 草桥大兴机场线面 274x87 m clips to the cap,
+    ///     东四十条's double edge bands merge to one ring);
+    ///     a geometry outside the hard caps (principal
+    ///     length 40–540 m, face width ≤120 m) is a
+    ///     whole-complex outline, not a platform, and is
+    ///     dropped blank (validatedStructureGeoms).
+    ///   edge — OSM platform edge line(s) widened to a
+    ///     band and merged to one envelope per station+line
+    ///     at pack time; dashed stroke + lighter fill so
+    ///     the schematic never reads as a surveyed face.
     ///   schematic — cities without structure data (and
     ///     Beijing until the structure file is bundled):
     ///     the rounded ~190 x 36 m platform box, centred
@@ -2967,7 +2972,8 @@ final class RealMapStore: ObservableObject {
             near: center)
     }
 
-    /// Per-line structure matching (C45 item 1, mirror of
+    /// Per-line structure matching + one-ring merge (C45
+    /// attribution, C46 merge/cap/centre; mirror of
     /// web/gen_station_structure_bj.py): re-validate every
     /// packed geometry for one station against each opened
     /// serving line's adjacent track — centre distance to
@@ -2977,18 +2983,43 @@ final class RealMapStore: ObservableObject {
     /// centred on the crossing （王府井 1号线横框染 8号线
     /// 绿： centre 1.5 m from the 8号线 track but axis 89°
     /// off it; 西单 vertical 4号线 edge dyed 1号线 red).
-    /// A geometry no serving line matches (centre >80 m
-    /// off the track, elongated axis >35° off, ambiguous
-    /// between two crossing lines, or outside the size
-    /// caps: principal length 40–340 m, face width
-    /// ≤100 m) is dropped — blank, never a guessed colour.
-    /// De-stacking: a real face wins over an edge band of
-    /// the same station+line it overlaps （东直门 13号线
-    /// face+edge stacking), near-identical duplicates
-    /// (centres ≤3 m, parallel) keep one; two genuine
-    /// platform edges both stay. `serving` carries opened
-    /// lines only (deferred/unopened excluded by the
-    /// caller), so unopened structure never draws.
+    /// When the centre projects beyond the track polyline's
+    /// end (truncated track data, 首都机场线 3号航站楼
+    /// centre 260 m past the segment end, 7 m lateral),
+    /// the lateral distance to the track line is judged
+    /// instead of the longitudinal gap. A geometry no
+    /// serving line matches (centre >80 m off the track,
+    /// elongated or over-wide axis >35° off, ambiguous
+    /// between two crossing lines, or outside the hard
+    /// caps: principal length 40–540 m, face width
+    /// ≤120 m) is dropped — blank, never a guessed colour.
+    ///
+    /// Then one ring per station+line (C46, 东四十条 C45
+    /// device fault: two platform-edge bands per line drew
+    /// as a double dashed ring with the track hugging one
+    /// side, 2号线/3号线 rings stacking in a cross): far
+    /// outliers (centre >30 m off the track while a sibling
+    /// sits within 30 m, e.g. 国贸 10号线's second edge
+    /// 73 m out) drop, a real face wins over edge bands
+    /// （真面优先）, non-parallel leftovers drop, and the
+    /// remaining parallel geometries merge into ONE
+    /// outline — a single face keeps its real polygon,
+    /// merged geometries draw their extent envelope, a
+    /// single edge band keeps its ribbon. Every outline is
+    /// capped at 260 m long x 60 m wide (packed length
+    /// p90 188 m / p95 243 m, face width p90 43 m /
+    /// p95 61 m — the caps only bite the tail, e.g. 草桥
+    /// 大兴机场线 274x87 m clipped, not dropped) by
+    /// clipping in the principal-axis frame, with the
+    /// width centred on the line's track so the track
+    /// never hugs the box edge; a schematic edge band is
+    /// shifted onto the track instead of clipped.
+    /// `serving` carries opened lines only (deferred/
+    /// unopened excluded by the caller), so unopened
+    /// structure never draws. The packed file is already
+    /// merged/capped by the generator; this re-validation
+    /// keeps an older pack (C45 double bands) drawing as
+    /// one centred ring too.
     private func validatedStructureGeoms(
         _ geoms: [StructureGeom],
         serving: [(key: String, names: [String],
@@ -3000,18 +3031,13 @@ final class RealMapStore: ObservableObject {
             if d > 90 { d = 180 - d }
             return d
         }
-        // Principal axis + extents of one geometry, in
-        // local metres around its centre (PCA, same
+        // Principal axis + extents of a point set in local
+        // metres (PCA, vertex-average centre — the same
         // measure as the generator).
-        func measure(_ geom: StructureGeom)
-            -> (axisDeg: Double, length: Double,
+        func measurePts(_ pts: [(x: Double, y: Double)])
+            -> (centre: (x: Double, y: Double),
+                axisDeg: Double, length: Double,
                 width: Double) {
-            let c = geom.center
-            let kx = 111_320 * cos(c.latitude * .pi / 180)
-            let pts = geom.coords.map {
-                (x: ($0.longitude - c.longitude) * kx,
-                 y: ($0.latitude - c.latitude) * 111_320)
-            }
             let n = Double(max(pts.count, 1))
             let cx = pts.reduce(0) { $0 + $1.x } / n
             let cy = pts.reduce(0) { $0 + $1.y } / n
@@ -3047,75 +3073,159 @@ final class RealMapStore: ObservableObject {
             }
             var axisDeg = atan2(vy, vx) * 180 / .pi
             if axisDeg < 0 { axisDeg += 180 }
-            return (axisDeg, maxProj - minProj,
+            return ((cx, cy), axisDeg, maxProj - minProj,
                     maxPerp - minPerp)
+        }
+        // Nearest point on a track polyline (local metres)
+        // to p: distance, tangent, lateral distance to the
+        // segment line, beyond-end flag, nearest point.
+        func nearestTrack(
+            _ p: (x: Double, y: Double),
+            _ pts: [(x: Double, y: Double)]
+        ) -> (dist: Double, tangent: Double,
+              lateral: Double, beyond: Bool,
+              point: (x: Double, y: Double)) {
+            var best = (dist: Double.greatestFiniteMagnitude,
+                        tangent: 0.0,
+                        lateral: Double.greatestFiniteMagnitude,
+                        beyond: false, point: p)
+            guard pts.count >= 2 else { return best }
+            for i in 0..<(pts.count - 1) {
+                let a = pts[i], b = pts[i + 1]
+                let dx = b.x - a.x, dy = b.y - a.y
+                let len2 = dx * dx + dy * dy
+                let tRaw = len2 == 0 ? 0
+                    : ((p.x - a.x) * dx + (p.y - a.y) * dy)
+                        / len2
+                let t = max(0, min(1, tRaw))
+                let q = (x: a.x + t * dx, y: a.y + t * dy)
+                let d = hypot(p.x - q.x, p.y - q.y)
+                if d < best.dist {
+                    var tangent = atan2(dy, dx) * 180 / .pi
+                    if tangent < 0 { tangent += 180 }
+                    best = (d, tangent,
+                            len2 == 0 ? d
+                                : abs((p.x - a.x) * dy
+                                      - (p.y - a.y) * dx)
+                                    / sqrt(len2),
+                            tRaw < 0 || tRaw > 1, q)
+                }
+            }
+            return best
+        }
+        // Sutherland–Hodgman clip to a (u, v) rectangle.
+        func clipRect(_ pts: [(x: Double, y: Double)],
+                      _ uLo: Double, _ uHi: Double,
+                      _ vLo: Double, _ vHi: Double)
+            -> [(x: Double, y: Double)] {
+            func clip(
+                _ pts: [(x: Double, y: Double)],
+                _ inside: ((x: Double, y: Double)) -> Bool,
+                _ cross: ((x: Double, y: Double),
+                          (x: Double, y: Double))
+                    -> (x: Double, y: Double)
+            ) -> [(x: Double, y: Double)] {
+                guard var prev = pts.last else { return [] }
+                var prevIn = inside(prev)
+                var out: [(x: Double, y: Double)] = []
+                for cur in pts {
+                    let curIn = inside(cur)
+                    if curIn != prevIn {
+                        out.append(cross(prev, cur))
+                    }
+                    if curIn { out.append(cur) }
+                    prev = cur
+                    prevIn = curIn
+                }
+                return out
+            }
+            func crossU(_ bound: Double)
+                -> ((x: Double, y: Double),
+                    (x: Double, y: Double))
+                    -> (x: Double, y: Double) {
+                { a, b in
+                    let t = b.x != a.x
+                        ? (bound - a.x) / (b.x - a.x) : 0
+                    return (bound, a.y + t * (b.y - a.y))
+                }
+            }
+            func crossV(_ bound: Double)
+                -> ((x: Double, y: Double),
+                    (x: Double, y: Double))
+                    -> (x: Double, y: Double) {
+                { a, b in
+                    let t = b.y != a.y
+                        ? (bound - a.y) / (b.y - a.y) : 0
+                    return (a.x + t * (b.x - a.x), bound)
+                }
+            }
+            var pts = pts
+            pts = clip(pts, { $0.x >= uLo }, crossU(uLo))
+            pts = clip(pts, { $0.x <= uHi }, crossU(uHi))
+            pts = clip(pts, { $0.y >= vLo }, crossV(vLo))
+            pts = clip(pts, { $0.y <= vHi }, crossV(vHi))
+            return pts
+        }
+        // Common local-metre origin for this station.
+        guard let first = geoms.first else { return [] }
+        let origin = first.center
+        let kx = 111_320 * cos(origin.latitude * .pi / 180)
+        func metres(_ c: CLLocationCoordinate2D)
+            -> (x: Double, y: Double) {
+            ((c.longitude - origin.longitude) * kx,
+             (c.latitude - origin.latitude) * 111_320)
         }
         // Adjacent track per serving line, once.
         let tracks: [(key: String,
-                      polyline: [CLLocationCoordinate2D])] =
+                      pts: [(x: Double, y: Double)])] =
             serving.map {
                 ($0.key, adjacentTrackPolyline(
                     line: $0.key, names: $0.names,
-                    index: $0.index, loop: $0.loop))
+                    index: $0.index, loop: $0.loop)
+                    .map(metres))
             }
-        var assigned: [(line: String, geom: StructureGeom,
-                        axisDeg: Double, length: Double)] = []
+        struct Assigned {
+            var line: String
+            var geom: StructureGeom
+            var axisDeg: Double
+            var length: Double
+            var dist: Double
+            var pts: [(x: Double, y: Double)]
+        }
+        var assigned: [Assigned] = []
         for geom in geoms {
-            let m = measure(geom)
-            if m.length < 40 || m.length > 340
-                || (geom.kind == .face && m.width > 100) {
+            let pts = geom.coords.map(metres)
+            let m = measurePts(pts)
+            if m.length < 40 || m.length > 540
+                || (geom.kind == .face && m.width > 120) {
                 continue
             }
             let elongated = m.length >= 1.8 * max(m.width, 1)
-            let c = geom.center
-            let kx = 111_320 * cos(c.latitude * .pi / 180)
             var ranked: [(score: Double, key: String,
-                          tangent: Double)] = []
-            for track in tracks where track.polyline.count >= 2 {
-                // Nearest point on this line's track to the
-                // geometry centre + the track tangent there.
-                var bestDist = Double.greatestFiniteMagnitude
-                var bestTangent = 0.0
-                let pts = track.polyline.map {
-                    (x: ($0.longitude - c.longitude) * kx,
-                     y: ($0.latitude - c.latitude) * 111_320)
-                }
-                for i in 0..<(pts.count - 1) {
-                    let a = pts[i], b = pts[i + 1]
-                    let dx = b.x - a.x, dy = b.y - a.y
-                    let len2 = dx * dx + dy * dy
-                    let t = len2 == 0 ? 0
-                        : max(0, min(1, (-a.x * dx - a.y * dy)
-                                        / len2))
-                    let d = hypot(a.x + t * dx,
-                                  a.y + t * dy)
-                    if d < bestDist {
-                        bestDist = d
-                        var tangent = atan2(dy, dx)
-                            * 180 / .pi
-                        if tangent < 0 { tangent += 180 }
-                        bestTangent = tangent
-                    }
-                }
-                let adiff = angleDiff(m.axisDeg, bestTangent)
-                if bestDist > 80
-                    || (elongated && adiff > 35) {
+                          tangent: Double, dist: Double)] = []
+            for track in tracks where track.pts.count >= 2 {
+                let near = nearestTrack(m.centre, track.pts)
+                let adist = near.beyond
+                    ? near.lateral : near.dist
+                let adiff = angleDiff(m.axisDeg, near.tangent)
+                if adist > 80
+                    || ((elongated || m.width > 60)
+                        && adiff > 35) {
                     continue
                 }
                 ranked.append((
-                    bestDist + (elongated ? 1.5 * adiff : 0),
-                    track.key, bestTangent))
+                    adist + (elongated ? 1.5 * adiff : 0),
+                    track.key, near.tangent, adist))
             }
             let line: String?
+            var adist = 0.0
             if ranked.isEmpty {
                 // No track to verify against and a single
                 // opened serving line, tagged as that line:
                 // no second line exists to mis-dye it with.
                 if serving.count == 1,
                    geom.line == serving[0].key,
-                   tracks.allSatisfy({
-                       $0.polyline.count < 2
-                   }) {
+                   tracks.allSatisfy({ $0.pts.count < 2 }) {
                     line = serving[0].key
                 } else {
                     line = nil
@@ -3129,38 +3239,179 @@ final class RealMapStore: ObservableObject {
                     line = nil
                 } else {
                     line = ranked[0].key
+                    adist = ranked[0].dist
                 }
             }
             if let line {
-                assigned.append((line, geom, m.axisDeg,
-                                 m.length))
+                assigned.append(Assigned(
+                    line: line, geom: geom,
+                    axisDeg: m.axisDeg, length: m.length,
+                    dist: adist, pts: pts))
             }
         }
-        // De-stack: faces first, then edge bands.
-        assigned.sort {
-            ($0.geom.kind == .face ? 0 : 1)
-                < ($1.geom.kind == .face ? 0 : 1)
-        }
-        var kept: [(line: String, geom: StructureGeom,
-                    axisDeg: Double, length: Double)] = []
-        for item in assigned {
-            let duplicate = kept.contains { f in
-                guard f.line == item.line,
-                      angleDiff(f.axisDeg, item.axisDeg) <= 20
-                else { return false }
-                let dc = Self.metresBetween(
-                    f.geom.center, item.geom.center)
-                if f.geom.kind == .face,
-                   item.geom.kind == .edge,
-                   dc <= max(30, f.length / 2) {
-                    return true
+        // One ring per station+line, capped and centred.
+        let capLength = 260.0
+        let capWidth = 60.0
+        var rings: [(line: String, geom: StructureGeom)] = []
+        for track in tracks {
+            var group = assigned.filter { $0.line == track.key }
+            if group.isEmpty { continue }
+            if group.contains(where: { $0.dist <= 30 }) {
+                group = group.filter { $0.dist <= 30 }
+            }
+            let faces = group.filter { $0.geom.kind == .face }
+            if !faces.isEmpty { group = faces }
+            guard let seed = faces.isEmpty
+                ? group.min(by: { $0.dist < $1.dist })
+                : group.max(by: { $0.length < $1.length })
+            else { continue }
+            group = group.filter {
+                angleDiff($0.axisDeg, seed.axisDeg) <= 20
+            }
+            let kind: StationOutline.Kind =
+                faces.isEmpty ? .edge : .face
+            let allPts = group.flatMap { $0.pts }
+            let m = measurePts(allPts)
+            let centre = m.centre
+            let rad = m.axisDeg * .pi / 180
+            let u = (x: cos(rad), y: sin(rad))
+            let v = (x: -sin(rad), y: cos(rad))
+            func frame(_ p: (x: Double, y: Double))
+                -> (x: Double, y: Double) {
+                ((p.x - centre.x) * u.x
+                    + (p.y - centre.y) * u.y,
+                 (p.x - centre.x) * v.x
+                    + (p.y - centre.y) * v.y)
+            }
+            func unframe(_ p: (x: Double, y: Double))
+                -> (x: Double, y: Double) {
+                (centre.x + p.x * u.x + p.y * v.x,
+                 centre.y + p.x * u.y + p.y * v.y)
+            }
+            let uvAll = allPts.map(frame)
+            var uLo = uvAll.map { $0.x }.min() ?? 0
+            var uHi = uvAll.map { $0.x }.max() ?? 0
+            var vLo = uvAll.map { $0.y }.min() ?? 0
+            var vHi = uvAll.map { $0.y }.max() ?? 0
+            let width = vHi - vLo
+            let origVMid = (vLo + vHi) / 2
+            // Track offset across the width (perpendicular
+            // component of the nearest track point, so a
+            // track ending short of the platform still
+            // centres the width correctly).
+            let trackV = track.pts.count >= 2
+                ? frame(nearestTrack(centre, track.pts)
+                            .point).y
+                : origVMid
+            let margin = min(trackV - vLo, vHi - trackV)
+            let recentre = width > capWidth
+                || margin < 0.2 * width
+            let halfW = min(width, capWidth) / 2
+            if recentre {
+                vLo = trackV - halfW
+                vHi = trackV + halfW
+            }
+            if uHi - uLo > capLength {
+                let mid = (uLo + uHi) / 2
+                uLo = mid - capLength / 2
+                uHi = mid + capLength / 2
+            }
+            var poly: [(x: Double, y: Double)]
+            if group.count == 1, kind == .face {
+                // Real polygon; width clipped only when
+                // over the cap, centred on the track (a
+                // narrow platform face beside its track,
+                // 国展 119x7 m, keeps its real shape).
+                let uv = group[0].pts.map(frame)
+                poly = (width > capWidth
+                    ? clipRect(uv, uLo, uHi,
+                               trackV - capWidth / 2,
+                               trackV + capWidth / 2)
+                    : clipRect(uv, uLo, uHi, -1e9, 1e9))
+                    .map(unframe)
+            } else if group.count == 1 {
+                // Single edge ribbon: shift across so the
+                // track runs through its centre (shift
+                // capped at 30 m), then clip the length.
+                let shift = recentre
+                    && abs(trackV - origVMid) <= 30
+                    ? trackV - origVMid : 0
+                poly = clipRect(
+                    group[0].pts.map(frame)
+                        .map { ($0.x, $0.y + shift) },
+                    uLo, uHi, -1e9, 1e9).map(unframe)
+            } else {
+                // Merged extent envelope: one rectangle.
+                poly = [(uLo, vLo), (uHi, vLo),
+                        (uHi, vHi), (uLo, vHi)].map(unframe)
+            }
+            // Iterate the cap clip in the re-measured PCA
+            // frame: clipping a diagonal face to 60 m in
+            // its first frame can still measure 68 m wide
+            // on the new principal axis （小红门）.
+            for _ in 0..<4 {
+                if poly.count < 3 { break }
+                let m2 = measurePts(poly)
+                if m2.length <= capLength + 0.5,
+                   m2.width <= capWidth + 0.5 {
+                    break
                 }
-                return f.geom.kind == item.geom.kind
-                    && dc <= 3
+                let rad2 = m2.axisDeg * .pi / 180
+                let u2 = (x: cos(rad2), y: sin(rad2))
+                let v2 = (x: -sin(rad2), y: cos(rad2))
+                let c2 = m2.centre
+                func frame2(_ p: (x: Double, y: Double))
+                    -> (x: Double, y: Double) {
+                    ((p.x - c2.x) * u2.x + (p.y - c2.y) * u2.y,
+                     (p.x - c2.x) * v2.x + (p.y - c2.y) * v2.y)
+                }
+                let uv2 = poly.map(frame2)
+                var u2Lo = -1e9, u2Hi = 1e9
+                var v2Lo = -1e9, v2Hi = 1e9
+                if m2.length > capLength + 0.5 {
+                    let lo = uv2.map { $0.x }.min() ?? 0
+                    let hi = uv2.map { $0.x }.max() ?? 0
+                    let mid = (lo + hi) / 2
+                    u2Lo = mid - capLength / 2
+                    u2Hi = mid + capLength / 2
+                }
+                if m2.width > capWidth + 0.5 {
+                    let mid: Double
+                    if track.pts.count >= 2 {
+                        mid = frame2(nearestTrack(
+                            c2, track.pts).point).y
+                    } else {
+                        let lo = uv2.map { $0.y }.min() ?? 0
+                        let hi = uv2.map { $0.y }.max() ?? 0
+                        mid = (lo + hi) / 2
+                    }
+                    v2Lo = mid - capWidth / 2
+                    v2Hi = mid + capWidth / 2
+                }
+                poly = clipRect(uv2, u2Lo, u2Hi, v2Lo, v2Hi)
+                    .map {
+                        (c2.x + $0.x * u2.x + $0.y * v2.x,
+                         c2.y + $0.x * u2.y + $0.y * v2.y)
+                    }
             }
-            if !duplicate { kept.append(item) }
+            guard poly.count >= 3 else { continue }
+            let coords = poly.map {
+                CLLocationCoordinate2D(
+                    latitude: origin.latitude + $0.y / 111_320,
+                    longitude: origin.longitude + $0.x / kx)
+            }
+            let center = CLLocationCoordinate2D(
+                latitude: coords.reduce(0) {
+                    $0 + $1.latitude
+                } / Double(coords.count),
+                longitude: coords.reduce(0) {
+                    $0 + $1.longitude
+                } / Double(coords.count))
+            rings.append((track.key, StructureGeom(
+                line: track.key, kind: kind,
+                center: center, coords: coords)))
         }
-        return kept.map { ($0.line, $0.geom) }
+        return rings
     }
 
     /// Station structure outlines for the geographic map

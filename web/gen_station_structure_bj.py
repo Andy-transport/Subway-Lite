@@ -20,16 +20,32 @@ Data (c) OpenStreetMap contributors, ODbL 1.0
 the privacy policy / third-party list like the track data, and
 the derived file is share-alike.
 
-Geometry taken, mirroring the 2026-12-21 sample audit
-(~/workspace/proactivity/station-structure-sample-20261221):
+Geometry taken (C46 recovery audit, 2026-12-21 — the C45
+tag guards were killing real station bodies: 南锣鼓巷/金安桥
+named station faces carry no subway marker, 苹果园 1号线 /
+北土城 8号线 / 军事博物馆 9号线 platform edges are tagged
+train=yes, 前门 platform edges are railway=platform_edge,
+and 纪家庙/十里河/白堆子/石榴庄 station bodies still carry
+a stale construction=yes from when they were mapped):
   face: closed way, railway/public_transport=platform, or a
-        station/building face carrying a subway marker
-        (station=subway / subway=yes, or building=train_station
-        + public_transport=station with a metro ref/name match —
-        national-rail station houses are rejected by size caps
-        and the name/ref guards below).
-  edge: open way, railway/public_transport=platform; widened
-        to a +-6 m ribbon here, kind="edge" so the app dashes it.
+        station-body face (building=train_station /
+        transportation / yes, public_transport=station, or
+        railway=station). A named non-platform face must be
+        named for the station it lands on （入口 buildings
+        named e.g. 西黄村站B口 are rejected); national-rail
+        station houses （北京西站/清河站/北京南站， 490-860 m)
+        are rejected by the size caps below. Bus/parking
+        station faces are rejected outright.
+  edge: open way, railway/public_transport=platform or
+        railway=platform_edge; widened to a +-6 m ribbon
+        here, kind="edge" so the app dashes it. train=yes
+        is no longer a blanket reject: mainline platforms
+        (420-570 m) die on the size caps, metro platforms
+        tagged train=yes (80-145 m) survive validation.
+  A stale construction=yes tag no longer rejects a closed
+  face either; railway=construction/proposed and a future
+  opening_date still do, and the app suppresses
+  deferred-opening stations per line on top of this.
 Assignment: nearest operating station (routes.json + latlng-bj)
 within 250 m of the geometry; a geometry named for a different
 operating station never lands on this one. Line attribution is
@@ -40,17 +56,41 @@ scored by centre distance to its adjacent track polyline
 (web/track/track-bj.json) plus principal-axis vs track-tangent
 angle difference — centroid distance alone cannot attribute a
 geometry centred on an interchange crossing, where both lines
-pass within metres. An OSM ref naming a serving line is only a
-tie-break bonus, never an override. A geometry no serving line
-matches (centre >80 m from the track, axis >35 degrees off an
-elongated geometry, ambiguous between two crossing lines, or
-outside the size caps below) is dropped — blank, never dyed a
-guessed line's colour. Size caps: principal length 40-340 m,
-face width <=100 m (whole-complex outlines and fragments are
-not a platform box). After attribution, an edge band overlapped
-by a real face of the same station+line is dropped (真面优先，
-东直门 13号线 face+edge stacking), as are near-identical
-duplicates (centres <=3 m, parallel).
+pass within metres. When the centre projects beyond the end
+of the track polyline (truncated track data, e.g. 首都机场线
+3号航站楼， whose track segment ends 277 m short of the
+platform), the lateral distance to the track line is used
+instead of the longitudinal gap. An OSM ref naming a serving
+line is only a tie-break bonus, never an override. A geometry
+no serving line matches (centre >80 m from the track, axis
+>35 degrees off an elongated or over-wide geometry,
+ambiguous between two crossing lines, or outside the hard
+size caps) is dropped — blank, never dyed a guessed line's
+colour. Hard caps: principal length 40-540 m for a
+station-body face (40-340 m for a platform face — longer
+is a mainline platform), face width <=120 m
+(whole-complex outlines and fragments are not a platform
+box).
+
+One ring per station+line, capped and centred on its track
+(C46, after the C45 东四十条 device fault: two platform-edge
+bands per line drew as a double dashed ring with the track
+hugging one side, the 2号线/3号线 rings stacking in a cross):
+per station+line, far outliers (centre >30 m off the track
+while a sibling sits within 30 m — 国贸 10号线's second edge
+73 m out) are dropped, a real face wins over edge bands
+（真面优先）, non-parallel leftovers are dropped, and the
+remaining parallel geometries merge into ONE outline — a
+single face keeps its real polygon, merged geometries draw
+their extent envelope, edge bands merge into one dashed
+envelope. Every outline is then capped at 260 m long x
+60 m wide (C45 distribution: length p90 188 m / p95 243 m,
+face width p90 43 m / p95 61 m — the caps only bite the
+tail) by clipping in the principal-axis frame, and its
+width is centred on the line's track (clipped/recentred
+when the track would hug an edge), so the track never runs
+along the box edge. Oversize-but-real bodies （草桥大兴机场线
+274x87 m) are clipped to the cap, not dropped.
 
 No pyosmium in this environment, so the PBF is parsed directly
 (protobuf wire format + zlib, stdlib only).
@@ -202,7 +242,7 @@ def parse_pbf(path):
 
 
 def _candidate(tags):
-    if tags.get("railway") == "platform" \
+    if tags.get("railway") in ("platform", "platform_edge") \
             or tags.get("public_transport") == "platform":
         return True
     if tags.get("building") in ("train_station", "transportation") \
@@ -235,18 +275,75 @@ def dist_to_polyline(p, pts_m):
 
 
 def nearest_on_polyline(p, pts_m):
-    """(distance, tangent degrees mod 180) of the nearest
-    point on the polyline to p (local metres)."""
-    best = (float("inf"), 0.0)
+    """(distance, tangent degrees mod 180, lateral distance,
+    beyond-end flag, nearest point) for p against a polyline
+    (local metres). Lateral distance is the perpendicular
+    distance to the nearest segment's line; when p projects
+    beyond a segment end (truncated track data, 首都机场线
+    3号航站楼） attribution uses the lateral distance so a
+    longitudinal data gap does not read as off-track."""
+    best = (float("inf"), 0.0, float("inf"), False, p)
     for a, b in zip(pts_m, pts_m[1:]):
         dx, dy = b[0] - a[0], b[1] - a[1]
         ln2 = dx * dx + dy * dy
-        t = 0 if ln2 == 0 else max(0, min(1, ((p[0] - a[0]) * dx
-                                              + (p[1] - a[1]) * dy) / ln2))
-        d = math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
+        t_raw = 0 if ln2 == 0 else ((p[0] - a[0]) * dx
+                                     + (p[1] - a[1]) * dy) / ln2
+        t = max(0, min(1, t_raw))
+        q = (a[0] + t * dx, a[1] + t * dy)
+        d = math.hypot(p[0] - q[0], p[1] - q[1])
         if d < best[0]:
-            best = (d, math.degrees(math.atan2(dy, dx)) % 180)
+            lateral = (abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx)
+                       / math.sqrt(ln2)) if ln2 else d
+            best = (d, math.degrees(math.atan2(dy, dx)) % 180,
+                    lateral, t_raw < 0 or t_raw > 1, q)
     return best
+
+
+# One-ring caps (C46): no station outline draws longer than
+# 260 m or wider than 60 m. Basis: C45 packed distribution
+# length p90 188 m / p95 243 m, face width p90 43 m /
+# p95 61 m, so the caps only clip the oversize tail
+# （草桥大兴机场线 274x87 m, 郝家府 342 m station body).
+CAP_LENGTH_M = 260.0
+CAP_WIDTH_M = 60.0
+
+
+def clip_rect(uv_pts, u_lo, u_hi, v_lo, v_hi):
+    """Sutherland-Hodgman clip of a polygon in (u, v) frame
+    coordinates to an axis-aligned rectangle."""
+    def clip(pts, inside, intersect):
+        if not pts:
+            return pts
+        out = []
+        prev = pts[-1]
+        prev_in = inside(prev)
+        for cur in pts:
+            cur_in = inside(cur)
+            if cur_in != prev_in:
+                out.append(intersect(prev, cur))
+            if cur_in:
+                out.append(cur)
+            prev, prev_in = cur, cur_in
+        return out
+
+    def cross_u(bound):
+        def f(a, b):
+            t = (bound - a[0]) / (b[0] - a[0]) if b[0] != a[0] else 0
+            return (bound, a[1] + t * (b[1] - a[1]))
+        return f
+
+    def cross_v(bound):
+        def f(a, b):
+            t = (bound - a[1]) / (b[1] - a[1]) if b[1] != a[1] else 0
+            return (a[0] + t * (b[0] - a[0]), bound)
+        return f
+
+    pts = uv_pts
+    pts = clip(pts, lambda p: p[0] >= u_lo, cross_u(u_lo))
+    pts = clip(pts, lambda p: p[0] <= u_hi, cross_u(u_hi))
+    pts = clip(pts, lambda p: p[1] >= v_lo, cross_v(v_lo))
+    pts = clip(pts, lambda p: p[1] <= v_hi, cross_v(v_hi))
+    return pts
 
 
 def principal_axis(pts_m):
@@ -397,38 +494,50 @@ def main():
         if len(coords) < 2 or len(coords) != len(refs):
             skipped["missing-nodes"] += 1
             continue
+        # A stale construction=yes on a closed station body
+        # （纪家庙/十里河/白堆子/石榴庄， mapped while building
+        # and never retagged) does not reject it — geometric
+        # validation plus the app's deferred-opening gate
+        # decide. Genuinely unopened geometry is still
+        # excluded by railway=construction/proposed and a
+        # future opening_date.
         if tags.get("railway") in ("construction", "proposed") \
-                or "construction" in tags \
                 or tags.get("opening_date", "") > "2026-12-21":
             skipped["construction"] += 1
             continue
-        # Mainline-rail platforms (train=yes, no subway marker)
-        # and bus stations share names with metro interchanges
-        # （北京西站/丰台站/朝阳站） — they are not metro station
-        # structure and must not take a metro line's colour.
-        if tags.get("amenity") == "bus_station" \
-                or (tags.get("train") == "yes"
-                    and tags.get("subway") != "yes"
-                    and tags.get("station") != "subway"):
-            skipped["mainline-or-bus"] += 1
+        # Bus/parking station faces share names with metro
+        # stations and are never metro structure. train=yes
+        # is NOT a blanket reject any more (C46): metro
+        # platforms tagged train=yes （苹果园 1号线 128 m,
+        # 北土城 8号线, 军事博物馆 9号线） were being killed,
+        # while mainline platforms (420-570 m) die on the
+        # size caps below either way.
+        if tags.get("amenity") in ("bus_station", "parking"):
+            skipped["bus-or-parking"] += 1
             continue
         closed = refs[0] == refs[-1] and len(refs) >= 4
-        is_platform = tags.get("railway") == "platform" \
+        is_platform = tags.get("railway") in ("platform",
+                                             "platform_edge") \
             or tags.get("public_transport") == "platform"
         if closed and is_platform:
             kind = "face"
         elif closed:
-            subway = tags.get("station") == "subway" \
-                or tags.get("subway") == "yes" \
-                or (tags.get("building") == "train_station"
-                    and tags.get("public_transport") == "station"
-                    and ((tags.get("name") or "") in serving
-                         or (tags.get("ref") or "") in REF_TO_LINE
-                         or (tags.get("ref") or "") in routes))
-            if not subway:
-                skipped["station-face-no-subway-marker"] += 1
+            # Station-body face. No subway marker is required
+            # (C46: 南锣鼓巷/金安桥 named bodies carry none);
+            # a named face must be named for the station it
+            # lands on (checked after assignment, so entrance
+            # buildings like 西黄村站B口 die), unnamed bodies
+            # must pass size + track distance/direction
+            # validation, and national-rail station houses
+            # （北京西站 858 m, 清河站 567 m) die on size.
+            if tags.get("building") in ("train_station",
+                                        "transportation", "yes") \
+                    or tags.get("public_transport") == "station" \
+                    or tags.get("railway") == "station":
+                kind = "face"
+            else:
+                skipped["closed-non-station"] += 1
                 continue
-            kind = "face"
         elif is_platform:
             kind = "edge"
         else:
@@ -442,10 +551,16 @@ def main():
         diag = math.hypot(max(xs) - min(xs), max(ys) - min(ys))
         if kind == "face":
             area = polygon_area(m)
-            # Metro platform/station bodies run <= ~300 m
-            # （草桥大兴机场线 279 m); 420 m cap rejects
-            # mainline platforms and whole-complex outlines.
-            if diag > 420 or area > 45000 or area < 60:
+            # A platform face over ~420 m diagonal is a
+            # mainline platform （北京南/北京西/大兴机场
+            # 450-610 m). A station-body face may run longer
+            # （通运门 474 m, 北神树 460 m, 周家庄 412 m) and
+            # is clipped to the 260 m draw cap later; the
+            # 560 m / 60000 m2 caps still reject national-rail
+            # station houses and whole-complex outlines.
+            diag_cap = 420 if is_platform else 560
+            area_cap = 45000 if is_platform else 60000
+            if diag > diag_cap or area > area_cap or area < 60:
                 skipped["face-size"] += 1
                 continue
         else:
@@ -491,12 +606,21 @@ def main():
             continue
         _, name = best
         gname = (tags.get("name") or "").strip()
-        if gname and gname != name and gname in serving \
-                and name not in gname and gname not in name:
+        if gname and gname not in (name, name + "站") \
+                and gname in serving:
             # Named for another operating station: only that
             # station may take it (and the 250 m test already
             # picked the nearer one, so this is a mismatch).
             dropped["named-other-station"] += 1
+            continue
+        if kind == "face" and gname \
+                and gname not in (name, name + "站") \
+                and tags.get("railway") != "platform" \
+                and tags.get("public_transport") != "platform":
+            # Named non-platform face that is not named for
+            # this station: an entrance building （西黄村站B口）
+            # or another building, not the station body.
+            dropped["named-nonstation-face"] += 1
             continue
         # Line attribution: per-line distance + direction
         # matching (see module docstring). The geometry's
@@ -507,8 +631,19 @@ def main():
         pin = stations[name]
         gm = [metres(p, pin) for p in pts]
         centre, axis_deg, glen, gwid = principal_axis(gm)
-        if glen < 40 or glen > 340 \
-                or (kind == "face" and gwid > 100):
+        # Hard caps only reject complexes/fragments; an
+        # oversize-but-real body is clipped to the 260x60
+        # draw cap later, not dropped （郝家府 342 m,
+        # 通运门 474 m, 草桥大兴机场线 274x87 m). A platform
+        # face over 340 m is a mainline platform
+        # （大兴机场 3、4站台 450 m, train=yes) even when it
+        # sits parallel to the metro track.
+        is_platform_face = kind == "face" and (
+            tags.get("railway") == "platform"
+            or tags.get("public_transport") == "platform")
+        if glen < 40 or glen > 540 \
+                or (is_platform_face and glen > 340) \
+                or (kind == "face" and gwid > 120):
             dropped["size-cap"] += 1
             continue
         elongated = glen >= 1.8 * max(gwid, 1.0)
@@ -523,14 +658,22 @@ def main():
             axis = axes[(name, k)]
             if len(axis) < 2:
                 continue
-            dist, tangent = nearest_on_polyline(centre, axis)
+            dist, tangent, lateral, beyond, _q = \
+                nearest_on_polyline(centre, axis)
+            # Beyond the track polyline's end the gap is
+            # longitudinal data truncation, not off-track:
+            # judge by lateral distance （首都机场线
+            # 3号航站楼 centre 260 m past the segment end,
+            # 7 m lateral, axis parallel).
+            adist = lateral if beyond else dist
             adiff = angle_diff(axis_deg, tangent)
-            if dist > 80 or (elongated and adiff > 35):
+            if adist > 80 or ((elongated or gwid > 60)
+                              and adiff > 35):
                 continue
-            score = dist + (1.5 * adiff if elongated else 0)
+            score = adist + (1.5 * adiff if elongated else 0)
             if k in ref_lines:
                 score -= 15
-            ranked.append((score, k, tangent))
+            ranked.append((score, k, tangent, adist))
         if not ranked:
             # No track geometry to verify against at all and
             # a single serving line: the station assignment
@@ -538,7 +681,7 @@ def main():
             # there is no second line to mis-dye it with.
             if len(lines) == 1 \
                     and len(axes[(name, lines[0])]) < 2:
-                line = lines[0]
+                line, adist = lines[0], 0.0
             else:
                 dropped["line-unattributable"] += 1
                 continue
@@ -552,7 +695,7 @@ def main():
                 # attributing either colour would be a guess.
                 dropped["line-ambiguous"] += 1
                 continue
-            line = ranked[0][1]
+            line, adist = ranked[0][1], ranked[0][3]
         poly = pts if kind == "face" else ribbon(simplify(pts, 1.5))
         poly = simplify(poly, 1.5)
         if len(poly) < 3:
@@ -563,49 +706,223 @@ def main():
         if sig in seen:
             continue
         seen.add(sig)
-        out[name].append({"line": line, "kind": kind, "coords": coords})
+        # Internal fields for the one-ring merge below;
+        # stripped before writing.
+        out[name].append({
+            "line": line, "kind": kind, "coords": coords,
+            "_centre": centre, "_axis": axis_deg,
+            "_len": glen, "_wid": gwid, "_dist": adist,
+            "_pts_m": [metres(tuple(p), pin) for p in poly],
+        })
 
-    # De-stack (东直门 13号线: two platform faces plus the
-    # same platforms' edge bands all drew on top of each
-    # other): per station+line, a real face wins over an edge
-    # band it overlaps (parallel axes, edge centre within the
-    # face's half-length), and near-identical duplicates
-    # (centres <=3 m, parallel) keep one. Two genuine platform
-    # edges of one line (centres farther apart) both stay.
-    deduped = 0
-    for name, gs in out.items():
+    # One ring per station+line, capped and centred on its
+    # track (C46; mirror of validatedStructureGeoms in
+    # RealMapView.swift). 东四十条 C45 device fault: two
+    # platform-edge bands per line drew as a double dashed
+    # ring with the track hugging one side. Per station+line:
+    #   1. far outliers (centre >30 m off the track while a
+    #      sibling sits within 30 m, e.g. 国贸 10号线's second
+    #      edge 73 m out) are dropped;
+    #   2. a real face wins over edge bands （真面优先）;
+    #   3. non-parallel leftovers (axis >20 degrees off the
+    #      seed geometry) are dropped;
+    #   4. the rest merge into ONE outline: a single face
+    #      keeps its real polygon, merged geometries draw
+    #      their extent envelope, a single edge band keeps
+    #      its ribbon;
+    #   5. the outline is capped at CAP_LENGTH_M x
+    #      CAP_WIDTH_M by clipping in the principal-axis
+    #      frame, with the width centred on the line's track
+    #      so the track never hugs the box edge. A schematic
+    #      edge band is shifted onto the track instead of
+    #      clipped (clipping a 12 m band centred 15 m off
+    #      the track would leave a sliver).
+    merged_away = 0
+    for name, gs in list(out.items()):
         pin = stations[name]
-        measured = []
+        kx = 111320 * math.cos(math.radians(pin[0]))
+
+        def to_latlng(p_m):
+            return [round(pin[0] + p_m[1] / 111320, 6),
+                    round(pin[1] + p_m[0] / kx, 6)]
+
+        by_line = defaultdict(list)
         for g in gs:
-            gm = [metres(tuple(p), pin) for p in g["coords"]]
-            centre, axis_deg, glen, _ = principal_axis(gm)
-            measured.append((g, centre, axis_deg, glen))
-        measured.sort(key=lambda m: 0 if m[0]["kind"] == "face" else 1)
-        kept = []
-        for m in measured:
-            dup = False
-            for f in kept:
-                if f[0]["line"] != m[0]["line"]:
-                    continue
-                if angle_diff(f[2], m[2]) > 20:
-                    continue
-                dc = math.hypot(f[1][0] - m[1][0],
-                                f[1][1] - m[1][1])
-                if f[0]["kind"] == "face" \
-                        and m[0]["kind"] == "edge" \
-                        and dc <= max(30.0, f[3] / 2):
-                    dup = True
-                    break
-                if f[0]["kind"] == m[0]["kind"] and dc <= 3:
-                    dup = True
-                    break
-            if dup:
-                deduped += 1
+            by_line[g["line"]].append(g)
+        rings = []
+        for line, group in by_line.items():
+            if any(g["_dist"] <= 30 for g in group):
+                kept = [g for g in group if g["_dist"] <= 30]
+                merged_away += len(group) - len(kept)
+                group = kept
+            faces = [g for g in group if g["kind"] == "face"]
+            if faces:
+                merged_away += len(group) - len(faces)
+                group = faces
+            # Seed = longest face / closest edge; keep only
+            # geometries parallel to it.
+            seed = max(group, key=lambda g: (g["_len"]
+                                             if faces else
+                                             -g["_dist"]))
+            kept = [g for g in group
+                    if angle_diff(g["_axis"], seed["_axis"]) <= 20]
+            merged_away += len(group) - len(kept)
+            group = kept
+            kind = "face" if faces else "edge"
+            all_pts = [p for g in group for p in g["_pts_m"]]
+            centre, axis_deg, _l, _w = principal_axis(all_pts)
+            rad = math.radians(axis_deg)
+            u = (math.cos(rad), math.sin(rad))
+            v = (-math.sin(rad), math.cos(rad))
+
+            def frame(p):
+                return ((p[0] - centre[0]) * u[0]
+                        + (p[1] - centre[1]) * u[1],
+                        (p[0] - centre[0]) * v[0]
+                        + (p[1] - centre[1]) * v[1])
+
+            def unframe(uv):
+                return (centre[0] + uv[0] * u[0] + uv[1] * v[0],
+                        centre[1] + uv[0] * u[1] + uv[1] * v[1])
+
+            uv_all = [frame(p) for p in all_pts]
+            u_lo = min(p[0] for p in uv_all)
+            u_hi = max(p[0] for p in uv_all)
+            v_lo = min(p[1] for p in uv_all)
+            v_hi = max(p[1] for p in uv_all)
+            # Track offset across the width: perpendicular
+            # component of the nearest track point. The
+            # longitudinal component is ignored, so a track
+            # polyline ending short of the platform
+            # (3号航站楼） still centres the width correctly.
+            axis_pts = axes[(name, line)]
+            if len(axis_pts) >= 2:
+                _d, _t, _lat, _b, q = nearest_on_polyline(
+                    centre, axis_pts)
+                track_v = frame(q)[1]
             else:
-                kept.append(m)
-        out[name] = [m[0] for m in kept]
-    out = {n: gs for n, gs in out.items() if gs}
-    print(f"de-stacked: {deduped} geometries dropped")
+                track_v = (v_lo + v_hi) / 2
+            width = v_hi - v_lo
+            orig_v_mid = (v_lo + v_hi) / 2
+            # Centre the width on the track when it is over
+            # the cap or the track would hug an edge
+            # (margin <20% of the width on either side).
+            margin = min(track_v - v_lo, v_hi - track_v)
+            recentre = width > CAP_WIDTH_M \
+                or margin < 0.2 * width
+            half_w = min(width, CAP_WIDTH_M) / 2
+            if recentre:
+                v_lo, v_hi = track_v - half_w, track_v + half_w
+            if u_hi - u_lo > CAP_LENGTH_M:
+                mid = (u_lo + u_hi) / 2
+                u_lo = mid - CAP_LENGTH_M / 2
+                u_hi = mid + CAP_LENGTH_M / 2
+            if len(group) == 1 and kind == "face":
+                # Real polygon, clipped to the cap window.
+                # Width is only clipped when over the cap,
+                # centred on the track; a narrow platform
+                # face beside its track （国展 119x7 m, centre
+                # 7 m off) keeps its real shape — recentring
+                # a clip window on the track would miss the
+                # polygon entirely.
+                uv = [frame(p) for p in group[0]["_pts_m"]]
+                if width > CAP_WIDTH_M:
+                    uv = clip_rect(uv, u_lo, u_hi,
+                                   track_v - CAP_WIDTH_M / 2,
+                                   track_v + CAP_WIDTH_M / 2)
+                else:
+                    uv = clip_rect(uv, u_lo, u_hi, -1e9, 1e9)
+                poly_m = [unframe(p) for p in uv]
+            elif len(group) == 1:
+                # Single edge ribbon: shift across so the
+                # track runs through its centre (shift capped
+                # at 30 m; a band farther out than that was
+                # already dropped as an outlier when a sibling
+                # existed, and a sole band that far off is
+                # left where OSM put it rather than invented
+                # onto the track), then clip the length.
+                shift = track_v - orig_v_mid \
+                    if recentre \
+                    and abs(track_v - orig_v_mid) <= 30 else 0.0
+                uv = [(a, b + shift) for a, b in
+                      (frame(p) for p in group[0]["_pts_m"])]
+                # Length cap only; the band's own width is
+                # kept (it is already <=~17 m).
+                uv = clip_rect(uv, u_lo, u_hi, -1e9, 1e9)
+                poly_m = [unframe(p) for p in uv]
+            else:
+                # Merged extent envelope: one rectangle.
+                poly_m = [unframe(p) for p in
+                          [(u_lo, v_lo), (u_hi, v_lo),
+                           (u_hi, v_hi), (u_lo, v_hi)]]
+            # Iterate the cap clip in the re-measured PCA
+            # frame: clipping a diagonal face to 60 m in its
+            # first frame can still measure 68 m wide on the
+            # new principal axis （小红门）, and the app
+            # re-measures with PCA, so the packed outline
+            # must satisfy the caps under that measure.
+            for _ in range(4):
+                if len(poly_m) < 3:
+                    break
+                c2, ax2, len2, wid2 = principal_axis(poly_m)
+                if len2 <= CAP_LENGTH_M + 0.5 \
+                        and wid2 <= CAP_WIDTH_M + 0.5:
+                    break
+                rad2 = math.radians(ax2)
+                u2 = (math.cos(rad2), math.sin(rad2))
+                v2 = (-math.sin(rad2), math.cos(rad2))
+
+                def frame2(p, c2=c2, u2=u2, v2=v2):
+                    return ((p[0] - c2[0]) * u2[0]
+                            + (p[1] - c2[1]) * u2[1],
+                            (p[0] - c2[0]) * v2[0]
+                            + (p[1] - c2[1]) * v2[1])
+
+                uv2 = [frame2(p) for p in poly_m]
+                u2_lo = min(p[0] for p in uv2)
+                u2_hi = max(p[0] for p in uv2)
+                if len2 > CAP_LENGTH_M + 0.5:
+                    mid2 = (u2_lo + u2_hi) / 2
+                    u2_lo = mid2 - CAP_LENGTH_M / 2
+                    u2_hi = mid2 + CAP_LENGTH_M / 2
+                else:
+                    u2_lo, u2_hi = -1e9, 1e9
+                if wid2 > CAP_WIDTH_M + 0.5 \
+                        and len(axis_pts) >= 2:
+                    _d, _t, _lat, _b, q2 = \
+                        nearest_on_polyline(c2, axis_pts)
+                    tv2 = frame2(q2)[1]
+                    v2_lo = tv2 - CAP_WIDTH_M / 2
+                    v2_hi = tv2 + CAP_WIDTH_M / 2
+                elif wid2 > CAP_WIDTH_M + 0.5:
+                    vs2 = [p[1] for p in uv2]
+                    mid2 = (min(vs2) + max(vs2)) / 2
+                    v2_lo = mid2 - CAP_WIDTH_M / 2
+                    v2_hi = mid2 + CAP_WIDTH_M / 2
+                else:
+                    v2_lo, v2_hi = -1e9, 1e9
+                uv2 = clip_rect(uv2, u2_lo, u2_hi, v2_lo, v2_hi)
+                poly_m = [(c2[0] + a * u2[0] + b * v2[0],
+                           c2[1] + a * u2[1] + b * v2[1])
+                          for a, b in uv2]
+            if len(poly_m) < 3:
+                merged_away += len(group)
+                continue
+            coords = [to_latlng(p) for p in poly_m]
+            # Drop consecutive duplicates from rounding.
+            coords = [c for i, c in enumerate(coords)
+                      if i == 0 or c != coords[i - 1]]
+            if len(coords) < 3:
+                merged_away += len(group)
+                continue
+            rings.append({"line": line, "kind": kind,
+                          "coords": coords})
+        if rings:
+            out[name] = rings
+        else:
+            del out[name]
+    print(f"one-ring merge: {merged_away} geometries "
+          f"merged/dropped")
 
     face_stations = {n for n, gs in out.items()
                      if any(g["kind"] == "face" for g in gs)}
@@ -618,9 +935,15 @@ def main():
                       "(download.openstreetmap.fr), platform/"
                       "station faces + platform edge lines",
             "license": "ODbL 1.0, (c) OpenStreetMap contributors",
-            "kinds": "face = real OSM face; edge = platform edge "
-                     "line widened +-6m, schematic (dashed in app)",
+            "kinds": "face = real OSM face (single) or merged "
+                     "face extent envelope; edge = platform "
+                     "edge line(s) widened +-6m and merged to "
+                     "one envelope per station+line, schematic "
+                     "(dashed in app); every outline capped "
+                     "260x60m and centred on its line's track",
             "openedOnly": True,
+            "capLengthM": CAP_LENGTH_M,
+            "capWidthM": CAP_WIDTH_M,
             "stationsTotal": len(serving),
             "stationsWithCoord": len(stations),
             "stationsFace": len(face_stations),
@@ -640,7 +963,9 @@ def main():
           f"edge-only {len(edge_only)}, any {len(out)}, "
           f"blank {len(serving) - len(out)}")
     print(f"dropped {dict(dropped)}")
-    for probe in ("草桥", "永安里", "五道口", "东坝北", "管庄路西口"):
+    for probe in ("东四十条", "王府井", "西单", "东直门", "草桥",
+                  "永安里", "南锣鼓巷", "金安桥", "前门",
+                  "3号航站楼", "东坝北", "管庄路西口"):
         gs = out.get(probe, [])
         print(probe, [(g["line"], g["kind"], len(g["coords"]))
                       for g in gs] or "blank")
