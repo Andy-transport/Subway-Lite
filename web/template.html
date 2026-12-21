@@ -5320,6 +5320,63 @@ function titlePy(py) {
 				do { prev = svg; svg = svg.replace(/<g(?:\s[^>]*)?>\s*<\/g>/g, ''); } while (svg !== prev);
 				return svg.replace(/<g id="metro-(?:plan|export)-watermark"[^>]*>[\s\S]*?<\/g>/g, '');
 			}
+			// C45 (user 2026-12-21 「建设图那个京雄快线
+			// 去掉」): the 京雄快线 segment is removed from
+			// the 建设图 schematic surface only — 建设地图,
+			// search and the 2026年12月线网图 keep it, and
+			// no glass badge is added to this surface. The
+			// repo map-plan.svg already has no 京雄快线
+			// (2026-12-19), but a stale cached copy or the
+			// native-26h fallback host can still serve the
+			// old drawing, so strip it on load whatever the
+			// source. 京雄 geometry sits south/west of
+			// 大兴机场 (5, 499.33) in plan coordinates —
+			// 永清临空 (5, 531) through 雄安城际 (-438, 575)
+			// plus the 昝岗 branch (-87, 611) — i.e. the
+			// x < 40, y > 505 quadrant, which holds nothing
+			// else on this drawing (legend is x ~190).
+			// Station groups (g#stn_*), line-label groups
+			// (g#misc_node_*) and segment paths touching
+			// that quadrant go; the 大兴机场线 segment into
+			// 大兴机场 (ends y 499.33) stays. Clean copies
+			// (no 京雄/雄安 text) return untouched, so the
+			// common path never parses the 8.7 MB SVG.
+			function metroStripPlanJingxiong(svg) {
+				if (typeof svg !== 'string') return svg;
+				if (svg.indexOf('京雄') === -1 && svg.indexOf('雄安') === -1) return svg;
+				if (typeof DOMParser === 'undefined' || typeof XMLSerializer === 'undefined') return svg;
+				var doc;
+				try { doc = new DOMParser().parseFromString(svg, 'image/svg+xml'); } catch (e) { return svg; }
+				if (!doc || !doc.documentElement || doc.getElementsByTagName('parsererror').length) return svg;
+				function inJx(x, y) { return x < 40 && y > 505; }
+				function translateOf(el) {
+					var m = /translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)\s*\)/.exec(el.getAttribute('transform') || '');
+					return m ? [parseFloat(m[1]), parseFloat(m[2])] : null;
+				}
+				var drop = [];
+				var groups = doc.getElementsByTagName('g');
+				for (var i = 0; i < groups.length; i++) {
+					var g = groups[i], id = g.getAttribute('id') || '';
+					if (id.indexOf('stn_') !== 0 && id.indexOf('misc_node_') !== 0) continue;
+					var t = translateOf(g);
+					if ((t && inJx(t[0], t[1])) || (g.textContent || '').indexOf('京雄') !== -1) drop.push(g);
+				}
+				var paths = doc.getElementsByTagName('path');
+				for (var j = 0; j < paths.length; j++) {
+					var d = paths[j].getAttribute('d') || '';
+					var re = /(-?[\d.]+)[ ,](-?[\d.]+)/g, m2, hit = false;
+					while ((m2 = re.exec(d)) !== null) {
+						if (inJx(parseFloat(m2[1]), parseFloat(m2[2]))) { hit = true; break; }
+					}
+					if (hit) drop.push(paths[j]);
+				}
+				var texts = doc.getElementsByTagName('text');
+				for (var k = 0; k < texts.length; k++) {
+					if ((texts[k].textContent || '').indexOf('京雄') !== -1) drop.push(texts[k]);
+				}
+				drop.forEach(function(el) { if (el.parentNode) el.parentNode.removeChild(el); });
+				return new XMLSerializer().serializeToString(doc.documentElement);
+			}
 			// B20 (user 2026-12-17 bug: Beijing 线路图下载失败）:
 			// the Beijing line map ships in the bundle again
 			// (build_offline inlines beijing/map-line.svg as
@@ -7165,7 +7222,7 @@ function titlePy(py) {
 					// 建设图检索 elsewhere.
 					loadPlanMap(forceDownload) {
 						var self = this;
-						if (this.bjPlanMap) { this.bjPlanMap = metroStripMapWatermark(this.bjPlanMap); return Promise.resolve(this.bjPlanMap); }
+						if (this.bjPlanMap) { this.bjPlanMap = metroStripPlanJingxiong(metroStripMapWatermark(this.bjPlanMap)); return Promise.resolve(this.bjPlanMap); }
 						if (this._planInflight) return this._planInflight;
 						// RMP exports name the root <svg id="canvas">;
 						// every other map in the app uses id="svg8" —
@@ -7195,7 +7252,7 @@ function titlePy(py) {
 						mapIdbDelete('map:bjplan2050');
 						var p = mapIdbGet('map:bjplan').then(function(cached) {
 							if (cached && cached.indexOf('京雄快线') >= 0) { mapIdbDelete('map:bjplan'); cached = null; } // 2026-12-19: 京雄段已从建设图去掉，旧缓存失效重下；2026-12-20: 手摆三期线已去掉，不再要求旧标记，恢复版建设图可正常缓存
-						if (cached && planSvgOk(cached)) { var fixed = metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(cached))); if (fixed !== cached) mapIdbPut('map:bjplan', fixed); self.bjPlanMap = fixed; self.mapPlanState = 'ready'; return fixed; }
+						if (cached && planSvgOk(cached)) { var fixed = metroStripPlanJingxiong(metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(cached)))); if (fixed !== cached) mapIdbPut('map:bjplan', fixed); self.bjPlanMap = fixed; self.mapPlanState = 'ready'; return fixed; }
 							if (cached) mapIdbDelete('map:bjplan');
 							return (forceDownload ? Promise.resolve(true) : self.cellularGate()).then(function(ok) {
 								if (!ok) { if (window._metroIsCellular) self.cellularBlocked = true; else self.wifiBlocked = true; throw new Error('download off'); }
@@ -7218,7 +7275,7 @@ function titlePy(py) {
 									}).catch(function() { return tryPlan(i + 1); });
 								};
 								return tryPlan(0).then(function(svg) {
-									var dom = metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(svg)));
+									var dom = metroStripPlanJingxiong(metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(svg))));
 									self.bjPlanMap = dom;
 									self.setMapBytesProgress('bjplan', null);
 									self.mapPlanState = 'ready';
