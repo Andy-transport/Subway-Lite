@@ -30,8 +30,30 @@ final class GlassTintModel: ObservableObject {
     @Published var refreshTick: Int = 0
     @Published var timetableTransparency: CGFloat =
         GlassSettings.timetableTransparency
+    /// Legacy alias of the map scope, kept for the map
+    /// call sites that still read it (RealMapView
+    /// construction badges / station-card tint).
     @Published var constructionBadgeTransparency: CGFloat =
         GlassSettings.constructionBadgeTransparency
+    /// Three badge-transparency scopes (C44, user
+    /// 2026-12-21): 查询 / 主页 / 地图， each its own
+    /// slider and persisted key (GlassSettings).
+    @Published var badgeQueryTransparency: CGFloat =
+        GlassSettings.badgeQueryTransparency
+    @Published var badgeHomeTransparency: CGFloat =
+        GlassSettings.badgeHomeTransparency
+    @Published var badgeMapTransparency: CGFloat =
+        GlassSettings.badgeMapTransparency
+
+    func badgeTransparency(
+        scope: LineBadgeScope
+    ) -> CGFloat {
+        switch scope {
+        case .query: return badgeQueryTransparency
+        case .home: return badgeHomeTransparency
+        case .map: return badgeMapTransparency
+        }
+    }
     private var bag = Set<AnyCancellable>()
 
     private init() {
@@ -57,6 +79,18 @@ final class GlassTintModel: ObservableObject {
                 let bt = GlassSettings.constructionBadgeTransparency
                 if self.constructionBadgeTransparency != bt {
                     self.constructionBadgeTransparency = bt
+                }
+                let bq = GlassSettings.badgeQueryTransparency
+                if self.badgeQueryTransparency != bq {
+                    self.badgeQueryTransparency = bq
+                }
+                let bh = GlassSettings.badgeHomeTransparency
+                if self.badgeHomeTransparency != bh {
+                    self.badgeHomeTransparency = bh
+                }
+                let bm = GlassSettings.badgeMapTransparency
+                if self.badgeMapTransparency != bm {
+                    self.badgeMapTransparency = bm
                 }
                 self.refreshTick &+= 1
             }

@@ -1611,6 +1611,11 @@ struct AppearancePageView: View {
 /// system and unaffected.
 struct LiquidGlassToggleView: View {
     @EnvironmentObject var store: SettingsStore
+    // Badge-transparency scopes bind straight to the
+    // shared glass model / GlassSettings (C44): the
+    // three persisted keys live there, not in
+    // SettingsStore.
+    @ObservedObject private var glass = GlassTintModel.shared
 
     var body: some View {
         List {
@@ -1645,15 +1650,36 @@ struct LiquidGlassToggleView: View {
                     value: store.glassTimetableTransparency) {
                         store.setGlassTimetableTransparency(percent: $0)
                     }
-                // 线路标识透明度 (user 2026-12-21 玻璃开关
-                // 透明度): drives every line badge's glass
-                // tint (incl. construction-map badges), so
-                // it is always shown, not only with 建设图检索.
+                // Badge transparency split into three
+                // independent sliders (user 2026-12-21
+                // C44): 查询 = search / line-query list
+                // badges, 主页 = ride-home badges, 地图 =
+                // map / construction-map badges and
+                // station labels (third scope presumed).
+                // Transparency only — the line-colour
+                // tint strength is fixed (09:23 「改的是
+                // 透明度，你不应该改染色」). Always shown,
+                // not only with 建设图检索.
                 glassSliderRow(
-                    title: store.t("more.glass.constructionBadge"),
-                    value: store.glassConstructionBadgeTransparency) {
-                        store.setGlassConstructionBadgeTransparency(
-                            percent: $0)
+                    title: store.t("more.glass.badgeQuery"),
+                    value: Int((glass.badgeQueryTransparency
+                                * 100).rounded())) {
+                        GlassSettings.badgeQueryTransparency =
+                            CGFloat($0) / 100
+                    }
+                glassSliderRow(
+                    title: store.t("more.glass.badgeHome"),
+                    value: Int((glass.badgeHomeTransparency
+                                * 100).rounded())) {
+                        GlassSettings.badgeHomeTransparency =
+                            CGFloat($0) / 100
+                    }
+                glassSliderRow(
+                    title: store.t("more.glass.badgeMap"),
+                    value: Int((glass.badgeMapTransparency
+                                * 100).rounded())) {
+                        GlassSettings.badgeMapTransparency =
+                            CGFloat($0) / 100
                     }
             } footer: {
                 Text(store.t("more.glass.hint"))

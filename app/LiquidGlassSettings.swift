@@ -8,6 +8,19 @@ extension Notification.Name {
     static let glassEnabledChanged = Notification.Name("glassEnabledChanged")
 }
 
+/// Which Liquid Glass transparency slider drives a line
+/// badge (user 2026-12-21, C44): .query = 线路标识透明度
+/// （查询）, search / line-query lists (the default);
+/// .home = 主页透明度， ride-home badges; .map =
+/// 地图标识透明度， map / construction-map badges and
+/// station labels (third scope presumed, see
+/// GlassSettings.badgeMapTransparency).
+enum LineBadgeScope {
+    case query
+    case home
+    case map
+}
+
 enum GlassSettings {
     private static let key = "glassTint"
 
@@ -112,23 +125,110 @@ enum GlassSettings {
         }
     }
 
-    /// Construction-map line-badge transparency (user
-    /// 2026-12-20 slider, 0 = opaque … 1 = clear;
-    /// 0.45 = the shipped 0.55 glass tint unchanged).
-    static var constructionBadgeTransparency: CGFloat {
+    /// Line-badge transparency, split into three scopes
+    /// (user 2026-12-21, C44): 查询 = search / line-query
+    /// list badges, 主页 = ride-home badges, 地图 = map /
+    /// construction-map badges and station labels (the
+    /// third scope is the presumed reading of the user's
+    /// 1/2/3 marks, implemented as such). Each scope
+    /// persists under its own key; a scope with no stored
+    /// value yet inherits the old single slider's value
+    /// (metro-glass-construction-badge-transparency, or
+    /// the 0.45 shipped default), so the split does not
+    /// change the look until a slider is moved. The
+    /// sliders change transparency ONLY — the line-colour
+    /// tint strength is fixed (user 2026-12-21 09:23
+    /// 「改的是透明度，你不应该改染色」); see
+    /// LineBadgeGlassPlate.
+    private static func badgeTransparency(
+        forKey key: String
+    ) -> CGFloat {
+        if let v = UserDefaults.standard.object(
+            forKey: key) as? Double {
+            return CGFloat(min(max(v, 0), 1))
+        }
+        if let legacy = UserDefaults.standard.object(
+            forKey: "metro-glass-construction-badge-transparency")
+            as? Double {
+            return CGFloat(min(max(legacy, 0), 1))
+        }
+        return 0.45
+    }
+
+    private static func setBadgeTransparency(
+        _ value: CGFloat, forKey key: String
+    ) {
+        UserDefaults.standard.set(
+            Double(min(max(value, 0), 1)), forKey: key)
+        NotificationCenter.default.post(
+            name: .glassTintChanged, object: nil)
+    }
+
+    /// 线路标识透明度（查询）: search / line-query badges.
+    static var badgeQueryTransparency: CGFloat {
         get {
-            if let v = UserDefaults.standard.object(
-                forKey: "metro-glass-construction-badge-transparency") as? Double {
-                return CGFloat(min(max(v, 0), 1))
-            }
-            return 0.45
+            badgeTransparency(
+                forKey: "metro-glass-badge-query-transparency")
         }
         set {
+            setBadgeTransparency(
+                newValue,
+                forKey: "metro-glass-badge-query-transparency")
+        }
+    }
+
+    /// 主页透明度: ride-home line badges.
+    static var badgeHomeTransparency: CGFloat {
+        get {
+            badgeTransparency(
+                forKey: "metro-glass-badge-home-transparency")
+        }
+        set {
+            setBadgeTransparency(
+                newValue,
+                forKey: "metro-glass-badge-home-transparency")
+        }
+    }
+
+    /// 地图标识透明度: map / construction-map badges and
+    /// station labels. Also mirrored into the legacy key
+    /// below, which the map code outside this change
+    /// (RealMapView / AppDelegate label + construction
+    /// badges) still reads.
+    static var badgeMapTransparency: CGFloat {
+        get {
+            badgeTransparency(
+                forKey: "metro-glass-badge-map-transparency")
+        }
+        set {
+            let v = min(max(newValue, 0), 1)
             UserDefaults.standard.set(
-                Double(min(max(newValue, 0), 1)),
+                Double(v),
+                forKey: "metro-glass-badge-map-transparency")
+            UserDefaults.standard.set(
+                Double(v),
                 forKey: "metro-glass-construction-badge-transparency")
             NotificationCenter.default.post(
                 name: .glassTintChanged, object: nil)
+        }
+    }
+
+    /// Legacy single-slider value, now an alias of the
+    /// map scope: existing map call sites that read it
+    /// (construction badges, station-label chip, station
+    /// card tint) follow 地图标识透明度 unchanged.
+    static var constructionBadgeTransparency: CGFloat {
+        get { badgeMapTransparency }
+        set { badgeMapTransparency = newValue }
+    }
+
+    static func badgeTransparency(
+        scope: LineBadgeScope
+    ) -> CGFloat {
+        switch scope {
+        case .query: return badgeQueryTransparency
+        case .home: return badgeHomeTransparency
+        case .map: return badgeMapTransparency
         }
     }
 
@@ -209,13 +309,15 @@ func metroConstructionBadgeGlassEffect(
 ) -> UIVisualEffect {
     if #available(iOS 26.0, *), GlassSettings.enabled {
         let glass = UIGlassEffect(style: .regular)
-        // Same slider mapping as the iOS 17 badge
-        // (45% = 0.55 shipped), floored at 0.30 —
-        // 提高透明度不是不染色 (user 2026-12-20).
-        let alpha = min(max(
-            1 - GlassSettings.constructionBadgeTransparency,
-            0.30), 0.95)
-        glass.tintColor = tint.withAlphaComponent(alpha)
+        // Tint strength FIXED at the shipped 0.55 (user
+        // 2026-12-21 09:23 「改的是透明度，你不应该改
+        // 染色」): 地图标识透明度 must move the badge
+        // view's overall alpha, not this tint. The alpha
+        // side lives with the caller (RealMapView chip),
+        // which is outside the C44 UI file scope — until
+        // it applies 1 - 0.5 * badgeMapTransparency to
+        // the chip, this UIKit badge keeps fixed opacity.
+        glass.tintColor = tint.withAlphaComponent(0.55)
         return glass
     }
     return UIBlurEffect(style: .systemThickMaterial)

@@ -94,6 +94,16 @@ final class MapStationCardModel: ObservableObject {
     @Published var exitsTitle: String = ""
     @Published var facilitiesTitle: String = ""
     @Published var noDataText: String = ""
+    /// 换乘形式 row (user 2026-12-21 C44): items derived
+    /// from the existing transfer-form table only
+    /// (transfer/<city>/transfer-form.json, Beijing +
+    /// Shanghai directed line-pair forms — the same
+    /// BjTransferForm data route detail shows). Empty =
+    /// no data for this station = the row is not shown;
+    /// nothing is invented.
+    @Published var transferFormTitle: String = ""
+    @Published var transferFormItems: [String] = []
+    @Published var transferFormSummary: String = ""
 
     var onFrom: (() -> Void)?
     var onTo: (() -> Void)?
@@ -113,6 +123,92 @@ final class MapStationCardModel: ObservableObject {
     // previous city's data.
     private var infoCity: String?
     private var infoByStation: [String: TransferJSON] = [:]
+    // transfer-form.json cache, same per-city pattern:
+    // station -> directed pair "A>B" -> form text.
+    private var formCity: String?
+    private var formByStation: [String: [String: String]] = [:]
+
+    private func transferForms(
+        city: String, name: String
+    ) -> [String: String] {
+        if formCity != city {
+            formCity = city
+            formByStation = [:]
+            if let url = TransferDataLoader.urlForPath(
+                "transfer/\(city)/transfer-form.json"),
+               let data = try? Data(contentsOf: url),
+               let root = TransferJSON.parse(data),
+               let pairs = root.obj {
+                for (station, pv) in pairs {
+                    var m: [String: String] = [:]
+                    for (pair, mv) in pv.obj ?? [] {
+                        if let f = mv["form"]?.str, !f.isEmpty {
+                            m[pair] = f
+                        }
+                    }
+                    if !m.isEmpty { formByStation[station] = m }
+                }
+            }
+        }
+        return formByStation[name] ?? [:]
+    }
+
+    /// Effective UI language for the form row's title /
+    /// form names (the other card titles arrive localized
+    /// from AppDelegate; this row is computed natively,
+    /// so it resolves metro-lang the same way
+    /// SettingsStore does).
+    private var cardLanguage: SettingsLanguage {
+        let d = UserDefaults.standard
+        if d.bool(forKey: "metro-lang-explicit"),
+           let l = d.string(forKey: "metro-lang"),
+           let lang = SettingsLanguage(rawValue: l) {
+            return lang
+        }
+        return SettingsLanguage.systemLanguage()
+    }
+
+    /// Localised form name via the existing tr.form.*
+    /// strings; slug map mirrors
+    /// TransferEngine.transferFormText (TransferLabels)
+    /// — keep the two in sync. Unknown form = raw data
+    /// text, never invented.
+    private func formText(
+        _ form: String, lang: SettingsLanguage
+    ) -> String {
+        let slugs = ["通道换乘": "corridor", "站厅换乘": "concourse",
+                     "节点换乘": "node", "同台换乘": "samePlatform",
+                     "虚拟换乘(出站)": "virtualOut", "扶梯换乘": "escalator",
+                     "平行站厅换乘": "parallelConcourse", "超长通道换乘": "longCorridor",
+                     "长通道(自动人行道)": "movingWalkway", "天桥换乘": "footbridge",
+                     "出站+通道换乘": "outCorridor", "跨层扶梯换乘": "crossEscalator",
+                     "通道换乘(平峰节点150m)": "corridorOffpeak",
+                     "扶梯+通道换乘": "escalatorCorridor", "站厅+同台换乘": "concoursePlatform",
+                     "双侧式站厅换乘": "doubleConcourse", "扶梯+站厅换乘": "escalatorConcourse",
+                     "扶梯+节点换乘": "escalatorNode",
+                     "站厅+通道换乘": "concourseCorridor",
+                     "通道/节点换乘": "corridorNode",
+                     "站厅/通道换乘": "concourseSlashCorridor",
+                     "节点/站厅换乘": "nodeConcourse",
+                     "站厅换乘(四线)": "concourse4",
+                     "节点+出站换乘": "nodeOut",
+                     "N字形通道换乘": "nCorridor",
+                     "虚拟→通道换乘": "virtualToCorridor",
+                     "跨站台/通道换乘": "crossPlatformCorridor",
+                     "跨站台/出站换乘": "crossPlatformOut",
+                     "通道/立体换乘": "corridor3d",
+                     "同台/节点换乘": "samePlatformNode",
+                     "同台/站厅换乘": "samePlatformConcourse",
+                     "通道/出站换乘": "corridorOut",
+                     "超长通道/出站换乘": "longCorridorOut",
+                     "叠岛换乘": "stackedIsland",
+                     "出站虚拟换乘": "virtualOut", "出站换乘": "virtualOut"]
+        if let slug = slugs[form] {
+            return SettingsStrings.t(
+                "tr.form." + slug, lang: lang)
+        }
+        return form
+    }
 
     private func stationInfo(city: String, name: String) -> TransferJSON? {
         if infoCity != city {
@@ -162,6 +258,60 @@ final class MapStationCardModel: ObservableObject {
                 pinned: (line["pinned"] as? Bool) == true
             )
         }
+        // 换乘形式 (C44): directed pairs from the existing
+        // transfer-form table (Beijing/Shanghai only;
+        // other cities have no file and stay empty).
+        // Same form both ways collapses to one ↔ item;
+        // direction-dependent forms keep both → items,
+        // matching the data. Line names are the card's
+        // own localized names; a pair whose line is not
+        // on this card keeps its data key. Note: the
+        // table is keyed by Chinese station name, so a
+        // localized (non-Chinese) card name finds no row
+        // and the section stays hidden.
+        let lang = cardLanguage
+        transferFormTitle = SettingsStrings.t(
+            "map.transferForm", lang: lang)
+        let forms = transferForms(city: city, name: name)
+        var nameByKey: [String: String] = [:]
+        for line in lines where !line.name.isEmpty {
+            nameByKey[line.key] = line.name
+        }
+        func lineLabel(_ key: String) -> String {
+            nameByKey[key] ?? key
+        }
+        var items: [String] = []
+        var summaryForms: [String] = []
+        var seenPairs = Set<String>()
+        for pair in forms.keys.sorted() {
+            let parts = pair.split(separator: ">")
+                .map(String.init)
+            guard parts.count == 2,
+                  let form = forms[pair] else { continue }
+            let unordered = parts.sorted().joined(separator: "|")
+            if seenPairs.contains(unordered) { continue }
+            seenPairs.insert(unordered)
+            let reverse = parts[1] + ">" + parts[0]
+            let text = formText(form, lang: lang)
+            if !summaryForms.contains(text) {
+                summaryForms.append(text)
+            }
+            if let revForm = forms[reverse], revForm != form {
+                let revText = formText(revForm, lang: lang)
+                if !summaryForms.contains(revText) {
+                    summaryForms.append(revText)
+                }
+                items.append(
+                    "\(lineLabel(parts[0])) → \(lineLabel(parts[1]))：\(text)")
+                items.append(
+                    "\(lineLabel(parts[1])) → \(lineLabel(parts[0]))：\(revText)")
+            } else {
+                items.append(
+                    "\(lineLabel(parts[0])) ↔ \(lineLabel(parts[1]))：\(text)")
+            }
+        }
+        transferFormItems = items
+        transferFormSummary = summaryForms.joined(separator: "、")
     }
 }
 
@@ -246,7 +396,7 @@ struct MapStationBadgeView: View {
         // plate as LineBadgeView; solid plate when off.
         .modifier(LineBadgeGlassPlate(
             bg: bg, radius: 2, glassOn: glass.enabled,
-            transparency: glass.constructionBadgeTransparency))
+            scope: .map))
         .overlay {
             if line.pinned {
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
@@ -391,8 +541,12 @@ struct StationLineCapsule: View {
     var pinned: Bool = false
 
     var body: some View {
+        // Map station cards (line-map / 配线图 and the
+        // real-map card sharing this capsule) follow
+        // 地图标识透明度 (C44).
         LineBadgeView(parts: parts, colorHex: colorHex,
-                      textHex: textHex, large: true, locked: pinned)
+                      textHex: textHex, large: true, locked: pinned,
+                      scope: .map)
     }
 }
 
@@ -662,6 +816,18 @@ struct MapStationCardView: View {
                             .buttonStyle(.plain)
                         }
                     }
+                }
+                // 换乘形式 (C44): only when the existing
+                // transfer-form data has this station —
+                // no data, no row (never invented).
+                if !model.transferFormItems.isEmpty {
+                    StationSummarySection(
+                        title: model.transferFormTitle,
+                        summary: model.transferFormSummary,
+                        rawItems: model.transferFormItems,
+                        noDataText: model.noDataText,
+                        icon: "arrow.left.arrow.right")
+                        .id(model.name + "|transferform")
                 }
                 StationSummarySection(
                     title: model.exitsTitle,
