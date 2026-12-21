@@ -1479,8 +1479,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "tab.linediagram": ["车站通长", "車站通長", "Line Diagram"],
         "map.type.line": ["线路图", "線路圖", "Line Map"],
         "map.type.track": ["配线图", "配線圖", "Track Layout"],
-        "map.track.geo": ["实际走向", "實際走向", "Actual Alignment"],
-        "map.track.schematic": ["示意双线", "示意雙線", "Schematic"],
         "map.type.plan": ["建设图", "建設圖", "Construction Map"],
         "map.type.dec2026": ["2026年12月线网图", "2026年12月線網圖", "December 2026 Network Map"],
         "map.type.planmap": ["建设地图", "建設地圖", "Construction Map (Geo)"],
@@ -4347,11 +4345,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             syncMapGeoModeToWeb()
             dismissNativeRealMap()
         }
-        if type == "track" && currentCity != "bj" {
-            presentTrackDiagram(city: currentCity)
-            cityPill.menu = cityMenu()
-            return
-        }
         // 线路图 / 配线图 only differ on Beijing in the web map;
         // elsewhere the line map is already showing.
         if currentCity != "bj" {
@@ -4378,23 +4371,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         cityPill.menu = cityMenu()
     }
 
-    /// Non-Beijing 配线图 viewer: bundled self-drawn SVGs
-    /// (track-diagram/<city>-geo.svg actual alignment +
-    /// <city>-schematic.svg schematic, switched in-page).
-    /// Beijing never reaches here: it keeps its original
-    /// SierraQin diagram in the web map, no switch.
-    func presentTrackDiagram(city: String) {
-        guard Bundle.main.url(forResource: city + "-geo",
-                              withExtension: "svg",
-                              subdirectory: "track-diagram") != nil
-        else { showToast(L("map.downloadFailed")); return }
-        let vc = TrackDiagramViewController(city: city,
-                                            title: L("map.type.track"))
-        let nav = UINavigationController(rootViewController: vc)
-        nav.modalPresentationStyle = .fullScreen
-        present(nav, animated: true)
-    }
-
     func cityMenu() -> UIMenu {
         // Deferred so the menu rebuilds on every presentation:
         // toggling 建设图检索 in Settings shows/hides the
@@ -4415,17 +4391,17 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             self?.pickMapType("line")
         }
         actions.append(line)
-        // 配线图 all cities (2026-12-20 user): Beijing keeps its
-        // original SierraQin diagram in the web map; the other
-        // 47 cities open the bundled self-drawn geographic
-        // track diagram (web/track-diagram/<city>-geo.svg,
-        // OSM auxiliary layer where surveyed).
-        let track = UIAction(title: L("map.type.track"),
-                             image: UIImage(named: "TrackIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "tram.fill"),
-                             state: type == "track" ? .on : .off) { [weak self] _ in
-            self?.pickMapType("track")
+        // 配线图 Beijing only (2026-12-21 user: cancel the
+        // other 47 cities, keep Beijing original SierraQin
+        // diagram in the web map). No entry elsewhere.
+        if currentCity == "bj" {
+            let track = UIAction(title: L("map.type.track"),
+                                 image: UIImage(named: "TrackIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "tram.fill"),
+                                 state: type == "track" ? .on : .off) { [weak self] _ in
+                self?.pickMapType("track")
+            }
+            actions.append(track)
         }
-        actions.append(track)
         if currentCity == "bj" {
             // 建设图 (2026-12-06, user): Beijing construction
             // map on this same map page. Hidden while the
@@ -11086,353 +11062,3 @@ final class PhoneTabBarView: UIView {
 }
 
 
-// MARK: - 配线图 viewer (non-Beijing self-drawn diagrams)
-
-final class TrackDiagramViewController: UIViewController,
-    WKScriptMessageHandler {
-    private let city: String
-    private var webView: WKWebView!
-    private var segment: UISegmentedControl!
-    private var downloadButton: UIButton!
-    // Export state: nil = idle. While exporting the button
-    // shows 下载中 N% (real checkpoints, see downloadTapped)
-    // and is disabled; mode switching is locked too so the
-    // file being rendered cannot change under the export.
-    private var exportProgress: Int?
-    private var exportTimeout: DispatchWorkItem?
-
-    // Same lookup as MapViewController.L (this page is not
-    // inside it): explicit in-app language wins, else the
-    // system per-app language; ExtraStrings overlays es/ja/
-    // de/pt, LANG carries zh-Hans/zh-Hant/en.
-    private func L(_ key: String) -> String {
-        let lang: String
-        if UserDefaults.standard.bool(forKey: "metro-lang-explicit"),
-           let l = UserDefaults.standard.string(forKey: "metro-lang"),
-           ["zh-Hans", "zh-Hant", "en", "es-MX", "ja", "de",
-            "pt-BR"].contains(l) {
-            lang = l
-        } else {
-            lang = MapViewController.systemLang()
-        }
-        if let extra = ExtraStrings.table[lang]?[key] { return extra }
-        let arr = MapViewController.LANG[key] ?? [key, key, key]
-        let idx = lang == "zh-Hant" ? 1 : (lang == "en" ? 2 : 0)
-        return arr.indices.contains(idx) ? arr[idx] : arr[0]
-    }
-    // 0 = 实际走向 (geo), 1 = 示意双线 (schematic); remembered.
-    private var mode: Int {
-        get { UserDefaults.standard.string(forKey: "metro-track-diagram-mode") == "schematic" ? 1 : 0 }
-        set { UserDefaults.standard.set(newValue == 1 ? "schematic" : "geo",
-                                        forKey: "metro-track-diagram-mode") }
-    }
-
-    init(city: String, title: String) {
-        self.city = city
-        super.init(nibName: nil, bundle: nil)
-        self.title = title
-    }
-    required init?(coder: NSCoder) { fatalError("init(coder:)") }
-
-    private func fileURL(forMode m: Int) -> URL? {
-        Bundle.main.url(forResource: city + (m == 1 ? "-schematic" : "-geo"),
-                        withExtension: "svg",
-                        subdirectory: "track-diagram")
-    }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
-            barButtonSystemItem: .close, target: self,
-            action: #selector(closeTapped))
-        // In-page switch （页内切换）: segmented control in the
-        // nav bar swaps the SVG in place — no dismiss, no
-        // re-entering through the map-type menu.
-        segment = UISegmentedControl(items: [L("map.track.geo"),
-                                             L("map.track.schematic")])
-        if fileURL(forMode: 1) == nil {
-            segment.setEnabled(false, forSegmentAt: 1)
-        }
-        if fileURL(forMode: 0) == nil {
-            segment.setEnabled(false, forSegmentAt: 0)
-        }
-        segment.selectedSegmentIndex =
-            fileURL(forMode: mode) != nil ? mode : (mode == 1 ? 0 : 1)
-        segment.addTarget(self, action: #selector(modeChanged),
-                          for: .valueChanged)
-        navigationItem.titleView = segment
-        // 下载按钮带百分比 (user 2026-12-20): one tap
-        // downloads the currently selected 版 (geo /
-        // schematic) as a PNG file via the share sheet —
-        // no menu, no confirmation. Native glass capsule
-        // in the nav bar's right slot, clear of the map.
-        downloadButton = UIButton(type: .system)
-        downloadButton.addTarget(self,
-                                 action: #selector(downloadTapped),
-                                 for: .touchUpInside)
-        refreshDownloadButton()
-        navigationItem.rightBarButtonItem =
-            UIBarButtonItem(customView: downloadButton)
-        let config = WKWebViewConfiguration()
-        config.userContentController.add(self, name: "trackExport")
-        webView = WKWebView(frame: view.bounds, configuration: config)
-        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        webView.scrollView.minimumZoomScale = 0.2
-        webView.scrollView.maximumZoomScale = 8
-        webView.scrollView.bouncesZoom = true
-        view.addSubview(webView)
-        loadCurrent()
-    }
-
-    private func loadCurrent() {
-        guard let url = fileURL(forMode: segment.selectedSegmentIndex)
-        else { return }
-        webView.scrollView.zoomScale = 1
-        webView.loadFileURL(url,
-                            allowingReadAccessTo: url.deletingLastPathComponent())
-    }
-    @objc private func modeChanged() {
-        mode = segment.selectedSegmentIndex
-        loadCurrent()
-    }
-    @objc private func closeTapped() { dismiss(animated: true) }
-
-    deinit {
-        exportTimeout?.cancel()
-        webView?.configuration.userContentController
-            .removeScriptMessageHandler(forName: "trackExport")
-    }
-
-    private func refreshDownloadButton() {
-        var cfg = metroGlassButtonConfiguration()
-        cfg.cornerStyle = .capsule
-        cfg.image = UIImage(systemName: "arrow.down.circle")
-        cfg.imagePadding = 5
-        cfg.contentInsets = NSDirectionalEdgeInsets(
-            top: 6, leading: 12, bottom: 6, trailing: 12)
-        if let pct = exportProgress {
-            cfg.title = L("map.exportDownloading")
-                .replacingOccurrences(of: "{n}", with: "\(pct)")
-        } else {
-            cfg.title = L("map.download")
-        }
-        cfg.titleTextAttributesTransformer =
-            UIConfigurationTextAttributesTransformer { attrs in
-                var a = attrs
-                a.font = .systemFont(ofSize: 15, weight: .medium)
-                return a
-            }
-        downloadButton.configuration = cfg
-        downloadButton.isEnabled = exportProgress == nil
-        downloadButton.sizeToFit()
-    }
-
-    // Monotonic real checkpoints only, no fake timer. The
-    // SVG is bundled (no network stage), so the scale is:
-    // 5 read bundled SVG, 10 render started in the page,
-    // 30 SVG sized at export pixels, 50 decoded, 75
-    // rasterized, 92 PNG encoded; writing the temp file +
-    // presenting the share sheet restores 下载.
-    private func setExportProgress(_ pct: Int) {
-        let clamped = max(0, min(99, pct))
-        if clamped > (exportProgress ?? -1) {
-            exportProgress = clamped
-            refreshDownloadButton()
-        }
-    }
-
-    private func finishExport(failed: Bool) {
-        exportTimeout?.cancel()
-        exportTimeout = nil
-        exportProgress = nil
-        segment.isEnabled = true
-        refreshDownloadButton()
-        if failed {
-            let alert = UIAlertController(
-                title: L("map.downloadFailed"), message: nil,
-                preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "OK",
-                                          style: .default))
-            present(alert, animated: true)
-        }
-    }
-
-    @objc private func downloadTapped() {
-        guard exportProgress == nil else { return }
-        let m = segment.selectedSegmentIndex
-        guard let url = fileURL(forMode: m) else {
-            finishExport(failed: true)
-            return
-        }
-        exportProgress = 0
-        segment.isEnabled = false
-        refreshDownloadButton()
-        // 120s watchdog, same as the 规划图 export: the
-        // button must never sit on a percentage forever.
-        let timeout = DispatchWorkItem { [weak self] in
-            guard let self, self.exportProgress != nil else { return }
-            self.finishExport(failed: true)
-        }
-        exportTimeout = timeout
-        DispatchQueue.main.asyncAfter(deadline: .now() + 120,
-                                      execute: timeout)
-        DispatchQueue.global(qos: .userInitiated).async {
-            let svg = try? String(contentsOf: url, encoding: .utf8)
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.exportProgress != nil else { return }
-                guard let svg, !svg.isEmpty else {
-                    self.finishExport(failed: true)
-                    return
-                }
-                self.setExportProgress(5)
-                self.runExportJS(svg: svg)
-            }
-        }
-    }
-
-    // Same rasterize pipeline + clarity parameters as the
-    // 规划图 export (web renderSvgPngBase64): long edge
-    // <=12288, scale cap 6, total-pixel cap 100663296,
-    // target pixel size stamped on the SVG root so WebKit
-    // rasterizes the vector at export resolution, Blob URL
-    // load, canvas halving retries on encode failure.
-    // These diagrams' viewBoxes are already large (e.g.
-    // 上海 geo 10564x7060 -> scale ~1.16, pixel cap binds),
-    // so the caps — not the scale cap — set the size.
-    private func runExportJS(svg: String) {
-        guard let data = try? JSONSerialization.data(
-                withJSONObject: [svg]),
-              let literal = String(data: data, encoding: .utf8)
-        else {
-            finishExport(failed: true)
-            return
-        }
-        setExportProgress(10)
-        let js = """
-        (function(svg) {
-          function post(p) {
-            try { window.webkit.messageHandlers.trackExport.postMessage(p); } catch (e) {}
-          }
-          try {
-            var m = svg.match(/viewBox\\s*=\\s*"([\\-0-9.]+)[ ,]+([\\-0-9.]+)[ ,]+([0-9.]+)[ ,]+([0-9.]+)"/);
-            var w = m ? parseFloat(m[3]) : 0, h = m ? parseFloat(m[4]) : 0;
-            if (!w || !h) { post({error:true}); return; }
-            var exportScale = Math.min(6, 12288 / Math.max(w, h));
-            var tw = Math.max(1, Math.round(w * exportScale));
-            var th = Math.max(1, Math.round(h * exportScale));
-            if (tw * th > 100663296) { var tk = Math.sqrt(100663296 / (tw * th)); tw = Math.max(1, Math.floor(tw * tk)); th = Math.max(1, Math.floor(th * tk)); }
-            var str = svg.replace(/<svg([^>]*)>/, function(tag, attrs) {
-              attrs = attrs.replace(/\\swidth\\s*=\\s*"[^"]*"/, '').replace(/\\sheight\\s*=\\s*"[^"]*"/, '');
-              if (!/xmlns\\s*=/.test(attrs)) attrs += ' xmlns="http://www.w3.org/2000/svg"';
-              return '<svg' + attrs + ' width="' + tw + '" height="' + th + '">';
-            });
-            post({progress:30});
-            var settled = false;
-            function finish(v) { if (!settled) { settled = true; post(v ? {pngBase64:v} : {error:true}); } }
-            function draw(img) {
-              var scale = exportScale;
-              for (var attempt = 0; attempt < 3; attempt++) {
-                try {
-                  var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
-                  if (cw * ch > 100663296) { var k = Math.sqrt(100663296 / (cw * ch)); cw = Math.max(1, Math.floor(cw * k)); ch = Math.max(1, Math.floor(ch * k)); }
-                  var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
-                  var ctx = cv.getContext('2d');
-                  if (!ctx) return null;
-                  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
-                  ctx.drawImage(img, 0, 0, cw, ch);
-                  post({progress:75});
-                  var b64 = cv.toDataURL('image/png').split(',')[1] || null;
-                  if (b64) post({progress:92});
-                  if (b64) return b64;
-                } catch (e) {}
-                scale /= 2;
-              }
-              return null;
-            }
-            function tryLoad(src, blobUrl, next) {
-              var img = new Image();
-              var timer = setTimeout(function() {
-                img.onload = img.onerror = null;
-                if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }
-                if (next) next(); else finish(null);
-              }, 30000);
-              img.onload = function() {
-                clearTimeout(timer);
-                post({progress:50});
-                var b64 = draw(img);
-                if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }
-                if (b64) finish(b64);
-                else if (next) next();
-                else finish(null);
-              };
-              img.onerror = function() {
-                clearTimeout(timer);
-                if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }
-                if (next) next(); else finish(null);
-              };
-              img.src = src;
-            }
-            function dataUri() {
-              tryLoad('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str), null, null);
-            }
-            try {
-              var blobUrl = URL.createObjectURL(new Blob([str], {type:'image/svg+xml;charset=utf-8'}));
-              tryLoad(blobUrl, blobUrl, dataUri);
-            } catch (e) { dataUri(); }
-          } catch (e) { post({error:true}); }
-        })(\(literal)[0]);
-        """
-        webView.evaluateJavaScript(js) { [weak self] _, error in
-            if error != nil, self?.exportProgress != nil {
-                self?.finishExport(failed: true)
-            }
-        }
-    }
-
-    func userContentController(
-        _ userContentController: WKUserContentController,
-        didReceive message: WKScriptMessage) {
-        guard message.name == "trackExport",
-              let dict = message.body as? [String: Any],
-              exportProgress != nil else { return }
-        if let pct = (dict["progress"] as? NSNumber)?.intValue {
-            setExportProgress(pct)
-            return
-        }
-        if dict["error"] as? Bool == true {
-            finishExport(failed: true)
-            return
-        }
-        guard let b64 = dict["pngBase64"] as? String,
-              let data = Data(base64Encoded: b64,
-                              options: .ignoreUnknownCharacters),
-              !data.isEmpty else {
-            finishExport(failed: true)
-            return
-        }
-        // Write + share the FILE (存储到文件 keeps the
-        // filename), same as handleMapFileExport.
-        let modeName = segment.selectedSegmentIndex == 1
-            ? "schematic" : "geo"
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "\(city)-track-\(modeName).png")
-        do {
-            try data.write(to: url, options: .atomic)
-        } catch {
-            finishExport(failed: true)
-            return
-        }
-        finishExport(failed: false)
-        let avc = UIActivityViewController(
-            activityItems: [url], applicationActivities: nil)
-        avc.setValue(url.lastPathComponent, forKey: "subject")
-        if let pop = avc.popoverPresentationController {
-            pop.sourceView = downloadButton
-            pop.sourceRect = downloadButton.bounds
-            pop.permittedArrowDirections = .up
-        }
-        present(avc, animated: true)
-    }
-}

@@ -722,6 +722,16 @@ final class RealMapStore: ObservableObject {
     private func constructionColorHex(
         for line: ConstructionCoordLine
     ) -> String {
+        // 北京28号线标志色深绿 Pantone 371C = #476205
+        // (DB11/T 657.2 地方标准口径；用户 2026-12-21
+        // 「28颜色错误」): no seed entry carries the
+        // colour, so without this override the line fell
+        // through to the hashed palette purple (8E24AA).
+        // Mirrored in PlanData.searchColorHex so search /
+        // 通长 show the same green.
+        if city == "bj", line.line.hasPrefix("28号线") {
+            return "476205"
+        }
         var bestHex: String?
         var bestScore = 0
         for entry in constructionEntries {
@@ -1422,18 +1432,33 @@ final class RealMapStore: ObservableObject {
     }
 
     /// One station footprint outline （车站轮廓， user
-    /// 2026-12-20 「地图和建设地图车站轮廓」): a rounded
+    /// 2026-12-20 「地图和建设地图车站轮廓」, corrected
+    /// 2026-12-21 「车站轮廓按真实的位置画」): a rounded
     /// platform box (~190 x 36 m, geographic so it scales
-    /// with zoom like a real station) centred on the pin
-    /// and oriented along its line through the neighbouring
-    /// stations. One outline per serving line, so an
-    /// interchange shows its crossing platform boxes.
-    /// Schematic footprint, not surveyed station geometry.
+    /// with zoom like a real station), one per serving
+    /// line. Centre and axis are the line's real platform
+    /// position, not the shared station pin: an operating
+    /// box centres on that line's platform point (nearest
+    /// point on its adjacent OSM track, see
+    /// platformPoints) and runs along the track tangent
+    /// there, so an interchange's boxes sit apart on their
+    /// own alignments （平安里 19号线 box ~410 m west of
+    /// the 4/6号线 boxes) instead of stacking on one pin.
+    /// A construction box centres on the packed line's own
+    /// coordinate (only within 120 m of an operating pin
+    /// does it share that pin) along the packed path's
+    /// tangent. Size stays a schematic 190 x 36 m — no
+    /// surveyed station-body data, never claimed as such.
+    /// `estimated` marks a construction box whose packed
+    /// coordinate is an estimate: it draws dashed with a
+    /// lighter fill, so an estimated position never reads
+    /// as a surveyed footprint.
     struct StationOutline: Identifiable {
         var id: String
         var name: String
         var colorHex: String
         var construction: Bool = false
+        var estimated: Bool = false
         var center: CLLocationCoordinate2D
         var coords: [CLLocationCoordinate2D]
     }
@@ -1601,6 +1626,22 @@ final class RealMapStore: ObservableObject {
     // lines, e.g. 上海火车站 3/4号线）.
     private var snappedCoords: [String: CLLocationCoordinate2D] = [:]
     private var transferLinkPaths: [TransferLinkPath] = []
+    /// Per-line platform points (station name -> line key
+    /// -> nearest point on that line's adjacent track,
+    /// display coords), stored by computeSnappedCoords on
+    /// the same cache cycle as snappedCoords. The station
+    /// outlines centre each line's box on its own platform
+    /// point (user 2026-12-21 「车站轮廓按真实的位置画」);
+    /// the transfer channels already ended there. A line
+    /// whose platform point sits >500 m from the bundled
+    /// pin is not stored — that is a track-data error /
+    /// borrowed coordinate (see the channel guard), and
+    /// its outline falls back to the pin instead of
+    /// streaking across the map. Stations where any
+    /// serving line lacks adjacent track get no entry at
+    /// all (the `complete` gate) and likewise fall back.
+    private var platformPoints:
+        [String: [String: CLLocationCoordinate2D]] = [:]
     private var snappedModelVersion = -1
 
     private func snappedCoord(for name: String) -> CLLocationCoordinate2D? {
@@ -1877,6 +1918,7 @@ final class RealMapStore: ObservableObject {
     private func computeSnappedCoords() {
         snappedCoords = [:]
         transferLinkPaths = []
+        platformPoints = [:]
         // trackCity guard: never snap this city's pins to a
         // previous city's track table still in flight.
         guard let e = engine, !trackSegs.isEmpty,
@@ -1974,6 +2016,22 @@ final class RealMapStore: ObservableObject {
             // Per-line platform point: nearest point on that
             // line's adjacent track to the bundled pin.
             let platform = metreLines.map { nearest(origin, $0) }
+            // Store for the station outlines before the
+            // >1 m snap trigger below, so even a station
+            // already sitting on every line centres each
+            // box on its own line's point. >500 m points
+            // are track-data errors, not platform boxes
+            // (see platformPoints).
+            var byLine: [String: CLLocationCoordinate2D] = [:]
+            for (line, p) in zip(lines, platform)
+            where p.dist <= 500 {
+                byLine[line] = CLLocationCoordinate2D(
+                    latitude: base.latitude + p.pt.y / ky,
+                    longitude: base.longitude + p.pt.x / kx)
+            }
+            if !byLine.isEmpty {
+                platformPoints[st.n] = byLine
+            }
             let origMax = platform.map { $0.dist }.max() ?? 0
             guard origMax > 1 else { continue }
             // Exact crossing: least squares over the serving
@@ -2501,45 +2559,192 @@ final class RealMapStore: ObservableObject {
         return cachedOutlines
     }
 
+    /// Platform axis along a polyline at `center`: the
+    /// two points ±95 m of arc length from the centre's
+    /// projection onto the polyline (the box is 190 m
+    /// long, so these are its two ends on the alignment).
+    /// A terminus projection near a polyline end shifts
+    /// the window to a single-sided 0–190 m instead of
+    /// running off the end. Nil when the polyline is too
+    /// short or the centre sits >500 m from it (bad
+    /// geometry — the caller falls back to the neighbour
+    /// chord rather than orienting by a far alignment).
+    private func outlineAxis(
+        along polyline: [CLLocationCoordinate2D],
+        near center: CLLocationCoordinate2D
+    ) -> (CLLocationCoordinate2D,
+          CLLocationCoordinate2D)? {
+        guard polyline.count >= 2 else { return nil }
+        let kx = 111_320 * cos(center.latitude * .pi / 180)
+        let ky = 111_320.0
+        typealias Pt = (x: Double, y: Double)
+        let pts: [Pt] = polyline.map {
+            (($0.longitude - center.longitude) * kx,
+             ($0.latitude - center.latitude) * ky)
+        }
+        var arc: [Double] = [0]
+        for i in 1..<pts.count {
+            arc.append(arc[i - 1]
+                + hypot(pts[i].x - pts[i - 1].x,
+                        pts[i].y - pts[i - 1].y))
+        }
+        guard let total = arc.last, total >= 30 else {
+            return nil
+        }
+        // Projection of the centre (the local origin)
+        // onto the polyline: arc position + distance.
+        var bestDist = Double.greatestFiniteMagnitude
+        var bestS = 0.0
+        for i in 0..<(pts.count - 1) {
+            let a = pts[i], b = pts[i + 1]
+            let dx = b.x - a.x, dy = b.y - a.y
+            let len = hypot(dx, dy)
+            guard len > 0 else { continue }
+            let t = max(0, min(1, (-a.x * dx - a.y * dy)
+                / (len * len)))
+            let qx = a.x + t * dx, qy = a.y + t * dy
+            let d = hypot(qx, qy)
+            if d < bestDist {
+                bestDist = d
+                bestS = arc[i] + t * len
+            }
+        }
+        guard bestDist <= 500 else { return nil }
+        var lo = bestS - 95, hi = bestS + 95
+        if lo < 0 { hi = min(total, hi - lo); lo = 0 }
+        if hi > total { lo = max(0, lo - (hi - total)); hi = total }
+        guard hi - lo >= 20 else { return nil }
+        func pointAt(_ s: Double) -> CLLocationCoordinate2D {
+            var i = 0
+            while i < pts.count - 2, arc[i + 1] < s { i += 1 }
+            let seg = arc[i + 1] - arc[i]
+            let t = seg > 0 ? (s - arc[i]) / seg : 0
+            let x = pts[i].x + (pts[i + 1].x - pts[i].x) * t
+            let y = pts[i].y + (pts[i + 1].y - pts[i].y) * t
+            return CLLocationCoordinate2D(
+                latitude: center.latitude + y / ky,
+                longitude: center.longitude + x / kx)
+        }
+        return (pointAt(lo), pointAt(hi))
+    }
+
+    /// Operating platform axis from the line's adjacent
+    /// OSM track segments (prev segment into the station
+    /// + next segment out, loop wrap included), tangent
+    /// at the box centre. Nil when the line has no track
+    /// here — the caller falls back to the neighbour
+    /// chord, whose direction on a 2-point straight
+    /// segment is the same line anyway.
+    private func trackOutlineAxis(
+        line: String, names: [String], index: Int,
+        loop: Bool, center: CLLocationCoordinate2D
+    ) -> (CLLocationCoordinate2D,
+          CLLocationCoordinate2D)? {
+        var polyline: [CLLocationCoordinate2D] = []
+        func appendSegment(
+            _ seg: [CLLocationCoordinate2D]?
+        ) {
+            guard let seg, seg.count >= 2 else { return }
+            for c in seg {
+                if let last = polyline.last,
+                   Self.metresBetween(last, c) < 1 {
+                    continue
+                }
+                polyline.append(c)
+            }
+        }
+        let wraps = loop && names.count > 2
+            && names.first != names.last
+        if index > 0 {
+            appendSegment(trackSegmentCoords(
+                line: line, from: names[index - 1],
+                to: names[index]))
+        } else if wraps, let last = names.last {
+            appendSegment(trackSegmentCoords(
+                line: line, from: last, to: names[index]))
+        }
+        if index + 1 < names.count {
+            appendSegment(trackSegmentCoords(
+                line: line, from: names[index],
+                to: names[index + 1]))
+        } else if wraps, let first = names.first {
+            appendSegment(trackSegmentCoords(
+                line: line, from: names[index], to: first))
+        }
+        return outlineAxis(along: polyline, near: center)
+    }
+
     /// Station footprint outlines for the geographic map
-    /// and the 建设地图 alike (user 2026-12-20): operating
-    /// lines always, packed construction lines only in
-    /// 建设地图 mode (never the ordinary map, never the
-    /// 2026年12月线网图 beyond its operating 22号线, which
-    /// the engine data already carries). Direction comes
-    /// from the station's neighbours in station order —
-    /// the platform axis — never from invented geometry;
-    /// a station with no located neighbour gets no box.
+    /// and the 建设地图 alike (user 2026-12-20, real
+    /// positions 2026-12-21): operating lines always,
+    /// packed construction lines only in 建设地图 mode
+    /// (never the ordinary map, never the 2026年12月
+    /// 线网图 beyond its operating 22号线, which the
+    /// engine data already carries). An operating box
+    /// centres on its own line's platform point
+    /// (platformPoints; pin fallback where no track
+    /// geometry exists) with the track tangent as its
+    /// axis — the neighbour chord is only the no-track
+    /// fallback. A construction box centres on the
+    /// packed coordinate (sharing the operating pin only
+    /// within the 120 m snap gate, like the drawn line)
+    /// with the packed path's tangent; an estimated
+    /// packed coordinate draws dashed. A station with no
+    /// located centre or no axis gets no box — nothing
+    /// is invented.
     private func computeStationOutlines() -> [StationOutline] {
         guard let e = engine else { return [] }
+        // platformPoints is filled by computeSnappedCoords
+        // on the snappedCoords cache cycle; make sure it
+        // has run for this model version before reading it
+        // (stationDisplayCoord below would trigger it on
+        // first use, but the first box needs it already).
+        if snappedModelVersion != modelVersion {
+            computeSnappedCoords()
+            snappedModelVersion = modelVersion
+        }
         var out: [StationOutline] = []
-        var seen = Set<String>()
+        // Kept boxes for dedupe (see add).
+        var seen: [(name: String, color: String,
+                    angle: Double,
+                    center: CLLocationCoordinate2D)] = []
         func add(name: String, colorHex: String,
-                 construction: Bool,
+                 construction: Bool, estimated: Bool,
                  center: CLLocationCoordinate2D,
-                 toward: [CLLocationCoordinate2D]) {
+                 axis: (CLLocationCoordinate2D,
+                        CLLocationCoordinate2D)) {
             let kx = 111_320 * cos(center.latitude * .pi / 180)
-            var dx = 0.0, dy = 0.0
-            for c in toward {
-                let vx = (c.longitude - center.longitude) * kx
-                let vy = (c.latitude - center.latitude) * 111_320
-                let len = hypot(vx, vy)
-                guard len > 1 else { continue }
-                dx += vx / len
-                dy += vy / len
-            }
+            var dx = (axis.1.longitude - axis.0.longitude) * kx
+            var dy = (axis.1.latitude - axis.0.latitude)
+                * 111_320
             let len = hypot(dx, dy)
-            guard len > 0.01 else { return }
+            guard len > 1 else { return }
             dx /= len; dy /= len
             // Dedupe the same platform box drawn twice
-            // (packed line duplicating an operating segment,
-            // split lines re-listing a station): same name,
-            // colour and axis within ~6 degrees.
+            // (packed line duplicating an operating
+            // segment, split lines re-listing a station,
+            // shared-track lines): same name and colour,
+            // centres within 15 m and axes within ~6
+            // degrees. The centre is part of the test, so
+            // two genuinely separate boxes of one station
+            // in one colour (split segments, a far
+            // construction box) both draw. Operating
+            // boxes are added first, so a solid box wins
+            // over an estimated duplicate.
             var angle = atan2(dy, dx)
             if angle < 0 { angle += .pi }
-            let key = "\(name)|\(colorHex.lowercased())|"
-                + "\(Int((angle * 180 / .pi / 6).rounded()))"
-            guard seen.insert(key).inserted else { return }
+            let duplicate = seen.contains { s in
+                guard s.name == name,
+                      s.color == colorHex.lowercased(),
+                      Self.metresBetween(s.center, center)
+                        <= 15 else { return false }
+                var diff = abs(s.angle - angle)
+                if diff > .pi / 2 { diff = .pi - diff }
+                return diff <= 6 * .pi / 180
+            }
+            guard !duplicate else { return }
+            seen.append((name, colorHex.lowercased(),
+                         angle, center))
             let halfLen = 95.0, halfWid = 18.0, radius = 14.0
             let px = -dy, py = dx
             var coords: [CLLocationCoordinate2D] = []
@@ -2567,7 +2772,23 @@ final class RealMapStore: ObservableObject {
                 id: "outline|\(out.count)|\(name)",
                 name: name, colorHex: colorHex,
                 construction: construction,
+                estimated: estimated,
                 center: center, coords: coords))
+        }
+        // Neighbour-chord axis, the fallback where no
+        // track/path tangent exists: prev -> next, or
+        // centre -> the single located neighbour at a
+        // terminus. Nil with no located neighbour.
+        func chordAxis(
+            center: CLLocationCoordinate2D,
+            prev: CLLocationCoordinate2D?,
+            next: CLLocationCoordinate2D?
+        ) -> (CLLocationCoordinate2D,
+              CLLocationCoordinate2D)? {
+            if let prev, let next { return (prev, next) }
+            if let prev { return (prev, center) }
+            if let next { return (center, next) }
+            return nil
         }
         let planInactive = e.city == "bj"
             && !BjPlanData.isActive(city: e.city)
@@ -2585,52 +2806,49 @@ final class RealMapStore: ObservableObject {
                         .contains($0)
             }
             for (i, name) in names.enumerated() {
-                guard let center = stationDisplayCoord(name)
+                // Centre: this line's own platform point,
+                // so interchange boxes separate onto their
+                // alignments; the shared pin only where no
+                // platform point was stored (no track, or
+                // a >500 m track-data error).
+                guard let center = platformPoints[name]?[k]
+                    ?? stationDisplayCoord(name)
                 else { continue }
-                var toward: [CLLocationCoordinate2D] = []
-                if i > 0, let c = stationDisplayCoord(
-                    names[i - 1]) { toward.append(c) }
-                if i + 1 < names.count,
-                   let c = stationDisplayCoord(names[i + 1]) {
-                    toward.append(c)
+                var prev: CLLocationCoordinate2D?
+                var next: CLLocationCoordinate2D?
+                if i > 0 {
+                    prev = stationDisplayCoord(names[i - 1])
+                } else if l.loop, names.count > 2,
+                          names.first != names.last {
+                    prev = stationDisplayCoord(
+                        names[names.count - 1])
                 }
-                if l.loop, names.count > 2 {
-                    if i == 0, let c = stationDisplayCoord(
-                        names[names.count - 1]) {
-                        toward.append(c)
-                    }
-                    if i == names.count - 1,
-                       let c = stationDisplayCoord(names[0]) {
-                        toward.append(c)
-                    }
+                if i + 1 < names.count {
+                    next = stationDisplayCoord(names[i + 1])
+                } else if l.loop, names.count > 2,
+                          names.first != names.last {
+                    next = stationDisplayCoord(names[0])
                 }
-                // Neighbours on both sides: axis is
-                // next-minus-prev, not the sum of unit
-                // vectors (which cancels on a straight
-                // line). Recompute as signed offsets.
-                if toward.count == 2 {
-                    let a = toward[0], b = toward[1]
-                    toward = [CLLocationCoordinate2D(
-                        latitude: center.latitude
-                            + (b.latitude - a.latitude),
-                        longitude: center.longitude
-                            + (b.longitude - a.longitude))]
-                }
+                guard let axis = trackOutlineAxis(
+                        line: k, names: names, index: i,
+                        loop: l.loop, center: center)
+                    ?? chordAxis(center: center,
+                                 prev: prev, next: next)
+                else { continue }
                 add(name: name, colorHex: l.color,
-                    construction: false, center: center,
-                    toward: toward)
+                    construction: false, estimated: false,
+                    center: center, axis: axis)
             }
         }
         // Packed construction lines （建设地图 only).
         if planOverlay, !dec2026Overlay,
            constructionCoordCity == city,
            let coordLines = constructionCoordLines {
-            func packedCoord(
+            // The packed line's own coordinate, display
+            // form; nil when the pack carries none.
+            func packedPoint(
                 _ st: ConstructionCoordLine.Station
             ) -> CLLocationCoordinate2D? {
-                if let c = stationDisplayCoord(st.name) {
-                    return c
-                }
                 guard let lat = st.lat, let lon = st.lon
                 else { return nil }
                 return realMapDisplayCoord(lat: lat, lng: lon)
@@ -2638,28 +2856,115 @@ final class RealMapStore: ObservableObject {
             for line in coordLines {
                 let hex = constructionColorHex(for: line)
                 let sts = line.stations
+                // 北京13/18拆分 lines reuse existing
+                // track: where the same-numbered operating
+                // line already serves the station, its
+                // platform point is the real box centre
+                // （东直门 13号线 box ~195 m north of the
+                // pin, 天通苑东 18号线 ~240 m north) —
+                // the packed coordinate there is just the
+                // shared station pin and would stack the
+                // split box back onto it.
+                let splitKey: String?
+                if bjSplit,
+                   line.line.hasPrefix("13号线改造拆分") {
+                    splitKey = "13"
+                } else if bjSplit,
+                          line.line.hasPrefix("18号线改造拆分") {
+                    splitKey = "18"
+                } else {
+                    splitKey = nil
+                }
+                let pathCoords: [CLLocationCoordinate2D] =
+                    line.path.count >= 2
+                    ? line.path.map {
+                        realMapDisplayCoord(lat: $0[0],
+                                            lng: $0[1])
+                    } : []
                 for (i, st) in sts.enumerated() {
-                    guard let center = packedCoord(st)
-                    else { continue }
-                    var toward: [CLLocationCoordinate2D] = []
-                    if i > 0, let c = packedCoord(sts[i - 1]) {
-                        toward.append(c)
+                    let packed = packedPoint(st)
+                    let pin = stationDisplayCoord(st.name)
+                    // Centre: the packed point itself. It
+                    // shares the operating pin only within
+                    // the 120 m snap gate (the same gate
+                    // the drawn line uses, so box and line
+                    // meet at the dot); 120–500 m apart it
+                    // draws at the packed point and the
+                    // existing construction transfer
+                    // channel connects it to the pin;
+                    // beyond 500 m it still sits on its
+                    // own drawn line, with no channel
+                    // (same-name different station / bad
+                    // coordinate, as before). No packed
+                    // coordinate: the operating pin, or
+                    // no box.
+                    let center: CLLocationCoordinate2D
+                    var estimated = false
+                    // An estimated split station （龙泽还建，
+                    // packed ~650 m from the operating
+                    // station) keeps its estimated packed
+                    // point and dashed box — the current
+                    // platform is not its future position.
+                    if let splitKey, !st.estimated,
+                       let platform =
+                        platformPoints[st.name]?[splitKey] {
+                        center = platform
+                    } else if let packed {
+                        if let pin,
+                           Self.metresBetween(packed, pin)
+                            <= 120 {
+                            center = pin
+                        } else {
+                            center = packed
+                            estimated = st.estimated
+                        }
+                    } else if let pin {
+                        center = pin
+                    } else {
+                        continue
                     }
-                    if i + 1 < sts.count,
-                       let c = packedCoord(sts[i + 1]) {
-                        toward.append(c)
+                    // Axis: the packed path's tangent at
+                    // the centre (13/18拆分 paths already
+                    // carry the existing OSM track
+                    // geometry); the split lines' existing
+                    // stations take the operating track
+                    // tangent where that line serves them.
+                    // No path: neighbour chord over the
+                    // packed station order.
+                    var axis: (CLLocationCoordinate2D,
+                               CLLocationCoordinate2D)?
+                    if let splitKey, !st.estimated,
+                       let op = e.data.lines[splitKey],
+                       let oi = op.stations.firstIndex(
+                           of: st.name) {
+                        axis = trackOutlineAxis(
+                            line: splitKey,
+                            names: op.stations, index: oi,
+                            loop: op.loop, center: center)
                     }
-                    if toward.count == 2 {
-                        let a = toward[0], b = toward[1]
-                        toward = [CLLocationCoordinate2D(
-                            latitude: center.latitude
-                                + (b.latitude - a.latitude),
-                            longitude: center.longitude
-                                + (b.longitude - a.longitude))]
+                    if axis == nil, !pathCoords.isEmpty {
+                        axis = outlineAxis(along: pathCoords,
+                                           near: center)
                     }
+                    if axis == nil {
+                        axis = chordAxis(
+                            center: center,
+                            prev: i > 0
+                                ? packedPoint(sts[i - 1])
+                                    ?? stationDisplayCoord(
+                                        sts[i - 1].name)
+                                : nil,
+                            next: i + 1 < sts.count
+                                ? packedPoint(sts[i + 1])
+                                    ?? stationDisplayCoord(
+                                        sts[i + 1].name)
+                                : nil)
+                    }
+                    guard let axis else { continue }
                     add(name: st.name, colorHex: hex,
-                        construction: true, center: center,
-                        toward: toward)
+                        construction: true,
+                        estimated: estimated,
+                        center: center, axis: axis)
                 }
             }
         }
@@ -3233,17 +3538,26 @@ struct RealMap17View: View {
             // route / pins. Same zoom gate + culling as the
             // pins; selected / endpoint stations always.
             ForEach(visibleOutlines()) { outline in
+                // Estimated construction boxes draw dashed
+                // with a lighter fill (user 2026-12-21
+                // real positions): an estimated coordinate
+                // must not read as a surveyed footprint.
                 MapPolygon(coordinates: outline.coords)
                     .foregroundStyle(
-                        (colorScheme == .dark
-                            ? Color.white : Color.white)
-                            .opacity(colorScheme == .dark
-                                ? 0.16 : 0.5))
+                        Color.white
+                            .opacity((colorScheme == .dark
+                                ? 0.16 : 0.5)
+                                * (outline.estimated
+                                    ? 0.45 : 1)))
                     .stroke(
                         transferColor(fromHex: outline.colorHex)
                             .opacity(outline.construction
                                 ? 0.85 : 0.95),
-                        lineWidth: 1.4)
+                        style: StrokeStyle(
+                            lineWidth: 1.4,
+                            lineJoin: .round,
+                            dash: outline.estimated
+                                ? [5, 4] : []))
             }
             // Transfer channels (user 2026-12-13): thin
             // solid grey from the pin to each far line's
@@ -3891,16 +4205,25 @@ struct RealMap16View: UIViewRepresentable {
             if let poly = overlay as? RealMapPolygon,
                let o = poly.outline {
                 let r = MKPolygonRenderer(polygon: poly)
+                // Estimated construction boxes dashed +
+                // lighter fill, same as the iOS 17 path.
+                let fillScale: CGFloat = o.estimated
+                    ? 0.45 : 1
                 r.fillColor = UIColor { trait in
                     trait.userInterfaceStyle == .dark
-                        ? UIColor(white: 1, alpha: 0.16)
-                        : UIColor(white: 1, alpha: 0.5)
+                        ? UIColor(white: 1,
+                                  alpha: 0.16 * fillScale)
+                        : UIColor(white: 1,
+                                  alpha: 0.5 * fillScale)
                 }
                 r.strokeColor = UIColor(transferColor(
                     fromHex: o.colorHex)).withAlphaComponent(
                         o.construction ? 0.85 : 0.95)
                 r.lineWidth = 1.4
                 r.lineJoin = .round
+                if o.estimated {
+                    r.lineDashPattern = [5, 4]
+                }
                 return r
             }
             if let line = overlay as? RealMapPolyline {

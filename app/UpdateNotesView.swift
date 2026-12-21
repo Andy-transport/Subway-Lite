@@ -59,20 +59,20 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "建设地图彩色线路、站点与标识补齐，地图新增车站轮廓。",
-            "48城配线图上线（实际走向/示意双线可切换，北京保留原图），配线页可直接下载。",
+            "车站轮廓按真实站台位置绘制，北京28号线改深绿。",
+            "北京配线图保留原图，其余城市配线图已取消。",
             "下载按钮显示真实百分比，导出清晰度提高；Liquid Glass 新增透明度滑杆。",
             "北京特色卡换新图，地图卡片已移除，隐私政策跳转官网。",
         ],
         "zh-Hant": [
-            "建設地圖彩色線路、站點與標識補齊，地圖新增車站輪廓。",
-            "48城配線圖上線（實際走向/示意雙線可切換，北京保留原圖），配線頁可直接下載。",
+            "車站輪廓按真實站台位置繪製，北京28號線改深綠。",
+            "北京配線圖保留原圖，其餘城市配線圖已取消。",
             "下載按鈕顯示真實百分比，匯出清晰度提高；Liquid Glass 新增透明度滑桿。",
             "北京特色卡換新圖，地圖卡片已移除，隱私政策跳轉官網。",
         ],
         "en": [
-            "Construction map colours, stations and badges completed; station outlines added to the map.",
-            "Track diagrams for all 48 cities (geographic/schematic switchable; Beijing keeps its original), downloadable in-page.",
+            "Station outlines follow real platform positions; Beijing Line 28 is now dark green.",
+            "Beijing keeps its original track diagram; track diagrams for other cities are removed.",
             "Download buttons show real progress; export sharpness raised; Liquid Glass transparency sliders added.",
             "New Beijing card face; map card removed; privacy policy opens the website.",
         ],
@@ -87,7 +87,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C42" else { return nil }
+        guard build == "26C43" else { return nil }
         return Self.c35Lines[language]
     }
 

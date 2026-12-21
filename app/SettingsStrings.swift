@@ -180,8 +180,6 @@ enum SettingsStrings {
         "map.type.dec2026": ["2026年12月线网图", "2026年12月線網圖", "December 2026 Network Map"],
         "map.type.planmap": ["建设地图", "建設地圖", "Construction Map (Geo)"],
         "map.type.track": ["配线图", "配線圖", "Track Layout"],
-        "map.track.geo": ["实际走向", "實際走向", "Actual Alignment"],
-        "map.track.schematic": ["示意双线", "示意雙線", "Schematic"],
         "map.verInfo": ["{c}地铁线网图 , {d} , {l}条线 {s}站", "{c}地鐵線網圖 , {d} , {l}條線 {s}站", "{c} Metro network map, {d}, {l} lines, {s} stations"],
         "map.wifiOff": ["已关闭无线局域网下载，请在设置中开启", "已關閉無線局域網下載，請在設定中開啟", "Wi-Fi downloads are off — turn them on in Settings"],
         "map.yes": ["是", "是", "Yes"],

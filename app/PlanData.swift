@@ -998,6 +998,16 @@ enum ConstructionMap48 {
         city: String, packed: ConstructionCoordLine,
         base: TransferCityData
     ) -> String {
+        // 北京28号线标志色深绿 Pantone 371C = #476205
+        // (DB11/T 657.2 地方标准口径；用户 2026-12-21
+        // 「28颜色错误」): no seed entry carries the
+        // colour, so without this override the line fell
+        // through to the hashed palette purple (8E24AA).
+        // Mirrored in RealMapView.constructionColorHex so
+        // the 建设地图 shows the same green.
+        if city == "bj", packed.line.hasPrefix("28号线") {
+            return "476205"
+        }
         func coloured(_ hex: String) -> Bool {
             let h = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
             guard h.count == 6, let v = UInt32(h, radix: 16)
