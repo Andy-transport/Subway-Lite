@@ -1164,6 +1164,26 @@ struct NotesRootView: View {
         colorScheme == .dark ? .black : .white
     }
 
+    /// Multi-leg route page background (C49): the
+    /// Settings page colour (systemGroupedBackground,
+    /// SettingsHosting) instead of the history page's
+    /// white. The 合计 / 第n段 cards already carry
+    /// TransferSolidCard (secondarySystemGrouped-
+    /// Background = white in light, dark grey in
+    /// dark), so on the old white page they were
+    /// white-on-white and the station/segment rows
+    /// read as flat content with no card at all.
+    /// On the grouped background the same solid
+    /// single-layer cards sit visibly above the page
+    /// (Settings two-level colours, same as the
+    /// transfer route-detail page) — no added
+    /// border/shadow/second layer, and the segment
+    /// rows stay inside their leg card rather than
+    /// nesting a card per row.
+    private var routePageBackground: Color {
+        Color(uiColor: .systemGroupedBackground)
+    }
+
     /// Compact-width (iPhone portrait) column shown by the
     /// split view: false = history sidebar, true = editor
     /// detail. Mirrors store.editing in both directions (the
@@ -1368,6 +1388,13 @@ struct NotesRootView: View {
                 duoEditorToolStack
             }
         }
+        // C49: grouped (Settings) page background under
+        // the 合计 / leg cards, full-bleed through the
+        // safe areas so no white strip frames the page;
+        // the hosting shell paints the same colour
+        // behind the Duo reserve column while editing
+        // (NotesHostingController.applyPageBackground).
+        .background(routePageBackground.ignoresSafeArea())
         // Edge swipe-back = the back button's action
         // (user 2026-12-06); see NotesEdgeSwipeBack.
         .background(
@@ -1616,7 +1643,11 @@ struct NotesRootView: View {
         }
         .padding(16)
         .frame(width: 390)
-        .background(pageBackground)
+        // C49: same grouped background as the on-screen
+        // route page, so the exported 合计 / leg cards
+        // keep their card faces in the saved image too
+        // (white cards on the old white export vanished).
+        .background(routePageBackground)
         .environmentObject(store)
         .environment(\.colorScheme, colorScheme)
         .environment(\.dynamicTypeSize, dynamicTypeSize)

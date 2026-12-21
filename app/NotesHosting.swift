@@ -58,7 +58,10 @@ final class NotesHostingController: UIViewController {
             .store(in: &cancellables)
         store.$editing
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] editing in self?.reportSubPage(editing: editing) }
+            .sink { [weak self] editing in
+                self?.reportSubPage(editing: editing)
+                self?.applyPageBackground(editing: editing)
+            }
             .store(in: &cancellables)
     }
 
@@ -68,6 +71,22 @@ final class NotesHostingController: UIViewController {
                 ? .black
                 : .white
         }
+    }
+
+    /// C49: while the multi-leg route page (editor +
+    /// 合计 / 第n段 result cards) is up, the shell
+    /// paints the Settings grouped background behind
+    /// it — the strip the SwiftUI page cannot reach
+    /// (Duo right reserve column / safe-area edges)
+    /// then matches the page instead of framing the
+    /// grey page in white, and the white solid cards
+    /// sit above it. The history gallery/list keeps
+    /// its white/black page background.
+    private func applyPageBackground(editing: Bool) {
+        let color: UIColor = editing
+            ? .systemGroupedBackground : pageBackground
+        view.backgroundColor = color
+        hosting?.view.backgroundColor = color
     }
 
     override func viewDidLayoutSubviews() {
