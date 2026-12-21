@@ -558,6 +558,15 @@ b4 = '''        case "glass":
             showPartialGlassPage()
         case "tab":
             setWebTab(index: Int(q("index") ?? "0") ?? 0)
+        case "empty-search":
+            setWebTab(index: 0)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                self?.transferStore?.fromQuery = ""
+                self?.transferStore?.toQuery = ""
+                self?.transferStore?.fromStation = nil
+                self?.transferStore?.toStation = nil
+                self?.transferStore?.doSearch()
+            }
         case "sim-time":
             setWebTab(index: 0)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
@@ -965,6 +974,18 @@ if [ "$TAB_HOST_OK" = "1" ]; then
   fi
 else
   log "page_unshot 10-construction-map (tab-host sim patch missed on $PIN_BUILD source; not faked with the line map)"
+fi
+
+# Run #6/#7: empty origin+destination tap Search (user iOS26 crash
+# report 2026-12-21 23:15 screenshot) via sim-only empty-search host
+# calling the real TransferStore.doSearch() with both ends empty.
+if [ "$TAB_HOST_OK" = "1" ]; then
+  if ensure_healthy 11-empty-search; then
+    log "page 11-empty-search = empty endpoints doSearch (crash repro)"
+    deeplink 11-empty-search "subwaymotion://empty-search" 12
+  fi
+else
+  log "page_unshot 11-empty-search (tab-host sim patch missed)"
 fi
 
 if health_check; then
