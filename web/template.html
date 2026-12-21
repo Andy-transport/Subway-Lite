@@ -5338,12 +5338,35 @@ function titlePy(py) {
 			// Station groups (g#stn_*), line-label groups
 			// (g#misc_node_*) and segment paths touching
 			// that quadrant go; the 大兴机场线 segment into
-			// 大兴机场 (ends y 499.33) stays. Clean copies
-			// (no 京雄/雄安 text) return untouched, so the
-			// common path never parses the 8.7 MB SVG.
+			// 大兴机场 (ends y 499.33) stays.
+			// C47 (user 2026-12-21 14:09 screenshot, 京雄
+			// still疑似 on the 建设图）: the C45 trigger
+			// was text-only （京雄/雄安）, so a stale copy
+			// whose line label was already removed but
+			// whose geometry/stations remained (or whose
+			// label text is split) returned untouched —
+			// verified in jsdom against the repo SVG
+			// with injected 京雄 geometry. Detection is
+			// now geometry-first: any group translated
+			// into the quadrant, or any 京雄 station
+			// name, triggers the strip. The repo SVG's
+			// one quadrant resident is the empty
+			// misc_node label shell at (-159.53, 575.43);
+			// it drops too, the stripped copy is cached
+			// back, and later loads take the fast path
+			// without parsing the 8.7 MB SVG.
 			function metroStripPlanJingxiong(svg) {
 				if (typeof svg !== 'string') return svg;
-				if (svg.indexOf('京雄') === -1 && svg.indexOf('雄安') === -1) return svg;
+				var jxNames = ['京雄', '雄安', '永清临空', '霸州开发区', '昝岗', '雄州', '金融岛'];
+				var hasName = jxNames.some(function(n) { return svg.indexOf(n) !== -1; });
+				var hasQuad = false;
+				if (!hasName) {
+					var tre = /translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)\s*\)/g, tm;
+					while ((tm = tre.exec(svg)) !== null) {
+						if (parseFloat(tm[1]) < 40 && parseFloat(tm[2]) > 505) { hasQuad = true; break; }
+					}
+				}
+				if (!hasName && !hasQuad) return svg;
 				if (typeof DOMParser === 'undefined' || typeof XMLSerializer === 'undefined') return svg;
 				var doc;
 				try { doc = new DOMParser().parseFromString(svg, 'image/svg+xml'); } catch (e) { return svg; }
@@ -5357,9 +5380,16 @@ function titlePy(py) {
 				var groups = doc.getElementsByTagName('g');
 				for (var i = 0; i < groups.length; i++) {
 					var g = groups[i], id = g.getAttribute('id') || '';
-					if (id.indexOf('stn_') !== 0 && id.indexOf('misc_node_') !== 0) continue;
 					var t = translateOf(g);
-					if ((t && inJx(t[0], t[1])) || (g.textContent || '').indexOf('京雄') !== -1) drop.push(g);
+					// Any group sitting in the quadrant
+					// goes (station, label shell, or
+					// wrapper), whatever its id; named
+					// 京雄 station/label groups go even
+					// if a re-export shifted coordinates.
+					if (t && inJx(t[0], t[1])) { drop.push(g); continue; }
+					if (id.indexOf('stn_') !== 0 && id.indexOf('misc_node_') !== 0) continue;
+					var gt = g.textContent || '';
+					if (jxNames.some(function(n) { return gt.indexOf(n) !== -1; })) drop.push(g);
 				}
 				var paths = doc.getElementsByTagName('path');
 				for (var j = 0; j < paths.length; j++) {
@@ -5372,8 +5402,23 @@ function titlePy(py) {
 				}
 				var texts = doc.getElementsByTagName('text');
 				for (var k = 0; k < texts.length; k++) {
-					if ((texts[k].textContent || '').indexOf('京雄') !== -1) drop.push(texts[k]);
+					var tt = texts[k].textContent || '';
+					if (jxNames.some(function(n) { return tt.indexOf(n) !== -1; })) drop.push(texts[k]);
 				}
+				// Standalone shapes parked in the quadrant
+				// (interchange circles, label pills) that
+				// are not inside a dropped group.
+				['circle', 'rect', 'line', 'polyline', 'polygon', 'use', 'image'].forEach(function(tag) {
+					var els = doc.getElementsByTagName(tag);
+					for (var q = 0; q < els.length; q++) {
+						var el = els[q];
+						var x = parseFloat(el.getAttribute('x') || el.getAttribute('cx') || el.getAttribute('x1') || 'NaN');
+						var y = parseFloat(el.getAttribute('y') || el.getAttribute('cy') || el.getAttribute('y1') || 'NaN');
+						var et = translateOf(el);
+						if (et) { x = et[0]; y = et[1]; }
+						if (inJx(x, y)) drop.push(el);
+					}
+				});
 				drop.forEach(function(el) { if (el.parentNode) el.parentNode.removeChild(el); });
 				return new XMLSerializer().serializeToString(doc.documentElement);
 			}
