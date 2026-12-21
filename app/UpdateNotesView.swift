@@ -59,22 +59,19 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "北京车站结构逐线对齐，颜色跟随各线路。",
-            "主页透明度可调出发/到达与入口卡片，查询徽章染色保持不变。",
-            "地图站卡新增换乘形式，2026年12月线网图新增透明线路标识。",
-            "取消按钮与搜索按钮对齐，徽章边框完整显示。",
+            "主页卡片默认实白，透明度可在设置中调节。",
+            "北京车站结构框尺寸收紧并对准线路，减少叠压。",
+            "补回部分车站结构显示，无数据车站保持留空。",
         ],
         "zh-Hant": [
-            "北京車站結構逐線對齊，顏色跟隨各路線。",
-            "主頁透明度可調出發/到達與入口卡片，查詢徽章染色保持不變。",
-            "地圖站卡新增換乘形式，2026年12月線網圖新增透明線路標識。",
-            "取消按鈕與搜尋按鈕對齊，徽章邊框完整顯示。",
+            "主頁卡片預設實白，透明度可在設定中調節。",
+            "北京車站結構框尺寸收緊並對準線路，減少疊壓。",
+            "補回部分車站結構顯示，無資料車站保持留空。",
         ],
         "en": [
-            "Beijing station structures align per line, coloured by line.",
-            "Home transparency now adjusts the trip and entry cards; query badge colours stay fixed.",
-            "Map station cards show transfer type; the Dec 2026 network map gains glass line labels.",
-            "Cancel aligns with Search; badge borders display in full.",
+            "Home cards are solid white by default; adjust transparency in Settings.",
+            "Beijing station structure boxes are tightened and centred on their lines.",
+            "Some station structures are restored; stations without data stay blank.",
         ],
     ]
 
@@ -87,7 +84,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C45" else { return nil }
+        guard build == "26C46" else { return nil }
         return Self.c35Lines[language]
     }
 

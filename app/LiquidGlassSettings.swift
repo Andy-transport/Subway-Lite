@@ -191,11 +191,21 @@ enum GlassSettings {
         }
     }
 
-    /// 主页透明度: ride-home line badges.
+    /// 主页透明度: ride-home line badges and the two
+    /// home cards. Default (C46, user 2026-12-21
+    /// 12:47): 1.0 = 100% opaque / 实白 when no value
+    /// is stored — the C45 inherit-legacy/0.45 default
+    /// left fresh installs with half-transparent cards.
+    /// A stored slider value is kept as-is; the legacy
+    /// single-slider key no longer seeds this scope.
     static var badgeHomeTransparency: CGFloat {
         get {
-            badgeTransparency(
+            if let v = UserDefaults.standard.object(
                 forKey: "metro-glass-badge-home-transparency")
+                as? Double {
+                return CGFloat(min(max(v, 0), 1))
+            }
+            return 1.0
         }
         set {
             setBadgeTransparency(
