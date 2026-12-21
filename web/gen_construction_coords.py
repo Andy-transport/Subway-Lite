@@ -293,6 +293,31 @@ SY_OVERRIDES = [
 ]
 SY_OVERRIDE_REPLACES = {"6号线一期", "9号线二期", "10号线二期"}
 
+# Shijiazhuang Line 1 extensions (user 2026-12-21
+# 石家庄1/3/4图建设供图不严格道路): the harvested
+# tuples for both Line 1 sections were the same two
+# east-side points, so 二期北段 and 三期 drew on top of
+# each other near 北宋. Rebuilt from published
+# alignments: 二期北段 福泽-东洋 3.1km along 新城大街
+# north (东上泽/东洋 estimated, flagged); 三期
+# 槐安西路-上庄-西王 3.77km along 上庄大街/中山西路
+# (槐安西路 at 上庄大街x槐安路, 上庄 at 中山西路x兴华街,
+# estimated, flagged). Operating termini carry latlng
+# coords so the extensions meet the operating line.
+# Construction paths for sjz are smooth station-to-
+# station corridors, not strict road routing.
+SJZ_OVERRIDES = [
+    ("1号线二期北段", "福泽—东洋", [
+        ("福泽", 38.15361, 114.61531, 0),
+        ("东上泽", 38.167, 114.616, 1),
+        ("东洋", 38.181, 114.617, 1)]),
+    ("1号线三期", "槐安西路—西王", [
+        ("槐安西路", 38.030, 114.372, 1),
+        ("上庄", 38.039, 114.384, 1),
+        ("西王", 38.03947, 114.40118, 0)]),
+]
+SJZ_OVERRIDE_REPLACES = {"1号线二期北段", "1号线三期"}
+
 
 def lines_of(data):
     if isinstance(data, list):
@@ -446,6 +471,8 @@ def main():
                 continue
             if city == "sy" and name in SY_OVERRIDE_REPLACES:
                 continue
+            if city == "sjz" and name in SJZ_OVERRIDE_REPLACES:
+                continue
             raw = [station_tuple(s)
                    for s in line.get("stations") or []]
             if city == "bj" and "京雄快线" in name:
@@ -459,6 +486,14 @@ def main():
             lines.append(entry)
         if city == "sy":
             for nm, seg, sts in SY_OVERRIDES:
+                lines.append({
+                    "line": nm, "segment": seg,
+                    "stations": [
+                        [n, lat, lon, 1] if est
+                        else [n, lat, lon]
+                        for n, lat, lon, est in sts]})
+        if city == "sjz":
+            for nm, seg, sts in SJZ_OVERRIDES:
                 lines.append({
                     "line": nm, "segment": seg,
                     "stations": [
