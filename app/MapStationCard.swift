@@ -184,6 +184,7 @@ private func mapCardColor(fromHex hex: String) -> Color? {
 struct MapStationBadgeView: View {
     let line: MapStationCardLine
     @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject private var glass = GlassTintModel.shared
 
     var body: some View {
         let bg = mapCardColor(fromHex: line.colorHex) ?? .gray
@@ -241,8 +242,10 @@ struct MapStationBadgeView: View {
         // one row. Official shape/colours unchanged, no
         // border; width stays content-sized.
         .frame(height: 58)
-        .background(bg)
-        .cornerRadius(2)
+        // 线路标识液态玻璃 (user 2026-12-21): same glass
+        // plate as LineBadgeView; solid plate when off.
+        .modifier(LineBadgeGlassPlate(bg: bg, radius: 2,
+                                      glassOn: glass.enabled))
         .overlay {
             if line.pinned {
                 RoundedRectangle(cornerRadius: 2, style: .continuous)

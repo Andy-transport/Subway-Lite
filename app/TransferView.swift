@@ -1811,6 +1811,7 @@ struct LineBadgeView: View {
     var locked: Bool = false
     var lockedRing: Bool = true
     @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject private var glass = GlassTintModel.shared
 
     var body: some View {
         let bg = transferColor(fromHex: colorHex)
@@ -1893,14 +1894,44 @@ struct LineBadgeView: View {
         // height per size; official shape/colours unchanged,
         // no border. Width stays content-sized.
         .frame(height: large ? 36 : 32)
-        .background(bg, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        // 线路标识液态玻璃 (user 2026-12-21): single-layer
+        // system liquid glass tinted with the line colour
+        // (not particularly transparent, tint kept), plate
+        // shape/text unchanged. Glass off / pre-26: the
+        // official solid plate as before.
+        .modifier(LineBadgeGlassPlate(bg: bg, radius: radius,
+                                      glassOn: glass.enabled))
         .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .overlay {
             if locked && lockedRing {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(colorScheme == .dark ? Color.white : fg, lineWidth: 2)
             }
+        }
+    }
+}
+
+/// Liquid-glass plate for line badges (user 2026-12-21
+/// 线路标识液态玻璃): iOS 26 + glass on = system glass
+/// tinted with the line colour at 0.75 (colour identity
+/// kept, not washed out); otherwise the solid official
+/// plate. One layer, no hand-built border/shadow.
+struct LineBadgeGlassPlate: ViewModifier {
+    let bg: Color
+    let radius: CGFloat
+    let glassOn: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), glassOn {
+            content.glassEffect(
+                .regular.tint(bg.opacity(0.75)),
+                in: RoundedRectangle(cornerRadius: radius,
+                                     style: .continuous))
+        } else {
+            content
+                .background(bg, in: RoundedRectangle(
+                    cornerRadius: radius, style: .continuous))
+                .clipShape(RoundedRectangle(
+                    cornerRadius: radius, style: .continuous))
         }
     }
 }
