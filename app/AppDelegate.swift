@@ -441,6 +441,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var cityPillTrailingConstraint: NSLayoutConstraint? // 26C29 Duo right side
     var cityPillHeightConstraint: NSLayoutConstraint?
     var cityPillWidthConstraint: NSLayoutConstraint? // Duo 44pt round tool button
+    var cityPillCenterXConstraint: NSLayoutConstraint? // C44 Duo right-column axis
     var mapExitSizeConstraints: [NSLayoutConstraint] = []
     var subBackTopConstraint: NSLayoutConstraint?
     var subHeaderGlass: UIVisualEffectView!
@@ -2471,12 +2472,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // 26C29: city button right side above 更多，
             // icon only, same axis; 更多 moves down one slot.
             cityPillLeadingConstraint?.isActive = false
-            cityPillTrailingConstraint?.constant =
-                view.safeAreaInsets.right + gapRight - 20
-            cityPillTrailingConstraint?.isActive = true
+            cityPillTrailingConstraint?.isActive = false
+            cityPillCenterXConstraint?.isActive = true
             mapToolsFallbackTop?.constant = pillTop + 56
         } else {
             mapToolsFallbackTrailing?.constant = -12
+            cityPillCenterXConstraint?.isActive = false
             cityPillTrailingConstraint?.isActive = false
             cityPillLeadingConstraint?.isActive = true
         }
@@ -3751,6 +3752,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // the Duo-only 44 width on fold/unfold.
         cityPillHeightConstraint = cityPill.heightAnchor.constraint(equalToConstant: 36)
         cityPillWidthConstraint = cityPill.widthAnchor.constraint(equalToConstant: 44)
+        // C44 (Duo 配线图页右列按钮偏了): pin the city
+        // button's centre to the tools pill's centre on Duo
+        // so both 44pt buttons share one axis regardless of
+        // safe-area/reserve arithmetic; trailing anchor is
+        // dropped while this is active (syncMapToolsLayout).
+        cityPillCenterXConstraint = cityPill.centerXAnchor.constraint(equalTo: mapToolsPill.centerXAnchor)
         cityPillHeightConstraint?.isActive = true
         mapExitSizeConstraints = [
             mapExitButton.widthAnchor.constraint(equalToConstant: 36),
@@ -6307,13 +6314,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if #available(iOS 26.0, *), GlassSettings.enabled {
             // B97: single-layer system glass, light tint only —
             // the old 0.55 black tint read as a solid black plate.
-            // 地图标识玻璃透明度 (user 2026-12-21): tint alpha
-            // follows the 线路标识透明度 slider; 45% keeps
-            // the shipped 0.22/0.30, floored so the label
-            // stays readable at full transparency.
-            let t = GlassSettings.constructionBadgeTransparency
-            let darkA = min(max(0.67 - t, 0.03), 0.55)
-            let lightA = min(max(0.75 - t, 0.03), 0.65)
+            // C44: tint fixed at the shipped 0.22/0.30;
+            // the 地图标识透明度 slider changes only the
+            // chip's overall alpha (placeMapLabel), never
+            // the tint strength.
+            let darkA: CGFloat = 0.22
+            let lightA: CGFloat = 0.30
             let glass = UIGlassEffect(style: .regular)
             glass.tintColor = UIColor {
                 $0.userInterfaceStyle == .dark
@@ -6387,6 +6393,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         glass.frame = CGRect(x: x + (w - cw) / 2,
                              y: y + h - ch, width: cw, height: ch)
         glass.layer.cornerRadius = min(14, ch / 2)
+        // C44 地图标识透明度: overall alpha only, tint fixed.
+        glass.alpha = 1 - 0.5 * GlassSettings.badgeMapTransparency
         let en = dict["en"] as? String ?? ""
         zhLabel.text = dict["zh"] as? String ?? ""
         enLabel.text = en
