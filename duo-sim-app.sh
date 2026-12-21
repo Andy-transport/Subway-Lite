@@ -1,4 +1,5 @@
 #!/bin/bash
+# Retry 2026-12-21: previous settings run 35 runner lost communication, no artifact.
 # iPhone Duo simulator full test (26B38 code on duo-sim-test branch).
 # Runs on Codemagic mac_mini_m2 / Xcode 27.2 OR GitHub Actions macOS
 # runner with Xcode 27.3 (user 2026-12-17: Codemagic minutes exhausted,
