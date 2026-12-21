@@ -5,8 +5,21 @@
 User ruling 2026-12-21: opened stations only; a real OSM
 platform/station face draws as the real face, a platform edge
 line draws as a widened schematic band (dashed in the app, so
-the schematic never reads as surveyed geometry), and a station
-with no OSM geometry stays blank. Each geometry carries the
+the schematic never reads as surveyed geometry). Later the
+same day the user reversed "no data stays blank" （留空的站
+都大概画，虚线标估算）: a station+line with no OSM geometry
+gets an estimated outline (kind="est", EST_LENGTH_M x
+EST_WIDTH_M, centred on its own line's track along the track
+tangent, short-dashed with near-zero fill in the app so it
+never reads as surveyed geometry or as an edge band). The
+estimate's centre is the bundled pin projected onto the
+line's adjacent track — for an offset interchange box
+（平安里 19号线， ~414 m from the shared pin) the along-track
+position is therefore itself estimated, which is exactly
+what the est styling says. Unopened/deferred stations still
+get nothing (none are in routes.json; the app additionally
+suppresses deferred-opening stations per line). Each
+geometry carries the
 app line key it belongs to so the app strokes/fills it in that
 line's own colour. Unopened/construction geometry is excluded
 here, and the app additionally suppresses deferred-opening
@@ -306,6 +319,15 @@ def nearest_on_polyline(p, pts_m):
 # （草桥大兴机场线 274x87 m, 郝家府 342 m station body).
 CAP_LENGTH_M = 260.0
 CAP_WIDTH_M = 60.0
+
+# Estimated outline size (C47, user 2026-12-21 留空大概画）:
+# a typical platform box, inside the one-ring caps above.
+# The app's runtime synthesis for a station+line missing
+# from the packed file uses the same size (RealMapView
+# computeStationOutlines), so packed and synthesised
+# estimates draw identically.
+EST_LENGTH_M = 180.0
+EST_WIDTH_M = 28.0
 
 
 def clip_rect(uv_pts, u_lo, u_hi, v_lo, v_hi):
@@ -924,10 +946,80 @@ def main():
     print(f"one-ring merge: {merged_away} geometries "
           f"merged/dropped")
 
+    # Estimated outlines (C47): every opened station+line
+    # still without a ring gets one estimated box, centred
+    # on its own line's track along the track tangent
+    # (user 2026-12-21 留空大概画，虚线标估算）. Centre =
+    # the bundled pin projected onto the adjacent track
+    # polyline (unclamped along the tangent, so a track
+    # slice ending short of the platform — 香山/蓟门桥
+    # 昌平线 — still centres the box at the pin's
+    # along-track position instead of the slice end).
+    # Guards: no coordinate or no axis geometry -> stays
+    # blank; centre >500 m from the pin is a track-data
+    # error / borrowed coordinate, not an estimate -> blank
+    # (same 500 m gate as the app's platform points).
+    # Deferred/unopened stations are not in routes.json and
+    # the app suppresses them per line on top of this.
+    est_added = 0
+    est_blank = []
+    for name, keys in serving.items():
+        have = {g["line"] for g in out.get(name, [])}
+        for key in keys:
+            if key in have:
+                continue
+            if name not in stations:
+                est_blank.append(f"{name}{key}(no-coord)")
+                continue
+            pin = stations[name]
+            axis_pts = axes.get((name, key), [])
+            if len(axis_pts) < 2:
+                est_blank.append(f"{name}{key}(no-axis)")
+                continue
+            dist, tangent, _lat, _beyond, q = \
+                nearest_on_polyline((0.0, 0.0), axis_pts)
+            if dist > 500:
+                est_blank.append(
+                    f"{name}{key}(track-{dist:.0f}m)")
+                continue
+            rad = math.radians(tangent)
+            u = (math.cos(rad), math.sin(rad))
+            v = (-math.sin(rad), math.cos(rad))
+            # Unclamped projection of the pin (origin) onto
+            # the tangent line through the nearest point.
+            along = -q[0] * u[0] - q[1] * u[1]
+            centre = (q[0] + along * u[0],
+                      q[1] + along * u[1])
+            kx = 111320 * math.cos(math.radians(pin[0]))
+            hl, hw = EST_LENGTH_M / 2, EST_WIDTH_M / 2
+            coords = []
+            for a, b in ((hl, hw), (-hl, hw),
+                         (-hl, -hw), (hl, -hw)):
+                p = (centre[0] + a * u[0] + b * v[0],
+                     centre[1] + a * u[1] + b * v[1])
+                coords.append(
+                    [round(pin[0] + p[1] / 111320, 6),
+                     round(pin[1] + p[0] / kx, 6)])
+            out[name].append({"line": key, "kind": "est",
+                              "coords": coords})
+            est_added += 1
+    print(f"estimated outlines: {est_added} added, "
+          f"{len(est_blank)} still blank {est_blank}")
+
     face_stations = {n for n, gs in out.items()
                      if any(g["kind"] == "face" for g in gs)}
+    edge_stations = {n for n, gs in out.items()
+                     if any(g["kind"] == "edge" for g in gs)}
+    est_only = {n for n, gs in out.items()
+                if all(g["kind"] == "est" for g in gs)}
     edge_only = {n for n, gs in out.items()
-                 if n not in face_stations}
+                 if n not in face_stations
+                 and n not in est_only}
+    ring_counts = defaultdict(int)
+    for gs in out.values():
+        for g in gs:
+            ring_counts[g["kind"]] += 1
+    station_lines = sum(len(set(v)) for v in serving.values())
     payload = {
         "city": "bj",
         "meta": {
@@ -939,16 +1031,28 @@ def main():
                      "face extent envelope; edge = platform "
                      "edge line(s) widened +-6m and merged to "
                      "one envelope per station+line, schematic "
-                     "(dashed in app); every outline capped "
-                     "260x60m and centred on its line's track",
+                     "(dashed in app); est = estimated outline "
+                     "180x28m centred on the line's track along "
+                     "its tangent where OSM has no geometry "
+                     "(short-dashed, near-zero fill in app, "
+                     "never surveyed geometry); every outline "
+                     "capped 260x60m and centred on its line's "
+                     "track",
             "openedOnly": True,
             "capLengthM": CAP_LENGTH_M,
             "capWidthM": CAP_WIDTH_M,
+            "estLengthM": EST_LENGTH_M,
+            "estWidthM": EST_WIDTH_M,
             "stationsTotal": len(serving),
             "stationsWithCoord": len(stations),
             "stationsFace": len(face_stations),
             "stationsEdgeOnly": len(edge_only),
+            "stationsEstOnly": len(est_only),
             "stationsAny": len(out),
+            "stationLinesTotal": station_lines,
+            "ringsFace": ring_counts["face"],
+            "ringsEdge": ring_counts["edge"],
+            "ringsEst": ring_counts["est"],
         },
         "stations": {n: out[n] for n in sorted(out)},
     }
@@ -960,12 +1064,17 @@ def main():
     print(f"wrote {dest} ({os.path.getsize(dest)} bytes)")
     print(f"coverage: operating {len(serving)} stations "
           f"({len(stations)} with coord); face {len(face_stations)}, "
-          f"edge-only {len(edge_only)}, any {len(out)}, "
-          f"blank {len(serving) - len(out)}")
+          f"edge-only {len(edge_only)}, est-only {len(est_only)}, "
+          f"any {len(out)}, blank {len(serving) - len(out)}; "
+          f"rings face {ring_counts['face']} / edge "
+          f"{ring_counts['edge']} / est {ring_counts['est']} "
+          f"of {station_lines} station-lines")
     print(f"dropped {dict(dropped)}")
     for probe in ("东四十条", "王府井", "西单", "东直门", "草桥",
                   "永安里", "南锣鼓巷", "金安桥", "前门",
-                  "3号航站楼", "东坝北", "管庄路西口"):
+                  "3号航站楼", "东坝北", "管庄路西口",
+                  "平安里", "蓟门桥", "角门东", "香山",
+                  "颐和园西门", "积水潭", "牡丹园"):
         gs = out.get(probe, [])
         print(probe, [(g["line"], g["kind"], len(g["coords"]))
                       for g in gs] or "blank")
