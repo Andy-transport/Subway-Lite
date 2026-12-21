@@ -63,18 +63,21 @@ struct UpdateNotesView: View {
             "错开型换乘站逐线显示站钉，线路不再斜切站台。",
             "地图菜单顺序调整，车型资料补齐多项字段。",
             "折叠屏内屏竖屏底栏不再遮挡列表内容。",
+            "车型参数说明补充，法律声明改跳官网。",
         ],
         "zh-Hant": [
             "北京車站結構補齊顯示，無站體資料的車站以虛線估算框示意。",
             "錯開型換乘站逐線顯示站釘，線路不再斜切月台。",
             "地圖選單順序調整，車型資料補齊多項欄位。",
             "摺疊屏內屏直屏底欄不再遮擋列表內容。",
+            "車型參數說明補充，法律聲明改跳官網。",
         ],
         "en": [
             "Beijing station structures now show for every station; stations without geometry use dashed estimated boxes.",
             "Offset interchange stations show per-line pins; lines no longer cut diagonally across platforms.",
             "Map menu order adjusted; many train model fields filled in.",
             "Foldable inner-screen portrait: the bottom bar no longer covers list content.",
+            "Train parameter note added; the legal notice now opens on the official site.",
         ],
     ]
 
@@ -87,7 +90,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C47" else { return nil }
+        guard build == "26C48" else { return nil }
         return Self.c35Lines[language]
     }
 
