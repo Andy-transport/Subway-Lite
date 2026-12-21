@@ -26,4 +26,4 @@ workflows:
     jobs:
       - build
 
-# trigger 26C52 0c9c20e line28-jingxiong
+# trigger 26C52 f4614b0 all-lines
