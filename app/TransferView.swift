@@ -736,6 +736,24 @@ final class TransferStore: ObservableObject {
                 if toBad { parts.append(t(toEmpty ? "tr.err.emptyTo" : "tr.err.noTo")) }
                 routeError = parts.joined(separator: "；")
             }
+            // iOS 26 crash defence (user 2026-12-21
+            // 23:15, empty origin+destination, tap
+            // Search): the button resigns focus, then
+            // invalidToken's onChange immediately
+            // re-focuses the failing field and reopens
+            // the suggestion strip in the same
+            // transaction as the routeError insertion
+            // and the glass capsules' geometry group —
+            // a focus flip-flop iOS 26 SwiftUI does not
+            // survive. Both ends empty needs no
+            // refocus/reopen: the error text alone is
+            // the feedback, focus stays where the user
+            // left it.
+            if fromEmpty && toEmpty {
+                invalidField = nil
+                suggestFor = nil
+                return
+            }
             invalidField = fromBad ? .from : .to
             invalidToken += 1
             suggestFor = invalidField

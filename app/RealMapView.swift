@@ -4100,6 +4100,84 @@ final class RealMapStore: ObservableObject {
                 }
             }
         }
+        // 建设地图 face (planOverlay, not Dec-2026): station
+        // structure must show there too (four-face ruling
+        // 地图/线网地图/建设地图/12月线网图； user
+        // 2026-12-21 建设地图站点结构缺失）. Operating
+        // stations already drew above; construction
+        // stations were excluded as unopened, so the
+        // construction lines had pins but no structure.
+        // Draw the same dashed estimated box (180x28 m,
+        // kind .estimated) for every packed construction
+        // station along its line's neighbour chord, plus
+        // Beijing 22号线/京雄快线 from the augmented
+        // engine data. Split 13/18 lines: operating
+        // stations keep their operating outline only,
+        // new split stations get the estimated box.
+        if planOverlay, !dec2026Overlay {
+            if constructionCoordCity == city,
+               let coordLines = constructionCoordLines {
+                for line in coordLines {
+                    let isSplit = line.line.hasPrefix("13号线改造拆分")
+                        || line.line.hasPrefix("18号线改造拆分")
+                    let color = constructionColorHex(for: line)
+                    let pts: [CLLocationCoordinate2D?] =
+                        line.stations.map { st in
+                            guard let lat = st.lat,
+                                  let lon = st.lon
+                            else { return nil }
+                            return constructionDrawCoord(
+                                name: st.name,
+                                packed: realMapDisplayCoord(
+                                    lat: lat, lng: lon))
+                        }
+                    for (i, st) in line.stations.enumerated() {
+                        guard let center = pts[i] else { continue }
+                        if isSplit,
+                           e.data.stationByName[st.name] != nil {
+                            continue
+                        }
+                        let prev = i > 0 ? pts[i - 1] : nil
+                        let next = i + 1 < pts.count
+                            ? pts[i + 1] : nil
+                        guard let axis = chordAxis(
+                                center: center,
+                                prev: prev, next: next)
+                        else { continue }
+                        add(name: st.name, colorHex: color,
+                            center: center, axis: axis,
+                            kind: .estimated,
+                            halfLen: 90.0, halfWid: 14.0)
+                    }
+                }
+            }
+            if e.city == "bj" {
+                for k in ["22", "JXB"] {
+                    guard let l = e.data.lines[k]
+                    else { continue }
+                    let names = l.stations
+                    for (i, name) in names.enumerated() {
+                        guard let center =
+                                stationDisplayCoord(name)
+                        else { continue }
+                        let prev = i > 0
+                            ? stationDisplayCoord(names[i - 1])
+                            : nil
+                        let next = i + 1 < names.count
+                            ? stationDisplayCoord(names[i + 1])
+                            : nil
+                        guard let axis = chordAxis(
+                                center: center,
+                                prev: prev, next: next)
+                        else { continue }
+                        add(name: name, colorHex: l.color,
+                            center: center, axis: axis,
+                            kind: .estimated,
+                            halfLen: 90.0, halfWid: 14.0)
+                    }
+                }
+            }
+        }
         return out
     }
 
