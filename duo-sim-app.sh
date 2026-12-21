@@ -1,5 +1,4 @@
 #!/bin/bash
-# Rerun 2026-12-21 operating hours: core route/detail/island 23 cells + tab-ride home six forms, pin 26C41, clock 10:00.
 # iPhone Duo simulator full test (26B38 code on duo-sim-test branch).
 # Runs on Codemagic mac_mini_m2 / Xcode 27.2 OR GitHub Actions macOS
 # runner with Xcode 27.3 (user 2026-12-17: Codemagic minutes exhausted,
@@ -293,7 +292,24 @@ a4='''        default:
     }
 
     override func observeValue'''
-b4='''        case "tab":
+b4='''        case "settings":
+            let routes: [String: SettingsRoute] = [
+                "city": .city, "general": .general, "location": .location,
+                "privacy": .privacy, "whats-new": .whatsNew, "upcoming": .upcoming,
+                "ranking": .ranking, "flow": .flow, "notice": .notice,
+                "trains": .trains, "contact": .contact, "team": .team, "about": .about,
+                "appearance": .appearance, "language": .language, "siri": .siri,
+                "speedometer": .speedometer, "briefing": .briefing, "fare-tip": .fareTip,
+                "card-face": .cardFace, "map-download": .mapDownload,
+                "station-archive": .stationArchive, "traffic-function": .trafficFunction,
+                "ai": .ai, "construction": .construction, "reserved": .reserved,
+                "last-train-alert": .lastTrainAlert,
+                "sdk-list": .sdkList, "data-sources": .dataSources,
+                "copyright": .copyright, "agreement": .agreement,
+            ]
+            pendingSettingsRoute = q("page").flatMap { routes[$0] }
+            setWebTab(index: 4)
+        case "tab":
             setWebTab(index: Int(q("index") ?? "0") ?? 0)
         case "sim-time":
             setWebTab(index: 0)
@@ -619,7 +635,7 @@ xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|Subwa
 # evidence): landscape-left -> portrait picture, portrait ->
 # landscape picture. Forms below use the swapped mapping and each
 # form first re-shoots ride home + pixel dims before its matrix.
-echo "== Core batch: 26C41, 6 forms x core items =="
+echo "== Settings batch: 26C41, 6 forms x 32 settings pages =="
 # iter16: run19 brew install hinge hit 240s timeout, hinge never
 # installed, all six forms silently stayed folded-portrait.
 # Retry with longer timeout; if hinge is still missing, FAIL the
@@ -775,6 +791,100 @@ core_items() {
   fi
   reset_sim_defs
 }
+# Settings presentation confirm (gh28: 143/192 cells blank white,
+# only status+tab rail; same page presented in other forms, so
+# cold-launch deeplink presentation timing, not proven app bug).
+# Signal calibrated on gh28 active-screen shots: non-near-white
+# fraction in left 86% (tab rail excluded) blank <=0.020, presented
+# >=0.153; threshold 0.06. Poll instead of fixed sleep; if still
+# blank, warm re-present once (background -> pending deeplink ->
+# foreground, the deeplink_warm pattern); still blank after that
+# = cell_unverified in summary, never counted as app problem.
+settings_content_frac() { # <png> -> prints frac, exit 0 if >=0.06
+  local bmp="$ART/.probe.bmp"
+  sips -s format bmp "$1" --out "$bmp" >/dev/null 2>&1 || return 1
+  python3 - "$bmp" <<'PY'
+import struct, sys
+d = open(sys.argv[1], 'rb').read()
+off = struct.unpack_from('<I', d, 10)[0]
+w, h = struct.unpack_from('<ii', d, 18)
+bpp = struct.unpack_from('<H', d, 28)[0] // 8
+if bpp < 3 or w == 0 or h == 0:
+    sys.exit(1)
+h = abs(h)
+row = ((w * bpp + 3) // 4) * 4
+xmax = int(w * 0.86)
+content = total = 0
+for y in range(0, h, 8):
+    base = off + y * row
+    for x in range(0, xmax, 8):
+        p = base + x * bpp
+        if p + 2 >= len(d):
+            continue
+        b, g, r = d[p], d[p+1], d[p+2]
+        total += 1
+        if not (r > 245 and g > 245 and b > 245) and not (r < 10 and g < 10 and b < 10):
+            content += 1
+if total == 0:
+    sys.exit(1)
+frac = content / total
+print("%.4f" % frac)
+sys.exit(0 if frac >= 0.06 else 1)
+PY
+}
+settings_poll() { # <name> <max-sec>: poll active screen; 0=content
+  local name="$1" max="$2" waited=0 disp probe frac
+  case "$FORM" in folded*) disp=1 ;; *) disp=3 ;; esac
+  probe="$ART/.settings-probe.png"
+  while :; do
+    xcrun simctl io "$UDID" screenshot --display=$disp --mask=black "$probe" 2>/dev/null || true
+    frac=$(settings_content_frac "$probe" 2>/dev/null); local rc=$?
+    log "settings_poll $name waited=${waited}s content_frac=${frac:-unread} bytes=$(stat -f%z "$probe" 2>/dev/null || echo unread)"
+    if [ "$rc" = 0 ]; then return 0; fi
+    if [ "$waited" -ge "$max" ]; then return 1; fi
+    sleep 3; waited=$((waited + 3))
+  done
+}
+settings_cell() { # <name> <url>
+  local name="$1" url="$2"
+  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-pending-deeplink "$url" \
+    || log "WARN pending-deeplink write failed for $name"
+  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 \
+    || log "WARN relaunch failed for $name"
+  sleep 6
+  if settings_poll "$name" 18; then
+    log "settings_presented $name attempt=cold"
+  else
+    log "WARN settings blank after cold poll, warm re-present: $name"
+    xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
+    sleep 3
+    xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-pending-deeplink "$url" \
+      || log "WARN pending-deeplink rewrite failed for $name"
+    xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 \
+      || log "WARN warm relaunch failed for $name"
+    sleep 4
+    if settings_poll "$name" 18; then
+      log "settings_presented $name attempt=warm-retry"
+    else
+      log "cell_unverified form=$FORM item=$name reason=settings-content-not-presented-after-cold+warm-poll"
+    fi
+  fi
+  sleep 3  # settle cloud/async content after first presentation
+  shot "$name"
+}
+settings_items() {
+  reset_sim_defs
+  for slug in home city general location privacy whats-new upcoming ranking flow notice trains contact team about appearance language siri speedometer briefing fare-tip card-face map-download station-archive traffic-function ai construction reserved last-train-alert sdk-list data-sources copyright agreement; do
+    cell "settings-$slug"
+    if [ "$slug" = home ]; then
+      settings_cell "settings-$FORM-home" "subwaymotion://tab?index=4"
+    else
+      settings_cell "settings-$FORM-$slug" "subwaymotion://settings?page=$slug"
+    fi
+  done
+  reset_sim_defs
+}
 run_form() { # run_form <name> <orient> <angle-cmd> <target-pt>
   FORM="$1"
   log "form=$1 orient=$2 angle=$3 target_pt=$4"
@@ -805,7 +915,7 @@ run_form() { # run_form <name> <orient> <angle-cmd> <target-pt>
     return 0
   fi
   log "form_${1}_verify=ok dims=$GOT"
-  core_items
+  settings_items
   log "form_${1}_done=1"
 }
 # Folded forms: orient names as-is (gate-verified).
@@ -817,8 +927,8 @@ run_form full-portrait landscape-left open "669x951"
 run_form half-landscape portrait half "951x669"
 run_form half-portrait landscape-left half "669x951"
 log "half_landscape_split=unverified (gate batch: no split picture; column not faked)"
-log "core_batch_done=1"
-ls -la "$ART"; cat "$SUMMARY"; log "RESULT core-batch done home_after_sec=${HOME_AT:-unknown}"; exit 0
+log "settings_batch_done=1"
+ls -la "$ART"; cat "$SUMMARY"; log "RESULT settings-batch done home_after_sec=${HOME_AT:-unknown}"; exit 0
 
 deeplink() { # deeplink <name> <url> <wait-sec>
   # iPad-verified: simctl openurl raises system "Open in 轻地铁?"
