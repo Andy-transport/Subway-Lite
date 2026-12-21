@@ -471,18 +471,54 @@ enum DuoLayout {
             || isWideColumnLayout(contentWidth: contentWidth)
     }
 
-    /// Bottom clearance for scrollable content under
-    /// the floating bottom tab bar (run #21: 全展竖 /
-    /// 半展竖 669x951 底栏压末行/末卡 — the bar floats
-    /// over the page and the pages' 24-28pt bottom
-    /// padding left the last row under it). Only the
-    /// unfolded-portrait posture has a bottom bar;
-    /// landscape / folded keep the right/left sidebar
-    /// and need none. Bar height ~64pt (run #21
-    /// screenshots) + 34pt breathing room; pages take
-    /// max(their own padding, this).
+    /// Bottom clearance under the floating bottom tab
+    /// bar (run #21 / C41 audit: 全展竖 / 半展竖
+    /// 669x951 底栏压末行/末卡, 设置右栏轨道视野半遮,
+    /// tab-stations 列表截断下空白). Measured from the
+    /// system tab bar's REAL frame in the key window —
+    /// the same geometry reportBarFrame reports to the
+    /// web as --bar-clear — never a guessed bar height:
+    /// the old fixed 64+34 both under-cleared the pill
+    /// on some pages and, stacked on the system safe
+    /// area, double-counted into a blank strip below
+    /// the stations list. Only the unfolded-portrait
+    /// posture has a bottom bar; landscape / folded
+    /// keep the side sidebar, iPhone/iPad keep their
+    /// settled under-glass scrolling, and a hidden or
+    /// side/top bar measures 0, so no padding is added
+    /// there. Roots apply it via duoBottomBarViewport()
+    /// below; inner scroll tails keep only their normal
+    /// end padding (no second clearance stacked inside).
     static var bottomTabBarClearance: CGFloat {
-        isUnfoldedPortrait ? 64 + 34 : 0
+        guard isUnfoldedPortrait, let win = keyWindow
+        else { return 0 }
+        // Depth-limited: the system bar sits a few
+        // levels under the window (root -> tab
+        // controller view -> tab bar); never walk the
+        // hosted pages' view trees on every render.
+        func findTabBar(_ view: UIView,
+                        depth: Int) -> UITabBar? {
+            if let bar = view as? UITabBar, !bar.isHidden,
+               bar.alpha > 0.01 { return bar }
+            guard depth < 6 else { return nil }
+            for sub in view.subviews {
+                if let bar = findTabBar(sub,
+                                        depth: depth + 1) {
+                    return bar
+                }
+            }
+            return nil
+        }
+        guard let bar = findTabBar(win, depth: 0)
+        else { return 0 }
+        let f = bar.convert(bar.bounds, to: win)
+        // Horizontal bottom bar only (side/top bars and
+        // a bar mid-hide animation measure 0).
+        guard f.width > f.height,
+              f.minY > win.bounds.height / 2,
+              f.minY < win.bounds.height
+        else { return 0 }
+        return max(0, win.bounds.height - f.minY)
     }
 
     static func centerLeadingPadding(contentWidth: CGFloat) -> CGFloat {
@@ -500,6 +536,46 @@ private struct DuoScreenCentered: ViewModifier {
                     .onAppear { width = g.size.width }
                     .onChange(of: g.size.width) { width = $0 }
             })
+    }
+}
+
+/// Duo unfolded-portrait bottom-bar viewport (C47):
+/// shrink the page viewport so its bottom edge rests
+/// exactly at the floating pill's top edge — no list
+/// row (mid-scroll or last) ever sits under the pill,
+/// and no blank strip is left below the list either.
+/// The padding amount is the measured system bar
+/// clearance (DuoLayout.bottomTabBarClearance); the
+/// ignoresSafeArea(.bottom) OUTSIDE the padding is
+/// what makes the arithmetic land on the pill top:
+/// a plain .padding(.bottom, clearance) is applied
+/// inside the system safe area, so it stacked on the
+/// safe-area inset the hosting already carried and
+/// clipped the stations list a full clearance above
+/// the pill (C41 tab-stations 截断下空白), while
+/// pages whose List frame extends under the safe
+/// area (settings detail column) still ran rows
+/// under the pill. Clearance 0 (every other posture,
+/// bar hidden/side/top) leaves the page untouched.
+private struct DuoBottomBarViewport: ViewModifier {
+    func body(content: Content) -> some View {
+        let clearance = DuoLayout.bottomTabBarClearance
+        if clearance > 0 {
+            content
+                .padding(.bottom, clearance)
+                .ignoresSafeArea(.container, edges: .bottom)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// See DuoBottomBarViewport. Apply once at a tab
+    /// page root (Transfer / Stations / Settings);
+    /// inner scroll views keep normal end padding.
+    func duoBottomBarViewport() -> some View {
+        modifier(DuoBottomBarViewport())
     }
 }
 

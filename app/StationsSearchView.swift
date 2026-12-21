@@ -356,7 +356,7 @@ struct StationsSearchRootView: View {
         // clearance so no row ever sits under it; the
         // hosting page background fills the strip
         // below. Other postures: clearance 0.
-        .padding(.bottom, DuoLayout.bottomTabBarClearance)
+        .duoBottomBarViewport()
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageWidth = g.size.width }
@@ -455,17 +455,14 @@ struct StationsSearchHomeView: View {
         return pageWidth * 0.65
     }
 
-    /// Bottom scroll clearance: unfolded Duo portrait
-    /// keeps the floating bottom tab bar over the
-    /// tiled columns (run #21: it pressed the last
-    /// list rows / detail buttons / timetable rows),
-    /// so scroll content ends 112pt above the window
-    /// bottom there and the last row can scroll clear
-    /// of the bar. Other postures keep the settled
-    /// 24pt tail (side sidebar / hidden bar).
-    private var scrollBottomClearance: CGFloat {
-        DuoLayout.isUnfoldedPortrait ? 112 : 24
-    }
+    /// Bottom scroll tail. Unfolded-portrait bottom-bar
+    /// clearance is the root viewport's job
+    /// (duoBottomBarViewport ends the page at the pill
+    /// top); stacking a second 112pt tail inside left
+    /// a blank strip below the last row (C41
+    /// tab-stations 截断下空白). Settled 24pt tail in
+    /// every posture.
+    private var scrollBottomClearance: CGFloat { 24 }
     private var pageBackground: Color {
         colorScheme == .dark ? .black : .white
     }
@@ -1672,8 +1669,7 @@ struct StationsStationDetailView: View {
                     widgetStationButton
                     noteText
                 }
-                .padding(.bottom,
-                         DuoLayout.isUnfoldedPortrait ? 112 : 24)
+                .padding(.bottom, 24)
                 // Duo left safe 20pt total (user
                 // 2026-12-19): content pads 16pt, main
                 // container adds 4pt on Duo in push
@@ -3156,13 +3152,10 @@ struct StationsFullDayTimetableView: View {
             // tiled headers (user 2026-12-19 spec).
             .padding(.trailing, 16)
             .padding(.top, 8)
-            // Unfolded portrait: floating bottom tab
-            // bar stays over the tiled pane (run #21
-            // timetable bottom rows pressed); end the
-            // scroll 112pt above the window bottom so
-            // the last grid row scrolls clear of it.
-            .padding(.bottom,
-                     DuoLayout.isUnfoldedPortrait ? 112 : 16)
+            // Normal scroll tail; unfolded-portrait
+            // bottom-bar clearance is the root
+            // viewport's (duoBottomBarViewport).
+            .padding(.bottom, 16)
         }
         .padContentColumn(background: nil)
         // B86: grouped grey page so the pure-white timetable

@@ -616,6 +616,15 @@ final class TransferStore: ObservableObject {
     /// pickSuggest (user 2026-11-30 screenshot: 东直门 card still
     /// showing after both ends were set).
     func suggestVisible(for which: TransferField) -> Bool {
+        // Non-operating gate up (C41 48-city audit, 27
+        // cells): the destination suggestion strip hung
+        // over the disabled Search / Cancel row while
+        // the 不在运营时间 note showed below. Both ends
+        // are already resolved in that state, so the
+        // panel has nothing to pick — hide it until the
+        // user edits a field (onQueryInput clears the
+        // gate via the station reset).
+        guard !noServiceBlocked else { return false }
         guard suggestFor == which else { return false }
         let st = which == .from ? fromStation : toStation
         let q = which == .from ? fromQuery : toQuery
@@ -741,6 +750,7 @@ final class TransferStore: ObservableObject {
         if fs.n == ts.n, viaStations.isEmpty,
            e.sameStationTransferRoutes(station: fs.n).isEmpty {
             routeError = t("tr.err.same")
+            suggestFor = nil
             return
         }
         // 规划途径车站 deep link: plan leg by leg through the
@@ -763,6 +773,7 @@ final class TransferStore: ObservableObject {
         let list = e.findRoutes(fromName: fs.n, toName: ts.n)
         if list.isEmpty {
             routeError = (fs.n == "潞阳" || ts.n == "潞阳") ? t("tr.err.luyang") : t("tr.err.noroute")
+            suggestFor = nil
             return
         }
         // B10: a 首班车/末班车 condition must resolve BEFORE the
@@ -781,6 +792,10 @@ final class TransferStore: ObservableObject {
         // and a blocked search leaves trip + results intact.
         if e.noOperableRouteStrict(list) {
             routeError = t("tr.op.noService")
+            // Both ends resolved: close the suggestion
+            // strip so it cannot cover Search / Cancel
+            // over the non-operating note (C41 audit).
+            suggestFor = nil
             return
         }
         commitSearchEndpoints(e, fs: fs, ts: ts)
@@ -909,6 +924,7 @@ final class TransferStore: ObservableObject {
             guard let leg = list.filter({ e.routeOperableStrict($0) }).min(by: nearer) else {
                 e.departTime = savedDepart
                 routeError = list.isEmpty ? t("tr.err.noroute") : t("tr.op.noService")
+                suggestFor = nil
                 return false
             }
             legs.append(leg)
@@ -2973,7 +2989,7 @@ struct TransferHomeView: View {
         // GeometryReader then measures the shrunk
         // height, which homeColumn's centring drop
         // keys off. Other postures: clearance 0.
-        .padding(.bottom, DuoLayout.bottomTabBarClearance)
+        .duoBottomBarViewport()
         .duoScreenCentered()
         .background(GeometryReader { g in
             Color.clear
@@ -3051,9 +3067,7 @@ struct TransferHomeView: View {
     /// clear of the status/punch-hole column, and the
     /// right-column buttons do not move. Only with no
     /// secondary pane open (tiled left column keeps
-    /// its settled top alignment beside the pane) and
-    /// only on tall-enough Duo windows (folded
-    /// left-landscape 466pt tall keeps its layout);
+    /// its settled top alignment beside the pane);
     /// iPhone/iPad unchanged. The scroll area below
     /// shrinks by the drop and still scrolls.
     private var homeTopDrop: CGFloat {
@@ -3066,14 +3080,19 @@ struct TransferHomeView: View {
         // pageHeight measured the collapsed column
         // (empty results ScrollView), so the >=550
         // guard never fired there. Key the drop off
-        // the real window height (minus the portrait
-        // bottom-bar clearance) instead; tall-enough
-        // postures only, folded left-landscape keeps
-        // its layout.
+        // the real window height (minus the measured
+        // portrait bottom-bar clearance) instead.
+        // C47: folded left-landscape (678x466) was the
+        // last posture excluded by that guard and the
+        // only one still top-anchored with the lower
+        // half blank (C41 tab-ride 六形态下空） — centre
+        // there too; the drop formula itself keeps the
+        // block inside the window, and a block that
+        // nearly fills the height drops ~0.
         let fullHeight = max(pageHeight,
             DuoLayout.windowSize.height
                 - DuoLayout.bottomTabBarClearance)
-        guard fullHeight >= 550 else { return 0 }
+        guard fullHeight >= 440 else { return 0 }
         return max(0, (fullHeight - homeTopBlockHeight) / 2)
     }
 
@@ -3167,13 +3186,12 @@ struct TransferHomeView: View {
                 ScrollView {
                     scrollContent
                         .padding(.horizontal, 16)
-                        // Run #21 竖屏底栏压内容: last
-                        // card clears the floating bottom
-                        // bar (bar height + 34, see
-                        // DuoLayout.bottomTabBarClearance).
-                        .padding(.bottom, max(
-                            compactHeight ? 12 : 24,
-                            DuoLayout.bottomTabBarClearance))
+                        // Bottom-bar clearance lives at
+                        // the root viewport
+                        // (duoBottomBarViewport); this is
+                        // only the normal scroll tail.
+                        .padding(.bottom,
+                                 compactHeight ? 12 : 24)
                         .id("transferTop")
                 }
                 // Search-history card must not be draggable
@@ -3740,6 +3758,14 @@ struct TransferHomeView: View {
     // the fields card (see fieldsCardWithSuggest); capped at 300pt
     // with internal scrolling so it stays reachable above the
     // keyboard.
+    private var suggestionPanelCap: CGFloat {
+        let base = max(300, pageHeight * 0.62)
+        guard DuoLayout.bottomTabBarClearance > 0,
+              pageHeight > 0 else { return base }
+        let panelTop = homeTopDrop + fieldsCardHeight + 20
+        return min(base, max(120, pageHeight - panelTop))
+    }
+
     private func suggestionPanel(_ which: TransferField) -> some View {
         let list = store.suggestions(for: which)
         // Fixed station-name column (user 2026-12-04: 徽章不齐 —
@@ -3775,9 +3801,18 @@ struct TransferHomeView: View {
         // half the tall unfolded page empty below.
         // Cap by page height instead (keyboard shrinks
         // pageHeight, so the cap follows it); short
-        // pages keep the old 300pt floor.
+        // pages keep the old 300pt floor. In the Duo
+        // unfolded-portrait bottom-bar posture the
+        // centred home block leaves less room below
+        // the fields card than that cap assumes, and
+        // the overlay panel (unclipped by the root
+        // viewport) ran its last rows under the pill
+        // (C41 from-picker 底栏压): cap it to the
+        // space actually remaining above the pill —
+        // pageHeight already measures the shrunk
+        // viewport — and let it scroll internally.
         .frame(height: min(suggestContentHeight,
-                           max(300, pageHeight * 0.62)))
+                           suggestionPanelCap))
         // C38 (user 2026-12-20 「边」): the
         // panel's edges align with the fields
         // card above it — same width (pinned
@@ -4500,10 +4535,9 @@ struct RouteResultsView: View {
         .padding(.trailing, wide ? 0 : tiled ? 16 : 12)
         .padding(.top, (wide ? 14 : 8)
             + (tiled ? DuoLayout.tiledHeaderTopInset : 0))
-        // Run #21: last route card clears the
-        // portrait floating bottom bar.
-        .padding(.bottom, max(24,
-                              DuoLayout.bottomTabBarClearance))
+        // Normal scroll tail; bottom-bar clearance
+        // is the root viewport's (duoBottomBarViewport).
+        .padding(.bottom, 24)
     }
 
     private var wideSummaryHeader: some View {
@@ -4785,12 +4819,11 @@ struct TransferCityPickerView: View {
             bjPlanExpanded = false
         }
         }
-        // Run #21: last city row clears the portrait
-        // floating bottom bar (0 in other postures).
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(
-                height: DuoLayout.bottomTabBarClearance)
-        }
+        // No bottom safeAreaInset spacer: the root
+        // viewport already ends at the pill top in
+        // unfolded portrait (duoBottomBarViewport);
+        // a spacer here double-counted into a blank
+        // strip below the last city row.
         // 切换城市也铺满 (2026-12-18): full width on
         // Duo and iPad, sidebar/top bar floats over.
         .padContentColumn(fullBleed: true)
@@ -5497,10 +5530,9 @@ struct RouteDetailView: View {
                          ? 20 : 16)
                 .padding(.trailing, 16)
                 .padding(.top, 10)
-                // Run #21: timeline end clears the
-                // portrait floating bottom bar.
-                .padding(.bottom, max(28,
-                    DuoLayout.bottomTabBarClearance))
+                // Normal scroll tail; bottom-bar
+                // clearance is the root viewport's.
+                .padding(.bottom, 28)
             }
         }
         }

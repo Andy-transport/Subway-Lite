@@ -292,8 +292,17 @@ final class SearchConditionsViewController: UIViewController {
         if pickerHeightConstraint != nil {
             // Height CAP (<=), not a fixed height: tall
             // windows keep the picker's intrinsic height.
+            // Floor raised C47 (C41 query-time 左横滚轮遮）:
+            // the old 132pt / 32% cap (~149pt at 466pt
+            // tall) compressed the wheels below their
+            // row height — only two faded rows showed and
+            // the selected row sat on the picker's bottom
+            // edge under the buttons. ~186pt shows the
+            // selected row plus neighbours; the page
+            // scrolls (scroll bottom inset below) for
+            // the sections under it.
             let h = view.bounds.height < 500
-                ? max(132, view.bounds.height * 0.32) : 1000
+                ? max(186, view.bounds.height * 0.40) : 1000
             if pickerHeightConstraint.constant != h {
                 pickerHeightConstraint.constant = h
             }

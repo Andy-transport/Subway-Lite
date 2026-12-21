@@ -1189,18 +1189,29 @@ final class RealMapStore: ObservableObject {
     // platform/station faces and widened platform-edge
     // bands, each tagged with its line key so it draws in
     // that line's colour (user 2026-12-21: 有真实面的画
-    // 真面，边线站加宽示意并标注，无数据留空；未开通站
-    // 不标结构；每个线路标每个线路的颜色）. Beijing
-    // coverage in the packed file (C46): 177/423 stations
-    // with a real face, 269/423 with a face or an edge
-    // band, the rest blank — nothing is traced from Amap's
+    // 真面，边线站加宽示意并标注；未开通站不标结构；
+    // 每个线路标每个线路的颜色）. Later the same day
+    // the user reversed 无数据留空 （留空的站都大概画，
+    // 虚线标估算）: a station+line with no OSM geometry
+    // carries an estimated outline (kind "est", 180x28 m
+    // centred on its line's track along the tangent,
+    // short-dashed with near-zero fill). Beijing coverage
+    // in the packed file (C47): 423/423 stations, 540/540
+    // station-lines — 200 real-face rings, 125 edge-band
+    // rings, 215 estimated rings, none blank. A packed
+    // file predating est outlines is topped up at runtime
+    // by the same synthesis (computeStationOutlines), so
+    // coverage never depends on the pack's age. Nothing
+    // is traced from Amap's
     // station bodies. Attribution is per-line geometric
     // matching in the generator AND re-validated here at
     // draw time (validatedStructureGeoms, C45/C46): a
     // geometry whose centre is not on its line's track or
     // whose axis does not run along it is re-attributed to
     // the serving line it actually matches, or dropped
-    // blank — never dyed a guessed colour （王府井 1号线
+    // (the runtime est synthesis then fills that
+    // station+line with an estimated outline instead of a
+    // blank) — never dyed a guessed colour （王府井 1号线
     // 横框曾染 8号线绿）; each station+line then draws ONE
     // ring capped at 260x60 m and centred on its track
     // （东四十条 double-band cross, C45 device fault). Other
@@ -1310,7 +1321,9 @@ final class RealMapStore: ObservableObject {
                     list.append(StructureGeom(
                         line: line,
                         kind: kindRaw == "edge"
-                            ? .edge : .face,
+                            ? .edge
+                            : (kindRaw == "est"
+                               ? .estimated : .face),
                         center: center, coords: coords))
                 }
                 if !list.isEmpty { parsed[station] = list }
@@ -1455,7 +1468,13 @@ final class RealMapStore: ObservableObject {
     /// Track polyline for one inter-station segment, trimmed
     /// / extended so it starts and ends exactly at the two
     /// station pins (user 2026-12-13: 「这个线的端点一定要
-    /// 在这个站里面」). The OSM slice endpoints sit wherever
+    /// 在这个站里面」). The endpoint pin is the line's OWN
+    /// pin where the station has one (C47 per-line pins,
+    /// linePinCoords): trimming 东直门 13号线 to the shared
+    /// pin at the 2号线 box pulled its track into a V-shaped
+    /// diagonal chord across its own platform box (C46
+    /// device screenshot), and 平安里 19号线 had no pin at
+    /// its platform at all. The OSM slice endpoints sit wherever
     /// the relation was cut — median 17 m from the pin, and
     /// a terminus slice can end metres short of the dot
     /// （东四十条 3号线 ended 4.6 m south of the pin) — so
@@ -1480,8 +1499,10 @@ final class RealMapStore: ObservableObject {
         guard let seg = trackSegmentCoords(line: line,
                                            from: from, to: to)
         else { return nil }
-        guard let pinA = stationDisplayCoord(from),
-              let pinB = stationDisplayCoord(to),
+        guard let pinA = linePinCoord(from, line: line)
+                ?? stationDisplayCoord(from),
+              let pinB = linePinCoord(to, line: line)
+                ?? stationDisplayCoord(to),
               let head = seg.first else { return seg }
         // Local metres around the slice head.
         let kx = 111_320 * cos(head.latitude * .pi / 180)
@@ -1622,6 +1643,12 @@ final class RealMapStore: ObservableObject {
     struct TransferLinkPath: Identifiable {
         var id: String
         var coords: [CLLocationCoordinate2D]
+        /// Dashed where the channel ends at a per-line pin
+        /// (C47: 线间虚线换乘通道 — 东直门 13号线 pin to the
+        /// 2号线 pin, 平安里 19号线 pin to the 4/6号线 pin).
+        /// Construction-map channels keep the thin solid
+        /// stroke they already had.
+        var dashed: Bool = false
     }
 
     /// One map line badge （每线挂标识， user 2026-12-20
@@ -1658,6 +1685,16 @@ final class RealMapStore: ObservableObject {
     ///     band and merged to one envelope per station+line
     ///     at pack time; dashed stroke + lighter fill so
     ///     the schematic never reads as a surveyed face.
+    ///   estimated — no OSM geometry for this station+line
+    ///     (C47, user 2026-12-21 留空大概画，虚线标估算）:
+    ///     a 180x28 m box centred on the line's own track
+    ///     along the track tangent (packed kind "est", or
+    ///     synthesised at runtime when the pack predates
+    ///     est outlines / validation dropped the packed
+    ///     geometry). Short dash [2,3] + near-zero fill +
+    ///     softer stroke, so it reads as an estimate next
+    ///     to the edge band's [5,4] dash and the face's
+    ///     solid stroke — the three kinds are the legend.
     ///   schematic — cities without structure data (and
     ///     Beijing until the structure file is bundled):
     ///     the rounded ~190 x 36 m platform box, centred
@@ -1672,7 +1709,7 @@ final class RealMapStore: ObservableObject {
     ///     packed 大兴机场线北延 construction box, now
     ///     removed with all construction outlines).
     struct StationOutline: Identifiable {
-        enum Kind { case schematic, face, edge }
+        enum Kind { case schematic, face, edge, estimated }
         var id: String
         var name: String
         var colorHex: String
@@ -1860,7 +1897,42 @@ final class RealMapStore: ObservableObject {
     /// all (the `complete` gate) and likewise fall back.
     private var platformPoints:
         [String: [String: CLLocationCoordinate2D]] = [:]
+    /// Per-line pins (C47, user 2026-12-21 平安里 19号线
+    /// 缺站钉 / 东直门 13号线 V形斜切）: station name ->
+    /// line key -> pin coord (display), for an interchange
+    /// line whose platform point sits >60 m from the main
+    /// pin — the same separation gate the transfer channel
+    /// already used, so a crossing interchange （西单/王府井，
+    /// platform points within ~40 m of the pin) keeps its
+    /// single shared pin and only genuinely offset boxes
+    /// （东直门 13号线 ~195 m, 平安里 19号线 ~414 m) gain a
+    /// pin of their own. The pin sits on the line's track
+    /// at its structure outline's centre where the packed
+    /// structure file has one for that line and the centre
+    /// is within 60 m of the platform point （东直门 13号线
+    /// face centre projected onto the track), else at the
+    /// platform point （平安里 19号线： the bundled pin
+    /// projected onto the 19号线 track — along-track
+    /// position estimated, matching its est outline).
+    /// The line's track trims to its own pin
+    /// (trimmedTrackCoords), so the alignment runs straight
+    /// through its platform instead of chord-cutting to the
+    /// shared pin, and a dashed transfer channel joins the
+    /// per-line pin back to the main pin. Computed with
+    /// the snap table on the same cache cycle.
+    private var linePinCoords:
+        [String: [String: CLLocationCoordinate2D]] = [:]
     private var snappedModelVersion = -1
+
+    private func linePinCoord(
+        _ name: String, line: String
+    ) -> CLLocationCoordinate2D? {
+        if snappedModelVersion != modelVersion {
+            computeSnappedCoords()
+            snappedModelVersion = modelVersion
+        }
+        return linePinCoords[name]?[line]
+    }
 
     private func snappedCoord(for name: String) -> CLLocationCoordinate2D? {
         if snappedModelVersion != modelVersion {
@@ -2202,6 +2274,7 @@ final class RealMapStore: ObservableObject {
         snappedCoords = [:]
         transferLinkPaths = []
         platformPoints = [:]
+        linePinCoords = [:]
         // trackCity guard: never snap this city's pins to a
         // previous city's track table still in flight.
         guard let e = engine, !trackSegs.isEmpty,
@@ -2393,90 +2466,161 @@ final class RealMapStore: ObservableObject {
             }
             var cur = exactCandidate()
             if !acceptable(cur) { cur = averageCandidate() }
+            // Main pin position in local metres; the bundled
+            // pin (origin) unless the snap or the cluster
+            // below moves it. Per-line pins are then measured
+            // against it (C47).
+            var mainPinPt: Pt = (0, 0)
             if acceptable(cur) {
+                mainPinPt = cur
                 snappedCoords[st.n] = CLLocationCoordinate2D(
                     latitude: base.latitude + cur.y / ky,
                     longitude: base.longitude + cur.x / kx)
+            } else if lines.count >= 2, origMax > 15,
+                      origMax <= 500 {
+                // Unsnapped interchange (non-crossing station
+                // boxes): the pin moves onto the platform-point
+                // cluster serving the most lines — 草桥's pin
+                // belongs at the 19号线/大兴机场线 box, not on
+                // 10号线 250 m away (user 2026-12-13, first
+                // screenshot over the second). Clusters are
+                // platform points within 60 m of each other;
+                // ties go to the cluster nearest the bundled
+                // pin, so a plain two-box interchange （南锣鼓巷）
+                // keeps its pin on its own line. Offline audit:
+                // 154 such interchanges, 30 pins move >30 m,
+                // the largest 350 m （上海火车站 3/4号线 cluster).
+                var clusters: [[Int]] = []
+                for i in platform.indices {
+                    let p = platform[i].pt
+                    if let ci = clusters.firstIndex(where: { c in
+                        c.contains(where: {
+                            hypot(p.x - platform[$0].pt.x,
+                                  p.y - platform[$0].pt.y) <= 60
+                        })
+                    }) {
+                        clusters[ci].append(i)
+                    } else {
+                        clusters.append([i])
+                    }
+                }
+                func centroid(_ c: [Int]) -> Pt {
+                    (c.reduce(0) { $0 + platform[$1].pt.x }
+                        / Double(c.count),
+                     c.reduce(0) { $0 + platform[$1].pt.y }
+                        / Double(c.count))
+                }
+                if let target = clusters.min(by: { a, b in
+                    if a.count != b.count { return a.count > b.count }
+                    let ca = centroid(a), cb = centroid(b)
+                    return hypot(ca.x, ca.y) < hypot(cb.x, cb.y)
+                }) {
+                    mainPinPt = centroid(target)
+                    if hypot(mainPinPt.x, mainPinPt.y) > 1 {
+                        snappedCoords[st.n] =
+                            CLLocationCoordinate2D(
+                                latitude: base.latitude
+                                    + mainPinPt.y / ky,
+                                longitude: base.longitude
+                                    + mainPinPt.x / kx)
+                    }
+                }
+            } else if origMax > 500 {
+                // Km-scale track-data error / borrowed
+                // coordinate: no cluster move, no per-line
+                // pin, no channel streaking across the map.
                 continue
             }
-            // Unsnapped interchange (non-crossing station
-            // boxes): the pin moves onto the platform-point
-            // cluster serving the most lines — 草桥's pin
-            // belongs at the 19号线/大兴机场线 box, not on
-            // 10号线 250 m away (user 2026-12-13, first
-            // screenshot over the second) — and a thin
-            // solid transfer channel connects it to each
-            // far line's platform point. Clusters are
-            // platform points within 60 m of each other;
-            // ties go to the cluster nearest the bundled
-            // pin, so a plain two-box interchange （南锣鼓巷）
-            // keeps its pin on its own line. Offline audit:
-            // 154 such interchanges, 30 pins move >30 m,
-            // the largest 350 m （上海火车站 3/4号线 cluster).
-            guard lines.count >= 2, origMax > 15,
-                  origMax <= 500 else { continue }
-            var clusters: [[Int]] = []
-            for i in platform.indices {
-                let p = platform[i].pt
-                if let ci = clusters.firstIndex(where: { c in
-                    c.contains(where: {
-                        hypot(p.x - platform[$0].pt.x,
-                              p.y - platform[$0].pt.y) <= 60
-                    })
-                }) {
-                    clusters[ci].append(i)
-                } else {
-                    clusters.append([i])
-                }
-            }
-            func centroid(_ c: [Int]) -> Pt {
-                (c.reduce(0) { $0 + platform[$1].pt.x }
-                    / Double(c.count),
-                 c.reduce(0) { $0 + platform[$1].pt.y }
-                    / Double(c.count))
-            }
-            guard let target = clusters.min(by: { a, b in
-                if a.count != b.count { return a.count > b.count }
-                let ca = centroid(a), cb = centroid(b)
-                return hypot(ca.x, ca.y) < hypot(cb.x, cb.y)
-            }) else { continue }
-            let pinPt = centroid(target)
-            let pinCoord = CLLocationCoordinate2D(
-                latitude: base.latitude + pinPt.y / ky,
-                longitude: base.longitude + pinPt.x / kx)
-            if hypot(pinPt.x, pinPt.y) > 1 {
-                snappedCoords[st.n] = pinCoord
-            }
+            // Per-line pins + dashed transfer channels (C47).
+            // Only a genuinely separated box (>60 m from the
+            // main pin) gets its own pin. Near-crossing
+            // interchanges （东直门： main pin ~21 m from both
+            // the 2号线 and 首都机场线 platform points) keep
+            // the single shared pin — two collinear channel
+            // stubs through it read as one white line
+            // overshooting the station (user 2026-12-15
+            // screenshot). A far platform point that is just
+            // a track slice endpoint still gets its pin:
+            // 东直门 13号线's terminus box really sits ~195 m
+            // north of the main pin and its slice ends there,
+            // so excluding slice ends left the yellow line
+            // dangling with no pin and no transfer channel
+            // at all (user 2026-12-15 07:00 screenshot
+            // 「换乘通道呢」; C46 screenshot: the track was
+            // chord-cut in a V to the shared pin instead).
+            // 平安里 19号线 (~414 m west) had neither pin nor
+            // name at its platform, only the channel line
+            // (C46 screenshot). The pin sits on the line's
+            // track at its packed structure outline's centre
+            // where one exists for that line, else at the
+            // platform point; the dashed channel joins it
+            // back to the main pin （线间虚线换乘通道）.
+            guard lines.count >= 2 else { continue }
+            let mainPinCoord = CLLocationCoordinate2D(
+                latitude: base.latitude + mainPinPt.y / ky,
+                longitude: base.longitude + mainPinPt.x / kx)
             var kept: [Pt] = []
-            for (line, p) in zip(lines, platform) {
-                let d = hypot(p.pt.x - pinPt.x, p.pt.y - pinPt.y)
-                // Only a genuinely separated box (>60 m)
-                // gets a channel. Near-crossing interchanges
-                // （东直门： pin centroid 21 m from both the
-                // 2号线 and 首都机场线 platform points) drew
-                // two collinear stubs through the pin that
-                // read as one white line overshooting the
-                // station (user 2026-12-15 screenshot).
-                // A far platform point that is just a track
-                // slice endpoint still gets its channel:
-                // 东直门 13号线's terminus box really sits
-                // ~195 m north of the pin and its slice ends
-                // there, so excluding slice ends left the
-                // yellow line dangling with no transfer
-                // channel at all (user 2026-12-15 07:00
-                // screenshot 「换乘通道呢」). With the >60 m
-                // gate the channel runs pin -> track end and
-                // terminates on the line, never overshooting.
-                guard d > 60, d <= 500,
+            for (li, line) in lines.enumerated() {
+                let p = platform[li]
+                // The gate is the platform point's distance
+                // from the main pin, never the structure
+                // outline centre's: a box centre can sit a
+                // platform-length along the track from the
+                // crossing （西单 1号线 edge centre ~147 m
+                // east, 平安里 6号线 face centre ~181 m
+                // west) while the line itself passes right
+                // by the main pin — those keep the single
+                // shared pin, no regression.
+                let d = hypot(p.pt.x - mainPinPt.x,
+                              p.pt.y - mainPinPt.y)
+                // The main pin must also be genuinely off
+                // this line's track: where the snap moved
+                // the main pin onto the two lines' crossing
+                // （积水潭 19号线， main pin 119 m from the
+                // bundled pin but ON the 19号线 track), the
+                // platform point is a platform-length along
+                // the track from the main pin, not a
+                // separate box — no per-line pin, no channel
+                // drawn along the track itself.
+                let mainOffTrack = nearest(
+                    mainPinPt, metreLines[li]).dist
+                guard d > 60, d <= 500, mainOffTrack > 60,
                       !kept.contains(where: {
-                          hypot($0.x - p.pt.x, $0.y - p.pt.y) <= 15
+                          hypot($0.x - p.pt.x,
+                                $0.y - p.pt.y) <= 15
                       }) else { continue }
-                kept.append(p.pt)
+                var pinPt = p.pt
+                if let geom = structureGeoms[st.n]?.first(
+                    where: { $0.line == line }) {
+                    let centre: Pt = (
+                        (geom.center.longitude
+                            - base.longitude) * kx,
+                        (geom.center.latitude
+                            - base.latitude) * ky)
+                    let near = nearest(centre, metreLines[li])
+                    // Sit on the structure box's centre
+                    // track （东直门 13号线） only where that
+                    // centre is longitudinally sane — within
+                    // 60 m of the platform point and still
+                    // genuinely separated from the main pin.
+                    if near.dist <= 80,
+                       hypot(near.pt.x - p.pt.x,
+                             near.pt.y - p.pt.y) <= 60,
+                       hypot(near.pt.x - mainPinPt.x,
+                             near.pt.y - mainPinPt.y) > 60 {
+                        pinPt = near.pt
+                    }
+                }
+                kept.append(pinPt)
+                let pinCoord = CLLocationCoordinate2D(
+                    latitude: base.latitude + pinPt.y / ky,
+                    longitude: base.longitude + pinPt.x / kx)
+                linePinCoords[st.n, default: [:]][line] =
+                    pinCoord
                 transferLinkPaths.append(TransferLinkPath(
                     id: "\(st.n)|\(line)",
-                    coords: [pinCoord, CLLocationCoordinate2D(
-                        latitude: base.latitude + p.pt.y / ky,
-                        longitude: base.longitude + p.pt.x / kx)]))
+                    coords: [mainPinCoord, pinCoord],
+                    dashed: true))
             }
         }
     }
@@ -2709,13 +2853,20 @@ final class RealMapStore: ObservableObject {
                     prevCoord = seg.last
                     continue
                 }
-                guard let bCoord = stationDisplayCoord(b) else { continue }
+                // Curve fallback endpoints are the line's
+                // own pin where it has one (C47 per-line
+                // pins), so a trackless segment also ends
+                // at its own platform, not the shared pin.
+                guard let bCoord = linePinCoord(b, line: k)
+                        ?? stationDisplayCoord(b)
+                else { continue }
                 if let pName = prevName, let pCoord = prevCoord {
                     coords.append(contentsOf: segmentCurveCoords(
                         line: k, fromName: pName, toName: b,
                         from: pCoord, to: bCoord))
                     coords.append(bCoord)
-                } else if let aCoord = stationDisplayCoord(a) {
+                } else if let aCoord = linePinCoord(a, line: k)
+                            ?? stationDisplayCoord(a) {
                     coords.append(aCoord)
                     coords.append(contentsOf: segmentCurveCoords(
                         line: k, fromName: a, toName: b,
@@ -3259,6 +3410,15 @@ final class RealMapStore: ObservableObject {
             if group.contains(where: { $0.dist <= 30 }) {
                 group = group.filter { $0.dist <= 30 }
             }
+            // Real geometry wins over an estimated outline
+            // for the same station+line (a pack carrying
+            // both, or attribution landing an est box on a
+            // line that has a real ring, must not merge the
+            // estimate into the surveyed outline).
+            let real = group.filter {
+                $0.geom.kind != .estimated
+            }
+            if !real.isEmpty { group = real }
             let faces = group.filter { $0.geom.kind == .face }
             if !faces.isEmpty { group = faces }
             guard let seed = faces.isEmpty
@@ -3269,7 +3429,10 @@ final class RealMapStore: ObservableObject {
                 angleDiff($0.axisDeg, seed.axisDeg) <= 20
             }
             let kind: StationOutline.Kind =
-                faces.isEmpty ? .edge : .face
+                !faces.isEmpty ? .face
+                : (group.allSatisfy {
+                    $0.geom.kind == .estimated
+                } ? .estimated : .edge)
             let allPts = group.flatMap { $0.pts }
             let m = measurePts(allPts)
             let centre = m.centre
@@ -3415,16 +3578,24 @@ final class RealMapStore: ObservableObject {
     }
 
     /// Station structure outlines for the geographic map
-    /// and the 建设地图 alike (user 2026-12-21 rulings on
-    /// StationOutline): opened stations only. Packed
+    /// faces — 地图/线网地图 (ordinary), 建设地图 and
+    /// 2026年12月线网图 all render this same store, so
+    /// the outlines draw on all four (user 2026-12-21
+    /// 14:08 ruling; the schematic 建设图/线路图/配线图
+    /// are web surfaces that never reach this view and
+    /// stay structure-free). Opened stations only. Packed
     /// construction lines never get an outline, the
     /// augmented 22号线/京雄快线 never get one, and a
     /// deferred-opening station is skipped on its deferred
     /// line. Beijing with the structure file landed draws
-    /// only the packed real faces / widened edge bands in
-    /// each line's own colour — a station or line with no
-    /// packed geometry stays blank, no schematic box is
-    /// substituted. Everywhere else (and Beijing until the
+    /// the packed rings in each line's own colour — real
+    /// face, widened edge band, or estimated outline
+    /// (C47 留空大概画） — and a station+line whose packed
+    /// ring is missing or was dropped by validation gets
+    /// the same estimated outline synthesised here, never
+    /// a blank and never a guessed position (no coordinate
+    /// at all stays blank). Everywhere else (and Beijing
+    /// until the
     /// file is bundled) the schematic platform box centres
     /// on its own line's platform point (platformPoints;
     /// pin fallback) along the track tangent; the neighbour
@@ -3452,7 +3623,10 @@ final class RealMapStore: ObservableObject {
         func add(name: String, colorHex: String,
                  center: CLLocationCoordinate2D,
                  axis: (CLLocationCoordinate2D,
-                        CLLocationCoordinate2D)) {
+                        CLLocationCoordinate2D),
+                 kind: StationOutline.Kind = .schematic,
+                 halfLen: Double = 95.0,
+                 halfWid: Double = 18.0) {
             let kx = 111_320 * cos(center.latitude * .pi / 180)
             var dx = (axis.1.longitude - axis.0.longitude) * kx
             var dy = (axis.1.latitude - axis.0.latitude)
@@ -3480,11 +3654,14 @@ final class RealMapStore: ObservableObject {
             guard !duplicate else { return }
             seen.append((name, colorHex.lowercased(),
                          angle, center))
-            // Fixed schematic size, whatever the axis
-            // segment's length: the axis carries direction
-            // only, so a long track slice can never stretch
-            // the box to hundreds of metres.
-            let halfLen = 95.0, halfWid = 18.0, radius = 14.0
+            // Fixed box size, whatever the axis segment's
+            // length: the axis carries direction only, so a
+            // long track slice can never stretch the box to
+            // hundreds of metres. Schematic 190x36 m;
+            // estimated 180x28 m (the generator's
+            // EST_LENGTH_M x EST_WIDTH_M, inside the
+            // 260x60 m cap).
+            let radius = min(14.0, halfWid)
             let px = -dy, py = dx
             var coords: [CLLocationCoordinate2D] = []
             // Rounded-rectangle corners, 4 samples each.
@@ -3510,7 +3687,7 @@ final class RealMapStore: ObservableObject {
             out.append(StationOutline(
                 id: "outline|\(out.count)|\(name)",
                 name: name, colorHex: colorHex,
-                kind: .schematic,
+                kind: kind,
                 center: center, coords: coords))
         }
         // Neighbour-chord axis, the fallback where no
@@ -3587,18 +3764,64 @@ final class RealMapStore: ObservableObject {
                     continue
                 }
                 if useStructure {
-                    // Real face / widened edge band only,
-                    // per-line matched above; no matched
-                    // geometry = blank.
-                    for geom in structureByStationLine[
-                        "\(name)|\(k)"] ?? [] {
-                        out.append(StationOutline(
-                            id: "structure|\(out.count)|\(name)|\(k)",
-                            name: name, colorHex: l.color,
-                            kind: geom.kind,
-                            center: geom.center,
-                            coords: geom.coords))
+                    // Packed ring per-line matched above
+                    // (real face / edge band / packed est).
+                    let geoms = structureByStationLine[
+                        "\(name)|\(k)"] ?? []
+                    if !geoms.isEmpty {
+                        for geom in geoms {
+                            out.append(StationOutline(
+                                id: "structure|\(out.count)|\(name)|\(k)",
+                                name: name, colorHex: l.color,
+                                kind: geom.kind,
+                                center: geom.center,
+                                coords: geom.coords))
+                        }
+                        continue
                     }
+                    // No packed ring survived for this
+                    // station+line (pack predates est
+                    // outlines, or validation dropped the
+                    // packed geometry as ambiguous): draw
+                    // the same estimated outline the
+                    // generator would pack — 180x28 m
+                    // centred on this line's platform point
+                    // (its own pin where it has one, else
+                    // the shared pin) along the track
+                    // tangent (C47 留空大概画，虚线标估算；
+                    // deferred stations already skipped
+                    // above, unopened lines never reach
+                    // here). No coordinate at all = blank,
+                    // never a guessed position.
+                    guard let center = platformPoints[name]?[k]
+                            ?? linePinCoord(name, line: k)
+                            ?? stationDisplayCoord(name)
+                    else { continue }
+                    var prev: CLLocationCoordinate2D?
+                    var next: CLLocationCoordinate2D?
+                    if i > 0 {
+                        prev = stationDisplayCoord(names[i - 1])
+                    } else if l.loop, names.count > 2,
+                              names.first != names.last {
+                        prev = stationDisplayCoord(
+                            names[names.count - 1])
+                    }
+                    if i + 1 < names.count {
+                        next = stationDisplayCoord(names[i + 1])
+                    } else if l.loop, names.count > 2,
+                              names.first != names.last {
+                        next = stationDisplayCoord(names[0])
+                    }
+                    guard let axis = trackOutlineAxis(
+                            line: k, names: names, index: i,
+                            loop: l.loop, center: center)
+                        ?? chordAxis(center: center,
+                                     prev: prev, next: next)
+                    else { continue }
+                    add(name: name, colorHex: l.color,
+                        center: center, axis: axis,
+                        kind: .estimated,
+                        halfLen: 90.0, halfWid: 14.0)
                     continue
                 }
                 if splitSuppressed { continue }
@@ -3718,6 +3941,37 @@ final class RealMapStore: ObservableObject {
                                   .entry(city: e.city, station: st.n)?
                                   .isAboveGround ?? false,
                               englishName: e.stationEnglishName(st.n) ?? "")
+        }
+        // Per-line pins (C47): an offset interchange line
+        // gets its own dot + name label at its platform
+        // （平安里 19号线粉线站台、东直门 13号线框中心轨道）,
+        // ringed in that line's colour only; the main pin
+        // keeps the multi-line ring. Same station name, so
+        // tap/select/endpoint state is shared.
+        if snappedModelVersion != modelVersion {
+            computeSnappedCoords()
+            snappedModelVersion = modelVersion
+        }
+        for st in e.data.stations {
+            guard let byLine = linePinCoords[st.n]
+            else { continue }
+            for key in byLine.keys.sorted() {
+                guard let coord = byLine[key],
+                      let color = e.data.lines[key]?.color
+                else { continue }
+                pins.append(StationPin(
+                    pinID: "linepin|\(st.n)|\(key)",
+                    name: st.n,
+                    coord: coord,
+                    interchange: false,
+                    colorHex: color,
+                    colorHexes: [color],
+                    aboveGround: StationElevationStore
+                        .entry(city: e.city, station: st.n)?
+                        .isAboveGround ?? false,
+                    englishName:
+                        e.stationEnglishName(st.n) ?? ""))
+            }
         }
         pins.append(contentsOf: constructionStationPins(
             operatingNames: Set(pins.map { $0.name })))
@@ -4206,9 +4460,11 @@ struct RealMap17View: View {
             // selected / endpoint stations always. A real
             // OSM face fills with its line's colour and a
             // solid stroke; a widened platform-edge band
-            // is dashed with a lighter fill so the
-            // schematic is visibly distinguished from a
-            // surveyed face; the schematic box (cities
+            // is dashed [5,4] with a lighter fill; an
+            // estimated outline (C47 留空大概画） is
+            // short-dashed [2,3] with near-zero fill and a
+            // softer stroke, so the three kinds read apart
+            // at a glance; the schematic box (cities
             // without structure data) keeps its white fill.
             ForEach(visibleOutlines()) { outline in
                 let lineColor = transferColor(
@@ -4223,25 +4479,37 @@ struct RealMap17View: View {
                                 outline.kind == .face
                                     ? (colorScheme == .dark
                                         ? 0.30 : 0.22)
-                                    : 0.12))
+                                    : (outline.kind == .edge
+                                       ? 0.12 : 0.04)))
                     .stroke(
-                        lineColor.opacity(0.95),
+                        lineColor.opacity(
+                            outline.kind == .estimated
+                                ? 0.8 : 0.95),
                         style: StrokeStyle(
-                            lineWidth: outline.kind == .edge
-                                ? 1.2 : 1.4,
+                            lineWidth: outline.kind == .face
+                                || outline.kind == .schematic
+                                ? 1.4 : 1.2,
                             lineJoin: .round,
                             dash: outline.kind == .edge
-                                ? [5, 4] : []))
+                                ? [5, 4]
+                                : (outline.kind == .estimated
+                                   ? [2, 3] : [])))
             }
-            // Transfer channels (user 2026-12-13): thin
-            // solid grey from the pin to each far line's
-            // platform point at non-crossing interchanges,
-            // over the lines, under the route trace / pins.
+            // Transfer channels (user 2026-12-13; C47
+            // per-line pins): thin grey from the main pin
+            // to each far line's own pin at non-crossing
+            // interchanges — dashed for those operating
+            // channels （线间虚线换乘通道）, solid for the
+            // 建设地图 packed-point channels — over the
+            // lines, under the route trace / pins.
             ForEach(store.transferLinks()) { link in
                 MapPolyline(coordinates: link.coords)
                     .stroke(Color.primary.opacity(0.65),
-                            style: StrokeStyle(lineWidth: 1.25,
-                                               lineCap: .round))
+                            style: StrokeStyle(
+                                lineWidth: 1.25,
+                                lineCap: .round,
+                                dash: link.dashed
+                                    ? [6, 5] : []))
             }
             // Route trace (same route the line-map page
             // marks): per-segment polylines in deepened
@@ -4658,9 +4926,11 @@ struct RealMap16View: UIViewRepresentable {
                 poly.outline = outline
                 overlays.append(poly)
             }
-            // Transfer channels: thin solid grey pin ->
-            // platform point at non-crossing interchanges
-            // (same as the iOS 17 path; dynamic colour).
+            // Transfer channels: thin grey main pin ->
+            // per-line pin at non-crossing interchanges,
+            // dashed for operating channels, solid for
+            // 建设地图 channels (same as the iOS 17 path;
+            // dynamic colour).
             let linkColor = UIColor { trait in
                 trait.userInterfaceStyle == .dark
                     ? UIColor(white: 1, alpha: 0.65)
@@ -4671,6 +4941,8 @@ struct RealMap16View: UIViewRepresentable {
                                            count: link.coords.count)
                 line.strokeUIColor = linkColor
                 line.lineWidth = 1.25
+                line.dashed = link.dashed
+                line.dashPattern = [6, 5]
                 overlays.append(line)
             }
             // Route trace over the network lines: white
@@ -4983,8 +5255,9 @@ struct RealMap16View: UIViewRepresentable {
                 let r = MKPolygonRenderer(polygon: poly)
                 // Same kinds as the iOS 17 path: real face
                 // = line-colour fill + solid stroke, edge
-                // band = dashed + lighter fill (schematic,
-                // visibly distinguished), schematic box =
+                // band = dashed [5,4] + lighter fill,
+                // estimated = short-dashed [2,3] + near-zero
+                // fill + softer stroke, schematic box =
                 // white fill.
                 let lineUIColor = UIColor(transferColor(
                     fromHex: o.colorHex))
@@ -5004,13 +5277,20 @@ struct RealMap16View: UIViewRepresentable {
                 case .edge:
                     r.fillColor = lineUIColor
                         .withAlphaComponent(0.12)
+                case .estimated:
+                    r.fillColor = lineUIColor
+                        .withAlphaComponent(0.04)
                 }
                 r.strokeColor = lineUIColor
-                    .withAlphaComponent(0.95)
-                r.lineWidth = o.kind == .edge ? 1.2 : 1.4
+                    .withAlphaComponent(
+                        o.kind == .estimated ? 0.8 : 0.95)
+                r.lineWidth = o.kind == .face
+                    || o.kind == .schematic ? 1.4 : 1.2
                 r.lineJoin = .round
                 if o.kind == .edge {
                     r.lineDashPattern = [5, 4]
+                } else if o.kind == .estimated {
+                    r.lineDashPattern = [2, 3]
                 }
                 return r
             }

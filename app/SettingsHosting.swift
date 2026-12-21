@@ -301,7 +301,7 @@ struct SettingsRootView: View {
         // the bar clearance so no row ever sits under
         // it; the hosting grouped background fills the
         // strip below. Other postures: clearance 0.
-        .padding(.bottom, DuoLayout.bottomTabBarClearance)
+        .duoBottomBarViewport()
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageWidth = g.size.width }
