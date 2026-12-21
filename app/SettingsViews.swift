@@ -3694,6 +3694,25 @@ struct FlowView: View {
         }
     }
 
+    /// 客流强度 (C50): daily ridership / network route-km
+    /// (SettingsData.ranking mileage table). Nil where the
+    /// city has no mileage row — blank, never invented.
+    /// Per-line route-km is not in the data set, so per-line
+    /// intensity stays blank until a sourced table lands.
+    private func networkIntensity(cityKey: String, dailyWan: Double?) -> Double? {
+        guard let v = dailyWan, v > 0,
+              let row = SettingsData.ranking.first(where: { $0.cityKey == cityKey }),
+              let km = Double(row.km), km > 0 else { return nil }
+        return v / km
+    }
+    @ViewBuilder private func intensityRow(cityKey: String, dailyWan: Double?) -> some View {
+        if let inten = networkIntensity(cityKey: cityKey, dailyWan: dailyWan) {
+            flowKV(store.t("flow.intensity"),
+                   store.t("flow.intensityUnit", vars: ["n": String(format: "%.2f", inten)]),
+                   sub: "")
+        }
+    }
+
     private func flowKV(_ k: String, _ v: String, sub: String, derived: Bool = false) -> some View {
         HStack(spacing: 8) {
             Text(k).foregroundColor(.secondary)
