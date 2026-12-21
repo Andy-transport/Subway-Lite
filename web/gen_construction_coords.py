@@ -264,6 +264,16 @@ BJ_OVERRIDES = [
         ("定泗路", 40.11699, 116.42709, 1),
         ("北七家", 40.13179, 116.42218, 1)]),
 ]
+# Beijing Line 28 construction map: approximate positions registered
+# to the reference image and existing map stations; no new stops.
+BJ_CBD_ESTIMATES = {
+    "光华路": (39.91198, 116.46327),
+    "景辉街": (39.90873, 116.46412),
+    "茂兴西路": (39.90036, 116.47637),
+    "广渠路": (39.89147, 116.49777),
+    "广渠东路": (39.88687, 116.50289),
+}
+
 # Harvest line names these overrides replace (old combined
 # 19北延及支线 sequence, straight-line estimates, etc.).
 BJ_OVERRIDE_REPLACES = {
@@ -535,6 +545,12 @@ def main():
             if city == "bj" and "京雄快线" in name:
                 raw = [s for s in raw if s[0] != "昝岗"]
             stations = estimate(raw, latlng_table(city), city)
+            if city == "bj" and name == "28号线(CBD线)一期":
+                # Keep verified coordinates; only replace estimates.
+                stations = [
+                    [s[0], *BJ_CBD_ESTIMATES[s[0]], 1]
+                    if len(s) == 4 and s[3] == 1 and s[0] in BJ_CBD_ESTIMATES
+                    else s for s in stations]
             entry = {"line": name, "stations": stations}
             if line.get("segment"):
                 entry = {"line": name,
