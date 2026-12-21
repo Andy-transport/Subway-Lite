@@ -4923,6 +4923,7 @@ struct AboutView: View {
     @EnvironmentObject var store: SettingsStore
     @Environment(\.colorScheme) private var scheme
     @State private var showUpdateResult = false
+    @State private var showProInfo = false
 
     private var appIcon: UIImage? {
         // Loose bundle files (decoded by build.sh from app/icons.json).
@@ -4979,6 +4980,11 @@ struct AboutView: View {
         .onChange(of: store.updateCheckResult) { result in
             if result != nil { showUpdateResult = true }
         }
+        .alert(store.t("more.about.pro"), isPresented: $showProInfo) {
+            Button(store.t("native.done"), role: .cancel) {}
+        } message: {
+            Text(store.t("more.about.pro.body"))
+        }
         .alert(store.t("more.about.update"), isPresented: $showUpdateResult) {
             if case .newVersion = store.updateCheckResult,
                !SettingsStore.appStoreID.isEmpty {
@@ -5012,6 +5018,9 @@ struct AboutView: View {
         VStack(spacing: 0) {
             hairline
             actionRow(store.t("more.about.rate")) { store.requestReview() }
+            // PRO说明 button (user 2026-12-21): explains PRO
+            // status; no purchase/subscription in this version.
+            actionRow(store.t("more.about.pro")) { showProInfo = true }
             navRow(store.t("more.whatsnew.title"), route: .whatsNew)
             actionRow(store.t("more.about.update"),
                       value: store.updateChecking ? store.t("more.about.update.checking") + ((store.updateDownloadProgress?.text.isEmpty == false) ? " " + (store.updateDownloadProgress?.text ?? "") : "") : nil) {

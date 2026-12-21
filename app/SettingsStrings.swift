@@ -234,6 +234,8 @@ enum SettingsStrings {
         "more.about.qq": ["QQ交流群", "QQ交流群", "QQ Group"],
         "more.about.qq.copied": ["群号已复制，可在 QQ 中搜索加入", "群號已複製，可在 QQ 中搜尋加入", "Group number copied — search it in QQ to join"],
         "more.about.rate": ["去评分", "去評分", "Rate Us"],
+        "more.about.pro": ["PRO说明", "PRO說明", "About PRO"],
+        "more.about.pro.body": ["PRO 是轻地铁规划中的高级功能说明。当前版本尚未推出 PRO 付费或订阅，现有功能均可直接使用。PRO 的具体功能与方式以正式发布时的说明为准。", "PRO 是輕地鐵規劃中的高級功能說明。當前版本尚未推出 PRO 付費或訂閱，現有功能均可直接使用。PRO 的具體功能與方式以正式發布時的說明為準。", "PRO is a planned set of advanced features for Subway Lite. No PRO purchase or subscription is available in this version, and all current features can be used directly. Details will be announced when PRO is officially released."],
         "more.about.rights": ["轻地铁 版权所有", "輕地鐵 版權所有", "Copyright © 2026 Subway Lite. All rights reserved."],
         "more.about.siriDiag": ["Siri 诊断", "Siri 診斷", "Siri check"],
         "more.about.siriDiag.none": ["暂无记录", "暫無記錄", "No record yet"],
