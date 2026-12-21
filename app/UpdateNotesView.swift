@@ -59,25 +59,19 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "北京车站结构补齐显示，无站体数据的车站以虚线估算框示意。",
-            "错开型换乘站逐线显示站钉，线路不再斜切站台。",
-            "地图菜单顺序调整，车型资料补齐多项字段。",
-            "折叠屏内屏竖屏底栏不再遮挡列表内容。",
-            "车型参数说明补充，法律声明改跳官网。",
+            "2026年12月线网图补齐22号线全段及各站结构框。",
+            "北京建设地图多条线路走向按参考图纠偏。",
+            "主页默认恢复玻璃半透，运行图下载清晰度提高。",
         ],
         "zh-Hant": [
-            "北京車站結構補齊顯示，無站體資料的車站以虛線估算框示意。",
-            "錯開型換乘站逐線顯示站釘，線路不再斜切月台。",
-            "地圖選單順序調整，車型資料補齊多項欄位。",
-            "摺疊屏內屏直屏底欄不再遮擋列表內容。",
-            "車型參數說明補充，法律聲明改跳官網。",
+            "2026年12月線網圖補齊22號線全段及各站結構框。",
+            "北京建設地圖多條線路走向按參考圖糾偏。",
+            "主頁預設恢復玻璃半透，運行圖下載清晰度提高。",
         ],
         "en": [
-            "Beijing station structures now show for every station; stations without geometry use dashed estimated boxes.",
-            "Offset interchange stations show per-line pins; lines no longer cut diagonally across platforms.",
-            "Map menu order adjusted; many train model fields filled in.",
-            "Foldable inner-screen portrait: the bottom bar no longer covers list content.",
-            "Train parameter note added; the legal notice now opens on the official site.",
+            "The December 2026 network map now shows the full Line 22 and station structures.",
+            "Several Beijing construction-map alignments corrected against reference maps.",
+            "Home cards default to translucent glass again; timetable diagram downloads are sharper.",
         ],
     ]
 
@@ -90,7 +84,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C48" else { return nil }
+        guard build == "26C49" else { return nil }
         return Self.c35Lines[language]
     }
 
