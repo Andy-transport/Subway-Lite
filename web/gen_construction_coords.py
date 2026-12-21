@@ -271,6 +271,15 @@ BJ_OVERRIDES = [
 ]
 # Beijing Line 28 construction map: approximate positions registered
 # to the reference image and existing map stations; no new stops.
+# 京雄快线 packed stations must match BjPlanData.geoCoords pins
+# (2026-12-21 C54: harvested 雄州/金融岛/雄安城际 sat 265-570 m
+# from the pins, line detached after C52 smoothing).
+BJ_JINGXIONG_PINS = {
+    "雄安": (39.054723, 116.155846),
+    "雄州": (39.0114194, 116.0937278),
+    "金融岛": (39.0104806, 115.9561483),
+    "雄安城际": (39.0101881, 115.9356489),
+}
 BJ_CBD_ESTIMATES = {
     "光华路": (39.91198, 116.46327),
     "景辉街": (39.90873, 116.46412),
@@ -549,7 +558,9 @@ def main():
             raw = [station_tuple(s)
                    for s in line.get("stations") or []]
             if city == "bj" and "京雄快线" in name:
-                raw = [s for s in raw if s[0] != "昝岗"]
+                raw = [[s[0], *BJ_JINGXIONG_PINS[s[0]]] + s[3:]
+                       if s[0] in BJ_JINGXIONG_PINS else s
+                       for s in raw if s[0] != "昝岗"]
             stations = estimate(raw, latlng_table(city), city)
             if city == "bj" and name == "28号线(CBD线)一期":
                 # Keep verified coordinates; only replace estimates.
