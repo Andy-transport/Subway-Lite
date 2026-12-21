@@ -4771,9 +4771,17 @@ struct NativeGlassCardBackground: ViewModifier {
                 // Light tint only, same level as the B97
                 // station label chip; map/lines faintly
                 // show through, text stays readable.
+                // 地图标识玻璃透明度 (user 2026-12-21):
+                // station label chip / card tint follows
+                // the 线路标识透明度 slider; 45% keeps
+                // 0.25/0.35, floored for readability.
                 .regular.tint(colorScheme == .dark
-                              ? Color.black.opacity(0.25)
-                              : Color.white.opacity(0.35)),
+                              ? Color.black.opacity(min(max(
+                                  0.70 - Double(glass.constructionBadgeTransparency),
+                                  0.03), 0.60))
+                              : Color.white.opacity(min(max(
+                                  0.80 - Double(glass.constructionBadgeTransparency),
+                                  0.03), 0.70))),
                 in: shape)
         } else if liquidGlass {
             content.background(Color.metroWhiteCard, in: shape)

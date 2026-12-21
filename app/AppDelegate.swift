@@ -6307,11 +6307,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if #available(iOS 26.0, *), GlassSettings.enabled {
             // B97: single-layer system glass, light tint only —
             // the old 0.55 black tint read as a solid black plate.
+            // 地图标识玻璃透明度 (user 2026-12-21): tint alpha
+            // follows the 线路标识透明度 slider; 45% keeps
+            // the shipped 0.22/0.30, floored so the label
+            // stays readable at full transparency.
+            let t = GlassSettings.constructionBadgeTransparency
+            let darkA = min(max(0.67 - t, 0.03), 0.55)
+            let lightA = min(max(0.75 - t, 0.03), 0.65)
             let glass = UIGlassEffect(style: .regular)
             glass.tintColor = UIColor {
                 $0.userInterfaceStyle == .dark
-                    ? UIColor(white: 0, alpha: 0.22)
-                    : UIColor(white: 1, alpha: 0.30)
+                    ? UIColor(white: 0, alpha: darkA)
+                    : UIColor(white: 1, alpha: lightA)
             }
             return glass
         }
