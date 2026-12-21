@@ -2013,7 +2013,7 @@ struct GeneralView: View {
                 }
                 NavigationLink(value: SettingsRoute.reserved) {
                     HStack(spacing: 12) {
-                        SetIcon(name: "SetIconReserved", darkName: "SetIconReservedDark")
+                        SetIcon(name: "SetIconReservedDark", darkName: "SetIconReserved") // C50: restore previous white-tile style in light mode (user: 还是之前的好看)
                         Text(store.t("more.reserved")).foregroundColor(.primary)
                     }
                 }
@@ -3436,6 +3436,7 @@ struct FlowView: View {
                     if let d = flow.daily[f.key] {
                         flowKV(store.t("flow.yesterday"), store.t("flow.wanDay", vars: ["n": flowNum(d.dailyWan)]),
                                sub: d.date ?? "")
+                        intensityRow(cityKey: f.key, dailyWan: d.dailyWan)
                     }
                     if let d = flow.daily[f.key], let dlines = d.lines, !dlines.isEmpty {
                         Text(store.t("flow.yesterdayLines")).font(.subheadline).foregroundColor(.secondary)
@@ -3447,6 +3448,7 @@ struct FlowView: View {
                     }
                     flowKV(store.t("flow.daily"), store.t("flow.wanDay", vars: ["n": flowNum(f.dailyAvgWan)]),
                            sub: f.dailyAvgPeriod ?? "", derived: f.dailyAvgDerived == true)
+                    intensityRow(cityKey: f.key, dailyWan: f.dailyAvgWan)
                     // 本周平均客流 (2026-12-06): average of this
                     // week's history entries (Monday → latest data
                     // day). History is appended daily by the
@@ -3506,6 +3508,7 @@ struct FlowView: View {
                                        sub: ln.period ?? "")
                         }
                     }
+                    Text(store.t("flow.intensityNote")).font(.footnote).foregroundColor(.secondary)
                     if let busy = f.busiestStations, !busy.isEmpty {
                         Text(store.t("flow.stations")).font(.subheadline).foregroundColor(.secondary)
                         ForEach(busy, id: \.station) { bs in
@@ -3580,9 +3583,9 @@ struct FlowView: View {
             r1.scale = 2
             return r1.uiImage
         }
-        let byHeight = 24000.0 / totalHeight
-        let byPixels = (32_000_000.0 / (width * totalHeight)).squareRoot()
-        let renderScale = max(min(3.0, byHeight, byPixels), 0.25)
+        let byHeight = 32000.0 / totalHeight
+        let byPixels = (48_000_000.0 / (width * totalHeight)).squareRoot()
+        let renderScale = max(min(4.0, byHeight, byPixels), 0.25) // C50: 3x->4x export sharpness
         if totalHeight <= 1200 {
             let r = ImageRenderer(content: exportView)
             r.proposedSize = ProposedViewSize(width: width, height: totalHeight)
@@ -3662,28 +3665,32 @@ struct FlowView: View {
     /// the right end of the first row.
     private func flowBarRow(name: String, value: Double?, maxValue: Double,
                             valueText: String, sub: String = "") -> some View {
+        // C50 (user): 标识—进度条—数量同一行, quantity after
+        // the bar. Period (long source notes) drops to a
+        // second line under the value so it never truncates
+        // or crushes the bar.
         let colorHex = engine?.flowLineChip(name).color ?? ""
         let ratio = (maxValue > 0 && (value ?? 0) > 0) ? CGFloat((value ?? 0) / maxValue) : 0
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 lineBadge(name)
-                Text(valueText).foregroundColor(.secondary).fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 8)
-                if !sub.isEmpty {
-                    Text(sub).font(.footnote).foregroundColor(.secondary)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(Color.secondary.opacity(0.15))
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(colorHex.isEmpty ? Color.secondary : Color(hex: colorHex))
+                            .frame(width: max(2, geo.size.width * ratio))
+                    }
                 }
+                .frame(height: 14)
+                Text(valueText).foregroundColor(.secondary)
+                    .fixedSize(horizontal: true, vertical: false)
             }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(Color.secondary.opacity(0.15))
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(colorHex.isEmpty ? Color.secondary : Color(hex: colorHex))
-                        .frame(width: max(2, geo.size.width * ratio))
-                }
+            if !sub.isEmpty {
+                Text(sub).font(.footnote).foregroundColor(.secondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(height: 14)
         }
     }
 

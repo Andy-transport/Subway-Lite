@@ -172,6 +172,11 @@ struct SettingsRootView: View {
         SettingsHomeView(onSelect: { route in
             selectedRoute = route
             detailPath = []
+            // Drop any stale push path so folding back
+            // to single-column cannot resurrect the
+            // page the sidebar selection replaced
+            // (continuity sync in body).
+            path = []
         }, selectedRoute: selectedRoute ?? .general)
     }
 
@@ -314,6 +319,29 @@ struct SettingsRootView: View {
         }
         .onChange(of: pageWidth) { _ in
             onSubPageChanged(!tiledLayout && path.count > 0)
+        }
+        // Fold/unfold continuity (KKA Duo guide §6
+        // 保持连续性): the push layout (path) and the
+        // tiled layout (selectedRoute + detailPath)
+        // keep separate state, so flipping posture
+        // mid-sub-page used to land on 通用 / home
+        // instead of the page on screen. Carry the
+        // visible page across: push -> tiled adopts
+        // path as selection + detail stack; tiled ->
+        // push restores a deep detail stack as a push
+        // path (a lone selection keeps the settled
+        // fold-to-home behaviour, and an untouched
+        // path still restores itself on fold-back).
+        .onChange(of: tiledLayout) { tiled in
+            if tiled {
+                if let first = path.first {
+                    selectedRoute = first
+                    detailPath = Array(path.dropFirst())
+                }
+            } else if !detailPath.isEmpty,
+                      let selected = selectedRoute {
+                path = [selected] + detailPath
+            }
         }
         // A seeded initial route never passes through the binding
         // setter / onChange — report the starting depth once so

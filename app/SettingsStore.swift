@@ -312,12 +312,15 @@ enum RemoteData {
             guard let cachedStamp, let stamp = updatedStamp(data) else { return true }
             return stamp >= cachedStamp
         }
-        func download(_ url: URL) async -> Data? {
+        func download(_ url: URL, reportProgress: Bool = true) async -> Data? {
             var req = URLRequest(url: url)
             req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             req.timeoutInterval = timeout
             req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-            guard let (data, response) = try? await ProgressDownloader.data(for: req, progress: progress),
+            // C50 客流刷新99%: only the primary source reports
+            // progress (four racing callbacks overwrote each
+            // other and pinned the label at 99%).
+            guard let (data, response) = try? await ProgressDownloader.data(for: req, progress: reportProgress ? progress : { _ in }),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   acceptable(data), notOlderThanCache(data) else { return nil }
             return data
@@ -330,11 +333,22 @@ enum RemoteData {
             let results: [(Int, Data)] = await withTaskGroup(
                 of: (Int, Data?).self) { group in
                 for (i, url) in allURLs.enumerated() {
-                    group.addTask { (i, await download(url)) }
+                    group.addTask { (i, await download(url, reportProgress: i == 0)) }
                 }
                 var out: [(Int, Data)] = []
                 for await (i, data) in group {
-                    if let data { out.append((i, data)) }
+                    if let data {
+                        out.append((i, data))
+                        // C50: a copy newer than the cache is
+                        // the freshest obtainable — finish now
+                        // instead of waiting for the slowest
+                        // mirror (15s timeout pinned 99%).
+                        if let stamp = updatedStamp(data),
+                           stamp > (cachedStamp ?? "") {
+                            group.cancelAll()
+                            break
+                        }
+                    }
                 }
                 return out.sorted { $0.0 < $1.0 }
             }

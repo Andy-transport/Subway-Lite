@@ -160,7 +160,7 @@ final class PrivacyGate: NSObject {
             page.leadingAnchor.constraint(equalTo: vc.view.leadingAnchor),
             page.trailingAnchor.constraint(equalTo: vc.view.trailingAnchor),
             page.bottomAnchor.constraint(equalTo: vc.view.bottomAnchor),
-            card.centerXAnchor.constraint(equalTo: page.centerXAnchor),
+            card.centerXAnchor.constraint(equalTo: page.centerXAnchor, constant: page.duoDialogCenterXOffset),
             card.centerYAnchor.constraint(equalTo: page.centerYAnchor),
             card.leadingAnchor.constraint(greaterThanOrEqualTo: page.leadingAnchor, constant: 28),
             card.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -28),
