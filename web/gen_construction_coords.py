@@ -99,6 +99,36 @@ BJ_OVERRIDES = [
         ("中德产业园", 40.078, 116.628, 1),
         ("临河", 40.098, 116.640, 1),
         ("燕京桥", 40.115, 116.651, 1)]),
+    # 3号线一期东段 / 12号线东延归属纠正 (user
+    # 2026-12-21 13:45 「不应该是3连吗」): 东坝北—
+    # 管庄路西口 is 3号线 (east section from 东坝北
+    # excl. via 管庄路西口/楼梓庄桥西/楼梓庄/高辛庄
+    # to 曹各庄北预留； 管庄路西口 = 3 + R4/20
+    # interchange), NOT 12号线东延， which runs
+    # 东坝北—东坝北街 only with 东坝北街 as its
+    # terminus (北京市政府 2024-10-10 一体化规划
+    # 公示 / 2025-12-19 东段开工 / 2026建设计划）.
+    # The packed file previously carried 管庄路西口
+    # on the 12号线 line and left 3号线 disconnected
+    # from 东坝北； both lines are pinned here so a
+    # re-pack cannot resurrect the wrong segment.
+    # 东坝北 reuses latlng-bj, 管庄路西口 the
+    # Wikipedia infobox coordinate (same tuple as
+    # R4 above, so the interchange meets); the four
+    # new 3号线 stations keep their previous
+    # estimated tuples (flagged), 东坝北街 is
+    # estimated ~1 km north of 东坝北 (北延 sense,
+    # flagged — no public coordinate).
+    ("3号线一期东段", "东坝北—曹各庄北", [
+        ("东坝北", 39.974411, 116.549542, 0),
+        ("管庄路西口", 39.975923, 116.566123, 0),
+        ("楼梓庄桥西", 39.979387, 116.576563, 1),
+        ("楼梓庄", 39.982851, 116.587004, 1),
+        ("高辛庄", 39.986315, 116.597444, 1),
+        ("曹各庄北", 39.989779, 116.607884, 1)]),
+    ("12号线东延(剩余段)", "东坝北—东坝北街", [
+        ("东坝北", 39.974411, 116.549542, 0),
+        ("东坝北街", 39.983, 116.552, 1)]),
     ("19号线二期(北延)", "牡丹园—生命谷", [
         ("牡丹园", 39.974913, 116.363063, 0),
         ("北沙滩", 40.000124, 116.362043, 0),
@@ -214,7 +244,9 @@ BJ_OVERRIDES = [
 # 19北延及支线 sequence, straight-line estimates, etc.).
 BJ_OVERRIDE_REPLACES = {
     "大兴机场线北延",
-    "R4线一期北段(20号线一期)", "19号线二期(北延及北延支线)",
+    "R4线一期北段(20号线一期)",
+    "3号线一期东段", "12号线东延(剩余段)",
+    "19号线二期(北延及北延支线)",
     "1号线支线", "M101线一期", "11号线二期",
     "25号线三期(丽金线)",
 }
@@ -517,16 +549,23 @@ def main():
         # gen_construction_roads.py when the line and its
         # station tuples are unchanged, so re-packing
         # coordinates does not wipe the road alignment.
+        # Keyed by (line, segment, stations): a city can
+        # carry two segments under one line name (nb
+        # 10号线（宁慈线） x2) — keying by line alone
+        # dropped the first segment's path on re-pack
+        # (found 2026-12-21 C47 re-pack, nb 4494->730B).
         try:
             with open(out_path, encoding="utf-8") as f:
-                old = {l.get("line"): l
+                old = {(l.get("line"), l.get("segment"),
+                        json.dumps(l.get("stations"))): l
                        for l in json.load(f).get("lines", [])}
         except (OSError, ValueError):
             old = {}
         for entry in lines:
-            prev = old.get(entry["line"])
-            if (prev and prev.get("path")
-                    and prev.get("stations") == entry["stations"]):
+            prev = old.get((entry["line"],
+                            entry.get("segment"),
+                            json.dumps(entry["stations"])))
+            if prev and prev.get("path"):
                 entry["path"] = prev["path"]
         packed = {"city": city, "lines": lines}
         with open(out_path, "w", encoding="utf-8") as f:

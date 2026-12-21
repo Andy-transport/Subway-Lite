@@ -4409,6 +4409,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
             actions.append(track)
         }
+        // Menu order (user 2026-12-21 14:08 「排序顺序
+        // 优先把地图放第三个」): 线路图 / 配线图 / 地图 /
+        // 建设图 / 2026年12月线网图 / 建设地图.
+        let geo = UIAction(title: L("map.type.geo"),
+                           image: UIImage(named: "NavArrowIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "location.fill"),
+                           state: type == "geo" ? .on : .off) { [weak self] _ in
+            self?.pickMapType("geo")
+        }
+        actions.append(geo)
         if currentCity == "bj" {
             // 建设图 (2026-12-06, user): Beijing construction
             // map on this same map page. Hidden while the
@@ -4447,12 +4456,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
             actions.append(planmap)
         }
-        let geo = UIAction(title: L("map.type.geo"),
-                           image: UIImage(named: "NavArrowIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "location.fill"),
-                           state: type == "geo" ? .on : .off) { [weak self] _ in
-            self?.pickMapType("geo")
-        }
-        actions.append(geo)
         return actions
     }
 

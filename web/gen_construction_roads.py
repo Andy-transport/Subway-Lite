@@ -329,6 +329,17 @@ DIRECT = {
     ("bj", "20号线一期", "管庄路西口", "3号航站楼"):
         [(39.992, 116.580), (40.012, 116.596),
          (40.032, 116.606)],
+    #  - 3号线一期东段 东坝北->管庄路西口 (user
+    #    2026-12-21 13:45: this segment is 3号线，
+    #    not 12号线东延）: east along the 东坝大街
+    #    corridor, easing north into 管庄路西口；
+    #    alignment sense only, points estimated.
+    #    12号线东延 东坝北->东坝北街： north to its
+    #    terminus, never east to 管庄路西口.
+    ("bj", "3号线一期东段", "东坝北", "管庄路西口"):
+        [(39.975, 116.555), (39.9755, 116.561)],
+    ("bj", "12号线东延", "东坝北", "东坝北街"):
+        [(39.979, 116.5505)],
     #  - 19北延: north on the 牡丹园 corridor, easing
     #    north-west to 龙泽西, then north to 生命谷;
     #    支线 north-west into 清河站.
