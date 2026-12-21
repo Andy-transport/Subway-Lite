@@ -197,6 +197,21 @@ struct BetaBadge: View {
     }
 }
 
+/// PRO pill (C45, user 2026-12-21): research-oriented
+/// advanced features for rail-transit research users.
+/// Indigo, distinct from the orange BETA pill; same
+/// footprint so rows keep their height.
+struct ProBadge: View {
+    var body: some View {
+        Text("PRO")
+            .font(.system(size: 10, weight: .bold))
+            .foregroundColor(.white)
+            .padding(.horizontal, 5).padding(.vertical, 1)
+            .background(Color(hex: "#5E5CE6"))
+            .clipShape(Capsule())
+    }
+}
+
 // MARK: - Home
 
 /// B90: settings-home row link. In the tiled split
@@ -1609,6 +1624,16 @@ struct AppearancePageView: View {
 /// is on). Off = app glass controls fall back to ordinary
 /// material / solid; the system tab bar is decided by the
 /// system and unaffected.
+private struct LiquidGlassTopMargin: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.contentMargins(.top, 12, for: .scrollContent)
+        } else {
+            content
+        }
+    }
+}
+
 struct LiquidGlassToggleView: View {
     @EnvironmentObject var store: SettingsStore
     // Badge-transparency scopes bind straight to the
@@ -1703,6 +1728,11 @@ struct LiquidGlassToggleView: View {
         }
         .navigationTitle(store.t("more.glass"))
         .navigationBarTitleDisplayMode(.inline)
+        // C45: the master toggle row sat half under the
+        // translucent navigation bar (device screenshot);
+        // give the list a top scroll-content margin so
+        // the first section clears it.
+        .modifier(LiquidGlassTopMargin())
         .padContentColumn()
     }
 
@@ -1859,26 +1889,33 @@ struct GeneralView: View {
                 // user); the plan map is reached from the
                 // line-map type menu. Only the search switch
                 // below stays.
-                // 建设图检索 switch (2026-12-10, user): only
-                // with this switch on does plan-map mode add
-                // the unopened 22号线/京雄快线 stations to
-                // Transfer/Search/Notes; off = operating
-                // network only. Default off + BETA badge on
-                // the row (2026-12-13, user 「默认关闭挂Beta
-                // 图标」); badge sits beside the title inside
-                // the Toggle label so the switch keeps its
-                // place and the row height is unchanged.
-                HStack(spacing: 12) {
-                    SetIcon(name: "SetIconPlanMap")
-                    Toggle(isOn: Binding(
-                        get: { store.planSearch },
-                        set: { store.setPlanSearch($0) }
-                    )) {
+                // 建设图检索 (2026-12-10, user; C45
+                // 2026-12-21): only with this switch on does
+                // plan-map mode add the unopened 22号线/
+                // 京雄快线 stations to Transfer/Search/
+                // Notes; off = operating network only.
+                // Default off. The badge is PRO, not BETA
+                // (C43 only added a PRO说明 button on the
+                // About page and missed this row): the whole
+                // row now pushes the PRO explanation page
+                // (ProPlanSearchView) and the switch lives
+                // inside that page — the list row shows the
+                // current state only, no switch. PRO has no
+                // purchase/subscription yet and locks
+                // nothing; the switch works as before.
+                NavigationLink(destination: ProPlanSearchView()) {
+                    HStack(spacing: 12) {
+                        SetIcon(name: "SetIconPlanMap")
                         HStack(spacing: 6) {
                             Text(store.t("more.plansearch"))
                                 .foregroundColor(.primary)
-                            BetaBadge().fixedSize()
+                            ProBadge().fixedSize()
                         }
+                        Spacer()
+                        Text(store.t(store.planSearch
+                                     ? "more.plansearch.state.on"
+                                     : "more.plansearch.state.off"))
+                            .foregroundColor(.secondary)
                     }
                 }
                 // 轨道视野: swapped with 信息通知 2026-12-16
@@ -2053,6 +2090,53 @@ struct GeneralView: View {
                                               lineName: chip.key.isEmpty ? name : nil),
                           colorHex: chip.color, textHex: chip.text)
         }
+    }
+}
+
+// MARK: - 建设图检索 PRO 说明 (C45, user 2026-12-21)
+
+/// PRO explanation page pushed from the 通用
+/// 建设图检索 row: what PRO means (advanced features
+/// for rail-transit research users), what the switch
+/// does, and the switch itself. PRO has no purchase or
+/// subscription in this version and locks nothing —
+/// the switch is fully usable, exactly as it was on
+/// the list row. Pushed with a direct destination link
+/// (no SettingsRoute case), like the other in-page
+/// pushes in this file.
+struct ProPlanSearchView: View {
+    @EnvironmentObject var store: SettingsStore
+
+    var body: some View {
+        List {
+            Section {
+                HStack(spacing: 12) {
+                    SetIcon(name: "SetIconPlanMap")
+                    Text(store.t("more.plansearch"))
+                        .foregroundColor(.primary)
+                    ProBadge().fixedSize()
+                }
+                Text(store.t("more.pro.meaning"))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Section {
+                Toggle(isOn: Binding(
+                    get: { store.planSearch },
+                    set: { store.setPlanSearch($0) }
+                )) {
+                    Text(store.t("more.plansearch"))
+                        .foregroundColor(.primary)
+                }
+            } footer: {
+                Text(store.t("more.plansearch.desc")
+                     + "\n\n" + store.t("more.pro.free"))
+            }
+        }
+        .navigationTitle(store.t("more.about.pro"))
+        .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 

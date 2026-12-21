@@ -6393,8 +6393,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         glass.frame = CGRect(x: x + (w - cw) / 2,
                              y: y + h - ch, width: cw, height: ch)
         glass.layer.cornerRadius = min(14, ch / 2)
-        // C44 地图标识透明度: overall alpha only, tint fixed.
-        glass.alpha = 1 - 0.5 * GlassSettings.badgeMapTransparency
+        // C45 地图标识透明度: slider value up = more
+        // opaque (0% most transparent); high alpha floor
+        // keeps the station name readable, tint fixed.
+        glass.alpha = 0.68 + 0.32 * GlassSettings.badgeMapTransparency
         let en = dict["en"] as? String ?? ""
         zhLabel.text = dict["zh"] as? String ?? ""
         enLabel.text = en

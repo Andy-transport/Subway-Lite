@@ -1919,9 +1919,13 @@ struct LineBadgeView: View {
 
 /// Liquid-glass plate for line badges (user 2026-12-21
 /// 线路标识液态玻璃): iOS 26 + glass on = system glass
-/// tinted with the line colour at 0.75 (colour identity
-/// kept, not washed out); otherwise the solid official
-/// plate. One layer, no hand-built border/shadow.
+/// tinted with the FULL line colour (tint alpha fixed
+/// at 1, never scaled by a slider); otherwise the
+/// solid official plate. One layer, no hand-built
+/// backing/border/shadow — the glass shape itself is
+/// the plate, drawn as the content's background so
+/// the badge text / number / locked ring on top stay
+/// fully opaque at every slider value.
 struct LineBadgeGlassPlate: ViewModifier {
     let bg: Color
     let radius: CGFloat
@@ -1932,22 +1936,39 @@ struct LineBadgeGlassPlate: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *), glassOn {
-            // Tint strength FIXED at 0.75; the scope
-            // slider moves only the badge's overall
-            // opacity (user 2026-12-21 09:23 「改的是
-            // 透明度，你不应该改染色」, superseding the
-            // C43 tint-follows-slider mapping). Opacity
-            // 1 - 0.5 * transparency: 0% fully opaque,
-            // the inherited ~45% near the shipped look,
-            // 100% half-transparent with the tint — and
-            // the line colour identity — unchanged.
-            let transparency =
-                glass.badgeTransparency(scope: scope)
-            content.glassEffect(
-                .regular.tint(bg.opacity(0.75)),
-                in: RoundedRectangle(cornerRadius: radius,
-                                     style: .continuous))
-                .opacity(1 - 0.5 * Double(transparency))
+            // C45 (user 2026-12-21 11:27 「是改透明度
+            // 不是染色」; C44 device: query badges all
+            // washed out, white text unreadable). Two
+            // C44 root causes, both fixed here:
+            // (1) Direction was inverted against the
+            //     page footnote （数值越大越不透明）:
+            //     opacity was 1 - 0.5 * value, so
+            //     pushing the slider up to make badges
+            //     more opaque faded them to 50%. Now
+            //     0% = most transparent, 100% = opaque,
+            //     same reading as the 总/通用 sliders.
+            // (2) .opacity sat on the WHOLE badge
+            //     (glass + tint + text) and the tint
+            //     itself was diluted to 0.75, so over
+            //     the white list the effective colour
+            //     was ~0.75 * 0.5 of the line colour
+            //     with half-faded white text on top.
+            // Now the tint is the line colour at full
+            // strength, fixed; the slider moves only
+            // the glass plate's own alpha, in a high
+            // floor range (0.68 at 0% … 1.0 at 100%)
+            // so the colour depth and the opaque text
+            // stay readable at 0/50/100 — only the
+            // see-through feel changes.
+            let value = glass.badgeTransparency(scope: scope)
+            let plateAlpha = 0.68 + 0.32 * Double(value)
+            let shape = RoundedRectangle(
+                cornerRadius: radius, style: .continuous)
+            content.background {
+                shape.fill(Color.clear)
+                    .glassEffect(.regular.tint(bg), in: shape)
+                    .opacity(plateAlpha)
+            }
         } else {
             content
                 .background(bg, in: RoundedRectangle(
@@ -2049,7 +2070,12 @@ struct TransferBadgeRows: View {
                 + max(textWidth(p.top, size: large ? 11 : 9, weight: .bold),
                       textWidth(p.bottom, size: large ? 7 : 6, weight: .semibold))
         }
-        return content + (large ? 18 : 16)
+        // +4pt safety over the 7+7 (8+8 large) padding:
+        // SwiftUI text can measure a hair wider than
+        // UIFont, and a row packed even 1pt over the
+        // column overflowed/clipped the first badge's
+        // left edge (C45 人民大学 4号线-大兴线）.
+        return content + (large ? 20 : 18)
     }
 
     private func badgeWidth(_ p: BadgeParts) -> CGFloat {
@@ -2102,6 +2128,16 @@ struct TransferBadgeRows: View {
                         .modifier(LineBadgeButtonShape())
                     }
                 }
+                // Pin every row to the full column width,
+                // leading-aligned (C45: 出发/到达 badge
+                // rows must share one left edge, level
+                // with the station name above — a row
+                // narrower than the column was centred
+                // by the VStack when its packed width
+                // disagreed with the measured column,
+                // indenting the 出发 row past 到达）.
+                .frame(maxWidth: .infinity,
+                       alignment: .leading)
                 .frame(height: 36)
                 // No fade on insert/remove (2026-12-18
                 // user screenshot: tapping 取消 left the
@@ -2120,8 +2156,16 @@ struct TransferBadgeRows: View {
         .frame(height: totalHeight, alignment: .topLeading)
         // Clip to the (animating) badge area so badges
         // can never paint below it over Search/Cancel
-        // while the card height settles.
-        .clipped()
+        // while the card height settles — but expand
+        // the clip 4pt on every side (C45): the plain
+        // .clipped() cropped the first badge's glass
+        // edge and its locked （选中） ring at the
+        // column's left edge （人民大学 4号线 badge
+        // left border missing / cut). 4pt of paint
+        // room keeps the whole plate + ring visible
+        // without letting a collapsing row paint a
+        // full badge over Search/Cancel.
+        .clipShape(Rectangle().inset(by: -4))
         // Animate expansion only: collapsing to no
         // badges (取消 / clear / typing the station
         // away) is instant, matching the Cancel
@@ -2225,10 +2269,41 @@ struct TransferFieldsGlassCard: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if liquidGlass {
-            // 2026-12-19 (user): 乘车页仅按钮保留玻璃 —
-            // from/to card + four-entry card are white solid
-            // cards; buttons on/around them keep glass.
-            content.background(Color.metroWhiteCard, in: shape)
+            // C45 (user 2026-12-21 11:19-11:20): 主页
+            // 透明度 drives ONLY these two cards
+            // （出发/到达卡 + 四入口卡） — C44 wired the
+            // slider to the home badges alone, so at
+            // 0% the cards stayed solid white. Search/
+            // Cancel do NOT follow (user confirmed).
+            // Slider reading matches the Liquid Glass
+            // page footnote: 0% = most transparent,
+            // 100% = opaque. The glass tint is the
+            // card colour at the slider's alpha (fixed
+            // hue, only see-through changes); content
+            // (station names, icons, dividers, badges)
+            // sits on top of the glass and stays fully
+            // opaque. At 100% the card is the solid
+            // white card again; glass switched off is
+            // solid white at every value (2026-12-19
+            // 关玻璃白卡 ruling unchanged). Single
+            // system glass layer, no backing fill.
+            let value = glass.badgeHomeTransparency
+            if !glass.enabled || value >= 0.999 {
+                content.background(Color.metroWhiteCard, in: shape)
+            } else if #available(iOS 26.0, *) {
+                content.glassEffect(
+                    .regular.tint(
+                        Color.metroWhiteCard.opacity(Double(value))),
+                    in: shape)
+            } else {
+                // Pre-26: translucent card colour over
+                // the grouped page background, floored
+                // so the card edge never vanishes.
+                content.background(
+                    Color.metroWhiteCard.opacity(
+                        0.3 + 0.7 * Double(value)),
+                    in: shape)
+            }
         } else {
             // 2026-12-18：大卡去玻璃改实色，按钮/分钟圈保留。
             content.background(Color(uiColor: .secondarySystemGroupedBackground),
@@ -2378,6 +2453,34 @@ private struct SearchRowGlassContainer<Content: View>: View {
             GlassEffectContainer(spacing: 4) { content() }
         } else {
             content()
+        }
+    }
+}
+
+/// Move the Search/Cancel row as ONE geometry group
+/// (C45, user 2026-12-21 11:56: 搜索之后点取消时跳，
+/// 取消钮静态下沉与搜索钮不对齐）. Root cause chain:
+/// tapping 取消 after a search clears both stations,
+/// the badge rows collapse and the fields card shrinks
+/// in the button's no-animation transaction, so the
+/// row's layout position jumps up instantly — but the
+/// two sibling glassEffects (tinted Search, plain
+/// Cancel, no GlassEffectContainer since the 26C29
+/// iOS 26.5 crash defence removed it, no glass IDs)
+/// were tracked/animated by the system independently,
+/// so the plain Cancel capsule lagged/sank below the
+/// Search capsule instead of moving with it.
+/// geometryGroup() makes the row's children share one
+/// geometry pass: both capsules keep the same height,
+/// baseline and position through the collapse, with
+/// no per-shape morph. Below iOS 17 the row is as-is
+/// (material/solid capsules never had the lag).
+private struct SearchRowGeometryGroup: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.geometryGroup()
+        } else {
+            content
         }
     }
 }
@@ -3726,15 +3829,20 @@ struct TransferHomeView: View {
             // flexible (maxWidth .infinity), so the row always
             // splits the available width in half and Cancel
             // can never be measured/pushed off the row when
-            // the fields card collapses above it. The pair
-            // sits in a GlassEffectContainer (merge spacing
-            // 4 < the 12pt gap, so the capsules never fuse)
-            // with stable glassEffectIDs, so the system
-            // tracks both glass shapes across the instant
-            // layout shift instead of dropping the plain
-            // Cancel capsule.
+            // the fields card collapses above it. (The
+            // GlassEffectContainer + glassEffectIDs that
+            // tracked both shapes across the shift were
+            // removed in 26C29 as an iOS 26.5 crash defence;
+            // C45 replaces that tracking with
+            // SearchRowGeometryGroup below.)
             Group { // 26C29 iOS26.5崩溃防御：撤GlassEffectContainer
-            HStack(spacing: 12) {
+            // C45: explicit centre alignment + the
+            // geometry-group modifier below — both
+            // capsules are pinned to the same rowH,
+            // same baseline, and move as one unit when
+            // 取消 collapses the card above (see
+            // SearchRowGeometryGroup).
+            HStack(alignment: .center, spacing: 12) {
                 Button {
                     withTransaction(Transaction(animation: nil)) {
                         focused = nil
@@ -3780,9 +3888,14 @@ struct TransferHomeView: View {
             }
             .frame(maxWidth: .infinity)
             .fixedSize(horizontal: false, vertical: true)
+            // C45: one geometry group for the pair, so
+            // the plain Cancel capsule can no longer
+            // lag/sink independently when 取消 (after
+            // 搜索） collapses the badge rows above.
+            .modifier(SearchRowGeometryGroup())
             }
             .frame(maxWidth: .infinity)
-            .frame(height: rowH)
+            .frame(height: rowH, alignment: .center)
             if store.noServiceBlocked {
                 Text(store.t("tr.op.noService"))
                     .font(.footnote)

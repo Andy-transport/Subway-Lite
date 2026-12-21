@@ -128,21 +128,23 @@ func realMapTapThresholdMeters(spanLatitudeDelta: CLLocationDegrees,
     return max(120, 26 * metersPerPoint)
 }
 
-/// Map line-badge opacity (C44 地图标识透明度 slider,
-/// GlassSettings.badgeMapTransparency). The slider only
-/// changes how transparent the badge capsule is — the
-/// line-colour tint itself stays fixed (user 2026-12-21
-/// 「改的是透明度，你不应该改染色」), so the glass tint
-/// alpha is a constant 0.55 and this value drives the
-/// capsule's overall opacity, same mapping as
-/// LineBadgeGlassPlate (0% opaque, 100% half transparent).
-func realMapBadgeOpacity() -> Double {
-    1 - 0.5 * Double(GlassSettings.badgeMapTransparency)
+/// Map badge plate alpha (地图标识透明度 slider,
+/// GlassSettings.badgeMapTransparency), same reading as
+/// LineBadgeGlassPlate (C45): the page footnote says
+/// 数值越大越不透明 — 0% is most transparent, 100%
+/// opaque. C44 mapped it backwards (whole-capsule
+/// opacity 1 - 0.5 * value, tint diluted to 0.55), so
+/// pushing the slider up faded the badge and its text.
+/// Now the line-colour tint is full strength and fixed,
+/// the text never fades, and the slider moves only the
+/// glass plate's own alpha in the high floor range
+/// 0.68 (0%) … 1.0 (100%). Applies to the line-badge
+/// capsules on every map face (ordinary / 建设地图 /
+/// 2026年12月线网图） and, via NativeGlassCardBackground,
+/// the station-name label chips.
+func realMapBadgePlateAlpha() -> Double {
+    0.68 + 0.32 * Double(GlassSettings.badgeMapTransparency)
 }
-
-/// Fixed line-colour tint strength for map badges: the
-/// transparency slider must not dilute the tint (above).
-let realMapBadgeTintAlpha: Double = 0.55
 
 /// Readable text colour on a solid line-colour badge
 /// (glass off): white on dark/saturated line colours,
@@ -985,10 +987,27 @@ final class RealMapStore: ObservableObject {
                     coords.append(mapped)
                 }
                 if coords.count >= 2 {
+                    // Station vertices are protected from
+                    // corner rounding (below): the pin must
+                    // sit ON its line （西红门东， C44: the
+                    // rounded curve cut 17.5 m inside the
+                    // station vertex and the dot floated off
+                    // the 19号线二期 path).
+                    let protected = line.stations.compactMap {
+                        station -> CLLocationCoordinate2D? in
+                        guard let lat = station.lat,
+                              let lon = station.lon
+                        else { return nil }
+                        return constructionDrawCoord(
+                            name: station.name,
+                            packed: realMapDisplayCoord(
+                                lat: lat, lng: lon))
+                    }
                     out.append(LinePath(
                         id: "construction-\(index)-road",
                         colorHex: colorHex,
-                        coords: Self.roundedRoadCoords(coords),
+                        coords: Self.roundedRoadCoords(
+                            coords, protected: protected),
                         plan: true))
                     continue
                 }
@@ -1038,10 +1057,16 @@ final class RealMapStore: ObservableObject {
     /// (never more than 40% of either), so road corners
     /// read as a train taking the curve, not a kink —
     /// while long straights stay straight and the path
-    /// still hugs the road. Endpoints (station pins)
-    /// are kept exact.
+    /// still hugs the road. Endpoints are kept exact, and
+    /// so is any vertex within 25 m of a protected station
+    /// coordinate: rounding a station vertex cuts the
+    /// curve inside the corner and leaves the station dot
+    /// floating off its own line （西红门东 17.5 m, C44) —
+    /// 站钉压本线 wins over 转弯自然 at the station itself,
+    /// the adjoining road corners still round.
     private static func roundedRoadCoords(
-        _ pts: [CLLocationCoordinate2D]
+        _ pts: [CLLocationCoordinate2D],
+        protected: [CLLocationCoordinate2D] = []
     ) -> [CLLocationCoordinate2D] {
         guard pts.count > 2 else { return pts }
         let lat0 = pts[0].latitude
@@ -1060,6 +1085,12 @@ final class RealMapStore: ObservableObject {
         let m = pts.map(metres)
         var out: [CLLocationCoordinate2D] = [pts[0]]
         for i in 1..<(m.count - 1) {
+            if protected.contains(where: {
+                metresBetween(pts[i], $0) <= 25
+            }) {
+                out.append(pts[i])
+                continue
+            }
             let p = m[i]
             let d1 = hypot(p.x - m[i - 1].x, p.y - m[i - 1].y)
             let d2 = hypot(m[i + 1].x - p.x, m[i + 1].y - p.y)
@@ -1160,10 +1191,17 @@ final class RealMapStore: ObservableObject {
     // that line's colour (user 2026-12-21: 有真实面的画
     // 真面，边线站加宽示意并标注，无数据留空；未开通站
     // 不标结构；每个线路标每个线路的颜色）. Beijing
-    // coverage in the packed file: 90/423 stations with a
-    // real face, 243/423 with a face or an edge band, the
+    // coverage in the packed file: 82/423 stations with a
+    // real face, 234/423 with a face or an edge band, the
     // rest blank — nothing is traced from Amap's station
-    // bodies. Other cities have no structure file yet and
+    // bodies. Attribution is per-line geometric matching
+    // in the generator AND re-validated here at draw time
+    // (validatedStructureGeoms, C45): a geometry whose
+    // centre is not on its line's track or whose axis does
+    // not run along it is re-attributed to the serving line
+    // it actually matches, or dropped blank — never dyed a
+    // guessed colour （王府井 1号线横框曾染 8号线绿）. Other
+    // cities have no structure file yet and
     // keep the schematic platform box for opened stations
     // only (construction boxes are gone everywhere).
     // NOTE packaging: build.sh must copy
@@ -1606,8 +1644,11 @@ final class RealMapStore: ObservableObject {
     ///   face — a real OSM platform/station face polygon
     ///     (Beijing structure file), solid stroke + line-
     ///     colour fill. Its size is the surveyed size
-    ///     （草桥大兴机场线面 ~279 m), never capped to the
-    ///     schematic box.
+    ///     （草桥大兴机场线面 274x87 m), never capped to the
+    ///     schematic box — but a face outside the C45 size
+    ///     caps (principal length 40–340 m, width ≤100 m)
+    ///     is a whole-complex outline, not a platform, and
+    ///     is dropped blank (validatedStructureGeoms).
     ///   edge — an OSM platform edge line widened to a
     ///     band at pack time; dashed stroke + lighter
     ///     fill so the schematic never reads as a
@@ -1937,15 +1978,24 @@ final class RealMapStore: ObservableObject {
     /// first), so a badge sits in open space and covers
     /// neither stations, lines nor another badge where the
     /// geometry allows. The capsule is single-layer tinted
-    /// liquid glass with a FIXED line-colour tint; the
-    /// 地图标识透明度 slider only fades the capsule
-    /// (realMapBadgeOpacity), and glass off falls back to
-    /// a solid line-colour capsule (see MapLineBadgeView).
+    /// liquid glass with a FIXED full-strength line-colour
+    /// tint and opaque text; the 地图标识透明度 slider
+    /// moves only the glass plate's alpha
+    /// (realMapBadgePlateAlpha), and glass off falls back
+    /// to a solid line-colour capsule (see
+    /// MapLineBadgeView).
     /// Gating mirrors computeLinePaths: 京雄快线 never,
     /// 22号线 only while the overlay draws it, and in the
     /// 建设地图 13/18 split the packed split lines carry
     /// the badges instead of the suppressed operating
-    /// lines.
+    /// lines. The 2026年12月线网图 face (planOverlay +
+    /// dec2026Overlay, Beijing only — see syncFromShell)
+    /// carries the same glass badges on every operating
+    /// line plus 22号线 (C45 item 5): coordLines is empty
+    /// there, so no packed construction line （京雄快线
+    /// included) gets a badge on that face, and the
+    /// schematic 建设图 is a different (web) surface that
+    /// never reaches this view, so it stays badge-free.
     func mapLineBadges() -> [MapLineBadge] {
         guard let e = engine else { return [] }
         let coordLines: [ConstructionCoordLine] =
@@ -2032,8 +2082,11 @@ final class RealMapStore: ObservableObject {
             && !dec2026Overlay
         for (index, k) in e.data.lineOrder.enumerated() {
             guard let l = e.data.lines[k] else { continue }
+            // Beijing: 京雄快线 never badges; 22号线 badges
+            // exactly when it draws （建设地图 and the
+            // 2026年12月线网图， both planOverlay).
             if city == "bj",
-               k == "JXB" || (!planOverlay && k == "22") {
+               k == "JXB" || (k == "22" && !planOverlay) {
                 continue
             }
             if bjSplit, k == "13" || k == "18" { continue }
@@ -2860,11 +2913,14 @@ final class RealMapStore: ObservableObject {
     /// here — the caller falls back to the neighbour
     /// chord, whose direction on a 2-point straight
     /// segment is the same line anyway.
-    private func trackOutlineAxis(
+    /// Adjacent OSM track polyline for one station on one
+    /// line (prev segment into the station + next segment
+    /// out, loop wrap included); empty when the line has
+    /// no track here.
+    private func adjacentTrackPolyline(
         line: String, names: [String], index: Int,
-        loop: Bool, center: CLLocationCoordinate2D
-    ) -> (CLLocationCoordinate2D,
-          CLLocationCoordinate2D)? {
+        loop: Bool
+    ) -> [CLLocationCoordinate2D] {
         var polyline: [CLLocationCoordinate2D] = []
         func appendSegment(
             _ seg: [CLLocationCoordinate2D]?
@@ -2896,7 +2952,215 @@ final class RealMapStore: ObservableObject {
             appendSegment(trackSegmentCoords(
                 line: line, from: names[index], to: first))
         }
-        return outlineAxis(along: polyline, near: center)
+        return polyline
+    }
+
+    private func trackOutlineAxis(
+        line: String, names: [String], index: Int,
+        loop: Bool, center: CLLocationCoordinate2D
+    ) -> (CLLocationCoordinate2D,
+          CLLocationCoordinate2D)? {
+        outlineAxis(
+            along: adjacentTrackPolyline(
+                line: line, names: names, index: index,
+                loop: loop),
+            near: center)
+    }
+
+    /// Per-line structure matching (C45 item 1, mirror of
+    /// web/gen_station_structure_bj.py): re-validate every
+    /// packed geometry for one station against each opened
+    /// serving line's adjacent track — centre distance to
+    /// the track plus principal-axis vs track-tangent angle
+    /// — and attribute it to the line it actually matches.
+    /// Centroid distance alone mis-dyed interchange boxes
+    /// centred on the crossing （王府井 1号线横框染 8号线
+    /// 绿： centre 1.5 m from the 8号线 track but axis 89°
+    /// off it; 西单 vertical 4号线 edge dyed 1号线 red).
+    /// A geometry no serving line matches (centre >80 m
+    /// off the track, elongated axis >35° off, ambiguous
+    /// between two crossing lines, or outside the size
+    /// caps: principal length 40–340 m, face width
+    /// ≤100 m) is dropped — blank, never a guessed colour.
+    /// De-stacking: a real face wins over an edge band of
+    /// the same station+line it overlaps （东直门 13号线
+    /// face+edge stacking), near-identical duplicates
+    /// (centres ≤3 m, parallel) keep one; two genuine
+    /// platform edges both stay. `serving` carries opened
+    /// lines only (deferred/unopened excluded by the
+    /// caller), so unopened structure never draws.
+    private func validatedStructureGeoms(
+        _ geoms: [StructureGeom],
+        serving: [(key: String, names: [String],
+                   index: Int, loop: Bool)]
+    ) -> [(line: String, geom: StructureGeom)] {
+        func angleDiff(_ a: Double, _ b: Double) -> Double {
+            var d = abs(a - b).truncatingRemainder(
+                dividingBy: 180)
+            if d > 90 { d = 180 - d }
+            return d
+        }
+        // Principal axis + extents of one geometry, in
+        // local metres around its centre (PCA, same
+        // measure as the generator).
+        func measure(_ geom: StructureGeom)
+            -> (axisDeg: Double, length: Double,
+                width: Double) {
+            let c = geom.center
+            let kx = 111_320 * cos(c.latitude * .pi / 180)
+            let pts = geom.coords.map {
+                (x: ($0.longitude - c.longitude) * kx,
+                 y: ($0.latitude - c.latitude) * 111_320)
+            }
+            let n = Double(max(pts.count, 1))
+            let cx = pts.reduce(0) { $0 + $1.x } / n
+            let cy = pts.reduce(0) { $0 + $1.y } / n
+            var sxx = 0.0, syy = 0.0, sxy = 0.0
+            for p in pts {
+                sxx += (p.x - cx) * (p.x - cx)
+                syy += (p.y - cy) * (p.y - cy)
+                sxy += (p.x - cx) * (p.y - cy)
+            }
+            sxx /= n; syy /= n; sxy /= n
+            let disc = sqrt(max(0, (sxx - syy) * (sxx - syy)
+                                    + 4 * sxy * sxy))
+            let l1 = (sxx + syy + disc) / 2
+            var vx = 1.0, vy = 0.0
+            if abs(sxy) > 1e-9 {
+                vx = l1 - syy; vy = sxy
+            } else if syy > sxx {
+                vx = 0; vy = 1
+            }
+            let vlen = max(hypot(vx, vy), 1e-9)
+            vx /= vlen; vy /= vlen
+            var minProj = Double.greatestFiniteMagnitude
+            var maxProj = -Double.greatestFiniteMagnitude
+            var minPerp = Double.greatestFiniteMagnitude
+            var maxPerp = -Double.greatestFiniteMagnitude
+            for p in pts {
+                let proj = (p.x - cx) * vx + (p.y - cy) * vy
+                let perp = -(p.x - cx) * vy + (p.y - cy) * vx
+                minProj = min(minProj, proj)
+                maxProj = max(maxProj, proj)
+                minPerp = min(minPerp, perp)
+                maxPerp = max(maxPerp, perp)
+            }
+            var axisDeg = atan2(vy, vx) * 180 / .pi
+            if axisDeg < 0 { axisDeg += 180 }
+            return (axisDeg, maxProj - minProj,
+                    maxPerp - minPerp)
+        }
+        // Adjacent track per serving line, once.
+        let tracks: [(key: String,
+                      polyline: [CLLocationCoordinate2D])] =
+            serving.map {
+                ($0.key, adjacentTrackPolyline(
+                    line: $0.key, names: $0.names,
+                    index: $0.index, loop: $0.loop))
+            }
+        var assigned: [(line: String, geom: StructureGeom,
+                        axisDeg: Double, length: Double)] = []
+        for geom in geoms {
+            let m = measure(geom)
+            if m.length < 40 || m.length > 340
+                || (geom.kind == .face && m.width > 100) {
+                continue
+            }
+            let elongated = m.length >= 1.8 * max(m.width, 1)
+            let c = geom.center
+            let kx = 111_320 * cos(c.latitude * .pi / 180)
+            var ranked: [(score: Double, key: String,
+                          tangent: Double)] = []
+            for track in tracks where track.polyline.count >= 2 {
+                // Nearest point on this line's track to the
+                // geometry centre + the track tangent there.
+                var bestDist = Double.greatestFiniteMagnitude
+                var bestTangent = 0.0
+                let pts = track.polyline.map {
+                    (x: ($0.longitude - c.longitude) * kx,
+                     y: ($0.latitude - c.latitude) * 111_320)
+                }
+                for i in 0..<(pts.count - 1) {
+                    let a = pts[i], b = pts[i + 1]
+                    let dx = b.x - a.x, dy = b.y - a.y
+                    let len2 = dx * dx + dy * dy
+                    let t = len2 == 0 ? 0
+                        : max(0, min(1, (-a.x * dx - a.y * dy)
+                                        / len2))
+                    let d = hypot(a.x + t * dx,
+                                  a.y + t * dy)
+                    if d < bestDist {
+                        bestDist = d
+                        var tangent = atan2(dy, dx)
+                            * 180 / .pi
+                        if tangent < 0 { tangent += 180 }
+                        bestTangent = tangent
+                    }
+                }
+                let adiff = angleDiff(m.axisDeg, bestTangent)
+                if bestDist > 80
+                    || (elongated && adiff > 35) {
+                    continue
+                }
+                ranked.append((
+                    bestDist + (elongated ? 1.5 * adiff : 0),
+                    track.key, bestTangent))
+            }
+            let line: String?
+            if ranked.isEmpty {
+                // No track to verify against and a single
+                // opened serving line, tagged as that line:
+                // no second line exists to mis-dye it with.
+                if serving.count == 1,
+                   geom.line == serving[0].key,
+                   tracks.allSatisfy({
+                       $0.polyline.count < 2
+                   }) {
+                    line = serving[0].key
+                } else {
+                    line = nil
+                }
+            } else {
+                ranked.sort { $0.score < $1.score }
+                if ranked.count > 1,
+                   ranked[1].score - ranked[0].score <= 8,
+                   angleDiff(ranked[0].tangent,
+                             ranked[1].tangent) > 35 {
+                    line = nil
+                } else {
+                    line = ranked[0].key
+                }
+            }
+            if let line {
+                assigned.append((line, geom, m.axisDeg,
+                                 m.length))
+            }
+        }
+        // De-stack: faces first, then edge bands.
+        assigned.sort {
+            ($0.geom.kind == .face ? 0 : 1)
+                < ($1.geom.kind == .face ? 0 : 1)
+        }
+        var kept: [(line: String, geom: StructureGeom,
+                    axisDeg: Double, length: Double)] = []
+        for item in assigned {
+            let duplicate = kept.contains { f in
+                guard f.line == item.line,
+                      angleDiff(f.axisDeg, item.axisDeg) <= 20
+                else { return false }
+                let dc = Self.metresBetween(
+                    f.geom.center, item.geom.center)
+                if f.geom.kind == .face,
+                   item.geom.kind == .edge,
+                   dc <= max(30, f.length / 2) {
+                    return true
+                }
+                return f.geom.kind == item.geom.kind
+                    && dc <= 3
+            }
+            if !duplicate { kept.append(item) }
+        }
+        return kept.map { ($0.line, $0.geom) }
     }
 
     /// Station structure outlines for the geographic map
@@ -3016,12 +3280,48 @@ final class RealMapStore: ObservableObject {
         let bjSplit = e.city == "bj" && planOverlay
             && !dec2026Overlay
         let useStructure = hasStructureData
+        // Per-line matched structure geometry, keyed
+        // "station|line" (validatedStructureGeoms): each
+        // packed geometry is attributed to the opened
+        // serving line whose track it actually sits on and
+        // runs along, or dropped blank — the packed line
+        // tag alone no longer decides the colour (C45).
+        var structureByStationLine: [String: [StructureGeom]] = [:]
+        if useStructure {
+            var servingByStation:
+                [String: [(key: String, names: [String],
+                           index: Int, loop: Bool)]] = [:]
+            for k in e.data.lineOrder {
+                guard let l = e.data.lines[k] else { continue }
+                if k == "JXB" || k == "22" { continue }
+                for (i, name) in l.stations.enumerated()
+                where structureGeoms[name] != nil
+                    && !e.isDeferred(station: name,
+                                     lineKey: k) {
+                    servingByStation[name, default: []]
+                        .append((k, l.stations, i, l.loop))
+                }
+            }
+            for (name, geoms) in structureGeoms {
+                let serving = servingByStation[name] ?? []
+                if serving.isEmpty { continue }
+                for (line, geom) in validatedStructureGeoms(
+                    geoms, serving: serving) {
+                    structureByStationLine[
+                        "\(name)|\(line)", default: []]
+                        .append(geom)
+                }
+            }
+        }
         for k in e.data.lineOrder {
             guard let l = e.data.lines[k] else { continue }
-            // 京雄快线 never draws on the geographic map;
-            // 22号线 is unopened, so it never carries
-            // structure even in 建设地图/12月线网图 mode.
-            if k == "JXB" || k == "22" { continue }
+            // Beijing 京雄快线 never draws on the geographic
+            // map; Beijing 22号线 is unopened, so it never
+            // carries structure even in 建设地图/12月线网图
+            // mode. City-gated: another city's 22号线
+            // （上海） is an ordinary opened line.
+            if e.city == "bj",
+               k == "JXB" || k == "22" { continue }
             let splitSuppressed = bjSplit
                 && (k == "13" || k == "18")
             let names = l.stations.filter {
@@ -3036,10 +3336,11 @@ final class RealMapStore: ObservableObject {
                     continue
                 }
                 if useStructure {
-                    // Real face / widened edge band only;
-                    // no packed geometry = blank.
-                    for geom in structureGeoms[name] ?? []
-                    where geom.line == k {
+                    // Real face / widened edge band only,
+                    // per-line matched above; no matched
+                    // geometry = blank.
+                    for geom in structureByStationLine[
+                        "\(name)|\(k)"] ?? [] {
                         out.append(StationOutline(
                             id: "structure|\(out.count)|\(name)|\(k)",
                             name: name, colorHex: l.color,
@@ -4286,12 +4587,15 @@ struct RealMap16View: UIViewRepresentable {
 
         /// Map line badge capsule, iOS 16 mirror of
         /// MapLineBadgeView: single-layer liquid glass with
-        /// a FIXED line-colour tint (0.55), the
-        /// 地图标识透明度 slider fading the whole capsule
-        /// (view alpha), glass off / pre-26 a solid
-        /// line-colour capsule with contrast text. Called
-        /// from viewFor and from applyPinVisibility when
-        /// the slider/on-off state changes.
+        /// a FIXED full-strength line-colour tint; the
+        /// 地图标识透明度 slider moves only the plate
+        /// chip's alpha (realMapBadgePlateAlpha, 0% most
+        /// transparent … 100% opaque) and the label sits
+        /// OUTSIDE the chip so the text never fades (C45).
+        /// Glass off / pre-26: solid full-colour plate
+        /// with contrast text. Called from viewFor and
+        /// from applyPinVisibility when the slider/on-off
+        /// state changes.
         func configureMapBadge(
             _ view: MKAnnotationView,
             badge: RealMapStore.MapLineBadge
@@ -4305,38 +4609,49 @@ struct RealMap16View: UIViewRepresentable {
                 c.tag = 81
                 c.layer.cornerRadius = 9
                 c.clipsToBounds = true
-                let l = UILabel()
-                l.tag = 82
-                l.font = .systemFont(ofSize: 10,
-                                     weight: .semibold)
-                l.textAlignment = .center
-                c.contentView.addSubview(l)
                 view.addSubview(c)
                 return c
             }()
+            // Label as a sibling above the plate, never
+            // inside it: chip alpha must not fade the text.
+            // (A reused view from before this change may
+            // still carry the label in chip.contentView;
+            // viewWithTag finds it either way and it is
+            // re-parented here.)
+            let label = (view.viewWithTag(82) as? UILabel)
+                ?? {
+                    let l = UILabel()
+                    l.tag = 82
+                    l.font = .systemFont(
+                        ofSize: 10, weight: .semibold)
+                    l.textAlignment = .center
+                    return l
+                }()
+            if label.superview !== view {
+                view.addSubview(label)
+            }
             let useGlass: Bool = {
                 if #available(iOS 26.0, *) {
                     return GlassSettings.enabled
                 }
                 return false
             }()
+            view.alpha = 1
+            label.alpha = 1
             if useGlass, #available(iOS 26.0, *) {
                 let glass = UIGlassEffect(style: .regular)
-                glass.tintColor = tint.withAlphaComponent(
-                    CGFloat(realMapBadgeTintAlpha))
+                glass.tintColor = tint
                 chip.effect = glass
                 chip.backgroundColor = nil
-                view.alpha = CGFloat(realMapBadgeOpacity())
+                chip.alpha = CGFloat(
+                    realMapBadgePlateAlpha())
             } else {
                 chip.effect = nil
                 chip.backgroundColor = tint
-                view.alpha = 1
+                chip.alpha = 1
             }
-            let label = chip.contentView.subviews.first {
-                $0.tag == 82
-            } as? UILabel
-            label?.text = badge.text
-            label?.textColor = useGlass
+            label.text = badge.text
+            label.textColor = useGlass
                 ? .label
                 : (realMapBadgeSolidTextIsWhite(
                     hex: badge.colorHex) ? .white : .black)
@@ -4348,7 +4663,7 @@ struct RealMap16View: UIViewRepresentable {
             view.frame = CGRect(x: 0, y: 0,
                                 width: w, height: 18)
             chip.frame = view.bounds
-            label?.frame = chip.bounds
+            label.frame = view.bounds
             view.centerOffset = .zero
         }
 
@@ -4360,7 +4675,7 @@ struct RealMap16View: UIViewRepresentable {
             let span = map.region.span.latitudeDelta
             let epKey = (store.fromStationName ?? "") + "|"
                 + (store.toStationName ?? "")
-            let badgeStyleKey = "\(realMapBadgeOpacity())|\(GlassSettings.enabled)"
+            let badgeStyleKey = "\(realMapBadgePlateAlpha())|\(GlassSettings.enabled)"
             if !force, lastPinSpan == span,
                lastPinSelected == store.selected,
                lastPinEndpoints == epKey,
@@ -4761,12 +5076,21 @@ struct MapLineBadgeView: View {
         .padding(.horizontal, 7)
         .padding(.vertical, 3)
         if useGlass, #available(iOS 26.0, *) {
-            label.glassEffect(
-                .regular.tint(
-                    tint.opacity(realMapBadgeTintAlpha)),
-                in: Capsule())
-                .opacity(realMapBadgeOpacity())
+            // Plate-only alpha (C45, same as
+            // LineBadgeGlassPlate): full-strength fixed
+            // tint, opaque dot/text, the 地图标识透明度
+            // slider moves only the glass plate behind
+            // them — never the whole capsule.
+            label.background {
+                Capsule().fill(Color.clear)
+                    .glassEffect(.regular.tint(tint),
+                                 in: Capsule())
+                    .opacity(realMapBadgePlateAlpha())
+            }
         } else {
+            // Solid fallback: full line colour, opaque
+            // text (glass-off plate stays opaque, same
+            // as LineBadgeGlassPlate).
             label.background(tint, in: Capsule())
         }
     }
@@ -4953,22 +5277,27 @@ struct NativeGlassCardBackground: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius,
                                      style: .continuous)
         if liquidGlass, #available(iOS 26.0, *), glass.enabled {
-            content.glassEffect(
-                // B99 (user 2026-12-18 卡片玻璃还是没有):
-                // 0.55 black tint over the dark map read as
-                // a solid black plate, no glass visible.
-                // Light tint only, same level as the B97
-                // station label chip; map/lines faintly
-                // show through, text stays readable.
-                // C44: tint fixed (0.25/0.35, the old 45%
-                // values); the 地图标识透明度 slider only
-                // changes overall opacity below, never the
-                // tint strength.
-                .regular.tint(colorScheme == .dark
-                              ? Color.black.opacity(0.25)
-                              : Color.white.opacity(0.35)),
-                in: shape)
-            .opacity(1 - 0.5 * Double(glass.badgeMapTransparency))
+            // Plate-only alpha (C45, same reading as
+            // LineBadgeGlassPlate): the station-name label
+            // chips (and the station card sharing this
+            // modifier) keep opaque text; the 地图标识
+            // 透明度 slider moves only the glass plate
+            // behind the content, 0% most transparent …
+            // 100% opaque (realMapBadgePlateAlpha). The
+            // neutral tint stays fixed (B99: 0.55 black
+            // over the dark map read as a solid black
+            // plate; light tint 0.25/0.35 only, map/lines
+            // faintly show through).
+            content.background {
+                shape.fill(Color.clear)
+                    .glassEffect(
+                        .regular.tint(
+                            colorScheme == .dark
+                                ? Color.black.opacity(0.25)
+                                : Color.white.opacity(0.35)),
+                        in: shape)
+                    .opacity(realMapBadgePlateAlpha())
+            }
         } else if liquidGlass {
             content.background(Color.metroWhiteCard, in: shape)
         } else {
@@ -5073,6 +5402,14 @@ struct RealMapStationCard: View {
                         }
                     }
                 }
+                StationTransferFormSection(
+                    city: store.city, stationName: name,
+                    lineNames: Dictionary(
+                        uniqueKeysWithValues: lines.map {
+                            ($0.key, engine.lineName($0.name, $0.key))
+                        }),
+                    noDataText: store.t("tt.nodata"))
+                    .id(name + "|transferform")
                 StationSummarySection(
                     title: store.t("map.exits"),
                     summary: StationCardSummary.labels(
