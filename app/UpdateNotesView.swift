@@ -59,22 +59,22 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "车站轮廓按真实站台位置绘制，北京28号线改深绿。",
-            "北京配线图保留原图，其余城市配线图已取消。",
-            "下载按钮显示真实百分比，导出清晰度提高；Liquid Glass 新增透明度滑杆。",
-            "北京特色卡换新图，地图卡片已移除，隐私政策跳转官网。",
+            "北京车站结构逐线对齐，颜色跟随各线路。",
+            "主页透明度可调出发/到达与入口卡片，查询徽章染色保持不变。",
+            "地图站卡新增换乘形式，2026年12月线网图新增透明线路标识。",
+            "取消按钮与搜索按钮对齐，徽章边框完整显示。",
         ],
         "zh-Hant": [
-            "車站輪廓按真實站台位置繪製，北京28號線改深綠。",
-            "北京配線圖保留原圖，其餘城市配線圖已取消。",
-            "下載按鈕顯示真實百分比，匯出清晰度提高；Liquid Glass 新增透明度滑桿。",
-            "北京特色卡換新圖，地圖卡片已移除，隱私政策跳轉官網。",
+            "北京車站結構逐線對齊，顏色跟隨各路線。",
+            "主頁透明度可調出發/到達與入口卡片，查詢徽章染色保持不變。",
+            "地圖站卡新增換乘形式，2026年12月線網圖新增透明線路標識。",
+            "取消按鈕與搜尋按鈕對齊，徽章邊框完整顯示。",
         ],
         "en": [
-            "Station outlines follow real platform positions; Beijing Line 28 is now dark green.",
-            "Beijing keeps its original track diagram; track diagrams for other cities are removed.",
-            "Download buttons show real progress; export sharpness raised; Liquid Glass transparency sliders added.",
-            "New Beijing card face; map card removed; privacy policy opens the website.",
+            "Beijing station structures align per line, coloured by line.",
+            "Home transparency now adjusts the trip and entry cards; query badge colours stay fixed.",
+            "Map station cards show transfer type; the Dec 2026 network map gains glass line labels.",
+            "Cancel aligns with Search; badge borders display in full.",
         ],
     ]
 
@@ -87,7 +87,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C44" else { return nil }
+        guard build == "26C45" else { return nil }
         return Self.c35Lines[language]
     }
 

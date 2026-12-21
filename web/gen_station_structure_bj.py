@@ -32,10 +32,25 @@ Geometry taken, mirroring the 2026-12-21 sample audit
         to a +-6 m ribbon here, kind="edge" so the app dashes it.
 Assignment: nearest operating station (routes.json + latlng-bj)
 within 250 m of the geometry; a geometry named for a different
-operating station never lands on this one. Line attribution by
-OSM ref when it names a serving line, else by nearest adjacent
-track polyline (web/track/track-bj.json) among the serving
-lines, dropped when too far to attribute honestly.
+operating station never lands on this one. Line attribution is
+per-line geometric matching (C45, after C44 device faults:
+王府井 1号线 horizontal platform edges dyed 8号线 green, 西单
+a vertical 4号线 edge dyed 1号线 red): every serving line is
+scored by centre distance to its adjacent track polyline
+(web/track/track-bj.json) plus principal-axis vs track-tangent
+angle difference — centroid distance alone cannot attribute a
+geometry centred on an interchange crossing, where both lines
+pass within metres. An OSM ref naming a serving line is only a
+tie-break bonus, never an override. A geometry no serving line
+matches (centre >80 m from the track, axis >35 degrees off an
+elongated geometry, ambiguous between two crossing lines, or
+outside the size caps below) is dropped — blank, never dyed a
+guessed line's colour. Size caps: principal length 40-340 m,
+face width <=100 m (whole-complex outlines and fragments are
+not a platform box). After attribution, an edge band overlapped
+by a real face of the same station+line is dropped (真面优先，
+东直门 13号线 face+edge stacking), as are near-identical
+duplicates (centres <=3 m, parallel).
 
 No pyosmium in this environment, so the PBF is parsed directly
 (protobuf wire format + zlib, stdlib only).
@@ -217,6 +232,53 @@ def dist_to_polyline(p, pts_m):
         return math.hypot(p[0] - pts_m[0][0], p[1] - pts_m[0][1])
     return min(dist_point_seg(p, a, b)
                for a, b in zip(pts_m, pts_m[1:]))
+
+
+def nearest_on_polyline(p, pts_m):
+    """(distance, tangent degrees mod 180) of the nearest
+    point on the polyline to p (local metres)."""
+    best = (float("inf"), 0.0)
+    for a, b in zip(pts_m, pts_m[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ln2 = dx * dx + dy * dy
+        t = 0 if ln2 == 0 else max(0, min(1, ((p[0] - a[0]) * dx
+                                              + (p[1] - a[1]) * dy) / ln2))
+        d = math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
+        if d < best[0]:
+            best = (d, math.degrees(math.atan2(dy, dx)) % 180)
+    return best
+
+
+def principal_axis(pts_m):
+    """(centre, axis degrees mod 180, length, width) of a point
+    set in local metres, by PCA extents. The centre is the
+    vertex average — the same centre the app derives."""
+    n = len(pts_m)
+    cx = sum(p[0] for p in pts_m) / n
+    cy = sum(p[1] for p in pts_m) / n
+    sxx = sum((p[0] - cx) ** 2 for p in pts_m) / n
+    syy = sum((p[1] - cy) ** 2 for p in pts_m) / n
+    sxy = sum((p[0] - cx) * (p[1] - cy) for p in pts_m) / n
+    tr = sxx + syy
+    disc = math.sqrt(max(0.0, (sxx - syy) ** 2 + 4 * sxy * sxy))
+    l1 = (tr + disc) / 2
+    if abs(sxy) > 1e-9:
+        vx, vy = l1 - syy, sxy
+    elif sxx >= syy:
+        vx, vy = 1.0, 0.0
+    else:
+        vx, vy = 0.0, 1.0
+    ln = math.hypot(vx, vy) or 1.0
+    vx, vy = vx / ln, vy / ln
+    proj = [(p[0] - cx) * vx + (p[1] - cy) * vy for p in pts_m]
+    perp = [-(p[0] - cx) * vy + (p[1] - cy) * vx for p in pts_m]
+    return ((cx, cy), math.degrees(math.atan2(vy, vx)) % 180,
+            max(proj) - min(proj), max(perp) - min(perp))
+
+
+def angle_diff(a, b):
+    d = abs(a - b) % 180
+    return min(d, 180 - d)
 
 
 def polyline_len(pts_m):
@@ -436,29 +498,61 @@ def main():
             # picked the nearer one, so this is a mismatch).
             dropped["named-other-station"] += 1
             continue
-        # Line attribution.
+        # Line attribution: per-line distance + direction
+        # matching (see module docstring). The geometry's
+        # principal axis must run along its line's track and
+        # its centre must sit on that track; an OSM ref is a
+        # tie-break bonus only. No match = blank.
         lines = serving[name]
-        line = None
+        pin = stations[name]
+        gm = [metres(p, pin) for p in pts]
+        centre, axis_deg, glen, gwid = principal_axis(gm)
+        if glen < 40 or glen > 340 \
+                or (kind == "face" and gwid > 100):
+            dropped["size-cap"] += 1
+            continue
+        elongated = glen >= 1.8 * max(gwid, 1.0)
+        ref_lines = set()
         for token in (tags.get("ref") or "").replace(";", ",").split(","):
             token = token.strip()
             cand = REF_TO_LINE.get(token, token)
             if cand in lines:
-                line = cand
-                break
-        if line is None:
-            if len(lines) == 1:
+                ref_lines.add(cand)
+        ranked = []
+        for k in lines:
+            axis = axes[(name, k)]
+            if len(axis) < 2:
+                continue
+            dist, tangent = nearest_on_polyline(centre, axis)
+            adiff = angle_diff(axis_deg, tangent)
+            if dist > 80 or (elongated and adiff > 35):
+                continue
+            score = dist + (1.5 * adiff if elongated else 0)
+            if k in ref_lines:
+                score -= 15
+            ranked.append((score, k, tangent))
+        if not ranked:
+            # No track geometry to verify against at all and
+            # a single serving line: the station assignment
+            # (<=250 m, name guard) is the only evidence and
+            # there is no second line to mis-dye it with.
+            if len(lines) == 1 \
+                    and len(axes[(name, lines[0])]) < 2:
                 line = lines[0]
             else:
-                pin = stations[name]
-                cm = metres(centroid, pin)
-                ranked = sorted(
-                    (dist_to_polyline(cm, axes[(name, k)])
-                     if axes[(name, k)] else 1e9, k) for k in lines)
-                limit = 150 if kind == "face" else 80
-                if ranked[0][0] > limit:
-                    dropped["line-unattributable"] += 1
-                    continue
-                line = ranked[0][1]
+                dropped["line-unattributable"] += 1
+                continue
+        else:
+            ranked.sort()
+            if len(ranked) > 1 \
+                    and ranked[1][0] - ranked[0][0] <= 8 \
+                    and angle_diff(ranked[0][2],
+                                   ranked[1][2]) > 35:
+                # Two crossing lines match about equally:
+                # attributing either colour would be a guess.
+                dropped["line-ambiguous"] += 1
+                continue
+            line = ranked[0][1]
         poly = pts if kind == "face" else ribbon(simplify(pts, 1.5))
         poly = simplify(poly, 1.5)
         if len(poly) < 3:
@@ -470,6 +564,48 @@ def main():
             continue
         seen.add(sig)
         out[name].append({"line": line, "kind": kind, "coords": coords})
+
+    # De-stack (东直门 13号线: two platform faces plus the
+    # same platforms' edge bands all drew on top of each
+    # other): per station+line, a real face wins over an edge
+    # band it overlaps (parallel axes, edge centre within the
+    # face's half-length), and near-identical duplicates
+    # (centres <=3 m, parallel) keep one. Two genuine platform
+    # edges of one line (centres farther apart) both stay.
+    deduped = 0
+    for name, gs in out.items():
+        pin = stations[name]
+        measured = []
+        for g in gs:
+            gm = [metres(tuple(p), pin) for p in g["coords"]]
+            centre, axis_deg, glen, _ = principal_axis(gm)
+            measured.append((g, centre, axis_deg, glen))
+        measured.sort(key=lambda m: 0 if m[0]["kind"] == "face" else 1)
+        kept = []
+        for m in measured:
+            dup = False
+            for f in kept:
+                if f[0]["line"] != m[0]["line"]:
+                    continue
+                if angle_diff(f[2], m[2]) > 20:
+                    continue
+                dc = math.hypot(f[1][0] - m[1][0],
+                                f[1][1] - m[1][1])
+                if f[0]["kind"] == "face" \
+                        and m[0]["kind"] == "edge" \
+                        and dc <= max(30.0, f[3] / 2):
+                    dup = True
+                    break
+                if f[0]["kind"] == m[0]["kind"] and dc <= 3:
+                    dup = True
+                    break
+            if dup:
+                deduped += 1
+            else:
+                kept.append(m)
+        out[name] = [m[0] for m in kept]
+    out = {n: gs for n, gs in out.items() if gs}
+    print(f"de-stacked: {deduped} geometries dropped")
 
     face_stations = {n for n, gs in out.items()
                      if any(g["kind"] == "face" for g in gs)}

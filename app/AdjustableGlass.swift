@@ -38,6 +38,10 @@ final class GlassTintModel: ObservableObject {
     /// Three badge-transparency scopes (C44, user
     /// 2026-12-21): 查询 / 主页 / 地图， each its own
     /// slider and persisted key (GlassSettings).
+    /// Reading (C45): 0 = most transparent, 1 = opaque
+    /// （数值越大越不透明）; 主页 also drives the two
+    /// home cards （出发/到达 + 四入口）, not Search/
+    /// Cancel. Tint strength is fixed, text opaque.
     @Published var badgeQueryTransparency: CGFloat =
         GlassSettings.badgeQueryTransparency
     @Published var badgeHomeTransparency: CGFloat =

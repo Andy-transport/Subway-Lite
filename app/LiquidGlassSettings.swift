@@ -127,19 +127,33 @@ enum GlassSettings {
 
     /// Line-badge transparency, split into three scopes
     /// (user 2026-12-21, C44): 查询 = search / line-query
-    /// list badges, 主页 = ride-home badges, 地图 = map /
+    /// list badges, 主页 = ride-home badges AND the two
+    /// home cards （出发/到达卡 + 四入口卡， C45 — search/
+    /// cancel buttons do not follow), 地图 = map /
     /// construction-map badges and station labels (the
     /// third scope is the presumed reading of the user's
     /// 1/2/3 marks, implemented as such). Each scope
     /// persists under its own key; a scope with no stored
     /// value yet inherits the old single slider's value
     /// (metro-glass-construction-badge-transparency, or
-    /// the 0.45 shipped default), so the split does not
-    /// change the look until a slider is moved. The
-    /// sliders change transparency ONLY — the line-colour
-    /// tint strength is fixed (user 2026-12-21 09:23
+    /// the 0.45 shipped default).
+    /// Value reading (C45, matching the Liquid Glass
+    /// page footnote 数值越大越不透明）: 0 = most
+    /// transparent, 1 = opaque. C44 mapped it backwards
+    /// (opacity 1 - 0.5 * value on the whole badge,
+    /// tint diluted to 0.75), which washed the query
+    /// badges out on device. The sliders change
+    /// transparency ONLY — the line-colour tint
+    /// strength is fixed at full colour and badge text
+    /// never fades (user 2026-12-21 09:23/11:27
     /// 「改的是透明度，你不应该改染色」); see
-    /// LineBadgeGlassPlate.
+    /// LineBadgeGlassPlate / TransferFieldsGlassCard.
+    /// NOTE: the map-scope UIKit surfaces outside this
+    /// file's scope (RealMapView capsule, AppDelegate
+    /// station label) still apply the old
+    /// 1 - 0.5 * value alpha — they need the same
+    /// inversion (plate alpha 0.68 + 0.32 * value)
+    /// in their own batch.
     private static func badgeTransparency(
         forKey key: String
     ) -> CGFloat {
@@ -314,10 +328,13 @@ func metroConstructionBadgeGlassEffect(
         // 染色」): 地图标识透明度 must move the badge
         // view's overall alpha, not this tint. The alpha
         // side lives with the caller (RealMapView chip),
-        // which is outside the C44 UI file scope — until
-        // it applies 1 - 0.5 * badgeMapTransparency to
-        // the chip, this UIKit badge keeps fixed opacity.
-        glass.tintColor = tint.withAlphaComponent(0.55)
+        // outside the C45 file scope — it still applies
+        // the old inverted 1 - 0.5 * badgeMapTransparency;
+        // C45 reading is 0% = most transparent, so the
+        // caller should apply 0.68 + 0.32 * value to
+        // the chip plate only (text opaque), matching
+        // LineBadgeGlassPlate.
+        glass.tintColor = tint.withAlphaComponent(1)
         return glass
     }
     return UIBlurEffect(style: .systemThickMaterial)
