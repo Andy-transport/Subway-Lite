@@ -1,5 +1,4 @@
 #!/bin/bash
-# Retry 2026-12-21: previous settings run 35 runner lost communication, no artifact.
 # iPhone Duo simulator full test (26B38 code on duo-sim-test branch).
 # Runs on Codemagic mac_mini_m2 / Xcode 27.2 OR GitHub Actions macOS
 # runner with Xcode 27.3 (user 2026-12-17: Codemagic minutes exhausted,
@@ -293,24 +292,7 @@ a4='''        default:
     }
 
     override func observeValue'''
-b4='''        case "settings":
-            let routes: [String: SettingsRoute] = [
-                "city": .city, "general": .general, "location": .location,
-                "privacy": .privacy, "whats-new": .whatsNew, "upcoming": .upcoming,
-                "ranking": .ranking, "flow": .flow, "notice": .notice,
-                "trains": .trains, "contact": .contact, "team": .team, "about": .about,
-                "appearance": .appearance, "language": .language, "siri": .siri,
-                "speedometer": .speedometer, "briefing": .briefing, "fare-tip": .fareTip,
-                "card-face": .cardFace, "map-download": .mapDownload,
-                "station-archive": .stationArchive, "traffic-function": .trafficFunction,
-                "ai": .ai, "construction": .construction, "reserved": .reserved,
-                "last-train-alert": .lastTrainAlert,
-                "sdk-list": .sdkList, "data-sources": .dataSources,
-                "copyright": .copyright, "agreement": .agreement,
-            ]
-            pendingSettingsRoute = q("page").flatMap { routes[$0] }
-            setWebTab(index: 4)
-        case "tab":
+b4='''        case "tab":
             setWebTab(index: Int(q("index") ?? "0") ?? 0)
         case "sim-time":
             setWebTab(index: 0)
@@ -636,7 +618,7 @@ xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|Subwa
 # evidence): landscape-left -> portrait picture, portrait ->
 # landscape picture. Forms below use the swapped mapping and each
 # form first re-shoots ride home + pixel dims before its matrix.
-echo "== Settings batch: 26C41, 6 forms x 32 settings pages =="
+echo "== Cities batch: 26C41, 6 forms x 24 cities =="
 # iter16: run19 brew install hinge hit 240s timeout, hinge never
 # installed, all six forms silently stayed folded-portrait.
 # Retry with longer timeout; if hinge is still missing, FAIL the
@@ -792,99 +774,106 @@ core_items() {
   fi
   reset_sim_defs
 }
-# Settings presentation confirm (gh28: 143/192 cells blank white,
-# only status+tab rail; same page presented in other forms, so
-# cold-launch deeplink presentation timing, not proven app bug).
-# Signal calibrated on gh28 active-screen shots: non-near-white
-# fraction in left 86% (tab rail excluded) blank <=0.020, presented
-# >=0.153; threshold 0.06. Poll instead of fixed sleep; if still
-# blank, warm re-present once (background -> pending deeplink ->
-# foreground, the deeplink_warm pattern); still blank after that
-# = cell_unverified in summary, never counted as app problem.
-settings_content_frac() { # <png> -> prints frac, exit 0 if >=0.06
-  local bmp="$ART/.probe.bmp"
-  sips -s format bmp "$1" --out "$bmp" >/dev/null 2>&1 || return 1
-  python3 - "$bmp" <<'PY'
-import struct, sys
-d = open(sys.argv[1], 'rb').read()
-off = struct.unpack_from('<I', d, 10)[0]
-w, h = struct.unpack_from('<ii', d, 18)
-bpp = struct.unpack_from('<H', d, 28)[0] // 8
-if bpp < 3 or w == 0 or h == 0:
-    sys.exit(1)
-h = abs(h)
-row = ((w * bpp + 3) // 4) * 4
-xmax = int(w * 0.86)
-content = total = 0
-for y in range(0, h, 8):
-    base = off + y * row
-    for x in range(0, xmax, 8):
-        p = base + x * bpp
-        if p + 2 >= len(d):
-            continue
-        b, g, r = d[p], d[p+1], d[p+2]
-        total += 1
-        if not (r > 245 and g > 245 and b > 245) and not (r < 10 and g < 10 and b < 10):
-            content += 1
-if total == 0:
-    sys.exit(1)
-frac = content / total
-print("%.4f" % frac)
-sys.exit(0 if frac >= 0.06 else 1)
-PY
-}
-settings_poll() { # <name> <max-sec>: poll active screen; 0=content
-  local name="$1" max="$2" waited=0 disp probe frac
-  case "$FORM" in folded*) disp=1 ;; *) disp=3 ;; esac
-  probe="$ART/.settings-probe.png"
-  while :; do
-    xcrun simctl io "$UDID" screenshot --display=$disp --mask=black "$probe" 2>/dev/null || true
-    frac=$(settings_content_frac "$probe" 2>/dev/null); local rc=$?
-    log "settings_poll $name waited=${waited}s content_frac=${frac:-unread} bytes=$(stat -f%z "$probe" 2>/dev/null || echo unread)"
-    if [ "$rc" = 0 ]; then return 0; fi
-    if [ "$waited" -ge "$max" ]; then return 1; fi
-    sleep 3; waited=$((waited + 3))
+# Cities batch (26C41): 48 cities x 6 forms, one route each
+# (transfer included except tz/chuzhou single-line, per
+# cities-batch-routes.md). Split in 2 runs of 24 cities to fit
+# the 180-min job timeout. City preset via metro-city default
+# before warm deeplink; route data is bundled, no download.
+CITY_PART=1
+cities_items() {
+  reset_sim_defs
+  local idx=0
+  for entry in \
+    "bj|西直门|国贸" \
+    "sy|观泉路|陵西" \
+    "sh|枫桥路|星中路" \
+    "hb|工农大街|镜泊路" \
+    "dl|松江路|革镇堡" \
+    "jh|东华街|歌山路" \
+    "cz|奥体中心|海棠路" \
+    "cq|体育公园|鸳鸯" \
+    "cc|湖光路|南关" \
+    "sz|大学城|平峦山" \
+    "cd|磨子桥|顺江路" \
+    "qd|劲松三路|胜利桥（纺织谷）" \
+    "sjz|汇通路|体育场" \
+    "tj|海河教育园区|梅江公园" \
+    "wx|葛埭桥|夏家边" \
+    "ly|长安路|二乔路" \
+    "dg|连平|榴花公园" \
+    "ty|郝家沟|胜利街" \
+    "nt|北城大桥|南通大学" \
+    "lz|兰州西站北广场|红星巷" \
+    "hhht|成吉思汗广场|孔家营" \
+    "tz|城南|锦泰" \
+    "gz|白云大道北|柯木塱" \
+    "nj|常府街|燕子矶" \
+    "wh|拦江路|杨家湾" \
+    "hz|万安桥|博览中心" \
+    "zz|河南大学新区|众意西路" \
+    "xa|景曜门|王寺" \
+    "su|三香广场|墅浦路北" \
+    "hf|蜀山西|郑河" \
+    "jn|八一立交桥|济南站北" \
+    "cs|灵官渡|农科院农大" \
+    "fz|光明港|三叉街" \
+    "km|海屯路|严家地" \
+    "nc|卧龙山|长江路" \
+    "hk|第一城|藍田" \
+    "xz|大龙湖|下淀" \
+    "xm|将军祠|岭兜" \
+    "wuhu|天门山路|云从路" \
+    "wz|双瓯大道|大典下" \
+    "wlmq|王家梁|马料地" \
+    "sx|鲁迅故里|恂南" \
+    "nb|白鹤|梁祝" \
+    "nn|动物园|江南客运站" \
+    "gy|百花大道|茶店" \
+    "fs|佛山站|季华园" \
+    "chuzhou|汊河|滁州高铁站" \
+    "mo|媽閣|石排灣"
+  do
+    idx=$((idx+1))
+    if [ "$CITY_PART" = 1 ] && [ "$idx" -gt 24 ]; then continue; fi
+    if [ "$CITY_PART" = 2 ] && [ "$idx" -le 24 ]; then continue; fi
+    slug=$(echo "$entry" | cut -d'|' -f1)
+    from=$(echo "$entry" | cut -d'|' -f2)
+    to=$(echo "$entry" | cut -d'|' -f3)
+    # City-switch fix (48-city rerun): metro-city was written
+    # while the app was foreground-running, then deeplink_warm
+    # terminated it; the running app's cached defaults (bj,
+    # rewritten by splashState/cityChanged posts) clobbered the
+    # external write, so every cell cold-launched on Beijing
+    # (282/282, endpoints filled, no route). App code is fine:
+    # viewDidLoad reads metro-city -> currentCity ->
+    # _metroInitCity. Fix: terminate FIRST, then write + read
+    # back; also carry &city=$slug in the route deeplink
+    # (applyDeepLink pickCity in-process; loadCity sets
+    # dataReady=false so applyDeepLinkRoute stashes and
+    # installEngine replays - no old-engine race). After the
+    # shot, read metro-city back (pickCity/cityChanged write
+    # it); mismatch marks the cell unverified, never passed.
+    xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+    sleep 2
+    reset_sim_defs
+    setdef metro-city "-string $slug"
+    preset=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-city 2>/dev/null || echo unread)
+    log "city_preset form=$FORM slug=$slug readback=$preset"
+    if [ "$preset" != "$slug" ]; then
+      log "city_unverified form=$FORM slug=$slug stage=preset readback=$preset"
+    fi
+    cell "city-$slug"
+    deeplink_warm "city-$FORM-$slug" "subwaymotion://route?city=$slug&from=$(urlenc "$from")&to=$(urlenc "$to")" 13
+    after=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-city 2>/dev/null || echo unread)
+    log "city_after form=$FORM slug=$slug readback=$after"
+    if [ "$after" != "$slug" ]; then
+      log "city_unverified form=$FORM slug=$slug stage=after_shot readback=$after"
+    fi
   done
-}
-settings_cell() { # <name> <url>
-  local name="$1" url="$2"
   xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
-  xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-pending-deeplink "$url" \
-    || log "WARN pending-deeplink write failed for $name"
-  xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 \
-    || log "WARN relaunch failed for $name"
-  sleep 6
-  if settings_poll "$name" 18; then
-    log "settings_presented $name attempt=cold"
-  else
-    log "WARN settings blank after cold poll, warm re-present: $name"
-    xcrun simctl launch "$UDID" com.apple.Preferences >> "$ART/launch.log" 2>&1 || true
-    sleep 3
-    xcrun simctl spawn "$UDID" defaults write "$APP_ID" metro-pending-deeplink "$url" \
-      || log "WARN pending-deeplink rewrite failed for $name"
-    xcrun simctl launch "$UDID" "$APP_ID" >> "$ART/launch.log" 2>&1 \
-      || log "WARN warm relaunch failed for $name"
-    sleep 4
-    if settings_poll "$name" 18; then
-      log "settings_presented $name attempt=warm-retry"
-    else
-      log "cell_unverified form=$FORM item=$name reason=settings-content-not-presented-after-cold+warm-poll"
-    fi
-  fi
-  sleep 3  # settle cloud/async content after first presentation
-  shot "$name"
-}
-settings_items() {
+  sleep 2
   reset_sim_defs
-  for slug in home city general location privacy whats-new upcoming ranking flow notice trains contact team about appearance language siri speedometer briefing fare-tip card-face map-download station-archive traffic-function ai construction reserved last-train-alert sdk-list data-sources copyright agreement; do
-    cell "settings-$slug"
-    if [ "$slug" = home ]; then
-      settings_cell "settings-$FORM-home" "subwaymotion://tab?index=4"
-    else
-      settings_cell "settings-$FORM-$slug" "subwaymotion://settings?page=$slug"
-    fi
-  done
-  reset_sim_defs
+  setdef metro-city "-string bj"
 }
 run_form() { # run_form <name> <orient> <angle-cmd> <target-pt>
   FORM="$1"
@@ -916,7 +905,7 @@ run_form() { # run_form <name> <orient> <angle-cmd> <target-pt>
     return 0
   fi
   log "form_${1}_verify=ok dims=$GOT"
-  settings_items
+  cities_items
   log "form_${1}_done=1"
 }
 # Folded forms: orient names as-is (gate-verified).
@@ -928,8 +917,8 @@ run_form full-portrait landscape-left open "669x951"
 run_form half-landscape portrait half "951x669"
 run_form half-portrait landscape-left half "669x951"
 log "half_landscape_split=unverified (gate batch: no split picture; column not faked)"
-log "settings_batch_done=1"
-ls -la "$ART"; cat "$SUMMARY"; log "RESULT settings-batch done home_after_sec=${HOME_AT:-unknown}"; exit 0
+log "cities_batch_done=1 part=$CITY_PART"
+ls -la "$ART"; cat "$SUMMARY"; log "RESULT cities-batch done home_after_sec=${HOME_AT:-unknown}"; exit 0
 
 deeplink() { # deeplink <name> <url> <wait-sec>
   # iPad-verified: simctl openurl raises system "Open in 轻地铁?"
