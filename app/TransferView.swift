@@ -2897,9 +2897,23 @@ struct TransferHomeView: View {
     /// shrinks by the drop and still scrolls.
     private var homeTopDrop: CGFloat {
         guard DuoLayout.isDuoWindow, !secondaryOpen,
-              pageHeight >= 550, homeTopBlockHeight > 0
+              homeTopBlockHeight > 0
         else { return 0 }
-        return max(0, (pageHeight - homeTopBlockHeight) / 2)
+        // 2026-12-21 主页外内屏按图: outer folded
+        // portrait and inner landscape sat in the
+        // upper half with the lower half blank —
+        // pageHeight measured the collapsed column
+        // (empty results ScrollView), so the >=550
+        // guard never fired there. Key the drop off
+        // the real window height (minus the portrait
+        // bottom-bar clearance) instead; tall-enough
+        // postures only, folded left-landscape keeps
+        // its layout.
+        let fullHeight = max(pageHeight,
+            DuoLayout.windowSize.height
+                - DuoLayout.bottomTabBarClearance)
+        guard fullHeight >= 550 else { return 0 }
+        return max(0, (fullHeight - homeTopBlockHeight) / 2)
     }
 
     private var homeColumn: some View {
@@ -3026,6 +3040,13 @@ struct TransferHomeView: View {
         // the hosting's 84pt reserve. Non-Duo
         // (iPhone / iPad) unchanged.
         .padding(.leading, DuoLayout.homeSideStack != nil ? 4 : 0)
+        // Fill the page height so the measured
+        // pageHeight is the real viewport (empty
+        // results area included), not the collapsed
+        // top block — see homeTopDrop.
+        .frame(maxWidth: .infinity,
+               maxHeight: .infinity,
+               alignment: .top)
     }
 
     private var transferPageBackground: Color {
