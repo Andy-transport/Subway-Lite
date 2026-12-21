@@ -1899,8 +1899,9 @@ struct LineBadgeView: View {
         // (not particularly transparent, tint kept), plate
         // shape/text unchanged. Glass off / pre-26: the
         // official solid plate as before.
-        .modifier(LineBadgeGlassPlate(bg: bg, radius: radius,
-                                      glassOn: glass.enabled))
+        .modifier(LineBadgeGlassPlate(
+            bg: bg, radius: radius, glassOn: glass.enabled,
+            transparency: glass.constructionBadgeTransparency))
         .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .overlay {
             if locked && lockedRing {
@@ -1920,10 +1921,18 @@ struct LineBadgeGlassPlate: ViewModifier {
     let bg: Color
     let radius: CGFloat
     let glassOn: Bool
+    /// 线路标识透明度 slider (user 2026-12-21 玻璃开关
+    /// 透明度): same slider as the construction-map
+    /// badges; 45% keeps the 0.75 tint, floored at 0.35
+    /// so full transparency stays tinted glass, never
+    /// colourless (提高透明度不是不染色).
+    var transparency: CGFloat = 0.45
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *), glassOn {
+            let alpha = min(max(1.2 - Double(transparency),
+                                0.35), 0.95)
             content.glassEffect(
-                .regular.tint(bg.opacity(0.75)),
+                .regular.tint(bg.opacity(alpha)),
                 in: RoundedRectangle(cornerRadius: radius,
                                      style: .continuous))
         } else {

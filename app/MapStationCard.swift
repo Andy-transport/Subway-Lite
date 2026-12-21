@@ -244,8 +244,9 @@ struct MapStationBadgeView: View {
         .frame(height: 58)
         // 线路标识液态玻璃 (user 2026-12-21): same glass
         // plate as LineBadgeView; solid plate when off.
-        .modifier(LineBadgeGlassPlate(bg: bg, radius: 2,
-                                      glassOn: glass.enabled))
+        .modifier(LineBadgeGlassPlate(
+            bg: bg, radius: 2, glassOn: glass.enabled,
+            transparency: glass.constructionBadgeTransparency))
         .overlay {
             if line.pinned {
                 RoundedRectangle(cornerRadius: 2, style: .continuous)

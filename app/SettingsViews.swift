@@ -1645,16 +1645,16 @@ struct LiquidGlassToggleView: View {
                     value: store.glassTimetableTransparency) {
                         store.setGlassTimetableTransparency(percent: $0)
                     }
-                // 建设地图标识透明度：建设地图（建设图检索）
-                // 开启时才显示 (user 2026-12-20).
-                if store.planSearch {
-                    glassSliderRow(
-                        title: store.t("more.glass.constructionBadge"),
-                        value: store.glassConstructionBadgeTransparency) {
-                            store.setGlassConstructionBadgeTransparency(
-                                percent: $0)
-                        }
-                }
+                // 线路标识透明度 (user 2026-12-21 玻璃开关
+                // 透明度): drives every line badge's glass
+                // tint (incl. construction-map badges), so
+                // it is always shown, not only with 建设图检索.
+                glassSliderRow(
+                    title: store.t("more.glass.constructionBadge"),
+                    value: store.glassConstructionBadgeTransparency) {
+                        store.setGlassConstructionBadgeTransparency(
+                            percent: $0)
+                    }
             } footer: {
                 Text(store.t("more.glass.hint"))
             }

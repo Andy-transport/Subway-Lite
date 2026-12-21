@@ -474,7 +474,7 @@ enum SettingsStrings {
         "more.glass.query": ["线路查询", "路線查詢", "Route Query"],
         "more.glass.hint": ["数值越大越不透明；「总」同时调整通用与线路查询。底栏由系统决定，不受滑杆影响。", "數值越大越不透明；「總」同時調整通用與路線查詢。底欄由系統決定，不受滑杆影響。", "Higher means more opaque. All adjusts General and Route Query together. The tab bar is decided by the system and is not affected."],
         "more.glass.timetable": ["时刻表透明度", "時刻表透明度", "Timetable Transparency"],
-        "more.glass.constructionBadge": ["建设地图标识透明度", "建設地圖標識透明度", "Construction Map Badge Transparency"],
+        "more.glass.constructionBadge": ["线路标识透明度", "線路標識透明度", "Line Badge Transparency"],
         "more.glass.partial": ["关闭部分液态玻璃", "關閉部分液態玻璃", "Turn Off Part of Liquid Glass"],
         "more.glass.partial.desc": ["仅 iOS 26：只把时刻表分钟圈等数量较多的玻璃改成普通色盘，按钮、卡片和底栏的玻璃不变，可提升流畅度。", "僅 iOS 26：只把時刻表分鐘圈等數量較多的玻璃改成普通色盤，按鈕、卡片和底欄的玻璃不變，可提升流暢度。", "iOS 26 only: only the numerous small glass surfaces, such as timetable minute circles, become plain tinted discs; buttons, cards and the tab bar keep their glass. This can improve smoothness."],
         "more.plansearch": ["建设图检索", "建設圖檢索", "Construction Map Search"],
