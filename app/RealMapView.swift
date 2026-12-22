@@ -5079,23 +5079,32 @@ struct RealMapHomeView: View {
     @EnvironmentObject var store: RealMapStore
     @Environment(\.colorScheme) private var colorScheme
 
+    @ViewBuilder
+    private var mapFace: some View {
+        #if FORMAL_AMAP
+        if AmapFormalConfig.useAmapOrdinaryMap(
+            city: store.city,
+            planOverlay: store.planOverlay,
+            dec2026Overlay: store.dec2026Overlay) {
+            AmapTransitMapView()
+        } else if #available(iOS 17.0, *) {
+            RealMap17View(initialRegion: store.initialCameraRegion())
+        } else {
+            RealMap16View()
+        }
+        #else
+        if #available(iOS 17.0, *) {
+            RealMap17View(initialRegion: store.initialCameraRegion())
+        } else {
+            RealMap16View()
+        }
+        #endif
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             if store.dataReady {
-                #if FORMAL_AMAP
-                if AmapFormalConfig.useAmapOrdinaryMap(
-                    city: store.city,
-                    planOverlay: store.planOverlay,
-                    dec2026Overlay: store.dec2026Overlay) {
-                    AmapTransitMapView()
-                } else if #available(iOS 17.0, *) {
-                #else
-                if #available(iOS 17.0, *) {
-                #endif
-                    RealMap17View(initialRegion: store.initialCameraRegion())
-                } else {
-                    RealMap16View()
-                }
+                mapFace
             } else if store.loadFailed {
                 Color(uiColor: .systemBackground)
                 VStack(spacing: 14) {
