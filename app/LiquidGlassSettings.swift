@@ -251,6 +251,38 @@ enum GlassSettings {
         set { badgeMapTransparency = newValue }
     }
 
+    /// 地图站卡透明度 (user 2026-12-22 平安里截图
+    /// 「不要这么高透明度」+「能去App设置调整吗」):
+    /// the station cards' own slider (geographic map
+    /// + line map, same口径 since 2026-12-22),
+    /// separate from 地图标识透明度 (badges/labels —
+    /// that slider only moved the card plate in the
+    /// narrow 0.68…1.0 range over a weak 0.35 tint,
+    /// so the card stayed see-through). Same reading
+    /// as the other sliders: 0 = most transparent,
+    /// 1 = opaque. Default 0.85 (much more solid
+    /// than the shipped look); a stored value is
+    /// kept as-is. Transparency only: the neutral
+    /// readability tint stays fixed, card text never
+    /// fades (see NativeGlassCardBackground).
+    static var mapStationCardTransparency: CGFloat {
+        get {
+            if let v = UserDefaults.standard.object(
+                forKey: "metro-glass-map-station-card-transparency")
+                as? Double {
+                return CGFloat(min(max(v, 0), 1))
+            }
+            return 0.85
+        }
+        set {
+            UserDefaults.standard.set(
+                Double(min(max(newValue, 0), 1)),
+                forKey: "metro-glass-map-station-card-transparency")
+            NotificationCenter.default.post(
+                name: .glassTintChanged, object: nil)
+        }
+    }
+
     static func badgeTransparency(
         scope: LineBadgeScope
     ) -> CGFloat {

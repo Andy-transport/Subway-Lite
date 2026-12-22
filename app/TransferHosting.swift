@@ -29,7 +29,6 @@ protocol TransferBridge: AnyObject {
     var transferCurrentCity: String { get }
     var transferSettingsStore: SettingsStore? { get }
     func transferAccentColor() -> UIColor
-    func transferPresentCityMenu()
     func transferSetCityPickerOpen(_ open: Bool)
     func transferSetMeetingOpen(_ open: Bool)
     func transferSetResultsOpen(_ open: Bool)
@@ -161,8 +160,6 @@ extension MapViewController: TransferBridge {
     var transferSettingsStore: SettingsStore? { settingsStore }
 
     func transferAccentColor() -> UIColor { accentColor() }
-
-    func transferPresentCityMenu() { presentCityMenuPopover() }
 
     func transferSetCityPickerOpen(_ open: Bool) { setTransferCityPickerOpen(open) }
 

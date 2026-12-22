@@ -48,6 +48,11 @@ final class GlassTintModel: ObservableObject {
         GlassSettings.badgeHomeTransparency
     @Published var badgeMapTransparency: CGFloat =
         GlassSettings.badgeMapTransparency
+    /// 地图站卡透明度 (2026-12-22): station cards
+    /// (geographic + line map), default 0.85 = much more
+    /// solid; separate from the badge/label slider.
+    @Published var mapStationCardTransparency: CGFloat =
+        GlassSettings.mapStationCardTransparency
 
     func badgeTransparency(
         scope: LineBadgeScope
@@ -95,6 +100,10 @@ final class GlassTintModel: ObservableObject {
                 let bm = GlassSettings.badgeMapTransparency
                 if self.badgeMapTransparency != bm {
                     self.badgeMapTransparency = bm
+                }
+                let mc = GlassSettings.mapStationCardTransparency
+                if self.mapStationCardTransparency != mc {
+                    self.mapStationCardTransparency = mc
                 }
                 self.refreshTick &+= 1
             }

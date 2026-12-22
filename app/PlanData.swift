@@ -985,38 +985,30 @@ enum ConstructionMap48 {
         return out
     }
 
-    /// Colour for a packed line in search/通长， mirroring
-    /// the 建设地图 rule: the operating line of the same designation first
-    /// (extension continues its own original colour),
-    /// then a coloured seed-entry colour (a new line's
-    /// planned original colour: 石家庄4紫/5红橙/6青绿、
-    /// 沈阳6黄、北京22粉/25丽金房山橙红）, else grey
-    /// 8E8E93 — no invented hashed colour (user
-    /// 2026-12-22 「用线路原有的颜色」; 北京20/M101/S6
-    /// keep reference-map colours, overrides below).
+    /// Search and 通长 use the bundled entries for the selected city.
     static func searchColorHex(
         city: String, packed: ConstructionCoordLine,
         base: TransferCityData
     ) -> String {
-        // 北京28号线标志色深绿 Pantone 371C = #476205
-        // (DB11/T 657.2 地方标准口径；用户 2026-12-21
-        // 「28颜色错误」): no seed entry carries the
-        // colour, so without this override the line fell
-        // through to the hashed palette purple (8E24AA).
-        // Mirrored in RealMapView.constructionColorHex so
-        // the 建设地图 shows the same green.
-        if city == "bj", packed.line.hasPrefix("28号线") {
-            return "476205"
-        }
-        // User 2026-12-22: M101/S6/20号线 keep reference-map
-        // colours (not grey): M101 orange D56827 (dot patch
-        // sample), S6 green 7CB342 (in-app reference sample),
-        // 20号线/R4 user-set #193F5D (2026-12-22, unified
-        // across 建设地图/搜索/通长/建设进度).
+        colorHex(
+            city: city, packed: packed.line, base: base,
+            entries: ConstructionProgressView.seedEntries.filter {
+                ($0.city ?? "bj") == city
+            })
+    }
+
+    /// Shared priority: explicit Beijing colour, matching operating
+    /// line, best coloured construction entry, then neutral grey.
+    /// Each caller supplies its own operating data and seed entries.
+    static func colorHex(
+        city: String, packed: String, base: TransferCityData?,
+        entries: [ConstructionEntry]
+    ) -> String {
         if city == "bj" {
-            if packed.line.hasPrefix("M101") { return "D56827" }
-            if packed.line.hasPrefix("S6") { return "7CB342" }
-            if packed.line.hasPrefix("R4") || packed.line.hasPrefix("20号线") {
+            if packed.hasPrefix("28号线") { return "476205" }
+            if packed.hasPrefix("M101") { return "D56827" }
+            if packed.hasPrefix("S6") { return "7CB342" }
+            if packed.hasPrefix("R4") || packed.hasPrefix("20号线") {
                 return "193F5D"
             }
         }
@@ -1029,11 +1021,11 @@ enum ConstructionMap48 {
             let b = Int(v & 0xFF)
             return max(r, g, b) - min(r, g, b) >= 24
         }
-        var head = packed.line
+        var head = packed
         if head.hasPrefix("京雄快线") { head = "大兴机场线" }
         var best: (name: String, color: String)?
-        for k in base.lineOrder {
-            guard let l = base.lines[k], coloured(l.color)
+        for k in base?.lineOrder ?? [] {
+            guard let l = base?.lines[k], coloured(l.color)
             else { continue }
             var names = [l.name]
             if let dash = l.name.firstIndex(of: "-") {
@@ -1054,12 +1046,11 @@ enum ConstructionMap48 {
         if let best = best { return best.color }
         var bestHex: String?
         var bestScore = 0
-        for entry in ConstructionProgressView.seedEntries
-        where (entry.city ?? "bj") == city {
+        for entry in entries {
             guard let hex = entry.colorHex, !hex.isEmpty
             else { continue }
             let score = matchScore(entryLine: entry.line,
-                                   coordLine: packed.line)
+                                   coordLine: packed)
             if score > bestScore {
                 bestScore = score
                 bestHex = hex

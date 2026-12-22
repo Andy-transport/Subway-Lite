@@ -80,24 +80,36 @@ struct MapStationCardLine: Identifiable {
 /// they can never drift apart.
 enum StationTransferFormProvider {
     // Per-city cache: city -> station -> directed pair
-    // "A>B" -> form text. Loaded once per city.
-    private static var cache: [String: [String: [String: String]]] = [:]
+    // "A>B" -> form entry. Loaded once per city.
+    private struct Entry {
+        var form: String
+        /// Shanghai distance wording （约…/估算…–…米）,
+        /// shown verbatim when present.
+        var distText: String?
+    }
+    private static var cache: [String: [String: [String: Entry]]] = [:]
+    // Measured per-pair metres (transfer-dist.json,
+    // Beijing + Shanghai — the same table route detail
+    // shows as 约X米). Loaded once per city.
+    private static var distCache: [String: [String: [String: Int]]] = [:]
 
     private static func forms(
         city: String, name: String
-    ) -> [String: String] {
+    ) -> [String: Entry] {
         if cache[city] == nil {
-            var byStation: [String: [String: String]] = [:]
+            var byStation: [String: [String: Entry]] = [:]
             if let url = TransferDataLoader.urlForPath(
                 "transfer/\(city)/transfer-form.json"),
                let data = try? Data(contentsOf: url),
                let root = TransferJSON.parse(data),
                let pairs = root.obj {
                 for (station, pv) in pairs {
-                    var m: [String: String] = [:]
+                    var m: [String: Entry] = [:]
                     for (pair, mv) in pv.obj ?? [] {
                         if let f = mv["form"]?.str, !f.isEmpty {
-                            m[pair] = f
+                            m[pair] = Entry(
+                                form: f,
+                                distText: mv["distText"]?.str)
                         }
                     }
                     if !m.isEmpty { byStation[station] = m }
@@ -106,6 +118,48 @@ enum StationTransferFormProvider {
             cache[city] = byStation
         }
         return cache[city]?[name] ?? [:]
+    }
+
+    private static func dists(
+        city: String, name: String
+    ) -> [String: Int] {
+        if distCache[city] == nil {
+            var byStation: [String: [String: Int]] = [:]
+            if let url = TransferDataLoader.urlForPath(
+                "transfer/\(city)/transfer-dist.json"),
+               let data = try? Data(contentsOf: url),
+               let root = TransferJSON.parse(data),
+               let pairs = root.obj {
+                for (station, pv) in pairs {
+                    var m: [String: Int] = [:]
+                    for (pair, mv) in pv.obj ?? [] {
+                        if let n = mv.int { m[pair] = n }
+                    }
+                    if !m.isEmpty { byStation[station] = m }
+                }
+            }
+            distCache[city] = byStation
+        }
+        return distCache[city]?[name] ?? [:]
+    }
+
+    /// Distance wording for one directed pair: the form
+    /// table's own distText wins (Shanghai 约/估算
+    /// wording), else the measured metres as 约X米.
+    /// Neither = nil (row shows form only, never
+    /// invented — same-station pins share one point, so
+    /// a pin straight-line would fabricate ~0 m).
+    private static func distText(
+        pair: String, entry: Entry,
+        dists: [String: Int], lang: SettingsLanguage
+    ) -> String? {
+        if let dt = entry.distText, !dt.isEmpty { return dt }
+        if let d = dists[pair] {
+            return SettingsStrings.t(
+                "tr.transferDistOnly", lang: lang,
+                vars: ["dist": String(d)])
+        }
+        return nil
     }
 
     /// Effective UI language for the form row's title /
@@ -179,8 +233,13 @@ enum StationTransferFormProvider {
         lang: SettingsLanguage
     ) -> (items: [String], summary: String) {
         let forms = forms(city: city, name: name)
+        let dists = dists(city: city, name: name)
         func lineLabel(_ key: String) -> String {
             lineNames[key] ?? key
+        }
+        // "form · 约X米" when a distance is on record.
+        func withDist(_ text: String, _ dist: String?) -> String {
+            dist.map { text + " · " + $0 } ?? text
         }
         var items: [String] = []
         var summaryForms: [String] = []
@@ -189,27 +248,57 @@ enum StationTransferFormProvider {
             let parts = pair.split(separator: ">")
                 .map(String.init)
             guard parts.count == 2,
-                  let form = forms[pair] else { continue }
+                  let entry = forms[pair] else { continue }
             let unordered = parts.sorted().joined(separator: "|")
             if seenPairs.contains(unordered) { continue }
             seenPairs.insert(unordered)
             let reverse = parts[1] + ">" + parts[0]
-            let text = formText(form, lang: lang)
+            let text = formText(entry.form, lang: lang)
             if !summaryForms.contains(text) {
                 summaryForms.append(text)
             }
-            if let revForm = forms[reverse], revForm != form {
-                let revText = formText(revForm, lang: lang)
+            let dist = distText(pair: pair, entry: entry,
+                                dists: dists, lang: lang)
+            if let revEntry = forms[reverse],
+               revEntry.form != entry.form {
+                let revText = formText(revEntry.form, lang: lang)
                 if !summaryForms.contains(revText) {
                     summaryForms.append(revText)
                 }
+                let revDist = distText(
+                    pair: reverse, entry: revEntry,
+                    dists: dists, lang: lang)
                 items.append(
-                    "\(lineLabel(parts[0])) → \(lineLabel(parts[1]))：\(text)")
+                    "\(lineLabel(parts[0])) → \(lineLabel(parts[1]))：\(withDist(text, dist))")
                 items.append(
-                    "\(lineLabel(parts[1])) → \(lineLabel(parts[0]))：\(revText)")
+                    "\(lineLabel(parts[1])) → \(lineLabel(parts[0]))：\(withDist(revText, revDist))")
             } else {
+                // Same form both ways, one ↔ row. Distance:
+                // both directions measured and different =
+                // 约A–B米 range of the two real values;
+                // one direction only = that value.
+                var merged = dist
+                let revEntry = forms[reverse]
+                let revDist = revEntry.flatMap {
+                    distText(pair: reverse, entry: $0,
+                             dists: dists, lang: lang)
+                } ?? dists[reverse].map {
+                    SettingsStrings.t(
+                        "tr.transferDistOnly", lang: lang,
+                        vars: ["dist": String($0)])
+                }
+                if merged == nil {
+                    merged = revDist
+                } else if let a = dists[pair],
+                          let b = dists[reverse], a != b,
+                          entry.distText == nil,
+                          revEntry?.distText == nil {
+                    merged = SettingsStrings.t(
+                        "tr.transferDistOnly", lang: lang,
+                        vars: ["dist": "\(min(a, b))–\(max(a, b))"])
+                }
                 items.append(
-                    "\(lineLabel(parts[0])) ↔ \(lineLabel(parts[1]))：\(text)")
+                    "\(lineLabel(parts[0])) ↔ \(lineLabel(parts[1]))：\(withDist(text, merged))")
             }
         }
         return (items, summaryForms.joined(separator: "、"))
