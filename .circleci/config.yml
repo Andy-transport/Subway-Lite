@@ -8,10 +8,10 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Checkout native-26h
+          name: Checkout formal-amap
           command: |
-            git fetch origin native-26h
-            git checkout -B native-26h origin/native-26h
+            git fetch origin formal-amap
+            git checkout -B formal-amap origin/formal-amap
       - run:
           name: Build IPA
           command: |
@@ -26,4 +26,4 @@ workflows:
     jobs:
       - build
 
-# trigger 26C59 c59-batch2
+# trigger 26F01 formal-amap trial1

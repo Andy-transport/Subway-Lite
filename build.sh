@@ -93,7 +93,33 @@ mkdir -p build/obj
 # harvest below emits NO .swiftconstvalues at all (experiments 1-3,
 # 2026-11-21); with it plus the plain-AppIntent declarations the
 # harvest produces the real 57 KB file the metadata step consumes.
-SWIFT_SOURCES="app/AppDelegate.swift app/UpdateNotesView.swift app/AppIntents.swift app/SearchConditionsViewController.swift app/TrainIcon.swift app/AppearanceView.swift app/LanguageView.swift app/LiveActivity/TripAttributes.swift app/SettingsStore.swift app/SettingsStrings.swift app/ExtraStrings.swift app/SettingsData.swift app/SettingsSeedData.swift app/SettingsViews.swift app/SettingsHosting.swift app/MapStationCard.swift app/StationElevation.swift app/PrivacyGate.swift app/TransferData.swift app/PlanData.swift app/TransferTables.swift app/TransferEngine.swift app/TransferFare.swift app/TransferLabels.swift app/TransferAnchored.swift app/TransferSearch.swift app/TransferView.swift app/TransferHosting.swift app/MeetingPoint.swift app/NativeTabData.swift app/TimetableView.swift app/TimetableHosting.swift app/StationArchive.swift app/StationsSearchView.swift app/StationsSearchHosting.swift app/LineDiagramView.swift app/LineDiagramHosting.swift app/NotesView.swift app/NotesHosting.swift app/RealMapView.swift app/RealMapHosting.swift app/CGoStudioViews.swift app/CGoDesigners.swift app/CGoPictograms.swift app/CGoMainSignView.swift app/CGoWallStaViews.swift app/LiquidGlassSettings.swift app/AdjustableGlass.swift app/SpeedometerView.swift app/TrafficFunctionView.swift app/AIClient.swift app/PhotoExport.swift"
+# FORMAL VERSION (branch formal-amap): Amap iOS SDK, downloaded
+# from official Amap URLs at build time (binaries never committed).
+# 3D map V11.3.300 + Foundation NO-IDFA V1.9.5 (user 2026-12-22
+# trial, 100-person cap scope unconfirmed). No official checksum
+# published; SHA256 of each zip is logged for the record.
+echo "== 1a. Amap SDK (formal) =="
+mkdir -p vendor/amap
+curl -fsSL -o vendor/amap/3dmap.zip "https://a.amap.com/lbs/static/zip/AMap_iOS_3DMap_Lib_V11.3.300.zip"
+curl -fsSL -o vendor/amap/foundation.zip "https://a.amap.com/lbs/static/zip/AMap_iOS_Foundation_NO_IDFA_Lib_V1.9.5.zip"
+curl -fsSL -o vendor/amap/mamapkit-xcprivacy.zip "https://a.amap.com/lbs/static/zip/MAMapKit.xcprivacy.zip"
+curl -fsSL -o vendor/amap/foundation-xcprivacy.zip "https://a.amap.com/lbs/static/zip/AMapFoundationKit-NO-IDFA.xcprivacy.zip"
+shasum -a 256 vendor/amap/*.zip
+cd vendor/amap && unzip -oq 3dmap.zip && unzip -oq foundation.zip && unzip -oq mamapkit-xcprivacy.zip && unzip -oq foundation-xcprivacy.zip && cd ../..
+find vendor/amap -maxdepth 3 -name "*.framework" -o -maxdepth 3 -name "*.xcprivacy" -o -maxdepth 3 -name "AMap.bundle" | sort
+AMAP_FW_DIR=$(dirname "$(find vendor/amap -name MAMapKit.framework -type d | head -n 1)")
+test -d "$AMAP_FW_DIR/MAMapKit.framework" || { echo "ERROR: MAMapKit.framework not found after unzip" >&2; exit 1; }
+test -d "$AMAP_FW_DIR/AMapFoundationKit.framework" || AMAP_FW_DIR2=$(dirname "$(find vendor/amap -name AMapFoundationKit.framework -type d | head -n 1)")
+AMAP_FW_DIR2=${AMAP_FW_DIR2:-$AMAP_FW_DIR}
+test -d "$AMAP_FW_DIR2/AMapFoundationKit.framework" || { echo "ERROR: AMapFoundationKit.framework not found" >&2; exit 1; }
+# Official privacy manifests into the frameworks (if not bundled).
+for xc in $(find vendor/amap -name "*.xcprivacy" | grep -v Framework); do echo "xcprivacy: $xc"; done
+MAMAP_XC=$(find vendor/amap -iname "*MAMapKit*.xcprivacy" | head -n 1)
+FOUND_XC=$(find vendor/amap -iname "*AMapFoundationKit*.xcprivacy" | head -n 1)
+[ -n "$MAMAP_XC" ] && cp "$MAMAP_XC" "$AMAP_FW_DIR/MAMapKit.framework/PrivacyInfo.xcprivacy"
+[ -n "$FOUND_XC" ] && cp "$FOUND_XC" "$AMAP_FW_DIR2/AMapFoundationKit.framework/PrivacyInfo.xcprivacy"
+echo "Amap frameworks: $AMAP_FW_DIR / $AMAP_FW_DIR2"
+SWIFT_SOURCES="app/AppDelegate.swift app/UpdateNotesView.swift app/AppIntents.swift app/SearchConditionsViewController.swift app/TrainIcon.swift app/AppearanceView.swift app/LanguageView.swift app/LiveActivity/TripAttributes.swift app/SettingsStore.swift app/SettingsStrings.swift app/ExtraStrings.swift app/SettingsData.swift app/SettingsSeedData.swift app/SettingsViews.swift app/SettingsHosting.swift app/MapStationCard.swift app/StationElevation.swift app/PrivacyGate.swift app/TransferData.swift app/PlanData.swift app/TransferTables.swift app/TransferEngine.swift app/TransferFare.swift app/TransferLabels.swift app/TransferAnchored.swift app/TransferSearch.swift app/TransferView.swift app/TransferHosting.swift app/MeetingPoint.swift app/NativeTabData.swift app/TimetableView.swift app/TimetableHosting.swift app/StationArchive.swift app/StationsSearchView.swift app/StationsSearchHosting.swift app/LineDiagramView.swift app/LineDiagramHosting.swift app/NotesView.swift app/NotesHosting.swift app/RealMapView.swift app/RealMapHosting.swift app/CGoStudioViews.swift app/CGoDesigners.swift app/CGoPictograms.swift app/CGoMainSignView.swift app/CGoWallStaViews.swift app/LiquidGlassSettings.swift app/AdjustableGlass.swift app/SpeedometerView.swift app/TrafficFunctionView.swift app/AIClient.swift app/PhotoExport.swift app/AmapFormalMap.swift"
 xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -parse-as-library -emit-const-values \
   -const-gather-protocols-list Metro_const_extract_protocols.json \
   -module-name Metro -c \
@@ -103,7 +129,11 @@ xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -parse-as-library -emi
 ls -la build/obj/*.swiftconstvalues || echo "WARNING: no .swiftconstvalues produced"
 xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -parse-as-library -emit-const-values \
   -module-name Metro \
+  -D FORMAL_AMAP -F "$AMAP_FW_DIR" -F "$AMAP_FW_DIR2" \
   -framework UIKit -framework WebKit -framework AppIntents -framework CoreSpotlight -framework StoreKit -framework UserNotifications -framework SwiftUI -framework PDFKit -framework Photos -framework PhotosUI -framework WidgetKit -framework LinkPresentation -Xlinker -weak_framework -Xlinker ActivityKit \
+  -framework MAMapKit -framework AMapFoundationKit \
+  -framework QuartzCore -framework CoreLocation -framework SystemConfiguration -framework CoreTelephony -framework Security -framework OpenGLES -framework CoreText -framework CoreGraphics -framework GLKit -framework CoreMotion -framework CoreServices -framework CallKit \
+  -lz -lc++ -liconv -Xlinker -ObjC \
   $SWIFT_SOURCES -o "build/Payload/Subway Tools.app/Subway Tools"
 # The metadata processor locates the module's const values beside the
 # binary (Xcode leaves them in the products dir during its run); copy
@@ -569,6 +599,20 @@ echo "Watch version parity verified: $WATCH_VER/$WATCH_BUILD"
 
 echo "== 3. bundle resources =="
 cp app/Info.plist "build/Payload/Subway Tools.app/Info.plist"
+# Formal: Amap resource bundle + API key injection from CI env
+# (AMAP_IOS_KEY, set by user in CircleCI; never committed/logged).
+AMAP_BUNDLE=$(find vendor/amap -name "AMap.bundle" -type d | head -n 1)
+test -n "$AMAP_BUNDLE" || { echo "ERROR: AMap.bundle not found in SDK zip" >&2; exit 1; }
+cp -R "$AMAP_BUNDLE" "build/Payload/Subway Tools.app/AMap.bundle"
+test -n "$AMAP_IOS_KEY" || { echo "ERROR: AMAP_IOS_KEY env not set in CI" >&2; exit 1; }
+AMAP_IOS_KEY="$AMAP_IOS_KEY" python3 - <<'PYEOF'
+import os, plistlib
+path = "build/Payload/Subway Tools.app/Info.plist"
+with open(path, "rb") as f: d = plistlib.load(f)
+d["AMapAPIKey"] = os.environ["AMAP_IOS_KEY"]
+with open(path, "wb") as f: plistlib.dump(d, f)
+print("AMapAPIKey injected into bundle Info.plist (value not logged)")
+PYEOF
 # App Store/TestFlight validation keys Xcode normally injects into
 # every generated Info.plist (26A97/26A98): MinimumOSVersion,
 # DTPlatformName and CFBundleSupportedPlatforms on the app, both

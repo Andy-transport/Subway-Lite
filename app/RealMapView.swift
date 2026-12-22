@@ -456,9 +456,14 @@ final class RealMapStore: ObservableObject {
         syncRoute()
         let c = bridge.realMapCurrentCity
         let d = UserDefaults.standard
-        let newPlan = d.bool(forKey: "metro-map-plangeo")
+        var newPlan = d.bool(forKey: "metro-map-plangeo")
             && ((d.object(forKey: "metro-plan-search") as? Bool) ?? false)
         let dec = newPlan && c == "bj" && d.bool(forKey: "metro-map-dec2026")
+        #if FORMAL_AMAP
+        // Formal version: 建设地图 removed (user 2026-12-22);
+        // planOverlay survives only as the 12月线网图 face.
+        newPlan = dec
+        #endif
         planOverlay = newPlan
         if dec != dec2026Overlay { dec2026Overlay = dec; modelVersion += 1 }
         if planOverlay {
@@ -5077,7 +5082,16 @@ struct RealMapHomeView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             if store.dataReady {
+                #if FORMAL_AMAP
+                if AmapFormalConfig.useAmapOrdinaryMap(
+                    city: store.city,
+                    planOverlay: store.planOverlay,
+                    dec2026Overlay: store.dec2026Overlay) {
+                    AmapTransitMapView()
+                } else if #available(iOS 17.0, *) {
+                #else
                 if #available(iOS 17.0, *) {
+                #endif
                     RealMap17View(initialRegion: store.initialCameraRegion())
                 } else {
                     RealMap16View()

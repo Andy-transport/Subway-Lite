@@ -4311,8 +4311,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // construction map exists for every city while
             // the 建设图检索 switch is on, not Beijing only.
             if mapDec2026Mode && planSearchOn && currentCity == "bj" { return "dec2026" }
+            #if FORMAL_AMAP
+            return "geo" // formal: 建设地图 removed
+            #else
             return (mapPlanGeoMode && planSearchOn)
                 ? "planmap" : "geo"
+            #endif
         }
         if currentCity != "bj" { return "line" }
         if let t = settingsStore?.bjMapType {
@@ -4462,6 +4466,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
             actions.append(dec2026)
         }
+        #if !FORMAL_AMAP
         if planSearchOn {
             let planmap = UIAction(title: L("map.type.planmap"),
                                    image: UIImage(named: "PlanGeoIcon")?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: "map.fill"),
@@ -4470,6 +4475,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
             actions.append(planmap)
         }
+        #endif
         return actions
     }
 

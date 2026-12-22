@@ -22,7 +22,7 @@ import Photos
 // policy version, so a future policy bump re-asks once.
 final class PrivacyGate: NSObject {
     static let shared = PrivacyGate()
-    static let policyVersion = "2026-12-08"
+    static let policyVersion = "2026-12-22-formal-amap" // formal: Amap SDK clause added, re-ask once
     private static let versionKey = "metro-privacyPolicyVersion"
     private static let browseKey = "metro-privacyBrowseOnlyVersion"
 
