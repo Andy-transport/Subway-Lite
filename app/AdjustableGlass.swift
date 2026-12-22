@@ -417,6 +417,37 @@ enum DuoLayout {
         return count
     }
 
+    /// GridItems for a card/photo grid (C58 Duo P2):
+    /// the adaptive item until the container width is
+    /// measured, then a fixed flexible count from
+    /// evenColumnCount so a hinge division falls
+    /// between columns instead of through a card.
+    /// Off-Duo the count equals the adaptive count, so
+    /// iPhone/iPad layout is unchanged. Small-chip
+    /// grids （分钟格 34/52pt) stay adaptive — a fold
+    /// through a minute chip is negligible and forcing
+    /// even counts there would reflow timetables.
+    static func evenGridItems(
+        minimum: CGFloat, maximum: CGFloat? = nil,
+        width: CGFloat, spacing: CGFloat
+    ) -> [GridItem] {
+        guard width > 0 else {
+            return [GridItem(
+                .adaptive(minimum: minimum,
+                          maximum: maximum ?? .infinity),
+                spacing: spacing)]
+        }
+        let count = evenColumnCount(
+            minimum: minimum, width: width,
+            spacing: spacing)
+        return Array(
+            repeating: GridItem(
+                .flexible(minimum: minimum,
+                          maximum: maximum ?? .infinity),
+                spacing: spacing),
+            count: count)
+    }
+
     static func isUnfolded(contentWidth: CGFloat) -> Bool {
         guard contentWidth >= 600, isDuoWindow
         else { return false }
@@ -657,5 +688,37 @@ extension View {
     ) -> some View {
         modifier(PadContentColumn(background: background,
                                   fullBleed: fullBleed))
+    }
+}
+
+
+/// Container-width measurement for evenGridItems: the
+/// background geometry reader reports the laid-out
+/// width without affecting layout (a GeometryReader
+/// in a ScrollView body would stretch vertically).
+struct GridWidthPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat,
+                       nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+extension View {
+    func measureGridWidth(
+        _ width: Binding<CGFloat>
+    ) -> some View {
+        background(
+            GeometryReader { geo in
+                Color.clear.preference(
+                    key: GridWidthPreferenceKey.self,
+                    value: geo.size.width)
+            }
+        )
+        .onPreferenceChange(GridWidthPreferenceKey.self) {
+            if abs($0 - width.wrappedValue) > 0.5 {
+                width.wrappedValue = $0
+            }
+        }
     }
 }

@@ -78,6 +78,9 @@ struct PhotoRecordsView: View {
     @State private var files: [URL] = []
     @State private var picked: [PhotosPickerItem] = []
     @State private var viewing: URL?
+    // C58 Duo P2: photo-grid container width for
+    // even-column hinge avoidance (evenGridItems).
+    @State private var gridWidth: CGFloat = 0
 
     var body: some View {
         Group {
@@ -96,8 +99,10 @@ struct PhotoRecordsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 110),
-                                                 spacing: 8)],
+                    LazyVGrid(columns: DuoLayout.evenGridItems(
+                                  minimum: 110,
+                                  width: max(0, gridWidth - 24),
+                                  spacing: 8),
                               spacing: 8) {
                         ForEach(files, id: \.path) { url in
                             if let img = UIImage(contentsOfFile: url.path) {
@@ -121,6 +126,7 @@ struct PhotoRecordsView: View {
                         }
                     }
                     .padding(12)
+                    .measureGridWidth($gridWidth)
                 }
             }
         }

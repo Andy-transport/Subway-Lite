@@ -442,6 +442,9 @@ struct MeetingPointView: View {
     @State private var navRoute: MeetRoute?
     @State private var history: [MeetingSearchHistoryEntry] =
         MeetingSearchHistory.load()
+    // C58 Duo P2: history-grid container width for
+    // even-column hinge avoidance (evenGridItems).
+    @State private var historyGridWidth: CGFloat = 0
 
     private static let personColors: [Color] = [.blue, .orange, .purple]
     private static let personLetters = ["A", "B", "C"]
@@ -698,15 +701,17 @@ struct MeetingPointView: View {
                 .padding(.horizontal, 16)
             } else {
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 150,
-                                                  maximum: 230),
-                                       spacing: 12)],
+                    columns: DuoLayout.evenGridItems(
+                        minimum: 150, maximum: 230,
+                        width: max(0, historyGridWidth - 32),
+                        spacing: 12),
                     spacing: 12) {
                     ForEach(historyForCity) { entry in
                         historyCard(entry)
                     }
                 }
                 .padding(16)
+                .measureGridWidth($historyGridWidth)
             }
         }
         .padContentColumn(background: nil)

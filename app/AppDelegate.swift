@@ -1418,6 +1418,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // prompt appears only when the user taps 附近车站, never at launch.
     var locationManager: CLLocationManager?
     var locationPending = false
+    // C58 无法定位 hardening: one-shot fix timeout +
+    // transient-error retries (see requestNearbyLocation).
+    var locationTimeoutWork: DispatchWorkItem?
+    var locationRetryCount = 0
     // Location permission row (Settings): true while waiting for the
     // user to answer the permission prompt triggered from the row.
     var locPermPending = false
@@ -9139,6 +9143,48 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // in web/latlng/, inlined by build_offline.py): 1524 of 1644
     // stations across 9 cities have coordinates; unmatched stations
     // are simply absent and are skipped by the nearest search.
+    // C58 （无法定位）: the one-shot request had no
+    // timeout and treated the transient
+    // CLError.locationUnknown as a final failure, so
+    // indoors / weak-signal taps either spun on 定位中
+    // forever (locationPending never cleared, every
+    // later tap queued behind it) or failed outright;
+    // geoLocatePending also survived failure paths, so
+    // the next unrelated fix could centre the map
+    // unasked. Now: a 12 s timeout fails the request
+    // cleanly, locationUnknown retries the one-shot
+    // twice, location services switched off system-wide
+    // reports the permission hint instead of hanging,
+    // and every terminal path clears both pending flags.
+    func beginLocationFix(_ lm: CLLocationManager) {
+        locationPending = true
+        locationRetryCount = 0
+        armLocationTimeout()
+        lm.requestLocation()
+    }
+
+    func armLocationTimeout() {
+        locationTimeoutWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.locationPending else {
+                return
+            }
+            self.locationPending = false
+            self.geoLocatePending = false
+            self.locationManager?.stopUpdatingLocation()
+            self.notifyLocationError(L("loc.retry"))
+        }
+        locationTimeoutWork = work
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + 12, execute: work)
+    }
+
+    func finishLocationRequest() {
+        locationPending = false
+        locationTimeoutWork?.cancel()
+        locationTimeoutWork = nil
+    }
+
     func requestNearbyLocation() {
         if locationManager == nil {
             let lm = CLLocationManager()
@@ -9147,18 +9193,27 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             locationManager = lm
         }
         guard let lm = locationManager else { return }
+        if !CLLocationManager.locationServicesEnabled() {
+            geoLocatePending = false
+            notifyLocationError(L("loc.perm"))
+            return
+        }
         let status = lm.authorizationStatus
         switch status {
         case .notDetermined:
+            // No timeout while the system prompt is up —
+            // the user may take longer than the fix
+            // budget to answer; beginLocationFix arms it
+            // once authorization lands.
             locationPending = true
             lm.requestWhenInUseAuthorization()
         case .authorizedWhenInUse, .authorizedAlways:
-            locationPending = true
-            lm.requestLocation()
+            beginLocationFix(lm)
         case .denied, .restricted:
             geoLocatePending = false
             notifyLocationError(L("loc.perm"))
         @unknown default:
+            geoLocatePending = false
             notifyLocationError(L("loc.failed"))
         }
     }
@@ -9173,9 +9228,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         guard locationPending else { return }
         switch manager.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:
-            manager.requestLocation()
+            beginLocationFix(manager)
         case .denied, .restricted:
-            locationPending = false
+            finishLocationRequest()
+            geoLocatePending = false
             notifyLocationError(L("loc.perm"))
         default:
             break
@@ -9184,7 +9240,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard locationPending, let loc = locations.last else { return }
-        locationPending = false
+        finishLocationRequest()
         manager.stopUpdatingLocation()
         // CoreLocation returns GCJ-02 in mainland China; station
         // lat/lng are WGS-84. Convert the fix back to WGS-84 so
@@ -9207,8 +9263,25 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         guard locationPending else { return }
-        locationPending = false
-        notifyLocationError(L("loc.retry"))
+        // locationUnknown is transient (no fix yet, keep
+        // trying) — retry the one-shot instead of
+        // failing the tap; the 12 s timeout still bounds
+        // the whole request.
+        if let clError = error as? CLError,
+           clError.code == .locationUnknown,
+           locationRetryCount < 2 {
+            locationRetryCount += 1
+            manager.requestLocation()
+            return
+        }
+        finishLocationRequest()
+        geoLocatePending = false
+        if let clError = error as? CLError,
+           clError.code == .denied {
+            notifyLocationError(L("loc.perm"))
+        } else {
+            notifyLocationError(L("loc.retry"))
+        }
     }
 
     func notifyLocationError(_ message: String) {
