@@ -1853,7 +1853,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         config.userContentController.addUserScript(WKUserScript(source: "window._metroWelcomeSeen = \(_welcomeSeen ? "true" : "false");", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.add(self, name: "tabChanged")
         config.userContentController.add(self, name: "mapJumpMode")
-        config.userContentController.add(self, name: "cityMenu")
         config.userContentController.add(self, name: "tabsFrame")
         config.userContentController.add(self, name: "transferFrame")
         config.userContentController.add(self, name: "themeFrame")
@@ -4301,8 +4300,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     /// the 建设图 entry in this map-type menu (user
     /// 2026-12-10: menu entry follows the Settings switch).
     var planSearchOn: Bool {
-        if let store = settingsStore { return store.planSearch }
-        return (UserDefaults.standard.object(forKey: "metro-plan-search") as? Bool) ?? false
+        // UserDefaults is the source of truth (setPlanSearch
+        // writes it before anything else): a stale
+        // settingsStore instance must never hide the
+        // 建设图/建设地图 menu entries after the user
+        // turned the switch on (2026-12-22 user report).
+        if let v = UserDefaults.standard.object(forKey: "metro-plan-search") as? Bool {
+            return v
+        }
+        return settingsStore?.planSearch ?? false
     }
 
     func currentMapType() -> String {
@@ -5211,38 +5217,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                 btn.isHidden = true
             }
         }
-    }
-
-    // The transfer panel's city row (web) also asks for the city menu:
-    // show it as a native action sheet in a popover anchored to the
-    // city pill (top-left), never in the middle of the screen.
-    func presentCityMenuPopover() {
-        let sheet = UIAlertController(title: L("native.switchCity"), message: nil, preferredStyle: .actionSheet)
-        // City logos (build 65): UIAlertAction has no public image API,
-        // so the logo is attached with setValue(forKey: "image") — the
-        // long-established way to put an image on an alert action.
-        func cityAction(_ city: String) -> UIAlertAction {
-            // 26E127 fix 6: only downloaded cities appear here (same rule as cityMenu) — no ↓ mark anymore; download in Settings → Switch City.
-            let a = UIAlertAction(title: (currentCity == city ? "✓ " : "") + L("city." + city), style: .default) { [weak self] _ in
-                self?.pickCity(city)
-            }
-            if let img = cityLogoImage(for: city)?.withRenderingMode(.alwaysOriginal) {
-                a.setValue(img, forKey: "image")
-            }
-            return a
-        }
-        // 26E127 fix 6: same rule as cityMenu — downloaded cities only (bj always counts), so the popover never offers a city whose map is not on the device.
-        for city in Self.allCityKeys where city == "bj" || downloadedMapCities.contains(city) {
-            sheet.addAction(cityAction(city))
-        }
-        sheet.addAction(UIAlertAction(title: L("native.cancel"), style: .cancel))
-        sheet.modalPresentationStyle = .popover
-        if let pop = sheet.popoverPresentationController {
-            pop.sourceView = view
-            pop.sourceRect = cityPill.frame
-            pop.permittedArrowDirections = .up
-        }
-        present(sheet, animated: true)
     }
 
     // Shared city-UI refresh (build 37): back-button
@@ -6164,6 +6138,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // nil-effect view over a 0.72-alpha plate was the
             // transparency bug.
             let glass = UIVisualEffectView(effect: mapCardGlassEffect())
+            // Plate-only alpha from the 地图站卡透明度
+            // slider (content host above stays opaque).
+            glass.alpha = GlassSettings.enabled
+                ? mapCardGlassPlateAlpha() : 1
             glass.translatesAutoresizingMaskIntoConstraints = false
             mapCardView.addSubview(glass)
             mapCardGlassView = glass
@@ -6311,16 +6289,50 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // Station-card glass (B87): system .regular glass with
     // a readability tint — background lines only faintly
     // visible. Glass off / below iOS 26 = thick material.
+    /// Plate alpha for the line-map station card, same
+    /// reading as the geographic-map card (item 33):
+    /// the 地图站卡透明度 slider (default 85%) moves
+    /// only the glass plate, 0.40…1.0; card content
+    /// above it never fades.
+    func mapCardGlassPlateAlpha() -> CGFloat {
+        0.40 + 0.60 * GlassSettings.mapStationCardTransparency
+    }
+
+    /// Re-apply the line-map station card's glass +
+    /// plate alpha (slider moves, glass on/off, theme
+    /// refresh). Glass off = solid white card at full
+    /// alpha, never a translucent plate.
+    func refreshMapCardGlass() {
+        guard let glass = mapCardGlassView else { return }
+        if #available(iOS 26.0, *), GlassSettings.enabled {
+            glass.effect = mapCardGlassEffect()
+            glass.backgroundColor = nil
+            glass.alpha = mapCardGlassPlateAlpha()
+        } else if #available(iOS 26.0, *) {
+            glass.effect = nil
+            glass.backgroundColor = metroWhiteCardColor
+            glass.alpha = 1
+        }
+    }
+
     func mapCardGlassEffect() -> UIVisualEffect {
         if #available(iOS 26.0, *), GlassSettings.enabled {
-            // 26C38 (user 2026-12-20 「卡片增强透明度」on
-            // the 配线图 page): .clear glass + much lighter
-            // tint so the track layout shows through more.
-            let glass = UIGlassEffect(style: .clear)
+            // 2026-12-22 天坛东门截图「这对劲吗」: the
+            // 26C38 enhanced-transparency ruling (.clear
+            // glass + 0.15/0.10 tint) is overturned —
+            // the card was near-fully transparent with
+            // the line map showing through the text.
+            // Same口径 as the geographic-map station
+            // card (item 33): ONE .regular native glass
+            // layer, fixed neutral readability tint
+            // (white 0.78 / black 0.45), plate alpha
+            // from the 地图站卡透明度 slider. Tint
+            // fixed; the slider moves transparency only.
+            let glass = UIGlassEffect(style: .regular)
             glass.tintColor = UIColor {
                 $0.userInterfaceStyle == .dark
-                    ? UIColor(white: 0, alpha: 0.10)
-                    : UIColor(white: 1, alpha: 0.15)
+                    ? UIColor(white: 0, alpha: 0.45)
+                    : UIColor(white: 1, alpha: 0.78)
             }
             return glass
         }
@@ -6724,6 +6736,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
             for v in queryGlassViews { v.effect = tintedGlassEffect(clear: true, opacity: glassQuery) }
         }
+        // Line-map station card: plate alpha follows the
+        // 地图站卡透明度 slider (and resets to solid
+        // when glass is off) — the loops above set its
+        // effect/background but not its alpha.
+        refreshMapCardGlass()
         if let g = subHeaderGlass { subHeaderEffect = g.effect }
         applySubScrollState(animated: false)
     }
@@ -9712,7 +9729,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // 1.1.1 (26A01): the plate under the station card's
         // glass is a plain colour, so it does need the refresh.
         if #available(iOS 26.0, *) {
-            mapCardGlassView?.effect = mapCardGlassEffect()
+            refreshMapCardGlass()
         } else {
             mapToolsPill?.backgroundColor = solidCardColor()
             mapCardView?.backgroundColor = solidCardColor()
@@ -10275,8 +10292,6 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             if let dict = message.body as? [String: Any] {
                 setMapJumpMode(dict["on"] as? Bool == true)
             }
-        } else if message.name == "cityMenu" {
-            presentCityMenuPopover()
         } else if message.name == "splashDone" {
             splashFinished()
         } else if message.name == "whatsNew" {
