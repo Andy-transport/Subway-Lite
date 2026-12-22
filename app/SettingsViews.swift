@@ -1652,21 +1652,21 @@ struct LiquidGlassToggleView: View {
                 glassSliderRow(
                     title: store.t("more.glass.master"),
                     value: store.glassMaster,
-                    isOn: store.glassMasterOn,
+                    isOn: store.glassMasterOn, switchLabel: "关闭标识比例",
                     onToggle: { store.setGlassScopeOn(scope: "master", on: $0) }) {
                         store.setGlassMaster(percent: $0)
                     }
                 glassSliderRow(
                     title: store.t("more.glass.general"),
                     value: store.glassGeneral,
-                    isOn: store.glassGeneralOn,
+                    isOn: store.glassGeneralOn, switchLabel: "关闭标识玻璃",
                     onToggle: { store.setGlassScopeOn(scope: "general", on: $0) }) {
                         store.setGlass(scope: "general", percent: $0)
                     }
                 glassSliderRow(
                     title: store.t("more.glass.query"),
                     value: store.glassQuery,
-                    isOn: store.glassQueryOn,
+                    isOn: store.glassQueryOn, switchLabel: "关闭时刻表按钮玻璃",
                     onToggle: { store.setGlassScopeOn(scope: "query", on: $0) }) {
                         store.setGlass(scope: "query", percent: $0)
                     }
@@ -1750,7 +1750,7 @@ struct LiquidGlassToggleView: View {
 
     private func glassSliderRow(
         title: String, value: Int,
-        isOn: Bool? = nil,
+        isOn: Bool? = nil, switchLabel: String? = nil,
         onToggle: ((Bool) -> Void)? = nil,
         onChange: @escaping (Int) -> Void
     ) -> some View {
@@ -1761,6 +1761,9 @@ struct LiquidGlassToggleView: View {
                 Text("\(value)%")
                     .monospacedDigit()
                     .foregroundColor(.secondary)
+                if let switchLabel {
+                    Text(switchLabel).font(.caption).foregroundColor(.secondary)
+                }
                 if let isOn, let onToggle {
                     Toggle("", isOn: Binding(
                         get: { isOn }, set: onToggle))
