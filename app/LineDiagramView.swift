@@ -275,9 +275,44 @@ final class LineDiagramStore: ObservableObject {
     }
 
     /// Other lines serving a station (transfer arrows).
+    /// An extension/phase entry of another listed line is
+    /// the same line continuing, not a second interchange
+    /// line: 东坝北 on 3号线一期东段 listed 3号线/12号线/
+    /// 12号线东延（剩余段）, truncating the label and
+    /// stacking two same-colour arrow strips (user
+    /// 2026-12-22). Drop the extension entry, keep the
+    /// base line; branch/link lines with their own
+    /// identity （支线/联络线） keep their entry.
     func transferLines(_ name: String, excluding key: String) -> [LineBadgeInfo] {
         guard let e = engine else { return [] }
-        return e.stationLines(name).filter { $0.key != key }
+        let others = e.stationLines(name).filter { $0.key != key }
+        let markers = ["一期", "二期", "三期", "四期",
+                       "东延", "西延", "南延", "北延",
+                       "加站", "站启用改造", "改造拆分"]
+        func isExtension(_ packed: String, of base: String) -> Bool {
+            var heads = [base]
+            if let dash = base.firstIndex(of: "-") {
+                heads.append(String(base[..<dash]))
+            }
+            for head in heads where head.count >= 2
+                && packed.hasPrefix(head) {
+                let rest = packed.dropFirst(head.count)
+                if let next = rest.first, next.isNumber { continue }
+                if markers.contains(where: { rest.hasPrefix($0) })
+                    || rest.hasSuffix("加站")
+                    || rest.contains("启用改造") {
+                    return true
+                }
+            }
+            return false
+        }
+        var seen = Set<String>()
+        return others.filter { other in
+            if !seen.insert(other.name).inserted { return false }
+            return !others.contains {
+                $0.key != other.key && isExtension(other.name, of: $0.name)
+            }
+        }
     }
 
     /// Out-of-station transfer between two lines at one station
@@ -322,7 +357,14 @@ final class LineDiagramStore: ObservableObject {
     func transferArrowColors(station: String, from: String,
                              others: [LineBadgeInfo]) -> [Color] {
         _ = station; _ = from
-        return others.map { transferColor(fromHex: $0.color) }
+        // Same-colour strips never stack: two entries in
+        // one colour read as one double-height strip
+        // （东坝北 12号线+12号线东延， user 2026-12-22).
+        var seen = Set<String>()
+        return others.compactMap {
+            seen.insert($0.color.uppercased()).inserted
+                ? transferColor(fromHex: $0.color) : nil
+        }
     }
 
     func hasOutOfStationTransfer(station: String, from: String,
@@ -1390,14 +1432,14 @@ struct LineDiagramContentView: View {
                                         size: 15, bold: true, relativeTo: .subheadline)
                                 .foregroundColor(.primary)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+                                .minimumScaleFactor(0.6)
                             DiagramText("Transfer to \(mergedLineNamesEn(others, station: name))"
                                         + (store.hasOutOfStationTransfer(station: name, from: line.key, others: others)
                                            ? "·Out-of-station transfer" : ""),
                                         size: 11, relativeTo: .caption2)
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+                                .minimumScaleFactor(0.6)
                         }
                     }
                     // Layout x of this section is dotColumn(34) +

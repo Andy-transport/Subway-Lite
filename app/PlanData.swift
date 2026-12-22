@@ -1011,12 +1011,13 @@ enum ConstructionMap48 {
         // User 2026-12-22: M101/S6/20号线 keep reference-map
         // colours (not grey): M101 orange D56827 (dot patch
         // sample), S6 green 7CB342 (in-app reference sample),
-        // 20号线/R4 teal 0097A7 (reference colour, provisional).
+        // 20号线/R4 user-set #193F5D (2026-12-22, unified
+        // across 建设地图/搜索/通长/建设进度).
         if city == "bj" {
             if packed.line.hasPrefix("M101") { return "D56827" }
             if packed.line.hasPrefix("S6") { return "7CB342" }
             if packed.line.hasPrefix("R4") || packed.line.hasPrefix("20号线") {
-                return "0097A7"
+                return "193F5D"
             }
         }
         func coloured(_ hex: String) -> Bool {

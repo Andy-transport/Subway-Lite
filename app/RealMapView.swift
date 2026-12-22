@@ -158,7 +158,7 @@ func realMapBadgeSolidTextIsWhite(hex: String) -> Bool {
     let g = Double((v >> 8) & 0xff) / 255
     let b = Double(v & 0xff) / 255
     let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
-    return luminance < 0.62
+    return luminance < 0.60
 }
 
 protocol RealMapBridge: AnyObject {
@@ -772,13 +772,19 @@ final class RealMapStore: ObservableObject {
         }
         // User 2026-12-22: M101/S6/20号线 keep reference-map
         // colours (not grey): M101 orange D56827 (dot patch
-        // sample), S6 green 7CB342 (in-app reference sample),
-        // 20号线/R4 teal 0097A7 (reference colour, provisional).
+        // sample), S6 green 7CB342 (in-app reference sample).
+        // 20号线/R4: user set #193F5D on 2026-12-22 (next
+        // batch, replacing the provisional teal 0097A7) for
+        // the 建设地图 face only — line paths, glass line
+        // badges, station pins and station-card badges all
+        // read this one function, so they stay in sync;
+        // other faces （搜索/通长 PlanData.searchColorHex,
+        // 建设进度 seed in SettingsViews) are untouched.
         if city == "bj" {
             if line.line.hasPrefix("M101") { return "D56827" }
             if line.line.hasPrefix("S6") { return "7CB342" }
             if line.line.hasPrefix("R4") || line.line.hasPrefix("20号线") {
-                return "0097A7"
+                return "193F5D"
             }
         }
         if let hex = operatingColorHex(forPacked: line.line) {
@@ -4691,10 +4697,12 @@ final class RealMapStore: ObservableObject {
         var out: [LineBadgeInfo] = []
         for line in coordLines
         where line.stations.contains(where: { $0.name == name }) {
-            if out.contains(where: { $0.name == line.line })
-                || isExtensionOfOperatingLine(
-                    packed: line.line,
-                    operatingNames: operatingNames) {
+            // User 2026-12-22: every interchange station
+            // on the 建设地图 carries its unopened
+            // lines' badges too — extension lines
+            // included （东坝北 3东段/12东延， 大望路
+            // 28号线）; only exact-name duplicates drop.
+            if out.contains(where: { $0.name == line.line }) {
                 continue
             }
             let hex = constructionColorHex(for: line)
@@ -4704,6 +4712,30 @@ final class RealMapStore: ObservableObject {
                 color: hex,
                 text: engine?.lineTextColor(hex, nil)
                     ?? "#ffffff"))
+        }
+        // 22号线/京雄快线 ride BjPlanData, not the
+        // packed file: badge them here too when the
+        // station is on them and the augmented engine
+        // data has not already badged the card.
+        if city == "bj" {
+            let planBadges: [(String, [String], String)] = [
+                ("22号线", BjPlanData.line22, "F4C1CA"),
+                ("京雄快线", BjPlanData.jingxiong
+                    + BjPlanData.jingxiongBranch, "004E9B"),
+            ]
+            for (lineName, stations, hex) in planBadges
+            where stations.contains(name)
+                && !operatingNames.contains(lineName)
+                && !out.contains(where: {
+                    $0.name == lineName
+                }) {
+                out.append(LineBadgeInfo(
+                    key: "CON|\(lineName)",
+                    name: lineName,
+                    color: hex,
+                    text: engine?.lineTextColor(hex, nil)
+                        ?? "#ffffff"))
+            }
         }
         return out
     }
@@ -5959,10 +5991,9 @@ struct RealMap16View: UIViewRepresentable {
                 chip.alpha = 1
             }
             label.text = badge.text
-            label.textColor = useGlass
-                ? .label
-                : (realMapBadgeSolidTextIsWhite(
-                    hex: badge.colorHex) ? .white : .black)
+            label.textColor =
+                realMapBadgeSolidTextIsWhite(
+                    hex: badge.colorHex) ? .white : .black
             let w = (badge.text as NSString).size(
                 withAttributes: [
                     .font: UIFont.systemFont(
@@ -6376,10 +6407,15 @@ struct MapLineBadgeView: View {
             if #available(iOS 26.0, *) { return glass.enabled }
             return false
         }()
-        let fg: Color = useGlass
-            ? .primary
-            : (realMapBadgeSolidTextIsWhite(hex: badge.colorHex)
-                ? .white : .black)
+        // User 2026-12-22 （供图口径）: badge text is
+        // white except on light line colours
+        // (7/9/13/14/19/22/昌平/首都机场…), which take
+        // dark text — glass and solid alike.
+        let fg: Color =
+            realMapBadgeSolidTextIsWhite(hex: badge.colorHex)
+                ? .white : .black
+        // Text centred in the capsule: the leading dot
+        // is balanced by an equal clear spacer.
         let label = HStack(spacing: 4) {
             Circle().fill(useGlass ? tint : fg)
                 .frame(width: 6, height: 6)
@@ -6388,6 +6424,8 @@ struct MapLineBadgeView: View {
                 .foregroundColor(fg)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
+            Circle().fill(Color.clear)
+                .frame(width: 6, height: 6)
         }
         .padding(.horizontal, 7)
         .padding(.vertical, 3)

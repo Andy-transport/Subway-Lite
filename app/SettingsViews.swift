@@ -4764,10 +4764,11 @@ struct ConstructionProgressView: View {
     /// Only verified entries; missing fields stay blank.
     static let seedEntries: [ConstructionEntry] = [
         ConstructionEntry(city: "bj", line: "22号线", segment: nil, stations: 20, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "F4C1CA"),
+        ConstructionEntry(city: "bj", line: "28号线(CBD线)一期", segment: "东大桥—广渠东路", stations: 9, stage: "土建后加速/轨道·供电·机电安装招标", detail: nil, expected: "预计2029年左右全线通车", source: "轨道、供电等相继招标 地铁28号线建设提速(新京报)", sourceDate: "2026-10-21", colorHex: "476205"),
         ConstructionEntry(city: "bj", line: "京雄快线（一期）", segment: nil, stations: 8, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "8E8E93"),
         ConstructionEntry(city: "bj", line: "13号线改造拆分（远期）", segment: "马连洼—东直门", stations: 15, stage: "远期规划", detail: nil, expected: nil, source: "用户2026-12-20拆分图", sourceDate: "2026-12-20", colorHex: "F8E114"),
         ConstructionEntry(city: "bj", line: "18号线改造拆分（远期）", segment: "车公庄—天通苑东", stations: 19, stage: "远期规划", detail: nil, expected: nil, source: "用户2026-12-20拆分图", sourceDate: "2026-12-20", colorHex: "5654A2"),
-        ConstructionEntry(city: "bj", line: "20号线一期", segment: "管庄路西口—燕京桥", stations: 5, stage: "建设中", detail: nil, expected: nil, source: "北京市政府2025-02-08", sourceDate: "2026-12-20", colorHex: "0097A7"),
+        ConstructionEntry(city: "bj", line: "20号线一期", segment: "管庄路西口—燕京桥", stations: 5, stage: "建设中", detail: nil, expected: nil, source: "北京市政府2025-02-08", sourceDate: "2026-12-20", colorHex: "193F5D"),
         ConstructionEntry(city: "bj", line: "19号线二期", segment: "牡丹园—生命谷/清河站", stations: 8, stage: "建设中", detail: nil, expected: nil, source: "北京市政府2025-02-08", sourceDate: "2026-12-20", colorHex: "D6ABC1"),
         ConstructionEntry(city: "bj", line: "19号线二期(南延)", segment: "新宫—海子角", stations: 6, stage: "招标中", detail: nil, expected: nil, source: "北京市政府2026-10-30", sourceDate: "2026-12-20", colorHex: "D6ABC1"),
         ConstructionEntry(city: "bj", line: "M101线一期", segment: "商务园—张家湾东", stations: 14, stage: "建设中", detail: nil, expected: nil, source: "M101线一期环评公示", sourceDate: "2026-12-20", colorHex: "D56827"),
