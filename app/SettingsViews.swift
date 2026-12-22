@@ -4520,7 +4520,56 @@ struct ConstructionEntry: Decodable, Hashable {
     // 预计 text above.
     var platformTypes: [String: String]? = nil
     var constructionStart: String? = nil
+    // Per-station progress (user 2026-12-22): station
+    // name -> verified progress wording. Blank/absent
+    // stays blank in the detail page, never invented.
+    var stationProgress: [String: String]? = nil
 }
+
+struct ConstructionLineDetailView: View {
+    let entry: ConstructionEntry
+    var body: some View {
+        List {
+            Section {
+                if let st = entry.stage, !st.isEmpty {
+                    Text(st).foregroundColor(.orange)
+                }
+                if let d = entry.detail, !d.isEmpty { Text(d) }
+                if let cs = entry.constructionStart, !cs.isEmpty {
+                    Text("开工：\(cs)")
+                }
+                if let x = entry.expected, !x.isEmpty { Text(x) }
+                if let src = entry.source, !src.isEmpty {
+                    Text("来源：\(src)\(entry.sourceDate.map { "（\($0)）" } ?? "")")
+                        .font(.caption).foregroundColor(.secondary)
+                }
+            }
+            Section("逐站进度") {
+                if let list = entry.stationsList, !list.isEmpty {
+                    ForEach(Array(list.enumerated()), id: \.offset) { _, name in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(name)
+                            Spacer()
+                            // No verified per-station progress
+                            // stays blank — nothing invented.
+                            if let p = entry.stationProgress?[name],
+                               !p.isEmpty {
+                                Text(p).foregroundColor(.secondary)
+                                    .multilineTextAlignment(.trailing)
+                            }
+                        }
+                    }
+                } else {
+                    Text("暂无逐站确证数据")
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .navigationTitle(entry.segment.map { "\(entry.line) · \($0)" } ?? entry.line)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 struct ConstructionProgressView: View {
     @EnvironmentObject var store: SettingsStore
     @State private var entries: [ConstructionEntry] = []
@@ -4564,6 +4613,9 @@ struct ConstructionProgressView: View {
                     m.constructionStart =
                         seed.constructionStart
                 }
+                if m.stationProgress == nil {
+                    m.stationProgress = seed.stationProgress
+                }
                 if m.expected == nil {
                     m = ConstructionEntry(
                         city: m.city, line: m.line,
@@ -4582,7 +4634,9 @@ struct ConstructionProgressView: View {
                         interchanges: m.interchanges,
                         platformTypes: m.platformTypes,
                         constructionStart:
-                            m.constructionStart)
+                            m.constructionStart,
+                        stationProgress:
+                            m.stationProgress)
                 }
                 byKey[k] = m
             } else {
@@ -4633,6 +4687,9 @@ struct ConstructionProgressView: View {
                     .foregroundColor(.secondary)
             }
             ForEach(mine, id: \.self) { e in
+              NavigationLink {
+                ConstructionLineDetailView(entry: e)
+              } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         RoundedRectangle(cornerRadius: 3)
@@ -4659,6 +4716,7 @@ struct ConstructionProgressView: View {
                     }
                 }
                 .padding(.vertical, 2)
+              }
             }
         }
         .navigationTitle("建设进度")

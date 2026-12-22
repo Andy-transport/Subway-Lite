@@ -1564,6 +1564,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "glass.partial.desc": ["iOS 26 上液态玻璃较多时可能卡顿。关闭部分液态玻璃只会把时刻表分钟圈等数量较多的玻璃改成普通色盘，按钮、卡片和底栏的玻璃不变。之后可在设置「外观」→ Liquid Glass 里改回。", "iOS 26 上液態玻璃較多時可能卡頓。關閉部分液態玻璃只會把時刻表分鐘圈等數量較多的玻璃改成普通色盤，按鈕、卡片和底欄的玻璃不變。之後可在設定「外觀」→ Liquid Glass 裡改回。", "On iOS 26, lots of Liquid Glass can feel laggy. Turning off part of it only changes the numerous small surfaces, such as timetable minute circles, to plain tinted discs; buttons, cards and the tab bar keep their glass. You can change this later in Settings > Appearance > Liquid Glass."],
         "glass.partial.off": ["关闭部分液态玻璃", "關閉部分液態玻璃", "Turn Off Part of Liquid Glass"],
         "glass.partial.keep": ["保持开启", "保持開啟", "Keep It On"],
+        "glass.enhanced.title": ["是否开启更高 Liquid 增强模式？", "是否開啟更高 Liquid 增強模式？", "Turn on enhanced Liquid mode?"],
+        "glass.enhanced.desc": ["开启后，标识比例、标识玻璃、时刻表按钮玻璃、主页比例等增强项默认开启，可在设置「外观」→ Liquid Glass 里逐项关闭。不开启则这些增强项默认关闭，系统正常的玻璃保留不变。", "開啟後，標識比例、標識玻璃、時刻表按鈕玻璃、主頁比例等增強項預設開啟，可在設定「外觀」→ Liquid Glass 裡逐項關閉。不開啟則這些增強項預設關閉，系統正常的玻璃保留不變。", "When on, the enhanced items (badge ratio, badge glass, timetable button glass, home ratio) default on and can be turned off individually in Settings > Appearance > Liquid Glass. When off, they default off and the system's normal glass stays unchanged."],
+        "glass.enhanced.on": ["开启增强模式", "開啟增強模式", "Turn On Enhanced Mode"],
+        "glass.enhanced.off": ["不开启", "不開啟", "Not Now"],
         "alerts.type.extension": ["延长运营", "延長運營", "Extended hours"],
         "alerts.type.adjustment": ["运营调整", "營運調整", "Service adjustment"],
         "alerts.type.notice": ["运营公告", "營運公告", "Service notice"],
@@ -8481,6 +8485,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // page entirely and are unchanged. Asked once; the
         // choice stays reversible in Settings > Appearance
         // > Liquid Glass (iOS 26 only).
+        // Enhanced Liquid mode offer (user 2026-12-22):
+        // first install only, iOS 26+ (iOS 18 and below
+        // never see it). On = enhanced switches default
+        // on; off = default off; system glass untouched.
+        if wasWelcome,
+           ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26,
+           !UserDefaults.standard.bool(forKey: "metro-glass-enhanced-asked") {
+            UserDefaults.standard.set(true, forKey: "metro-glass-enhanced-asked")
+            removeWhatsNewPageView()
+            showEnhancedGlassPage()
+            return
+        }
         if wasWelcome, GlassSettings.isIOS26,
            !UserDefaults.standard.bool(forKey: "metro-glass-partial-asked") {
             UserDefaults.standard.set(true, forKey: "metro-glass-partial-asked")
@@ -8490,6 +8506,92 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
         continueWhatsNewFlow()
     }
+
+
+    func showEnhancedGlassPage() {
+        let dark = splashDarkResolved()
+        let fg: UIColor = dark ? .white : .black
+        let secondary: UIColor = dark
+            ? UIColor(white: 1, alpha: 0.55)
+            : UIColor(white: 0, alpha: 0.55)
+        let page = UIView()
+        page.translatesAutoresizingMaskIntoConstraints = false
+        page.backgroundColor = dark ? .black : .white
+        let title = UILabel()
+        title.translatesAutoresizingMaskIntoConstraints = false
+        title.text = L("glass.enhanced.title")
+        title.font = .boldSystemFont(ofSize: 32)
+        title.textColor = fg
+        title.numberOfLines = 0
+        let desc = UILabel()
+        desc.translatesAutoresizingMaskIntoConstraints = false
+        desc.text = L("glass.enhanced.desc")
+        desc.font = .systemFont(ofSize: 17)
+        desc.textColor = secondary
+        desc.numberOfLines = 0
+        let onButton = UIButton(type: .system)
+        onButton.translatesAutoresizingMaskIntoConstraints = false
+        onButton.setTitle(L("glass.enhanced.on"), for: .normal)
+        onButton.titleLabel?.font = .systemFont(ofSize: 18, weight: .semibold)
+        onButton.setTitleColor(.white, for: .normal)
+        onButton.backgroundColor = UIColor(red: 0.05, green: 0.55, blue: 1.0, alpha: 1)
+        onButton.layer.cornerRadius = 29
+        onButton.addTarget(self, action: #selector(enhancedGlassOnTapped), for: .touchUpInside)
+        let offButton = UIButton(type: .system)
+        offButton.translatesAutoresizingMaskIntoConstraints = false
+        offButton.setTitle(L("glass.enhanced.off"), for: .normal)
+        offButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+        offButton.setTitleColor(UIColor(red: 0.05, green: 0.55, blue: 1.0, alpha: 1), for: .normal)
+        offButton.addTarget(self, action: #selector(enhancedGlassOffTapped), for: .touchUpInside)
+        page.addSubview(title); page.addSubview(desc)
+        page.addSubview(onButton); page.addSubview(offButton)
+        view.addSubview(page); view.bringSubviewToFront(page)
+        let columnWidth = title.widthAnchor.constraint(equalTo: page.widthAnchor, constant: -56)
+        columnWidth.priority = .defaultHigh; columnWidth.isActive = true
+        NSLayoutConstraint.activate([
+            page.topAnchor.constraint(equalTo: view.topAnchor),
+            page.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            page.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            page.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            title.leadingAnchor.constraint(greaterThanOrEqualTo: page.leadingAnchor, constant: 28),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -28),
+            title.centerXAnchor.constraint(equalTo: page.centerXAnchor),
+            title.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
+            title.bottomAnchor.constraint(equalTo: desc.topAnchor, constant: -14),
+            desc.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            desc.trailingAnchor.constraint(equalTo: title.trailingAnchor),
+            desc.bottomAnchor.constraint(equalTo: onButton.topAnchor, constant: -28),
+            onButton.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            onButton.trailingAnchor.constraint(equalTo: title.trailingAnchor),
+            onButton.bottomAnchor.constraint(equalTo: offButton.topAnchor, constant: -8),
+            onButton.heightAnchor.constraint(equalToConstant: 58),
+            offButton.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            offButton.trailingAnchor.constraint(equalTo: title.trailingAnchor),
+            offButton.bottomAnchor.constraint(equalTo: page.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+            offButton.heightAnchor.constraint(equalToConstant: 50)
+        ])
+        whatsNewView = page
+    }
+
+    private func applyEnhancedGlassChoice(_ on: Bool) {
+        // Enhanced items only; system normal glass
+        // (GlassSettings.enabled) is never touched.
+        GlassSettings.masterEnabled = on
+        GlassSettings.generalEnabled = on
+        GlassSettings.queryEnabled = on
+        GlassSettings.homeEnabled = on
+        removeWhatsNewPageView()
+        if GlassSettings.isIOS26,
+           !UserDefaults.standard.bool(forKey: "metro-glass-partial-asked") {
+            UserDefaults.standard.set(true, forKey: "metro-glass-partial-asked")
+            showPartialGlassPage()
+            return
+        }
+        continueWhatsNewFlow()
+    }
+
+    @objc func enhancedGlassOnTapped() { applyEnhancedGlassChoice(true) }
+    @objc func enhancedGlassOffTapped() { applyEnhancedGlassChoice(false) }
 
     /// iOS 26 partial-glass offer page (see dismissWhatsNewPage).
     /// whatsNewShowing stays true, so chrome stays hidden and
