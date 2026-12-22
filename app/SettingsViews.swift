@@ -282,18 +282,12 @@ struct SettingsHomeView: View {
                         Text(store.locationStatusText()).foregroundColor(.secondary)
                     }
                 }
-                Button { PrivacyWeb.open() } label: {
+                SettingsNavLink(value: SettingsRoute.privacy, onSelect: onSelect, selected: selectedRoute == .privacy) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconPrivacy")
                         Text(store.t("more.privacy")).foregroundColor(.primary)
-                        Spacer()
-                        Image(systemName: "arrow.up.right")
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
                     }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 SettingsNavLink(value: SettingsRoute.whatsNew, onSelect: onSelect, selected: selectedRoute == .whatsNew) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconFeatures", fallbackGlyph: "SettingsIconWhatsNew")
@@ -1706,6 +1700,18 @@ struct LiquidGlassToggleView: View {
                         GlassSettings.badgeMapTransparency =
                             CGFloat($0) / 100
                     }
+                // 地图站卡透明度 (user 2026-12-22): the
+                // station cards (geographic + line map)
+                // have their own slider — 地图标识透明度 above is
+                // badges/labels and could not make the
+                // big card solid enough. Default 85%.
+                glassSliderRow(
+                    title: store.t("more.glass.mapStationCard"),
+                    value: Int((glass.mapStationCardTransparency
+                                * 100).rounded())) {
+                        GlassSettings.mapStationCardTransparency =
+                            CGFloat($0) / 100
+                    }
             } footer: {
                 Text(store.t("more.glass.hint"))
             }
@@ -2840,82 +2846,12 @@ struct ComponentLibraryWebView: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 }
 
-/// Privacy policy lives on the official site (user
-/// 2026-12-20 「隐私仍内置修跳官网」): every Settings /
-/// About entry opens this URL in the browser instead of
-/// the built-in text. The built-in privacy.body stays
-/// only in the first-launch consent card (readable
-/// before consent, no network needed) and as the
-/// offline fallback below if the browser cannot open.
-struct PrivacyWeb {
-    static let url = URL(string: "https://andy-transport.github.io/privacy.html")!
-    static func open() { UIApplication.shared.open(url) }
-    /// Legal notice lives in the lower half of the same
-    /// official page (user 2026-12-21 「法律声明改跳官网，
-    /// 和隐私一样」); the #legal anchor lands on that
-    /// section. Built-in agreement.body stays as the
-    /// offline fallback (AgreementWebView).
-    static let agreementURL = URL(string: "https://andy-transport.github.io/privacy.html#legal")!
-    static func openAgreement() { UIApplication.shared.open(agreementURL) }
-}
-
-/// Fallback for the .agreement route (no row pushes it any
-/// more; kept so a seeded/restored path opens the official
-/// site instead of landing on the built-in page), mirroring
-/// PrivacyWebView: opens on appear, manual re-open button,
-/// offline built-in text underneath if opening failed.
-struct AgreementWebView: View {
-    @EnvironmentObject var store: SettingsStore
-    @State private var opened = false
-    var body: some View {
-        VStack(spacing: 16) {
-            Button { PrivacyWeb.openAgreement() } label: {
-                HStack(spacing: 8) {
-                    Text(store.t("more.agreement"))
-                    Image(systemName: "arrow.up.right")
-                }
-                .font(.headline)
-            }
-            Text(PrivacyWeb.agreementURL.absoluteString)
-                .font(.footnote).foregroundColor(.secondary)
-            LegalDocView(bodyKey: "agreement.body", titleKey: "more.agreement")
-        }
-        .navigationTitle(store.t("more.agreement"))
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            if !opened { opened = true; PrivacyWeb.openAgreement() }
-        }
-    }
-}
-
-/// Fallback for the .privacy route (no row pushes it any
-/// more; kept so a seeded/restored path cannot land on
-/// the built-in page): opens the official site on
-/// appear, with a manual re-open button and the offline
-/// built-in text underneath if opening failed.
-struct PrivacyWebView: View {
-    @EnvironmentObject var store: SettingsStore
-    @State private var opened = false
-    var body: some View {
-        VStack(spacing: 16) {
-            Button { PrivacyWeb.open() } label: {
-                HStack(spacing: 8) {
-                    Text(store.t("more.privacy"))
-                    Image(systemName: "arrow.up.right")
-                }
-                .font(.headline)
-            }
-            Text(PrivacyWeb.url.absoluteString)
-                .font(.footnote).foregroundColor(.secondary)
-            LegalDocView(bodyKey: "privacy.body", titleKey: "more.privacy")
-        }
-        .navigationTitle(store.t("more.privacy"))
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            if !opened { opened = true; PrivacyWeb.open() }
-        }
-    }
-}
+/// Privacy policy and legal notice are shown from the
+/// built-in on-device texts (user 2026-12-22 「隐私政策和
+/// 法律政策本机」): no jump to the official site. The
+/// .privacy / .agreement routes render LegalDocView with
+/// privacy.body / agreement.body (SettingsHosting), the
+/// same bodies the first-launch consent card shows.
 
 struct LegalDocView: View {
     @EnvironmentObject var store: SettingsStore
@@ -4610,6 +4546,26 @@ struct ConstructionProgressView: View {
                     m.constructionStart =
                         seed.constructionStart
                 }
+                if m.expected == nil {
+                    m = ConstructionEntry(
+                        city: m.city, line: m.line,
+                        segment: m.segment,
+                        stations: m.stations,
+                        stage: m.stage ?? seed.stage,
+                        detail: m.detail ?? seed.detail,
+                        expected: seed.expected,
+                        source: m.source ?? seed.source,
+                        sourceDate: m.sourceDate
+                            ?? seed.sourceDate,
+                        colorHex: m.colorHex,
+                        gatedByPlanSearch:
+                            m.gatedByPlanSearch,
+                        stationsList: m.stationsList,
+                        interchanges: m.interchanges,
+                        platformTypes: m.platformTypes,
+                        constructionStart:
+                            m.constructionStart)
+                }
                 byKey[k] = m
             } else {
                 byKey[k] = e; order.append(k)
@@ -4763,18 +4719,33 @@ struct ConstructionProgressView: View {
     /// web/structure/construction-progress.json (26C35).
     /// Only verified entries; missing fields stay blank.
     static let seedEntries: [ConstructionEntry] = [
-        ConstructionEntry(city: "bj", line: "22号线", segment: nil, stations: 20, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "F4C1CA"),
-        ConstructionEntry(city: "bj", line: "28号线(CBD线)一期", segment: "东大桥—广渠东路", stations: 9, stage: "土建后加速/轨道·供电·机电安装招标", detail: nil, expected: "预计2029年左右全线通车", source: "轨道、供电等相继招标 地铁28号线建设提速(新京报)", sourceDate: "2026-10-21", colorHex: "476205"),
-        ConstructionEntry(city: "bj", line: "京雄快线（一期）", segment: nil, stations: 8, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "8E8E93"),
-        ConstructionEntry(city: "bj", line: "13号线改造拆分（远期）", segment: "马连洼—东直门", stations: 15, stage: "远期规划", detail: nil, expected: nil, source: "用户2026-12-20拆分图", sourceDate: "2026-12-20", colorHex: "F8E114"),
-        ConstructionEntry(city: "bj", line: "18号线改造拆分（远期）", segment: "车公庄—天通苑东", stations: 19, stage: "远期规划", detail: nil, expected: nil, source: "用户2026-12-20拆分图", sourceDate: "2026-12-20", colorHex: "5654A2"),
-        ConstructionEntry(city: "bj", line: "20号线一期", segment: "管庄路西口—燕京桥", stations: 5, stage: "建设中", detail: nil, expected: nil, source: "北京市政府2025-02-08", sourceDate: "2026-12-20", colorHex: "193F5D"),
-        ConstructionEntry(city: "bj", line: "19号线二期", segment: "牡丹园—生命谷/清河站", stations: 8, stage: "建设中", detail: nil, expected: nil, source: "北京市政府2025-02-08", sourceDate: "2026-12-20", colorHex: "D6ABC1"),
-        ConstructionEntry(city: "bj", line: "19号线二期(南延)", segment: "新宫—海子角", stations: 6, stage: "招标中", detail: nil, expected: nil, source: "北京市政府2026-10-30", sourceDate: "2026-12-20", colorHex: "D6ABC1"),
-        ConstructionEntry(city: "bj", line: "M101线一期", segment: "商务园—张家湾东", stations: 14, stage: "建设中", detail: nil, expected: nil, source: "M101线一期环评公示", sourceDate: "2026-12-20", colorHex: "D56827"),
-        ConstructionEntry(city: "bj", line: "11号线二期", segment: "新首钢—丽泽商务区", stations: 14, stage: "招标中", detail: nil, expected: nil, source: "北京市政府2025-05-03一体化规划公示", sourceDate: "2026-12-20", colorHex: "ED796B"),
-        ConstructionEntry(city: "bj", line: "25号线三期（丽金线）", segment: "东管头南—灵境胡同", stations: 8, stage: "中标待建", detail: nil, expected: nil, source: "25号线三期招标公告", sourceDate: "2026-12-20", colorHex: "E15C28"),
-        ConstructionEntry(city: "bj", line: "1号线支线", segment: "青龙湖东—八角游乐园", stations: 10, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "8E8E93"),
+        // 北京建设线种子（2026-12-22补齐：与云端
+        // construction-progress 北京条目同名镜像 +
+        // 云端未收线路，constructionStart/expected
+        // 只写官方/权威媒体确证口径，预计写预计，
+        // 查不到留空——站卡建设信息离线也显示）。
+        ConstructionEntry(city: "bj", line: "22号线", segment: "红庙—平谷", stations: 20, stage: "调试/跑图试运行", detail: nil, expected: "预计2026年底基本具备开通条件", source: "京投公司:22号线空载试运行,年底基本具备开通条件", sourceDate: "2026-08-26", colorHex: "F4C1CA", constructionStart: "2016-12-23首次开工"),
+        ConstructionEntry(city: "bj", line: "28号线(CBD线)一期", segment: "东大桥—广渠东路", stations: 9, stage: "土建后加速/轨道·供电·机电安装招标", detail: nil, expected: "预计2029年左右全线通车", source: "轨道、供电等相继招标 地铁28号线建设提速(新京报)", sourceDate: "2026-10-21", colorHex: "476205", constructionStart: "2021-07-26首站光华路站开挖"),
+        ConstructionEntry(city: "bj", line: "京雄快线（一期）", segment: "大兴机场—雄安航站楼(雄安城际)", stations: 8, stage: "调试/全线贯通试运行", detail: nil, expected: "预计2026年内具备与大兴机场线贯通运营条件", source: "Beijing-Xiong'an Express Begins Full-Route Trial Operations", sourceDate: "2026-09-16", colorHex: "004E9B", constructionStart: "2021年初开工建设(发改委2021-02口径)"),
+        ConstructionEntry(city: "bj", line: "3号线一期东段", segment: "管庄路西口—曹各庄北(远期预留)", stations: 5, stage: "土建启动", detail: nil, expected: nil, source: "地铁3号线一期东段启动建设(首都之窗/市重大项目办/京投)", sourceDate: "2025-12-19", colorHex: "C8102E", constructionStart: "2025-12-18正式进入建设阶段"),
+        ConstructionEntry(city: "bj", line: "12号线东延(剩余段)", segment: "东坝北—东坝北街", stations: 1, stage: "建设中", detail: nil, expected: nil, source: "2026年北京市轨道交通建设计划(首都之窗)", sourceDate: "2026-02-03", colorHex: "9B5A1A"),
+        ConstructionEntry(city: "bj", line: "7号线三期(北延)", segment: "北京西站—万寿寺", stations: nil, stage: "前期工作(一体化规划方案已公示)", detail: nil, expected: nil, source: "北京地铁7号线拟向北延伸四站规划方案公示(新京报)", sourceDate: "2026-01-27", colorHex: "F9C374"),
+        ConstructionEntry(city: "bj", line: "15号线二期(东延)", segment: "俸伯—南彩", stations: nil, stage: "环评/前期工作", detail: nil, expected: nil, source: "地铁15号线东延工程启动环评(北京日报)", sourceDate: "2025-03-26", colorHex: "6B3777"),
+        ConstructionEntry(city: "bj", line: "17号线二期(支线)", segment: "天通苑东—北七家", stations: nil, stage: "站线位方案研究(开工时间待定)", detail: nil, expected: nil, source: "市重大项目办回复市民咨询", sourceDate: "2026-11-19", colorHex: "00A9A9"),
+        ConstructionEntry(city: "bj", line: "S6线一期(新城联络线)", segment: "3号航站楼—大兴新城", stations: nil, stage: "前期工作(设计招标/环评公示)", detail: nil, expected: nil, source: "北京市公共资源交易服务平台S6线一期工程设计招标计划", sourceDate: "2023-04-04", colorHex: "7CB342"),
+        ConstructionEntry(city: "bj", line: "大兴机场线北延", segment: "草桥—丽泽商务区", stations: 1, stage: "土建收尾转设备安装/装修(丽泽航站楼枢纽)", detail: nil, expected: "预计2027年6月底具备初期投用条件", source: "丽泽航站楼明年6月底初期投用(首都之窗/京投)", sourceDate: "2026-03-13", colorHex: "004E9B", constructionStart: "2021年已在建(确切开工日未公布)"),
+        ConstructionEntry(city: "bj", line: "R4线一期北段(20号线一期)", segment: "管庄路西口—燕京桥", stations: 5, stage: "土建启动", detail: nil, expected: "预计2029年底建成", source: "R4线一期北段开工(首都之窗英文版/北京发布)", sourceDate: "2026-06-05", colorHex: "193F5D", constructionStart: "2026-06-02正式开工"),
+        ConstructionEntry(city: "bj", line: "19号线二期", segment: "牡丹园—生命谷/清河站", stations: 8, stage: "土建/全面开工", detail: nil, expected: "预计2029年底建成通车", source: "2025年轨道建设计划:19号线二期/R4启动(首都之窗/市重大项目办)", sourceDate: "2025-02-07", colorHex: "D6ABC1", constructionStart: "2026-02-24全面开工"),
+        ConstructionEntry(city: "bj", line: "19号线二期(南延)", segment: "新宫—海子角", stations: 6, stage: "招标中(尚未开工)", detail: nil, expected: nil, source: "新京报2026年12月大兴区两会报道", sourceDate: "2026-12", colorHex: "D6ABC1"),
+        ConstructionEntry(city: "bj", line: "1号线支线", segment: "青龙湖东—八角游乐园", stations: 10, stage: "土建/全面建设", detail: nil, expected: "预计2027年6月具备开通条件", source: "地铁1号线古城/八宝山封站公告(首都之窗)", sourceDate: "2026-02-09", colorHex: "BE3631", constructionStart: "2024-01-18开工"),
+        ConstructionEntry(city: "bj", line: "M101线一期", segment: "商务园—张家湾东", stations: 14, stage: "土建施工", detail: nil, expected: "预计2028年底开通", source: "光明网(源:北京发布)M101线一期计划2028年底开通", sourceDate: "2026-09-15", colorHex: "D56827", constructionStart: "2024-12-10进入全面建设阶段"),
+        ConstructionEntry(city: "bj", line: "11号线二期", segment: "新首钢—丽泽商务区", stations: 14, stage: "前期工作(环评公示)", detail: nil, expected: nil, source: "新京报11号线二期二次环评公示", sourceDate: "2025-07-31", colorHex: "ED796B"),
+        ConstructionEntry(city: "bj", line: "25号线三期（丽金线）", segment: "东管头南—灵境胡同", stations: 8, stage: "前期工作", detail: nil, expected: nil, source: "北京市重大项目办回复(新京报)", sourceDate: "2026-10-26", colorHex: "E15C28"),
+        ConstructionEntry(city: "bj", line: "13号线改造拆分（远期）", segment: "马连洼—东直门", stations: 15, stage: "扩能提升建设中(剩余部分)", detail: nil, expected: nil, source: "13号线扩能提升北部新建车站全部开工(新京报)", sourceDate: "2023-04-28", colorHex: "F8E114", constructionStart: "2023-04北部11座新建车站全部开工"),
+        ConstructionEntry(city: "bj", line: "18号线改造拆分（远期）", segment: "车公庄—天通苑东", stations: 19, stage: "扩能提升拆分建设中", detail: nil, expected: nil, source: "13号线扩能提升北部新建车站全部开工(新京报)", sourceDate: "2023-04-28", colorHex: "5654A2", constructionStart: "2023-04北部11座新建车站全部开工"),
+        ConstructionEntry(city: "bj", line: "亦庄线至5号线、10号线联络线", segment: "肖村(不含)—宋家庄(不含)", stations: 0, stage: "土建施工", detail: nil, expected: "预计2028年12月建成通车", source: "亦庄线5号线贯通改造环评(新京报)", sourceDate: "2025-10-22", colorHex: "E20072", constructionStart: "2025年正式开工(京投年度综述)"),
+        ConstructionEntry(city: "bj", line: "亦庄线台湖车辆段加站", segment: "亦庄火车站—台湖", stations: nil, stage: "2026年实施建设，预计2027年完成加站工程", detail: nil, expected: nil, source: "2026年北京市重点工程计划(首都之窗)", sourceDate: "2026-02-03", colorHex: "E20072"),
+        ConstructionEntry(city: "bj", line: "1号线福寿岭站启用改造(单站)", segment: "福寿岭—苹果园(相邻站)", stations: 1, stage: "主体改造完工,未通过消防验收;增安全出口改造设计阶段", detail: nil, expected: "待定", source: "代表建议开通福寿岭站,市交通委答复(新京报)", sourceDate: "2026-01-24", colorHex: "BE3631", constructionStart: "2021年改造施工,2023年完工"),
         ConstructionEntry(city: "sh", line: "22号线", segment: nil, stations: 8, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "401AA6"),
         ConstructionEntry(city: "gz", line: "12号线中段", segment: nil, stations: 7, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "59621D"),
         ConstructionEntry(city: "gz", line: "13号线二期西段", segment: nil, stations: 19, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "888600"),
@@ -5248,11 +5219,11 @@ struct AboutView: View {
                 .font(.footnote).foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
             HStack(spacing: 18) {
-                Button { PrivacyWeb.openAgreement() } label: {
+                NavigationLink(value: SettingsRoute.agreement) {
                     Text("《\(store.t("more.agreement"))》")
                 }
                 .buttonStyle(.plain)
-                Button { PrivacyWeb.open() } label: {
+                NavigationLink(value: SettingsRoute.privacy) {
                     Text("《\(store.t("more.privacy"))》")
                 }
                 .buttonStyle(.plain)

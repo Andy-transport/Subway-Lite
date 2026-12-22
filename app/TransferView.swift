@@ -5017,6 +5017,13 @@ struct RouteCardView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         RouteChainView(route: route)
+                        if let following = followingText {
+                            Text(following)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                 }
                 Spacer()
@@ -5033,7 +5040,8 @@ struct RouteCardView: View {
             .onTapGesture { store.pickSortedRoute(route) }
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityLabel("\(timeText), \(metaText)")
+            .accessibilityLabel("\(timeText), \(metaText)"
+                + (followingText.map { ", " + $0 } ?? ""))
             .accessibilityAction { store.pickSortedRoute(route) }
             .modifier(RouteCardFocusable())
         .modifier(TransferSolidCard())
@@ -5133,6 +5141,12 @@ struct RouteCardView: View {
             if store.engine != nil {
                 Divider()
                 RouteChainView(route: route, wide: true)
+                if let following = followingText {
+                    Text(following)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Divider()
                 HStack(spacing: 12) {
                     Text(wideFooterText)
@@ -5151,7 +5165,8 @@ struct RouteCardView: View {
         .onTapGesture { store.pickSortedRoute(route) }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityLabel("\(timeText), \(metaText)")
+        .accessibilityLabel("\(timeText), \(metaText)"
+                + (followingText.map { ", " + $0 } ?? ""))
         .accessibilityAction { store.pickSortedRoute(route) }
         .modifier(RouteCardFocusable())
         .background(Color(uiColor: .secondarySystemGroupedBackground),
@@ -5302,6 +5317,92 @@ struct RouteCardView: View {
             }
         }
         return s
+    }
+
+    /// 前往方向 + 后续车次 (user 2026-12-22 route-card
+    /// screenshot 「后续车次前往也加上」): the first ride
+    /// segment's bound-for terminus and the next usable
+    /// departures at its boarding station after the
+    /// anchored train. The terminus is the anchored
+    /// train's own when known (short workings name
+    /// theirs, never the full-route end); loop directions
+    /// and short trains with no known terminus read
+    /// {next}方向 instead of claiming a terminus. Following
+    /// trains are the next three departures whose terminus
+    /// covers the alighting station — unreachable short
+    /// workings are skipped, grid (estimated) times keep
+    /// the 预估 label. No anchored train (missed / after
+    /// last / no timetable data) shows no line at all:
+    /// the card's existing warnings cover those states
+    /// and no times are invented.
+    private var followingText: String? {
+        guard let e = store.engine,
+              let i = route.segments.firstIndex(where: { !$0.virtual }),
+              let leg = store.anchoredLegsFor(route)
+                  .first(where: { $0.segIndex == i }),
+              let train = leg.train else { return nil }
+        let seg = route.segments[i]
+        var parts: [String] = []
+        // Boarding after an opening walk: name the station
+        // the direction / times belong to.
+        if seg.from != route.stations.first {
+            parts.append(e.stNameStr(seg.from))
+        }
+        if train.direction == "内环" || train.direction == "外环"
+            || (train.isShort
+                && (train.terminus?.isEmpty ?? true)) {
+            parts.append(store.t("trd.toward",
+                ["st": e.dirStationStr(train.direction,
+                                       lineKey: seg.line,
+                                       station: seg.from)]))
+        } else if !train.direction.isEmpty {
+            parts.append(store.t("tr.toStation",
+                ["st": e.dirStationStr(train.direction,
+                                       lineKey: seg.line,
+                                       station: seg.from)]))
+        }
+        // Short working: name this train's own terminus
+        // separately (same wording as the detail timeline)
+        // so the following times are not read as all
+        // ending there.
+        if let term = train.terminus, !term.isEmpty,
+           term != train.direction, term != "始发空车" {
+            parts.append(train.isShort
+                ? store.t("tt.shortRouteTerminus",
+                          ["s": e.dirStationStr(term)])
+                : store.t("trd.trainTerminus",
+                          ["st": e.dirStationStr(term)]))
+        } else if train.isShort,
+                  train.direction != "内环",
+                  train.direction != "外环" {
+            parts.append(store.t("trd.shortTrain"))
+        }
+        var stIdx = 0
+        for k in 0..<i {
+            stIdx += route.segments[k].virtual
+                ? 1 : route.segments[k].stops
+        }
+        let nextStation = stIdx + 1 < route.stations.count
+            ? route.stations[stIdx + 1] : nil
+        if let got = e.anchoredDeps(seg, nextStation: nextStation,
+                                    now: e.departBase()) {
+            let following = got.deps
+                .filter { $0.min > train.departMin
+                    && e.trainCovers(seg, terminus: $0.terminus) }
+                .prefix(3)
+            if !following.isEmpty {
+                var s = store.t("tr.followingTrains",
+                    ["times": following
+                        .map { e.fmtSvcMin($0.min) }
+                        .joined(separator: "、")])
+                if train.estimated
+                    || following.contains(where: { $0.estimated }) {
+                    s += " · " + store.t("trd.estimated")
+                }
+                parts.append(s)
+            }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func badgeCircle(_ text: String, bg: Color, fg: Color) -> some View {
