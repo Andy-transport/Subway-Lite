@@ -3,7 +3,6 @@ jobs:
   duo-core:
     macos:
       xcode: 27.3.0
-    resource_class: macos.m4pro.medium
     steps:
       - checkout
       - run:
