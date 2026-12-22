@@ -2675,11 +2675,6 @@ struct TransferHomeView: View {
     @EnvironmentObject var settings: SettingsStore
     @FocusState private var focused: TransferField?
     @State private var hideSuggestToken = 0
-    // Measured heights for the suggestion overlay: the panel is
-    // overlaid below the fields card (not in-flow) so showing /
-    // hiding it never shifts the content below (user 2026-11-30
-    // "页面会弹一下").
-    @State private var fieldsCardHeight: CGFloat = 0
     // Measured home top-block height (fields card +
     // search row + actions row) for the Duo vertical
     // centring drop in homeColumn.
@@ -2687,7 +2682,6 @@ struct TransferHomeView: View {
     // first frame already drops close to centre
     // instead of jumping down after measuring.
     @State private var homeTopBlockHeight: CGFloat = 300
-    @State private var suggestContentHeight: CGFloat = 0
     // B09: measured page size drives the compact layout.
     // compactHeight = landscape phone (390pt tall): with
     // results up, the header and the auxiliary action row
@@ -2706,60 +2700,43 @@ struct TransferHomeView: View {
     // (user 2026-12-19: 搜索记录改到按钮里面，下方卡去掉).
     @State private var historyOpen = false
     private var compactHeight: Bool { pageHeight > 0 && pageHeight < 500 }
-    // iPad content column (user 2026-12-16: 乘车页内容居中
-    // 限宽约65%，不贴左，横竖屏都居中): on iPad the home
-    // content (city / fields / search-cancel / four action
-    // buttons / results, unchanged) sits in a centred
-    // column 65% of the page width instead of stretching
-    // edge to edge. iPhone keeps .infinity (full width); Duo unfolded
-    // follows the iPad column (user 2026-12-17);
-    // a narrow iPad window (split view / slide over,
-    // < 700pt) also stays full width rather than squeezing
-    // into 65% of an already narrow window. Only this
-    // home root is framed — pushed pages (route detail /
-    // city picker / meeting point) keep their full width.
+    // Cap the home form on unfolded landscape, but leave unfolded
+    // portrait, folded phones and the tiled secondary panes alone.
+    private var wideDuoHome: Bool {
+        DuoLayout.isUnfolded(contentWidth: pageWidth)
+            && DuoLayout.windowSize.width > DuoLayout.windowSize.height
+    }
+
     private var padColumnWidth: CGFloat {
-        // Duo unfolded home, no secondary page (user
-        // 2026-12-18 mockup 「排版改成这样 UI不变
-        // 侧栏悬浮」): the ride home content sits in a
-        // centred ~65% column instead of stretching
-        // edge to edge, same column as iPad. This only
-        // reaches the non-tiled branch in body, so with
-        // a secondary page open the tiled left column
-        // keeps its own width; folded Duo / iPhone stay
-        // full width. Page background still spans the
-        // full width under the floating sidebar.
-        // Run #21 (居中窄栏未平铺下半空白, tab-ride /
-        // from/to-picker 全展半展): the unfolded-Duo
-        // 65% centred column left ~1/3 of the width
-        // and the whole lower half blank, and squeezed
-        // the suggestion rows (badges stacked vertical,
-        // English truncated). Unfolded Duo now fills
-        // to the design spec instead — left safe 20pt
-        // (homeColumn's 16+4), content stops at the
-        // right 84pt reserve column where the round
-        // tool buttons live. Landscape pageWidth
-        // already excludes the reserve (hosting safe
-        // area), portrait does not, hence the
-        // conditional 84. iPad keeps its centred 65%
-        // column; folded Duo / iPhone full width.
         if DuoLayout.isUnfolded(contentWidth: pageWidth) {
-            return max(320, pageWidth
+            let usableWidth = max(320, pageWidth
                 - (DuoLayout.hasRightReserveColumn
                    ? 0 : DuoLayout.reserveColumnWidth))
+            return wideDuoHome
+                ? min(usableWidth, max(560, usableWidth * 0.65))
+                : usableWidth
         }
-        guard DuoLayout.isWideColumnLayout(
-            contentWidth: pageWidth)
+        guard DuoLayout.isWideColumnLayout(contentWidth: pageWidth)
         else { return .infinity }
         return pageWidth * 0.65
     }
-    /// Unfolded-Duo home column anchors leading (left
-    /// 20 / right 84 spec above) instead of centring;
-    /// iPad's 65% column stays centred.
+
     private var homeColumnAlignment: Alignment {
-        DuoLayout.isUnfolded(contentWidth: pageWidth)
+        DuoLayout.isUnfolded(contentWidth: pageWidth) && !wideDuoHome
             ? .leading : .center
     }
+
+    private var suggestionField: TransferField? {
+        guard let which = store.suggestFor, store.suggestVisible(for: which)
+        else { return nil }
+        return which
+    }
+
+    private var suggestionQuery: String {
+        guard let which = suggestionField else { return "" }
+        return which == .from ? store.fromQuery : store.toQuery
+    }
+
     private var tightHeight: Bool { pageHeight > 0 && pageHeight < 650 }
     private var foldChrome: Bool {
         // Results moved to their own page (2026-12-17), so
@@ -2997,16 +2974,8 @@ struct TransferHomeView: View {
         // home page after folding (user 2026-12-17 Duo
         // screenshot, 推荐/耗时最短 bar covering 搜索/取消).
         .id(tiledLayout)
-        // Duo unfolded portrait bottom bar (full-matrix
-        // audit: route-options/detail + city-picker
-        // 底栏压 in full/half portrait): end-of-scroll
-        // clearance alone left mid-list cards scrolling
-        // under the floating pill. Shrink the page
-        // viewport by the bar clearance (background
-        // below still fills under the pill); the
-        // GeometryReader then measures the shrunk
-        // height, which homeColumn's centring drop
-        // keys off. Other postures: clearance 0.
+        // Reserve the floating bottom bar once at the page root;
+        // the in-flow suggestions share this same viewport.
         .duoBottomBarViewport()
         .duoScreenCentered()
         .background(GeometryReader { g in
@@ -3090,6 +3059,7 @@ struct TransferHomeView: View {
     /// shrinks by the drop and still scrolls.
     private var homeTopDrop: CGFloat {
         guard DuoLayout.isDuoWindow, !secondaryOpen,
+              focused == nil, suggestionField == nil,
               homeTopBlockHeight > 0
         else { return 0 }
         // 2026-12-21 主页外内屏按图: outer folded
@@ -3115,79 +3085,38 @@ struct TransferHomeView: View {
     }
 
     private var homeColumn: some View {
-        // Fixed top block + scrolling results (user 2026-12-06
-        // "点取消按钮还是跳一下", after two earlier attempts):
-        // the header, fields card, search/cancel row and the
-        // 一卡通 row used to live INSIDE the page ScrollView, so
-        // tapping Search/Cancel (which dismisses the keyboard
-        // and swaps the results) made the ScrollView animate
-        // its content offset for the keyboard-inset change —
-        // the whole page, buttons included, slid and jumped.
-        // No-animation transactions cannot stop that offset
-        // adjustment. The button rows are now pinned in a
-        // fixed block above the ScrollView; only the results
-        // area scrolls, so results appearing/disappearing and
-        // keyboard show/hide can never move them.
-        VStack(spacing: 0) {
+        let suggestions = suggestionField.map { store.suggestions(for: $0) } ?? []
+        return VStack(spacing: 0) {
+            // Keep the text fields outside the scroller so typing and
+            // keyboard changes do not rebuild or scroll them away.
             VStack(alignment: .leading, spacing: tightHeight ? 8 : 16) {
-                // Duo: no in-content header row — city +
-                // depart-time buttons live in the side
-                // column above the sidebar (duoHomeSideStack
-                // overlay, user 2026-12-18 「放侧栏上面」),
-                // fields card moves up. Non-Duo header
-                // row unchanged.
                 if DuoLayout.homeSideStack == nil,
                    !foldChrome || store.cityPickerOpen {
-                header
+                    header
                 }
-                // zIndex: the suggestion panel overlays BELOW the
-                // fields card, over the search/actions/meeting
-                // rows. Later VStack siblings draw on top by
-                // default, so without this the (glass) button
-                // rows painted over the panel and its badges
-                // showed through them (user 2026-12-06 "css"
-                // screenshot). Raise the card + its overlay
-                // above the rows below; layout is unaffected.
-                fieldsCardWithSuggest
-                    .zIndex(1)
-                    // City-picker destination on its own entry
-                    // view (see the note at detailOpen below:
-                    // one isPresented destination per source
-                    // view, or only the first one pushes).
-                    // On the fields card so it stays live on
-                    // Duo, where the header row is gone.
+                fieldsCard
                     .navigationDestination(isPresented: gated(\.cityPickerOpen)) {
                         TransferCityPickerView()
                     }
-                // Empty-state hint (user 2026-12-08: 提示气泡
-                // 盖住搜索/取消按钮 + 改成液态玻璃): in-flow
-                // glass capsule between the card and the
-                // search row, never an overlay, so it cannot
-                // cover Search/Cancel. Only the non-empty
-                // suggestion list still overlays.
-                if let hint = emptySuggestHintText {
-                    Text(hint)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .modifier(NativeGlassCapsuleSurface())
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-                searchButton
-                    // Results destination on the search row's
-                    // own view (one isPresented destination per
-                    // source view — see detailOpen below).
-                    .navigationDestination(isPresented: gated(\.resultsOpen)) {
-                        RouteResultsView()
+                if suggestions.isEmpty {
+                    if !suggestionQuery.isEmpty {
+                        Text(store.t("tr.noStation"))
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .modifier(NativeGlassCapsuleSurface())
+                            .frame(maxWidth: .infinity)
                     }
-                if !foldChrome || store.meetingOpen {
+                    searchButton
+                }
+                if suggestions.isEmpty, !foldChrome || store.meetingOpen {
                     actionsRow
                 }
             }
             .padding(.horizontal, 16)
             .padding(.top, tightHeight ? 4 : 12)
-            .padding(.bottom, tightHeight ? 8 : 12)
+            .padding(.bottom, suggestions.isEmpty && !tightHeight ? 12 : 8)
             .background(GeometryReader { g in
                 Color.clear
                     .onAppear { homeTopBlockHeight = g.size.height }
@@ -3196,31 +3125,36 @@ struct TransferHomeView: View {
                     }
             })
             .padding(.top, homeTopDrop)
-            // Above the results ScrollView so the suggestion
-            // overlay (anchored to the fields card) draws over
-            // the results, as before.
-            .zIndex(1)
+
             ScrollViewReader { proxy in
                 ScrollView {
-                    scrollContent
-                        .padding(.horizontal, 16)
-                        // Bottom-bar clearance lives at
-                        // the root viewport
-                        // (duoBottomBarViewport); this is
-                        // only the normal scroll tail.
-                        .padding(.bottom,
-                                 compactHeight ? 12 : 24)
-                        .id("transferTop")
+                    Group {
+                        if !suggestions.isEmpty {
+                            suggestionPanel(suggestions)
+                        } else {
+                            scrollContent
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, compactHeight ? 12 : 24)
+                    .id("transferTop")
                 }
-                // Search-history card must not be draggable
-                // (user 2026-12-19 「能动」): no bounce/drag
-                // while the content fits the page; a long
-                // history still scrolls normally. Row taps
-                // and clear/delete are untouched.
+                // The root already reserves the actual floating bar.
+                // Clip here so neither rows nor their shadows can
+                // paint outside the available viewport.
+                .clipped()
                 .modifier(NoBounceWhenFits())
+                // The keyboard can submit even in the suggestion state.
+                .navigationDestination(isPresented: gated(\.resultsOpen)) {
+                    RouteResultsView()
+                }
+                .onChange(of: suggestionField) { _ in
+                    proxy.scrollTo("transferTop", anchor: .top)
+                }
+                .onChange(of: suggestionQuery) { _ in
+                    proxy.scrollTo("transferTop", anchor: .top)
+                }
                 .onChange(of: store.detailOpen) { open in
-                    // 26G140: the results list returns to the top when
-                    // the detail closes.
                     if !open {
                         withAnimation { proxy.scrollTo("transferTop", anchor: .top) }
                     }
@@ -3493,9 +3427,7 @@ struct TransferHomeView: View {
             // Nothing inside the card may paint outside
             // its rounded rect (2026-12-18 取消 badge
             // residue over Search/Cancel). The swap
-            // button is a ZStack sibling, unaffected;
-            // the suggestion overlay hangs off
-            // fieldsCardWithSuggest, also unaffected.
+            // button is a ZStack sibling, unaffected.
             .clipShape(RoundedRectangle(cornerRadius: 26,
                                         style: .continuous))
             Button {
@@ -3512,26 +3444,6 @@ struct TransferHomeView: View {
             .padding(.trailing, 12)
             .accessibilityLabel(store.t("tr.swap"))
         }
-    }
-
-    // Fields card with the suggestion panel as an overlay anchored
-    // just below the card. Overlay (not in-flow) so the panel
-    // appearing / disappearing never moves the search button or
-    // the actions row (user 2026-11-30 "页面会弹一下").
-    private var fieldsCardWithSuggest: some View {
-        fieldsCard
-            .background(GeometryReader { g in
-                Color.clear
-                    .onAppear { fieldsCardHeight = g.size.height }
-                    .onChange(of: g.size.height) { fieldsCardHeight = $0 }
-            })
-            .overlay(alignment: .top) {
-                if let which = store.suggestFor, store.suggestVisible(for: which),
-                   !store.suggestions(for: which).isEmpty {
-                    suggestionPanel(which)
-                        .offset(y: fieldsCardHeight + 8)
-                }
-            }
     }
 
     private func fieldRow(_ which: TransferField) -> some View {
@@ -3649,16 +3561,6 @@ struct TransferHomeView: View {
         .padding(.vertical, foldChrome ? 6 : 14)
     }
 
-    // Hint text when the suggestion list is empty (typing hint
-    // or no-match note); shown as the in-flow glass capsule in
-    // body, not in the overlay panel.
-    private var emptySuggestHintText: String? {
-        guard let which = store.suggestFor, store.suggestVisible(for: which),
-              store.suggestions(for: which).isEmpty else { return nil }
-        let query = which == .from ? store.fromQuery : store.toQuery
-        return query.isEmpty ? nil : store.t("tr.noStation") // B86: no 输入车站/首字母 hint capsule
-    }
-
     private func suggestionName(_ sug: TransferEngine.Suggestion,
                                 width: CGFloat) -> some View {
         HStack(spacing: 5) {
@@ -3772,20 +3674,9 @@ struct TransferHomeView: View {
         }
     }
 
-    // Suggestion list (web .tr-suggest). Shown as an overlay below
-    // the fields card (see fieldsCardWithSuggest); capped at 300pt
-    // with internal scrolling so it stays reachable above the
-    // keyboard.
-    private var suggestionPanelCap: CGFloat {
-        let base = max(300, pageHeight * 0.62)
-        guard DuoLayout.bottomTabBarClearance > 0,
-              pageHeight > 0 else { return base }
-        let panelTop = homeTopDrop + fieldsCardHeight + 20
-        return min(base, max(120, pageHeight - panelTop))
-    }
-
-    private func suggestionPanel(_ which: TransferField) -> some View {
-        let list = store.suggestions(for: which)
+    // In-flow card: the page scroller owns its viewport, rather
+    // than positioning another scroll view outside the fields card.
+    private func suggestionPanel(_ list: [TransferEngine.Suggestion]) -> some View {
         // Fixed station-name column (user 2026-12-04: 徽章不齐 —
         // badges followed each row's name length): the column
         // takes the widest displayed name in this list (capped),
@@ -3797,48 +3688,15 @@ struct TransferHomeView: View {
             ((store.engine?.stName($0.st) ?? $0.st.n) as NSString)
                 .size(withAttributes: [.font: nameFont]).width
         }.max() ?? 0) + 2
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+        return VStack(alignment: .leading, spacing: 0) {
             ForEach(list, id: \.st.n) { sug in
-                // Tap gesture (not a Button) so the badge buttons
-                // inside keep their own taps (web @click.stop).
+                // Row taps choose the station; badge taps pin a line.
                 suggestionRow(sug, nameColWidth: nameColWidth)
                 if sug.st.n != list.last?.st.n {
                     Divider().padding(.leading, 14)
                 }
             }
-            }
-            .background(GeometryReader { g in
-                Color.clear
-                    .onAppear { suggestContentHeight = g.size.height }
-                    .onChange(of: g.size.height) { suggestContentHeight = $0 }
-            })
         }
-        // Run #21 下拉卡底裁: the fixed 300pt cap cut
-        // the last visible row mid-badge even with
-        // half the tall unfolded page empty below.
-        // Cap by page height instead (keyboard shrinks
-        // pageHeight, so the cap follows it); short
-        // pages keep the old 300pt floor. In the Duo
-        // unfolded-portrait bottom-bar posture the
-        // centred home block leaves less room below
-        // the fields card than that cap assumes, and
-        // the overlay panel (unclipped by the root
-        // viewport) ran its last rows under the pill
-        // (C41 from-picker 底栏压): cap it to the
-        // space actually remaining above the pill —
-        // pageHeight already measures the shrunk
-        // viewport — and let it scroll internally.
-        .frame(height: min(suggestContentHeight,
-                           suggestionPanelCap))
-        // C38 (user 2026-12-20 「边」): the
-        // panel's edges align with the fields
-        // card above it — same width (pinned
-        // to the overlay's full width instead
-        // of the rows' intrinsic width) and
-        // the same 26pt corner radius (was
-        // 16, so the top corners visibly
-        // disagreed with the card's).
         .frame(maxWidth: .infinity)
         .modifier(TransferFieldsGlassCard(cornerRadius: 26))
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
