@@ -779,7 +779,7 @@ core_items() {
 # cities-batch-routes.md). Split in 2 runs of 24 cities to fit
 # the 180-min job timeout. City preset via metro-city default
 # before warm deeplink; route data is bundled, no download.
-CITY_PART=1
+CITY_PART=4
 cities_items() {
   reset_sim_defs
   local idx=0
@@ -834,8 +834,7 @@ cities_items() {
     "mo|媽閣|石排灣"
   do
     idx=$((idx+1))
-    if [ "$CITY_PART" = 1 ] && [ "$idx" -gt 24 ]; then continue; fi
-    if [ "$CITY_PART" = 2 ] && [ "$idx" -le 24 ]; then continue; fi
+    if [ "$idx" -lt 25 ] || [ "$idx" -gt 32 ]; then continue; fi
     slug=$(echo "$entry" | cut -d'|' -f1)
     from=$(echo "$entry" | cut -d'|' -f2)
     to=$(echo "$entry" | cut -d'|' -f3)
