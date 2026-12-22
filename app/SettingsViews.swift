@@ -1695,7 +1695,9 @@ struct LiquidGlassToggleView: View {
                 glassSliderRow(
                     title: store.t("more.glass.badgeHome"),
                     value: Int((glass.badgeHomeTransparency
-                                * 100).rounded())) {
+                                * 100).rounded()),
+                    isOn: glass.homeEnabled, switchLabel: "关闭主页比例",
+                    onToggle: { GlassSettings.homeEnabled = $0 }) {
                         GlassSettings.badgeHomeTransparency =
                             CGFloat($0) / 100
                     }

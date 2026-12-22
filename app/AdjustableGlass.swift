@@ -53,6 +53,7 @@ final class GlassTintModel: ObservableObject {
     /// solid; separate from the badge/label slider.
     @Published var mapStationCardTransparency: CGFloat =
         GlassSettings.mapStationCardTransparency
+    @Published var homeEnabled: Bool = GlassSettings.homeEnabled
 
     func badgeTransparency(
         scope: LineBadgeScope
@@ -105,6 +106,8 @@ final class GlassTintModel: ObservableObject {
                 if self.mapStationCardTransparency != mc {
                     self.mapStationCardTransparency = mc
                 }
+                let he = GlassSettings.homeEnabled
+                if self.homeEnabled != he { self.homeEnabled = he }
                 self.refreshTick &+= 1
             }
             .store(in: &bag)

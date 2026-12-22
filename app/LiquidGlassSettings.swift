@@ -98,6 +98,12 @@ enum GlassSettings {
               NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
               NotificationCenter.default.post(name: .glassTintChanged, object: nil) }
     }
+    static var homeEnabled: Bool {
+        get { (UserDefaults.standard.object(forKey: "metro-glass-home-enabled") as? Bool) ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "metro-glass-home-enabled")
+              NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
+              NotificationCenter.default.post(name: .glassTintChanged, object: nil) }
+    }
     static var generalGlassOn: Bool { enabled && masterEnabled && generalEnabled }
     static var queryGlassOn: Bool { enabled && masterEnabled && queryEnabled }
 

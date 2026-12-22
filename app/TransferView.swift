@@ -2322,7 +2322,7 @@ struct TransferFieldsGlassCard: ViewModifier {
             // 关玻璃白卡 ruling unchanged). Single
             // system glass layer, no backing fill.
             let value = glass.badgeHomeTransparency
-            if !glass.enabled || value >= 0.999 {
+            if !glass.enabled || !glass.homeEnabled || value >= 0.999 {
                 content.background(Color.metroWhiteCard, in: shape)
             } else if #available(iOS 26.0, *) {
                 content.glassEffect(
