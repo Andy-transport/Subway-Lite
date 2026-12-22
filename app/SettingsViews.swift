@@ -1900,9 +1900,7 @@ struct GeneralView: View {
                 // row now pushes the PRO explanation page
                 // (ProPlanSearchView) and the switch lives
                 // inside that page — the list row shows the
-                // current state only, no switch. PRO has no
-                // purchase/subscription yet and locks
-                // nothing; the switch works as before.
+                // current state only, no switch.
                 NavigationLink(destination: ProPlanSearchView()) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconPlanMap")
@@ -1960,7 +1958,10 @@ struct GeneralView: View {
                 NavigationLink(value: SettingsRoute.mapDownload) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconMapDownload")
-                        Text(store.t("map.planTitle")).foregroundColor(.primary)
+                        HStack(spacing: 6) {
+                            Text(store.t("map.planTitle")).foregroundColor(.primary)
+                            ProBadge().fixedSize()
+                        }
                     }
                 }
                 // 车站档案 (2026-12-17, user: 不应该在通用吗):
@@ -1973,7 +1974,10 @@ struct GeneralView: View {
                 NavigationLink(value: SettingsRoute.stationArchive) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconArchive")
-                        Text(store.t("archive.title")).foregroundColor(.primary)
+                        HStack(spacing: 6) {
+                            Text(store.t("archive.title")).foregroundColor(.primary)
+                            ProBadge().fixedSize()
+                        }
                     }
                 }
                 // 预留检索 (2026-12-13, user: 把预留检索放到
@@ -1989,7 +1993,10 @@ struct GeneralView: View {
                 NavigationLink(value: SettingsRoute.trafficFunction) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconTrafficFunction")
-                        Text("交通函数").foregroundColor(.primary)
+                        HStack(spacing: 6) {
+                            Text("交通函数").foregroundColor(.primary)
+                            ProBadge().fixedSize()
+                        }
                     }
                 }
                 // 人工智能 (2026-12-19, user): entry + Key
@@ -2008,7 +2015,10 @@ struct GeneralView: View {
                 NavigationLink(value: SettingsRoute.construction) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconConstruction")
-                        Text("建设进度").foregroundColor(.primary)
+                        HStack(spacing: 6) {
+                            Text("建设进度").foregroundColor(.primary)
+                            ProBadge().fixedSize()
+                        }
                     }
                 }
                 NavigationLink(value: SettingsRoute.reserved) {
@@ -2098,12 +2108,9 @@ struct GeneralView: View {
 /// PRO explanation page pushed from the 通用
 /// 建设图检索 row: what PRO means (advanced features
 /// for rail-transit research users), what the switch
-/// does, and the switch itself. PRO has no purchase or
-/// subscription in this version and locks nothing —
-/// the switch is fully usable, exactly as it was on
-/// the list row. Pushed with a direct destination link
-/// (no SettingsRoute case), like the other in-page
-/// pushes in this file.
+/// does, and the switch itself. Pushed with a direct
+/// destination link (no SettingsRoute case), like the
+/// other in-page pushes in this file.
 struct ProPlanSearchView: View {
     @EnvironmentObject var store: SettingsStore
 
@@ -2130,8 +2137,7 @@ struct ProPlanSearchView: View {
                         .foregroundColor(.primary)
                 }
             } footer: {
-                Text(store.t("more.plansearch.desc")
-                     + "\n\n" + store.t("more.pro.free"))
+                Text(store.t("more.plansearch.desc"))
             }
         }
         .navigationTitle(store.t("more.about.pro"))
@@ -4550,6 +4556,16 @@ struct ConstructionEntry: Decodable, Hashable {
     var gatedByPlanSearch: Bool? = nil
     var stationsList: [String]? = nil
     var interchanges: [String]? = nil
+    // C58 建设地图站卡 (user 2026-12-22): verified
+    // per-station platform type （岛式/分离岛式/侧式，
+    // station name -> type) and construction-start
+    // wording for the line. Both optional and blank
+    // until a verified source fills them (seed or
+    // cloud JSON) — the card shows nothing invented,
+    // and expected opening stays the entry's own
+    // 预计 text above.
+    var platformTypes: [String: String]? = nil
+    var constructionStart: String? = nil
 }
 struct ConstructionProgressView: View {
     @EnvironmentObject var store: SettingsStore
@@ -4586,6 +4602,13 @@ struct ConstructionProgressView: View {
                 }
                 if m.interchanges == nil {
                     m.interchanges = seed.interchanges
+                }
+                if m.platformTypes == nil {
+                    m.platformTypes = seed.platformTypes
+                }
+                if m.constructionStart == nil {
+                    m.constructionStart =
+                        seed.constructionStart
                 }
                 byKey[k] = m
             } else {
@@ -4744,10 +4767,10 @@ struct ConstructionProgressView: View {
         ConstructionEntry(city: "bj", line: "京雄快线（一期）", segment: nil, stations: 8, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "8E8E93"),
         ConstructionEntry(city: "bj", line: "13号线改造拆分（远期）", segment: "马连洼—东直门", stations: 15, stage: "远期规划", detail: nil, expected: nil, source: "用户2026-12-20拆分图", sourceDate: "2026-12-20", colorHex: "F8E114"),
         ConstructionEntry(city: "bj", line: "18号线改造拆分（远期）", segment: "车公庄—天通苑东", stations: 19, stage: "远期规划", detail: nil, expected: nil, source: "用户2026-12-20拆分图", sourceDate: "2026-12-20", colorHex: "5654A2"),
-        ConstructionEntry(city: "bj", line: "20号线一期", segment: "管庄路西口—燕京桥", stations: 5, stage: "建设中", detail: nil, expected: nil, source: "北京市政府2025-02-08", sourceDate: "2026-12-20", colorHex: "8E8E93"),
+        ConstructionEntry(city: "bj", line: "20号线一期", segment: "管庄路西口—燕京桥", stations: 5, stage: "建设中", detail: nil, expected: nil, source: "北京市政府2025-02-08", sourceDate: "2026-12-20", colorHex: "0097A7"),
         ConstructionEntry(city: "bj", line: "19号线二期", segment: "牡丹园—生命谷/清河站", stations: 8, stage: "建设中", detail: nil, expected: nil, source: "北京市政府2025-02-08", sourceDate: "2026-12-20", colorHex: "D6ABC1"),
         ConstructionEntry(city: "bj", line: "19号线二期(南延)", segment: "新宫—海子角", stations: 6, stage: "招标中", detail: nil, expected: nil, source: "北京市政府2026-10-30", sourceDate: "2026-12-20", colorHex: "D6ABC1"),
-        ConstructionEntry(city: "bj", line: "M101线一期", segment: "商务园—张家湾东", stations: 14, stage: "建设中", detail: nil, expected: nil, source: "M101线一期环评公示", sourceDate: "2026-12-20", colorHex: "8E8E93"),
+        ConstructionEntry(city: "bj", line: "M101线一期", segment: "商务园—张家湾东", stations: 14, stage: "建设中", detail: nil, expected: nil, source: "M101线一期环评公示", sourceDate: "2026-12-20", colorHex: "D56827"),
         ConstructionEntry(city: "bj", line: "11号线二期", segment: "新首钢—丽泽商务区", stations: 14, stage: "招标中", detail: nil, expected: nil, source: "北京市政府2025-05-03一体化规划公示", sourceDate: "2026-12-20", colorHex: "ED796B"),
         ConstructionEntry(city: "bj", line: "25号线三期（丽金线）", segment: "东管头南—灵境胡同", stations: 8, stage: "中标待建", detail: nil, expected: nil, source: "25号线三期招标公告", sourceDate: "2026-12-20", colorHex: "E15C28"),
         ConstructionEntry(city: "bj", line: "1号线支线", segment: "青龙湖东—八角游乐园", stations: 10, stage: "建设中", detail: nil, expected: "预计2027年", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "8E8E93"),
@@ -5192,8 +5215,7 @@ struct AboutView: View {
         VStack(spacing: 0) {
             hairline
             actionRow(store.t("more.about.rate")) { store.requestReview() }
-            // PRO说明 button (user 2026-12-21): explains PRO
-            // status; no purchase/subscription in this version.
+            // PRO说明 button (user 2026-12-21): explains PRO.
             actionRow(store.t("more.about.pro")) { showProInfo = true }
             navRow(store.t("more.whatsnew.title"), route: .whatsNew)
             actionRow(store.t("more.about.update"),

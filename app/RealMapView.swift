@@ -574,6 +574,13 @@ final class RealMapStore: ObservableObject {
                 if m.interchanges == nil {
                     m.interchanges = seed.interchanges
                 }
+                if m.platformTypes == nil {
+                    m.platformTypes = seed.platformTypes
+                }
+                if m.constructionStart == nil {
+                    m.constructionStart =
+                        seed.constructionStart
+                }
                 byKey[k] = m
             } else {
                 byKey[k] = e; order.append(k)
@@ -732,27 +739,24 @@ final class RealMapStore: ObservableObject {
     }
 
     /// Drawn colour for a packed construction line
-    /// (建设地图 only, user 2026-12-20 「建设地图中线路
-    /// 也用彩色」「只加建设地图，不加建设图」): every
-    /// line draws in colour, never the old single orange
-    /// fallback or a grey seed colour. Priority: (1) the
-    /// best-matching construction entry's colorHex when it
-    /// is actually coloured (石家庄 4紫/5红橙/6青绿 user
-    /// colours, 13拆黄/18拆紫, 11/19/25 operating
-    /// colours all ride this); (2) the operating line of
-    /// the same designation in this city, so an extension
-    /// （沈阳9号线二期， 香港东涌线延段） continues its own
-    /// line's colour; (3) a stable vivid palette colour
-    /// hashed from city+line, for new lines with no
-    /// official colour on record （沈阳6号线， 北京20号线/
-    /// M101, the 11 planning cities) — a distinguishing
-    /// colour only, not claimed as the official one.
-    /// Grey seed colours (8E8E93: 京雄/20/M101/1号线支线，
-    /// the 11 cities' planning lines) stay grey in the
-    /// 建设进度 list and the 建设图 badges; only this
-    /// map overrides them, via (2)/(3). Shared by the
-    /// line paths and the station pins so a station's
-    /// ring always matches its line.
+    /// (建设地图 only; user 2026-12-22 「用线路原有的
+    /// 颜色」, superseding the 2026-12-20 hashed-palette
+    /// rule): a line draws in its own original colour,
+    /// never an invented/reference-sampled one. Priority:
+    /// (1) the operating line of the same designation in
+    /// this city, so an extension （北京3东段/12东延/
+    /// 11二期/19二期, 沈阳9号线二期） continues its own
+    /// line's colour even when a seed entry carries a
+    /// different hex; (2) the best-matching construction
+    /// entry's colorHex when coloured — the planned
+    /// original colour of a new line （北京22粉/25丽金=
+    /// 房山线橙红, 石家庄4紫/5红橙/6青绿, 沈阳6黄）;
+    /// (3) grey 8E8E93 when the line has no original
+    /// colour on record; 北京20号线/M101/S6 keep their
+    /// reference-map colours by user decision 2026-12-22
+    /// (overrides below), not grey.
+    /// Shared by the line paths, station pins and card
+    /// badges so they always match.
     private func constructionColorHex(
         for line: ConstructionCoordLine
     ) -> String {
@@ -765,6 +769,20 @@ final class RealMapStore: ObservableObject {
         // 通长 show the same green.
         if city == "bj", line.line.hasPrefix("28号线") {
             return "476205"
+        }
+        // User 2026-12-22: M101/S6/20号线 keep reference-map
+        // colours (not grey): M101 orange D56827 (dot patch
+        // sample), S6 green 7CB342 (in-app reference sample),
+        // 20号线/R4 teal 0097A7 (reference colour, provisional).
+        if city == "bj" {
+            if line.line.hasPrefix("M101") { return "D56827" }
+            if line.line.hasPrefix("S6") { return "7CB342" }
+            if line.line.hasPrefix("R4") || line.line.hasPrefix("20号线") {
+                return "0097A7"
+            }
+        }
+        if let hex = operatingColorHex(forPacked: line.line) {
+            return hex
         }
         var bestHex: String?
         var bestScore = 0
@@ -782,11 +800,7 @@ final class RealMapStore: ObservableObject {
         if let hex = bestHex, Self.isColouredHex(hex) {
             return hex
         }
-        if let hex = operatingColorHex(forPacked: line.line) {
-            return hex
-        }
-        return Self.constructionPaletteHex(
-            city: city, line: line.line)
+        return "8E8E93"
     }
 
     /// True when a hex colour carries real chroma. The
@@ -851,39 +865,6 @@ final class RealMapStore: ObservableObject {
         return best?.color
     }
 
-    /// Stable vivid colour for a construction line with
-    /// no entry/operating colour: FNV-1a over
-    /// city|designation into a 16-colour palette, so the
-    /// same line keeps its colour across launches and
-    /// neighbouring new lines usually differ. The key is
-    /// the designation head （济南6号线西段/中段 both key
-    /// as 6号线； split segments packed under one name,
-    /// 香港北环线两段/宁波10号线两段， likewise share),
-    /// never the segment, so one line never draws in
-    /// two palette colours.
-    private static func constructionPaletteHex(
-        city: String, line: String
-    ) -> String {
-        let palette = [
-            "D32F2F", "F57C00", "FBC02D", "7CB342",
-            "00897B", "00ACC1", "1E88E5", "3949AB",
-            "8E24AA", "D81B60", "00BFA5", "C0CA33",
-            "FF7043", "5E35B1", "039BE5", "43A047",
-        ]
-        var key = line
-        if let r = line.range(of: "号线") {
-            key = String(line[..<r.upperBound])
-        } else if let paren = line.firstIndex(
-            where: { $0 == "（" || $0 == "(" }) {
-            key = String(line[..<paren])
-        }
-        var hash: UInt32 = 2166136261
-        for byte in (city + "|" + key).utf8 {
-            hash ^= UInt32(byte)
-            hash = hash &* 16777619
-        }
-        return palette[Int(hash % UInt32(palette.count))]
-    }
 
     /// Packed construction lines as map paths, overlay
     /// only. Every packed line draws in full (missing
@@ -943,9 +924,65 @@ final class RealMapStore: ObservableObject {
             && lineName == "1号线支线" && name == "八角游乐园"
     }
 
+    /// 北运河东 three-line complex (user image
+    /// 2026-12-22, 22/M101/6): construction-face-only
+    /// schematic geometry taking the image's sense, not
+    /// its exact geometry — 22号线 is the northern
+    /// NE-SW box, M101 the central NW-SE box, and the
+    /// existing east-west 6号线 face stays south. The
+    /// operating pin, station coordinate, search data
+    /// and every other face are unchanged; S6, which
+    /// also passes the packed point, gets no box here.
+    /// Offsets are metres east/north of the operating
+    /// pin in display coordinates.
+    private func beiyunhedongConstructionGeometry(
+        lineName: String
+    ) -> (center: CLLocationCoordinate2D,
+          start: CLLocationCoordinate2D,
+          end: CLLocationCoordinate2D)? {
+        guard city == "bj", planOverlay,
+              !dec2026Overlay,
+              let pin = stationDisplayCoord("北运河东")
+        else { return nil }
+        let spec: (center: (Double, Double),
+                   halfAxis: (Double, Double))
+        switch lineName {
+        case "22号线", "22":
+            spec = ((25, 300), (83, 79))
+        case "M101线一期", "M101":
+            spec = ((-45, 135), (58, -88))
+        case "6号线", "6":
+            spec = ((-46, 10), (92, 2))
+        default:
+            return nil
+        }
+        let kx = 111_320
+            * cos(pin.latitude * .pi / 180)
+        func offset(_ dx: Double, _ dy: Double)
+            -> CLLocationCoordinate2D {
+            CLLocationCoordinate2D(
+                latitude: pin.latitude + dy / 111_320,
+                longitude: pin.longitude + dx / kx)
+        }
+        return (
+            center: offset(spec.center.0, spec.center.1),
+            start: offset(
+                spec.center.0 - spec.halfAxis.0,
+                spec.center.1 - spec.halfAxis.1),
+            end: offset(
+                spec.center.0 + spec.halfAxis.0,
+                spec.center.1 + spec.halfAxis.1))
+    }
+
     private func constructionDrawCoord(
         name: String, packed: CLLocationCoordinate2D, lineName: String
     ) -> CLLocationCoordinate2D {
+        if name == "北运河东",
+           lineName.hasPrefix("M101"),
+           let geom = beiyunhedongConstructionGeometry(
+               lineName: lineName) {
+            return geom.center
+        }
         guard !usesIndependentConstructionPins(lineName),
               !usesLine1BranchBajiaoPin(name, lineName: lineName),
               let pin = stationDisplayCoord(name),
@@ -1880,9 +1917,29 @@ final class RealMapStore: ObservableObject {
              (40.14805, 117.03116), (40.14862, 117.03855), (40.14890, 117.04667)],
     ]
 
+    // Only Beijing's geographic construction face uses these
+    // reference-aligned points. All three pins belong solely to FS;
+    // shared operating interchange pins keep their existing positions.
+    private static let constructionFangshanPins:
+        [String: (Double, Double)] = [
+        "大葆台": (39.806274, 116.285073),
+        "白盆窑": (39.818220, 116.306689),
+        "花乡东桥": (39.827856, 116.314073),
+    ]
+    private static let constructionFangshanBaipenyaoBends:
+        [(Double, Double)] = [
+        (39.818060, 116.308792), (39.817930, 116.312610), (39.818234, 116.314024),
+        (39.818841, 116.314873), (39.819709, 116.315241), (39.820685, 116.314986),
+        (39.821769, 116.314534), (39.823569, 116.313912), (39.825716, 116.313714),
+    ]
+
     private func stationDisplayCoord(_ name: String) -> CLLocationCoordinate2D? {
         if city == "bj", planOverlay, !dec2026Overlay,
            let (lat, lng) = Self.construction22ReferenceStations[name] {
+            return realMapDisplayCoord(lat: lat, lng: lng)
+        }
+        if city == "bj", planOverlay, !dec2026Overlay,
+           let (lat, lng) = Self.constructionFangshanPins[name] {
             return realMapDisplayCoord(lat: lat, lng: lng)
         }
         if let snapped = snappedCoord(for: name) { return snapped }
@@ -2123,6 +2180,29 @@ final class RealMapStore: ObservableObject {
                     coords: [pin, o.coord]))
             }
         }
+        // 北运河东 (user image 2026-12-22): the long
+        // concourse sense is 22号线 SW end -> M101 NW
+        // end, then M101 SE end -> the north side of
+        // the existing 6号线 face. Solid construction
+        // channels, like the packed-point links above.
+        if city == "bj",
+           let line22 = beiyunhedongConstructionGeometry(
+               lineName: "22号线"),
+           let m101 = beiyunhedongConstructionGeometry(
+               lineName: "M101线一期"),
+           let line6 = beiyunhedongConstructionGeometry(
+               lineName: "6号线") {
+            out.append(TransferLinkPath(
+                id: "construction-link|北运河东|22-M101",
+                coords: [line22.start, m101.start]))
+            out.append(TransferLinkPath(
+                id: "construction-link|北运河东|M101-6",
+                coords: [m101.end,
+                         CLLocationCoordinate2D(
+                             latitude: line6.center.latitude
+                                 + 8 / 111_320,
+                             longitude: m101.end.longitude)]))
+        }
         constructionLinkCache = out
         constructionLinkCacheKey = key
         return out
@@ -2303,6 +2383,16 @@ final class RealMapStore: ObservableObject {
         var placed: [(index: Int, badge: MapLineBadge,
                       pt: Pt)] = []
         for line in lines.sorted(by: { $0.length > $1.length }) {
+            // C58 （用户 2026-12-22「2号线标识居中压线」):
+            // Beijing 2号线's badge sits centred ON its
+            // line (offset 0, arc-length middle preferred)
+            // instead of in open space beside it. Every
+            // other line keeps the 找空地不盖线 placement
+            // above; the capsule anchor is already centre
+            // on both render paths, so the line passes
+            // through the badge's middle.
+            let onLineCentred = city == "bj"
+                && line.id == "map-badge-op-2"
             // Arc-length samples with direction.
             var samples: [(pt: Pt, dir: Pt, arc: Double)] = []
             var arc = 0.0
@@ -2316,7 +2406,12 @@ final class RealMapStore: ObservableObject {
                     samples.append((
                         (a.x + dir.x * d, a.y + dir.y * d),
                         dir, arc + d))
-                    d += max(250.0, line.length / 26)
+                    // Finer sampling for the centred badge
+                    // so a sample lands near the arc middle
+                    // instead of up to ~440 m away from it.
+                    d += onLineCentred
+                        ? max(120.0, line.length / 80)
+                        : max(250.0, line.length / 26)
                 }
                 arc += seg
             }
@@ -2325,7 +2420,8 @@ final class RealMapStore: ObservableObject {
                 // Stay away from the termini (interchange
                 // clusters) where possible.
                 let endClear = min(s.arc, line.length - s.arc)
-                for offset in [240.0, 400.0, -240.0, -400.0] {
+                for offset in onLineCentred
+                    ? [0.0] : [240.0, 400.0, -240.0, -400.0] {
                     let cand: Pt = (
                         s.pt.x - s.dir.y * offset,
                         s.pt.y + s.dir.x * offset)
@@ -2341,10 +2437,21 @@ final class RealMapStore: ObservableObject {
                                       cand.y - p.pt.y)
                         clearance = min(clearance, d * 0.8)
                     }
-                    let score = clearance
-                        + min(endClear, 800) * 0.12
-                        - abs(s.arc - line.length / 2) * 0.02
-                        - abs(offset) * 0.05
+                    // Centred badge: clearance is measured
+                    // against obstacles that include this
+                    // line's own vertices, so it is capped
+                    // and down-weighted; arc-centre distance
+                    // decides, station/badge clearance only
+                    // breaks ties away from pins.
+                    let score = onLineCentred
+                        ? min(clearance, 300) * 0.5
+                            - abs(s.arc - line.length / 2)
+                                * 0.05
+                        : clearance
+                            + min(endClear, 800) * 0.12
+                            - abs(s.arc - line.length / 2)
+                                * 0.02
+                            - abs(offset) * 0.05
                     if best == nil || score > best!.score {
                         best = (score, cand)
                     }
@@ -2624,6 +2731,32 @@ final class RealMapStore: ObservableObject {
                 // pin, no channel streaking across the map.
                 continue
             }
+            // C58 single-station correction （苹果园结构偏离
+            // 线路， user 2026-12-22): the platform-point
+            // cluster centroid sat between the 1号线 and
+            // 6号线 boxes (~21 m off each track), so both
+            // drawn lines bent to the main pin and passed
+            // outside their structure outlines. The two
+            // tracks cross inside both packed outlines
+            // (1号线 face / 6号线 edge band); pin the main
+            // dot at that crossing (raw 39.924553,
+            // 116.172256, from the bundled track slices)
+            // so both lines run through their boxes and
+            // the dot. S1's box stays genuinely separated
+            // and keeps its own pin + dashed channel below.
+            // Deliberately NOT a general crossing rule —
+            // every other station keeps the snap/cluster
+            // gates above; bundled JSON untouched.
+            if e.city == "bj", st.n == "苹果园" {
+                let corrected = realMapDisplayCoord(
+                    lat: 39.924553, lng: 116.172256)
+                mainPinPt = (
+                    (corrected.longitude - base.longitude)
+                        * kx,
+                    (corrected.latitude - base.latitude)
+                        * ky)
+                snappedCoords[st.n] = corrected
+            }
             // Per-line pins + dashed transfer channels (C47).
             // Only a genuinely separated box (>60 m from the
             // main pin) gets its own pin. Near-crossing
@@ -2890,13 +3023,13 @@ final class RealMapStore: ObservableObject {
     static let dec2026Line22WestStations = ["东大桥", "金台夕照"]
 
     /// The dashed 东大桥—金台夕照—红庙 path for the
-    /// 2026年12月线网图 face, or nil when any station
+    /// Beijing plan overlays, or nil when any station
     /// has no coordinate (never invent one). Smoothed
     /// with the same Catmull-Rom tension as
     /// segmentCurveCoords, endpoints reflected so the
     /// tangents run straight into the termini; the
     /// curve passes exactly through every station.
-    private func dec2026Line22WestPath() -> LinePath? {
+    private func line22WestPath() -> LinePath? {
         let names = Self.dec2026Line22WestStations + ["红庙"]
         var pts: [CLLocationCoordinate2D] = []
         for name in names {
@@ -2947,7 +3080,7 @@ final class RealMapStore: ObservableObject {
         return LinePath(
             id: "22-west",
             colorHex: engine?.data.lines["22"]?.color
-                ?? "F5C1CA",
+                ?? "F4C1CA",
             coords: coords, plan: true, dashed: true)
     }
 
@@ -3037,13 +3170,33 @@ final class RealMapStore: ObservableObject {
                 }
                 if city == "bj", planOverlay, !dec2026Overlay, k == "22",
                    let bends = Self.construction22ReferenceBends["\(a)>\(b)"],
-                   let start = stationDisplayCoord(a),
-                   let end = stationDisplayCoord(b) {
+                   let start = (a == "北运河东"
+                       ? beiyunhedongConstructionGeometry(
+                           lineName: "22号线")?.center
+                       : stationDisplayCoord(a)),
+                   let end = (b == "北运河东"
+                       ? beiyunhedongConstructionGeometry(
+                           lineName: "22号线")?.center
+                       : stationDisplayCoord(b)) {
                     if coords.isEmpty { coords.append(start) }
                     coords.append(contentsOf: Self.roundedRoadCoords(
                         [start] + bends.map {
                             realMapDisplayCoord(lat: $0.0, lng: $0.1)
                         } + [end], protected: [start, end]).dropFirst())
+                    prevName = b
+                    prevCoord = end
+                    continue
+                }
+                if city == "bj", planOverlay, !dec2026Overlay,
+                   k == "FS", a == "白盆窑", b == "花乡东桥",
+                   let start = stationDisplayCoord(a),
+                   let end = stationDisplayCoord(b) {
+                    if coords.isEmpty { coords.append(start) }
+                    let bends = Self.constructionFangshanBaipenyaoBends.map {
+                        realMapDisplayCoord(lat: $0.0, lng: $0.1)
+                    }
+                    coords.append(contentsOf: Self.roundedRoadCoords(
+                        [start] + bends + [end], protected: [start, end]).dropFirst())
                     prevName = b
                     prevCoord = end
                     continue
@@ -3066,16 +3219,26 @@ final class RealMapStore: ObservableObject {
                 // own pin where it has one (C47 per-line
                 // pins), so a trackless segment also ends
                 // at its own platform, not the shared pin.
-                guard let bCoord = linePinCoord(b, line: k)
-                        ?? stationDisplayCoord(b)
+                guard let bCoord = (city == "bj"
+                        && planOverlay && !dec2026Overlay
+                        && k == "22" && b == "北运河东"
+                        ? beiyunhedongConstructionGeometry(
+                            lineName: "22号线")?.center
+                        : linePinCoord(b, line: k)
+                            ?? stationDisplayCoord(b))
                 else { continue }
                 if let pName = prevName, let pCoord = prevCoord {
                     coords.append(contentsOf: segmentCurveCoords(
                         line: k, fromName: pName, toName: b,
                         from: pCoord, to: bCoord))
                     coords.append(bCoord)
-                } else if let aCoord = linePinCoord(a, line: k)
-                            ?? stationDisplayCoord(a) {
+                } else if let aCoord = (city == "bj"
+                            && planOverlay && !dec2026Overlay
+                            && k == "22" && a == "北运河东"
+                            ? beiyunhedongConstructionGeometry(
+                                lineName: "22号线")?.center
+                            : linePinCoord(a, line: k)
+                                ?? stationDisplayCoord(a)) {
                     coords.append(aCoord)
                     coords.append(contentsOf: segmentCurveCoords(
                         line: k, fromName: a, toName: b,
@@ -3089,23 +3252,11 @@ final class RealMapStore: ObservableObject {
             }
             flushRun()
         }
-        // C49 (user 2026-12-21): 2026年12月线网图补
-        // 22号线红庙以西缺段 — 东大桥—金台夕照—红庙
-        // (the line's full west end; both stations are
-        // 暂缓开通， expected 2029, while 红庙—平谷
-        // opens December 2026). Scoped to this face
-        // only: the 建设地图 keeps drawing 22号线
-        // 红庙—平谷 from the augmented data as before,
-        // and the schematic 建设图 (web surface) is
-        // untouched — 22号线 is not added back there.
-        // Dashed, in 22号线's colour, station-to-station
-        // through the operating pins （东大桥/金台夕照）
-        // and 红庙's plan coordinate; no OSM track
-        // geometry for this segment is packed, so the
-        // alignment is the smoothed station chord, like
-        // the rest of 22号线 on this face.
-        if city == "bj", planOverlay, dec2026Overlay,
-           let west = dec2026Line22WestPath() {
+        // Draw the deferred western section in both Beijing plan faces.
+        // Reuse existing station pins and the December face's dashed path;
+        // do not add this section to the ordinary map or the routing graph.
+        if city == "bj", planOverlay,
+           let west = line22WestPath() {
             out.append(west)
         }
         // Operating lines clip to the city bounds;
@@ -4183,6 +4334,38 @@ final class RealMapStore: ObservableObject {
                 }
             }
         }
+        // 北运河东 three-line complex (user image
+        // 2026-12-22): construction face only, solid
+        // schematic boxes for the two unopened lines in
+        // their own colours — 22号线 northern NE-SW,
+        // M101 central NW-SE — around the existing
+        // east-west 6号线 face above. This is the one
+        // user-specified exception to construction
+        // stations carrying no outline; it is not a
+        // dashed estimated box （不要虚线车站） and does
+        // not leak to the ordinary map or Dec-2026 face.
+        if constructionFace, e.city == "bj",
+           let line22 = beiyunhedongConstructionGeometry(
+               lineName: "22号线"),
+           let m101 = beiyunhedongConstructionGeometry(
+               lineName: "M101线一期") {
+            add(name: "北运河东",
+                colorHex: e.data.lines["22"]?.color
+                    ?? "F4C1CA",
+                center: line22.center,
+                axis: (line22.start, line22.end),
+                kind: .schematic,
+                halfLen: 115.0, halfWid: 18.0)
+            let m101Color = constructionCoordLines?
+                .first { $0.line.hasPrefix("M101") }
+                .map { constructionColorHex(for: $0) }
+                ?? "8E8E93"
+            add(name: "北运河东", colorHex: m101Color,
+                center: m101.center,
+                axis: (m101.start, m101.end),
+                kind: .schematic,
+                halfLen: 105.0, halfWid: 17.0)
+        }
         // C56: the C55 construction-station dashed
         // estimated boxes that stood here are removed
         // （建设地图不要虚线车站， user 2026-12-22,
@@ -4439,6 +4622,189 @@ final class RealMapStore: ObservableObject {
             }
         }
         return order.compactMap { byName[$0] } + independent
+    }
+
+    /// True when a packed construction line is an
+    /// extension/phase of an operating line already
+    /// badging this station （东坝北 3号线一期东段 /
+    /// 12号线东延 beside operating 3/12号线）: it is the
+    /// same line continuing, not another interchange
+    /// line, so it must not add a second badge in the
+    /// same designation (C58 东坝北换乘标注错误 — the
+    /// card read as a four-line interchange). A branch
+    /// or link line with its own identity (1号线支线，
+    /// 亦庄线联络线） is not an extension suffix and
+    /// keeps its badge.
+    private func isExtensionOfOperatingLine(
+        packed: String, operatingNames: [String]
+    ) -> Bool {
+        let markers = ["一期", "二期", "三期", "四期",
+                       "东延", "西延", "南延", "北延",
+                       "加站", "站启用改造", "改造拆分"]
+        for op in operatingNames {
+            var heads = [op]
+            if let dash = op.firstIndex(of: "-") {
+                heads.append(String(op[..<dash]))
+            }
+            for head in heads where head.count >= 2
+                && packed.hasPrefix(head) {
+                let rest = packed.dropFirst(head.count)
+                if let next = rest.first, next.isNumber {
+                    continue
+                }
+                if markers.contains(where: {
+                    rest.hasPrefix($0)
+                }) || rest.hasSuffix("加站")
+                    || rest.contains("启用改造") {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    /// Construction-line badges for an operating station
+    /// card on the 建设地图 (user 2026-12-22 「建设地图中
+    /// 新的换乘车站把另一条线路的标识也带上」; 嘉会湖
+    /// showed only 17号线 while the S6线一期（新城联络线）
+    /// construction line also serves it): every packed
+    /// construction line whose station list carries this
+    /// station contributes its badge, in the same drawn
+    /// colour as the line on the map — except an
+    /// extension of an operating line already on the
+    /// card (isExtensionOfOperatingLine; 东坝北 keeps
+    /// its operating 3/12号线 badges alone). 建设地图
+    /// surface only — plain 地图 and the 2026年12月
+    /// 线网图 keep the operating badges alone.
+    /// Exact-name duplicates of a badge already on the
+    /// card are dropped by the caller. Internal CON
+    /// keys never render on the badge (badgeParts).
+    func constructionCardBadges(
+        station name: String
+    ) -> [LineBadgeInfo] {
+        guard planOverlay, !dec2026Overlay,
+              constructionCoordCity == city,
+              let coordLines = constructionCoordLines
+        else { return [] }
+        let operatingNames = (engine?.stationLines(name)
+            ?? []).map(\.name)
+        var out: [LineBadgeInfo] = []
+        for line in coordLines
+        where line.stations.contains(where: { $0.name == name }) {
+            if out.contains(where: { $0.name == line.line })
+                || isExtensionOfOperatingLine(
+                    packed: line.line,
+                    operatingNames: operatingNames) {
+                continue
+            }
+            let hex = constructionColorHex(for: line)
+            out.append(LineBadgeInfo(
+                key: "CON|\(line.line)",
+                name: line.line,
+                color: hex,
+                text: engine?.lineTextColor(hex, nil)
+                    ?? "#ffffff"))
+        }
+        return out
+    }
+
+    /// One construction line's card facts （建设地图站卡，
+    /// user 2026-12-22: 站台类型 + 建设/开通时间）.
+    /// Every field is optional and stays blank without
+    /// verified data — nothing is inferred from the
+    /// line name or geometry.
+    struct ConstructionCardInfo: Identifiable {
+        var id: String { line }
+        var line: String
+        var stage: String?
+        var expected: String?
+        var constructionStart: String?
+        var platformType: String?
+    }
+
+    /// Construction facts for the station card on the
+    /// 建设地图 only （建设图不动）: each packed
+    /// construction line serving this station, matched
+    /// to its construction-progress entry (the same
+    /// seed+cloud set behind 建设进度） for stage /
+    /// expected opening / construction start / verified
+    /// per-station platform type. Beijing 22号线 rides
+    /// BjPlanData instead of the packed file, so it is
+    /// added from its entry when this station is on it.
+    /// A line with no verified fact at all contributes
+    /// no row (blank, never invented); expected opening
+    /// text is the entry's own 预计 wording.
+    func constructionCardInfo(
+        station name: String
+    ) -> [ConstructionCardInfo] {
+        guard planOverlay, !dec2026Overlay else {
+            return []
+        }
+        func row(line: String,
+                 entry: ConstructionEntry?)
+            -> ConstructionCardInfo? {
+            guard let entry else { return nil }
+            let info = ConstructionCardInfo(
+                line: line,
+                stage: entry.stage.flatMap {
+                    $0.isEmpty ? nil : $0
+                },
+                expected: entry.expected.flatMap {
+                    $0.isEmpty ? nil : $0
+                },
+                constructionStart: entry
+                    .constructionStart.flatMap {
+                        $0.isEmpty ? nil : $0
+                    },
+                platformType: entry.platformTypes?[name]
+                    .flatMap { $0.isEmpty ? nil : $0 })
+            guard info.stage != nil
+                    || info.expected != nil
+                    || info.constructionStart != nil
+                    || info.platformType != nil
+            else { return nil }
+            return info
+        }
+        func bestEntry(forPacked packed: String)
+            -> ConstructionEntry? {
+            var best: ConstructionEntry?
+            var bestScore = 0
+            for entry in constructionEntries {
+                let score = ConstructionMap48.matchScore(
+                    entryLine: entry.line,
+                    coordLine: packed)
+                if score > bestScore {
+                    bestScore = score
+                    best = entry
+                }
+            }
+            return best
+        }
+        var out: [ConstructionCardInfo] = []
+        if constructionCoordCity == city,
+           let coordLines = constructionCoordLines {
+            for line in coordLines
+            where line.stations.contains(
+                where: { $0.name == name })
+                && !out.contains(where: {
+                    $0.line == line.line
+                }) {
+                if let info = row(
+                    line: line.line,
+                    entry: bestEntry(forPacked: line.line)) {
+                    out.append(info)
+                }
+            }
+        }
+        if city == "bj",
+           BjPlanData.line22.contains(name),
+           !out.contains(where: { $0.line == "22号线" }),
+           let info = row(
+               line: "22号线",
+               entry: bestEntry(forPacked: "22号线")) {
+            out.append(info)
+        }
+        return out
     }
 
     /// Map-tap selection (user 2026-12-06: 「配线图和地图也要
@@ -6272,12 +6638,34 @@ struct RealMapStationCard: View {
     /// (effectiveDir applies Fri/Sat extended last where
     /// one exists; deferred lines labelled, estimated
     /// rows carry 预估）. No data = empty = 暂无数据.
-    /// Badges for this card: stationLines plus the restored
-    /// 大兴机场线 at 丽泽商务区 in ordinary data (where DAX
-    /// does not list it yet), matching the drawn segment.
+    /// Operating badges for this card (also the 首末班
+    /// source — construction lines have no timetable).
     private var cardLines: [LineBadgeInfo] {
-        var lines = engine.stationLines(name)
+        engine.stationLines(name)
+    }
+
+    /// Badges actually shown: operating lines plus, on
+    /// the 建设地图 only, the packed construction lines
+    /// serving this station (user 2026-12-22: a new
+    /// interchange station carries the other line's
+    /// badge too — 嘉会湖 17号线 + S6线一期）. A packed
+    /// line whose name already badges the card (e.g.
+    /// 22号线 from the augmented engine data) is not
+    /// repeated.
+    private var displayLines: [LineBadgeInfo] {
+        var lines = cardLines
+        for badge in store.constructionCardBadges(station: name)
+        where !lines.contains(where: { $0.name == badge.name }) {
+            lines.append(badge)
+        }
         return lines
+    }
+
+    /// 建设信息 rows (C58): empty off the 建设地图
+    /// face or where no verified fact exists.
+    private var constructionInfo:
+        [RealMapStore.ConstructionCardInfo] {
+        store.constructionCardInfo(station: name)
     }
 
     private var firstLastItems: [String] {
@@ -6317,7 +6705,7 @@ struct RealMapStationCard: View {
         // three summary rows opening a secondary page,
         // endpoint bar fused into the card glass. Single
         // native glass layer, no backing.
-        let lines = cardLines
+        let lines = displayLines
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 StationCardTitle(
@@ -6351,6 +6739,69 @@ struct RealMapStationCard: View {
                                 textHex: line.text)
                         }
                     }
+                }
+                // 建设信息 (C58, 建设地图 only): stage /
+                // expected opening / construction start /
+                // verified platform type per construction
+                // line serving this station. Rows exist
+                // only where the construction-progress
+                // data carries a verified fact; blank
+                // fields stay blank, opening is always
+                // the entry's 预计 wording.
+                if !constructionInfo.isEmpty {
+                    VStack(alignment: .leading,
+                           spacing: 4) {
+                        Text(store.t(
+                            "map.constructionInfo"))
+                            .font(.subheadline
+                                .weight(.semibold))
+                        ForEach(constructionInfo) { info in
+                            VStack(alignment: .leading,
+                                   spacing: 2) {
+                                Text([info.line,
+                                      info.stage]
+                                    .compactMap { $0 }
+                                    .joined(
+                                        separator: " · "))
+                                    .font(.footnote
+                                        .weight(.semibold))
+                                if let platform =
+                                    info.platformType {
+                                    Text(store.t(
+                                        "map.platformType")
+                                        + "：" + platform)
+                                        .font(.footnote)
+                                        .foregroundColor(
+                                            .secondary)
+                                }
+                                if let start =
+                                    info.constructionStart {
+                                    Text(store.t(
+                                        "map.constructionStart")
+                                        + "：" + start)
+                                        .font(.footnote)
+                                        .foregroundColor(
+                                            .secondary)
+                                }
+                                if let expected =
+                                    info.expected {
+                                    Text(store.t(
+                                        "map.expectedOpening")
+                                        + "："
+                                        + (expected.contains(
+                                            "预计")
+                                            ? expected
+                                            : "预计"
+                                                + expected))
+                                        .font(.footnote)
+                                        .foregroundColor(
+                                            .secondary)
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity,
+                           alignment: .leading)
                 }
                 StationTransferFormSection(
                     city: store.city, stationName: name,

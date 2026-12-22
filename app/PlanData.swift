@@ -537,7 +537,7 @@ enum BjPlanData {
         }
         if d.lines["22"] == nil {
             d.lines["22"] = TransferLine(key: "22", name: "22号线",
-                                         color: "F5C1CA", stations: line22,
+                                         color: "F4C1CA", stations: line22,
                                          loop: false)
             d.lineOrder.append("22")
             for i in 0..<(line22.count - 1) {
@@ -986,14 +986,14 @@ enum ConstructionMap48 {
     }
 
     /// Colour for a packed line in search/通长， mirroring
-    /// the 建设地图 rule (user 2026-12-20 彩色）: coloured
-    /// seed-entry colour first （石家庄4紫/5红橙/6青绿、
-    /// 13拆黄/18拆紫、沈阳6黄）, then the operating line
-    /// of the same designation (extension continues its
-    /// colour), else a stable palette colour hashed from
-    /// city+designation — distinguishing only, never
-    /// claimed as the official colour. Grey seed colours
-    /// (8E8E93, 11城规划线等） fall through to colour.
+    /// the 建设地图 rule: the operating line of the same designation first
+    /// (extension continues its own original colour),
+    /// then a coloured seed-entry colour (a new line's
+    /// planned original colour: 石家庄4紫/5红橙/6青绿、
+    /// 沈阳6黄、北京22粉/25丽金房山橙红）, else grey
+    /// 8E8E93 — no invented hashed colour (user
+    /// 2026-12-22 「用线路原有的颜色」; 北京20/M101/S6
+    /// keep reference-map colours, overrides below).
     static func searchColorHex(
         city: String, packed: ConstructionCoordLine,
         base: TransferCityData
@@ -1008,6 +1008,17 @@ enum ConstructionMap48 {
         if city == "bj", packed.line.hasPrefix("28号线") {
             return "476205"
         }
+        // User 2026-12-22: M101/S6/20号线 keep reference-map
+        // colours (not grey): M101 orange D56827 (dot patch
+        // sample), S6 green 7CB342 (in-app reference sample),
+        // 20号线/R4 teal 0097A7 (reference colour, provisional).
+        if city == "bj" {
+            if packed.line.hasPrefix("M101") { return "D56827" }
+            if packed.line.hasPrefix("S6") { return "7CB342" }
+            if packed.line.hasPrefix("R4") || packed.line.hasPrefix("20号线") {
+                return "0097A7"
+            }
+        }
         func coloured(_ hex: String) -> Bool {
             let h = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
             guard h.count == 6, let v = UInt32(h, radix: 16)
@@ -1017,20 +1028,6 @@ enum ConstructionMap48 {
             let b = Int(v & 0xFF)
             return max(r, g, b) - min(r, g, b) >= 24
         }
-        var bestHex: String?
-        var bestScore = 0
-        for entry in ConstructionProgressView.seedEntries
-        where (entry.city ?? "bj") == city {
-            guard let hex = entry.colorHex, !hex.isEmpty
-            else { continue }
-            let score = matchScore(entryLine: entry.line,
-                                   coordLine: packed.line)
-            if score > bestScore {
-                bestScore = score
-                bestHex = hex
-            }
-        }
-        if let hex = bestHex, coloured(hex) { return hex }
         var head = packed.line
         if head.hasPrefix("京雄快线") { head = "大兴机场线" }
         var best: (name: String, color: String)?
@@ -1054,25 +1051,21 @@ enum ConstructionMap48 {
             }
         }
         if let best = best { return best.color }
-        let palette = [
-            "D32F2F", "F57C00", "FBC02D", "7CB342",
-            "00897B", "00ACC1", "1E88E5", "3949AB",
-            "8E24AA", "D81B60", "00BFA5", "C0CA33",
-            "FF7043", "5E35B1", "039BE5", "43A047",
-        ]
-        var key = packed.line
-        if let r = key.range(of: "号线") {
-            key = String(key[..<r.upperBound])
-        } else if let paren = key.firstIndex(
-            where: { $0 == "（" || $0 == "(" }) {
-            key = String(key[..<paren])
+        var bestHex: String?
+        var bestScore = 0
+        for entry in ConstructionProgressView.seedEntries
+        where (entry.city ?? "bj") == city {
+            guard let hex = entry.colorHex, !hex.isEmpty
+            else { continue }
+            let score = matchScore(entryLine: entry.line,
+                                   coordLine: packed.line)
+            if score > bestScore {
+                bestScore = score
+                bestHex = hex
+            }
         }
-        var hash: UInt32 = 2166136261
-        for byte in (city + "|" + key).utf8 {
-            hash ^= UInt32(byte)
-            hash = hash &* 16777619
-        }
-        return palette[Int(hash % UInt32(palette.count))]
+        if let hex = bestHex, coloured(hex) { return hex }
+        return "8E8E93"
     }
 
     /// Published English/pinyin for construction-only
