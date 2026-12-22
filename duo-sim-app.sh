@@ -167,7 +167,7 @@ if git fetch --depth 1 origin "$PIN_SHA" >> "$ART/fetch-native.log" 2>&1 \
   log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26C59"
   grep -A1 MetroTrainBuild "$BUILD_DIR/app/Info.plist" | tail -1 >> "$SUMMARY" || true
   if ! grep -q "26C59" "$BUILD_DIR/app/Info.plist"; then
-    log "FAIL pinned code is not 26C59; stopping, not testing another build as C59"
+    log "FAIL pinned code is not 26C59; stopping, not testing another build as C34"
     exit 10
   fi
   log "version_pinned=26C59 verified in Info.plist"
@@ -618,7 +618,7 @@ xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|Subwa
 # evidence): landscape-left -> portrait picture, portrait ->
 # landscape picture. Forms below use the swapped mapping and each
 # form first re-shoots ride home + pixel dims before its matrix.
-echo "== Core batch: 26C59, 6 forms x core items =="
+echo "== Cities batch: 26C59, 6 forms x 24 cities =="
 # iter16: run19 brew install hinge hit 240s timeout, hinge never
 # installed, all six forms silently stayed folded-portrait.
 # Retry with longer timeout; if hinge is still missing, FAIL the
@@ -774,6 +774,107 @@ core_items() {
   fi
   reset_sim_defs
 }
+# Cities batch (26C59): 48 cities x 6 forms, one route each
+# (transfer included except tz/chuzhou single-line, per
+# cities-batch-routes.md). Split in 2 runs of 24 cities to fit
+# the 180-min job timeout. City preset via metro-city default
+# before warm deeplink; route data is bundled, no download.
+CITY_PART=2
+cities_items() {
+  reset_sim_defs
+  local idx=0
+  for entry in \
+    "bj|西直门|国贸" \
+    "sy|观泉路|陵西" \
+    "sh|枫桥路|星中路" \
+    "hb|工农大街|镜泊路" \
+    "dl|松江路|革镇堡" \
+    "jh|东华街|歌山路" \
+    "cz|奥体中心|海棠路" \
+    "cq|体育公园|鸳鸯" \
+    "cc|湖光路|南关" \
+    "sz|大学城|平峦山" \
+    "cd|磨子桥|顺江路" \
+    "qd|劲松三路|胜利桥（纺织谷）" \
+    "sjz|汇通路|体育场" \
+    "tj|海河教育园区|梅江公园" \
+    "wx|葛埭桥|夏家边" \
+    "ly|长安路|二乔路" \
+    "dg|连平|榴花公园" \
+    "ty|郝家沟|胜利街" \
+    "nt|北城大桥|南通大学" \
+    "lz|兰州西站北广场|红星巷" \
+    "hhht|成吉思汗广场|孔家营" \
+    "tz|城南|锦泰" \
+    "gz|白云大道北|柯木塱" \
+    "nj|常府街|燕子矶" \
+    "wh|拦江路|杨家湾" \
+    "hz|万安桥|博览中心" \
+    "zz|河南大学新区|众意西路" \
+    "xa|景曜门|王寺" \
+    "su|三香广场|墅浦路北" \
+    "hf|蜀山西|郑河" \
+    "jn|八一立交桥|济南站北" \
+    "cs|灵官渡|农科院农大" \
+    "fz|光明港|三叉街" \
+    "km|海屯路|严家地" \
+    "nc|卧龙山|长江路" \
+    "hk|第一城|藍田" \
+    "xz|大龙湖|下淀" \
+    "xm|将军祠|岭兜" \
+    "wuhu|天门山路|云从路" \
+    "wz|双瓯大道|大典下" \
+    "wlmq|王家梁|马料地" \
+    "sx|鲁迅故里|恂南" \
+    "nb|白鹤|梁祝" \
+    "nn|动物园|江南客运站" \
+    "gy|百花大道|茶店" \
+    "fs|佛山站|季华园" \
+    "chuzhou|汊河|滁州高铁站" \
+    "mo|媽閣|石排灣"
+  do
+    idx=$((idx+1))
+    if [ "$CITY_PART" = 1 ] && [ "$idx" -gt 24 ]; then continue; fi
+    if [ "$CITY_PART" = 2 ] && [ "$idx" -le 24 ]; then continue; fi
+    slug=$(echo "$entry" | cut -d'|' -f1)
+    from=$(echo "$entry" | cut -d'|' -f2)
+    to=$(echo "$entry" | cut -d'|' -f3)
+    # City-switch fix (48-city rerun): metro-city was written
+    # while the app was foreground-running, then deeplink_warm
+    # terminated it; the running app's cached defaults (bj,
+    # rewritten by splashState/cityChanged posts) clobbered the
+    # external write, so every cell cold-launched on Beijing
+    # (282/282, endpoints filled, no route). App code is fine:
+    # viewDidLoad reads metro-city -> currentCity ->
+    # _metroInitCity. Fix: terminate FIRST, then write + read
+    # back; also carry &city=$slug in the route deeplink
+    # (applyDeepLink pickCity in-process; loadCity sets
+    # dataReady=false so applyDeepLinkRoute stashes and
+    # installEngine replays - no old-engine race). After the
+    # shot, read metro-city back (pickCity/cityChanged write
+    # it); mismatch marks the cell unverified, never passed.
+    xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+    sleep 2
+    reset_sim_defs
+    setdef metro-city "-string $slug"
+    preset=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-city 2>/dev/null || echo unread)
+    log "city_preset form=$FORM slug=$slug readback=$preset"
+    if [ "$preset" != "$slug" ]; then
+      log "city_unverified form=$FORM slug=$slug stage=preset readback=$preset"
+    fi
+    cell "city-$slug"
+    deeplink_warm "city-$FORM-$slug" "subwaymotion://route?city=$slug&from=$(urlenc "$from")&to=$(urlenc "$to")" 13
+    after=$(xcrun simctl spawn "$UDID" defaults read "$APP_ID" metro-city 2>/dev/null || echo unread)
+    log "city_after form=$FORM slug=$slug readback=$after"
+    if [ "$after" != "$slug" ]; then
+      log "city_unverified form=$FORM slug=$slug stage=after_shot readback=$after"
+    fi
+  done
+  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
+  sleep 2
+  reset_sim_defs
+  setdef metro-city "-string bj"
+}
 run_form() { # run_form <name> <orient> <angle-cmd> <target-pt>
   FORM="$1"
   log "form=$1 orient=$2 angle=$3 target_pt=$4"
@@ -804,7 +905,7 @@ run_form() { # run_form <name> <orient> <angle-cmd> <target-pt>
     return 0
   fi
   log "form_${1}_verify=ok dims=$GOT"
-  core_items
+  cities_items
   log "form_${1}_done=1"
 }
 # Folded forms: orient names as-is (gate-verified).
@@ -816,8 +917,8 @@ run_form full-portrait landscape-left open "669x951"
 run_form half-landscape portrait half "951x669"
 run_form half-portrait landscape-left half "669x951"
 log "half_landscape_split=unverified (gate batch: no split picture; column not faked)"
-log "core_batch_done=1"
-ls -la "$ART"; cat "$SUMMARY"; log "RESULT core-batch done home_after_sec=${HOME_AT:-unknown}"; exit 0
+log "cities_batch_done=1 part=$CITY_PART"
+ls -la "$ART"; cat "$SUMMARY"; log "RESULT cities-batch done home_after_sec=${HOME_AT:-unknown}"; exit 0
 
 deeplink() { # deeplink <name> <url> <wait-sec>
   # iPad-verified: simctl openurl raises system "Open in 轻地铁?"
