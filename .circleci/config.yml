@@ -1,6 +1,6 @@
 version: 2.1
 jobs:
-  duo-core:
+  duo-settings:
     macos:
       xcode: 27.3.0
     steps:
@@ -15,7 +15,7 @@ jobs:
             xcrun simctl list devices available | grep -i duo || true
             command -v brew && brew --version | head -1 || echo "no brew"
       - run:
-          name: Duo core six forms pinned 26C59
+          name: Duo settings six forms pinned 26C59
           command: |
             chmod +x ./duo-sim-app.sh
             bash ./duo-sim-app.sh
@@ -24,6 +24,6 @@ jobs:
           path: duo-artifacts
           destination: duo-artifacts
 workflows:
-  duo-core-c59:
+  duo-settings-c59:
     jobs:
-      - duo-core
+      - duo-settings
