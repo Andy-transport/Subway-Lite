@@ -6734,7 +6734,7 @@ struct NativeGlassCardBackground: ViewModifier {
     /// station-name chips sharing this modifier —
     /// stronger fixed neutral tint, and its plate
     /// alpha follows its OWN 地图站卡透明度 slider
-    /// (设置 → 外观 → Liquid Glass, default 85%),
+    /// (设置 → 外观 → Liquid Glass, default 60%),
     /// NOT 地图标识透明度 (badges/labels; its narrow
     /// 0.68…1.0 plate range over a weak tint left card
     /// text over the raw basemap). Transparency only:
@@ -6765,13 +6765,13 @@ struct NativeGlassCardBackground: ViewModifier {
                         .regular.tint(
                             colorScheme == .dark
                                 ? Color.black.opacity(
-                                    stationCard ? 0.45 : 0.25)
+                                    stationCard ? 0.32 : 0.25)
                                 : Color.white.opacity(
-                                    stationCard ? 0.78 : 0.35)),
+                                    stationCard ? 0.42 : 0.35)),
                         in: shape)
                     .opacity(stationCard
-                        ? 0.40 + 0.60 * Double(
-                            glass.mapStationCardTransparency)
+                        ? Double(GlassSettings
+                            .mapStationCardPlateAlpha)
                         : realMapBadgePlateAlpha())
             }
         } else if liquidGlass {

@@ -290,11 +290,15 @@ enum GlassSettings {
     /// narrow 0.68…1.0 range over a weak 0.35 tint,
     /// so the card stayed see-through). Same reading
     /// as the other sliders: 0 = most transparent,
-    /// 1 = opaque. Default 0.85 (much more solid
-    /// than the shipped look); a stored value is
-    /// kept as-is. Transparency only: the neutral
-    /// readability tint stays fixed, card text never
-    /// fades (see NativeGlassCardBackground).
+    /// 1 = most solid. Default 0.60: the earlier
+    /// 0.85 default over a 0.78 white tint washed
+    /// the light-mode card out to solid white with
+    /// no visible glass (user 2026-12-22 大学站
+    /// screenshot 「卡片玻璃怎么又没了？」). A
+    /// stored value is kept as-is. Transparency
+    /// only: the neutral readability tint stays
+    /// fixed, card text never fades (see
+    /// NativeGlassCardBackground).
     static var mapStationCardTransparency: CGFloat {
         get {
             if let v = UserDefaults.standard.object(
@@ -302,7 +306,7 @@ enum GlassSettings {
                 as? Double {
                 return CGFloat(min(max(v, 0), 1))
             }
-            return 0.85
+            return 0.60
         }
         set {
             UserDefaults.standard.set(
@@ -311,6 +315,18 @@ enum GlassSettings {
             NotificationCenter.default.post(
                 name: .glassTintChanged, object: nil)
         }
+    }
+
+    /// Plate alpha shared by the geographic-map and
+    /// line-map station cards: 0.40…0.90, default
+    /// slider 0.60 → 0.70. Capped below 1 so even
+    /// the slider maximum still reads as one layer
+    /// of native glass, never a solid white card;
+    /// the fixed neutral tint (white 0.42 / black
+    /// 0.32 at the call sites) keeps text readable
+    /// without washing the glass out.
+    static var mapStationCardPlateAlpha: CGFloat {
+        0.40 + 0.50 * mapStationCardTransparency
     }
 
     static func badgeTransparency(

@@ -6295,11 +6295,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // visible. Glass off / below iOS 26 = thick material.
     /// Plate alpha for the line-map station card, same
     /// reading as the geographic-map card (item 33):
-    /// the 地图站卡透明度 slider (default 85%) moves
-    /// only the glass plate, 0.40…1.0; card content
+    /// the 地图站卡透明度 slider (default 60%) moves
+    /// only the glass plate, 0.40…0.90 (capped below
+    /// solid so the glass stays visible); card content
     /// above it never fades.
     func mapCardGlassPlateAlpha() -> CGFloat {
-        0.40 + 0.60 * GlassSettings.mapStationCardTransparency
+        GlassSettings.mapStationCardPlateAlpha
     }
 
     /// Re-apply the line-map station card's glass +
@@ -6329,14 +6330,17 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // Same口径 as the geographic-map station
             // card (item 33): ONE .regular native glass
             // layer, fixed neutral readability tint
-            // (white 0.78 / black 0.45), plate alpha
+            // (white 0.42 / black 0.32 — the earlier
+            // 0.78 white tint washed the light card
+            // out to solid white, user 2026-12-22
+            // 「卡片玻璃怎么又没了？」), plate alpha
             // from the 地图站卡透明度 slider. Tint
             // fixed; the slider moves transparency only.
             let glass = UIGlassEffect(style: .regular)
             glass.tintColor = UIColor {
                 $0.userInterfaceStyle == .dark
-                    ? UIColor(white: 0, alpha: 0.45)
-                    : UIColor(white: 1, alpha: 0.78)
+                    ? UIColor(white: 0, alpha: 0.32)
+                    : UIColor(white: 1, alpha: 0.42)
             }
             return glass
         }
