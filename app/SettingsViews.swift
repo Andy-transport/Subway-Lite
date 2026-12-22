@@ -2048,7 +2048,10 @@ struct GeneralView: View {
                 NavigationLink(value: SettingsRoute.reserved) {
                     HStack(spacing: 12) {
                         SetIcon(name: "SetIconReservedDark", darkName: "SetIconReserved") // C50: restore previous white-tile style in light mode (user: 还是之前的好看)
-                        Text(store.t("more.reserved")).foregroundColor(.primary)
+                        HStack(spacing: 6) {
+                            Text(store.t("more.reserved")).foregroundColor(.primary)
+                            ProBadge().fixedSize()
+                        }
                     }
                 }
                 // Last-train notification row (2026-12-11,
@@ -3192,7 +3195,7 @@ struct UpcomingView: View {
         }
         let named: (cn: String, en: String)
         switch line.key {
-        case "bjjx": named = ("京雄快线", "Jingxiong Express")
+        case "bjjx": named = ("京雄快线", "Beijing-Xiongan Express")
         case "cdS5": named = ("S5线", "S5 Line")
         case "tjZ2": named = ("Z2线", "Z2 Line")
         default: named = (b, "Line " + b)
@@ -4124,13 +4127,13 @@ struct TrainsView: View {
                     TrainFrontIcon(entry: tr)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    // 26C30 reference layout: model + small
-                    // badge beside it; train image and card
-                    // unchanged.
-                    HStack(spacing: 6) {
-                        Text(tr.model).font(.headline)
-                        TrainLineBadge(entry: tr, cityKey: cityKey, lang: store.effectiveLanguage).scaleEffect(0.66).frame(width: 80, height: 24, alignment: .leading)
-                    }
+                    // C61 (user 2026-12-22): line badge
+                    // above, model text below — beside
+                    // each other they overlapped on long
+                    // models (Innovia APM300R). Badge
+                    // artwork itself unchanged.
+                    TrainLineBadge(entry: tr, cityKey: cityKey, lang: store.effectiveLanguage).scaleEffect(0.66, anchor: .leading).frame(height: 24, alignment: .leading)
+                    Text(tr.model).font(.headline)
                     Text("\(tr.maker) · \(tr.line)").font(.subheadline).foregroundColor(.secondary)
                     if let spec = tr.spec {
                         TrainSpecLine(spec: spec)
@@ -4802,7 +4805,7 @@ struct ConstructionProgressView: View {
         // 查不到留空——站卡建设信息离线也显示）。
         ConstructionEntry(city: "bj", line: "22号线", segment: "红庙—平谷", stations: 20, stage: "调试/跑图试运行", detail: nil, expected: "预计2026年底基本具备开通条件", source: "京投公司:22号线空载试运行,年底基本具备开通条件", sourceDate: "2026-08-26", colorHex: "F4C1CA", constructionStart: "2016-12-23首次开工"),
         ConstructionEntry(city: "bj", line: "28号线(CBD线)一期", segment: "东大桥—广渠东路", stations: 9, stage: "土建后加速/轨道·供电·机电安装招标", detail: nil, expected: "预计2029年左右全线通车", source: "轨道、供电等相继招标 地铁28号线建设提速(新京报)", sourceDate: "2026-10-21", colorHex: "476205", constructionStart: "2021-07-26首站光华路站开挖"),
-        ConstructionEntry(city: "bj", line: "京雄快线（一期）", segment: "大兴机场—雄安航站楼(雄安城际)", stations: 8, stage: "调试/全线贯通试运行", detail: nil, expected: "预计2026年内具备与大兴机场线贯通运营条件", source: "Beijing-Xiong'an Express Begins Full-Route Trial Operations", sourceDate: "2026-09-16", colorHex: "004E9B", constructionStart: "2021年初开工建设(发改委2021-02口径)"),
+        ConstructionEntry(city: "bj", line: "京雄快线（一期）", segment: "大兴机场—雄安航站楼(雄安城际)", stations: 8, stage: "调试/全线贯通试运行", detail: nil, expected: "预计2026年内具备与大兴机场线贯通运营条件", source: "Beijing-Xiongan Express Begins Full-Route Trial Operations", sourceDate: "2026-09-16", colorHex: "004E9B", constructionStart: "2021年初开工建设(发改委2021-02口径)"),
         ConstructionEntry(city: "bj", line: "3号线一期东段", segment: "管庄路西口—曹各庄北(远期预留)", stations: 5, stage: "土建启动", detail: nil, expected: nil, source: "地铁3号线一期东段启动建设(首都之窗/市重大项目办/京投)", sourceDate: "2025-12-19", colorHex: "C8102E", constructionStart: "2025-12-18正式进入建设阶段"),
         ConstructionEntry(city: "bj", line: "12号线东延(剩余段)", segment: "东坝北—东坝北街", stations: 1, stage: "建设中", detail: nil, expected: nil, source: "2026年北京市轨道交通建设计划(首都之窗)", sourceDate: "2026-02-03", colorHex: "9B5A1A"),
         ConstructionEntry(city: "bj", line: "7号线三期(北延)", segment: "北京西站—万寿寺", stations: nil, stage: "前期工作(一体化规划方案已公示)", detail: nil, expected: nil, source: "北京地铁7号线拟向北延伸四站规划方案公示(新京报)", sourceDate: "2026-01-27", colorHex: "F9C374"),

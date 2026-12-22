@@ -172,6 +172,13 @@ final class PrivacyGate: NSObject {
             body.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 20),
             body.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 28),
             body.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -28),
+            // C61: a scrollable UITextView has no
+            // intrinsic height, so the max-only
+            // constraint collapsed the body to 0
+            // (title + buttons only, user screenshot
+            // 2026-12-22). Give it a real height;
+            // long text scrolls inside.
+            body.heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
             body.heightAnchor.constraint(lessThanOrEqualToConstant: 460),
             topDivider.topAnchor.constraint(equalTo: body.bottomAnchor, constant: 24),
             topDivider.leadingAnchor.constraint(equalTo: content.leadingAnchor),

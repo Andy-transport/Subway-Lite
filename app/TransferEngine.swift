@@ -195,6 +195,17 @@ final class TransferEngine {
     /// every scene stays in stationLines.
     func searchStationLines(_ name: String) -> [LineBadgeInfo] {
         let all = stationLines(name)
+        // C61 (user 2026-12-22): with 建设地图 /
+        // 2026年12月线网图 (construction search) on,
+        // search surfaces DO carry the construction
+        // badges (运河商务区 shows 22号线 too) —
+        // reversing the 2026-12-13 hide-in-search
+        // rule for the construction-on state only.
+        // Off = unchanged below.
+        if BjPlanData.isActive(city: city)
+            || ConstructionMap48.isSearchActive(city: city) {
+            return all
+        }
         func isConstruction(_ ln: LineBadgeInfo) -> Bool {
             ln.key.hasPrefix("CON")
                 || ln.key == "22" || ln.key == "JXB"
@@ -376,10 +387,10 @@ final class TransferEngine {
         "昌平线": "Changping Line",
         "房山线": "Fangshan Line",
         "燕房线": "Yanfang Line",
-        "京雄快线": "Jingxiong Express",
-        "京雄快线支线": "Jingxiong Express Branch",
-        "大兴机场线-京雄快线": "Daxing Airport Express-Jingxiong Express",
-        "大兴机场线-京雄快线支线": "Daxing Airport Express-Jingxiong Express Branch",
+        "京雄快线": "Beijing-Xiongan Express",
+        "京雄快线支线": "Beijing-Xiongan Express Branch",
+        "大兴机场线-京雄快线": "Daxing Airport Express-Beijing-Xiongan Express",
+        "大兴机场线-京雄快线支线": "Daxing Airport Express-Beijing-Xiongan Express Branch",
         "港島綫": "Island Line",
         "觀塘綫": "Kwun Tong Line",
         "荃灣綫": "Tsuen Wan Line",

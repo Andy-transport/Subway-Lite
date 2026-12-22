@@ -4210,7 +4210,23 @@ final class RealMapStore: ObservableObject {
                     // （建设地图不要虚线车站） — a station
                     // with no packed face/edge ring draws
                     // no outline there.
-                    if !constructionFace {
+                    // C61 (user 2026-12-22 红庙「14呢」):
+                    // 红庙 is inserted into 14号线 only
+                    // in construction mode and has no
+                    // packed geometry at all, so the
+                    // skip left the operating line
+                    // frameless beside 22号线's box.
+                    // Synthesis now also runs on the
+                    // construction face when geoms is
+                    // empty (no packed ring exists);
+                    // packed-est-only stations still
+                    // continue above, so operating est
+                    // rings stay suppressed there and
+                    // real face/edge rings are untouched.
+                    // The synthesised box is the same
+                    // hollow thin estimated frame the
+                    // 179 construction boxes use.
+                    do {
                         guard let center = platformPoints[name]?[k]
                                 ?? linePinCoord(name, line: k)
                                 ?? stationDisplayCoord(name)

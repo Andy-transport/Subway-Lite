@@ -1369,6 +1369,36 @@ struct StationsSearchHomeView: View {
                                 .foregroundColor(.red)
                         }
                     }
+                    // C61: construction badges on the
+                    // search row while construction
+                    // search is on (off = no badges,
+                    // row unchanged).
+                    if BjPlanData.isActive(city: e.data.city)
+                        || ConstructionMap48.isSearchActive(
+                            city: e.data.city) {
+                        let conBadges = e.stationLines(st.n)
+                            .filter { ln in
+                                ln.key.hasPrefix("CON")
+                                    || ln.key == "22"
+                                    || ln.key == "JXB"
+                                    || (ln.key == "DAX"
+                                        && !BjPlanData
+                                            .operatingDaxStations
+                                            .contains(st.n))
+                            }
+                        if !conBadges.isEmpty {
+                            HStack(spacing: 6) {
+                                ForEach(conBadges, id: \.key) { ln in
+                                    LineBadgeView(
+                                        parts: e.badgeParts(ln),
+                                        colorHex: ln.color,
+                                        textHex: ln.text)
+                                        .scaleEffect(0.66, anchor: .leading)
+                                        .frame(height: 24, alignment: .leading)
+                                }
+                            }
+                        }
+                    }
                     let sub = e.stSub(st)
                     if !sub.isEmpty {
                         Text(sub)
@@ -1693,6 +1723,23 @@ struct StationsStationDetailView: View {
                     ForEach(displayedLines, id: \.key) { ln in
                         stationLineBlock(line: ln, now: context.date)
                     }
+                    // C61 (user 2026-12-22 运河商务区
+                    // 「22呢」): construction lines at
+                    // this station badge the detail too
+                    // while construction search is on —
+                    // badge only, no timetable/routing
+                    // for an unopened line.
+                    ForEach(constructionDetailLines, id: \.key) { ln in
+                        HStack(spacing: 8) {
+                            LineBadgeView(parts: engine.badgeParts(ln), colorHex: ln.color, textHex: ln.text)
+                            Text(store.t("map.constructionInfo"))
+                                .font(.footnote)
+                                .foregroundColor(.secondary)
+                            Spacer(minLength: 8)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                    }
                     reservedSection
                     // 在地图上查看 / 设为小组件车站 below the
                     // line info (user 2026-12-19).
@@ -1838,6 +1885,29 @@ struct StationsStationDetailView: View {
                                          lineKey: ln.key) != nil
                 || engine.dirsFor(station: station, line: ln.key)
                     .contains { $0.first != nil || $0.last != nil }
+        }
+    }
+
+    /// Construction lines serving this station that
+    /// displayedLines filtered out (no timetable),
+    /// shown as badges only while construction
+    /// search is on (C61). Off = empty, detail
+    /// unchanged. Keys: packed CON lines, Beijing
+    /// 22/JXB, and the merged DAX name at
+    /// non-operating stations.
+    private var constructionDetailLines: [LineBadgeInfo] {
+        guard BjPlanData.isActive(city: engine.data.city)
+            || ConstructionMap48.isSearchActive(
+                city: engine.data.city)
+        else { return [] }
+        let shown = Set(displayedLines.map { $0.key })
+        return engine.stationLines(station).filter { ln in
+            !shown.contains(ln.key)
+                && (ln.key.hasPrefix("CON")
+                    || ln.key == "22" || ln.key == "JXB"
+                    || (ln.key == "DAX"
+                        && !BjPlanData.operatingDaxStations
+                            .contains(station)))
         }
     }
 
