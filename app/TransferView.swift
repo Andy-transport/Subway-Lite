@@ -5702,14 +5702,32 @@ struct RouteDetailView: View {
     // Summary card (web .trd-summary).
     private func summary(_ r: RouteOption, _ e: TransferEngine) -> some View {
         return VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .center, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(summaryTimeText(r, e))
-                            .font(.headline)
-                        Text(summaryMinutesText(r, e))
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
+                // 2026-12-22 供图新版：预估耗时大字区间在上，
+                // 本班次/等候/票价/直达/距离在下。
+                if !(tiledPane && store.resultsOpen),
+                   let range = e.routeDurationRange(r) {
+                    Text(e.li(["预估耗时", "預估耗時", "Estimated time"]))
+                        .font(.subheadline.weight(.semibold))
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(range.0)–\(range.1)")
+                            .font(.system(size: 44, weight: .bold, design: .rounded))
+                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                        Text(e.li(["分钟", "分鐘", "min"])).font(.headline).foregroundColor(.secondary).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     }
+                    Text(e.li(["刚好赶上–刚错过一班，含停站",
+                               "剛好趕上–剛錯過一班，含停站",
+                               "Just catch it – just miss it, incl. stops"]))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .lineLimit(2)
+                    Divider()
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(e.li(["本班次", "本班次", "This train"]))
+                        .font(.headline)
+                    Text(summaryTimeText(r, e))
+                        .font(.title3.weight(.bold))
+                        .monospacedDigit()
                     Spacer()
                 }
                 if !store.latestBoarding.isEmpty {
@@ -5717,76 +5735,15 @@ struct RouteDetailView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.accentColor)
                 }
-                let breakdown = summaryBreakdownText(r, e)
-                if !breakdown.isEmpty {
-                    Text(breakdown)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                }
-                Text(metaText(r, e))
+                Text(summaryMetaLine(r, e))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
-                // Estimated duration merged into the top
-                // route card (user 2026-12-19 合二为一）:
-                // no separate big card, range on one line.
-                // C38 iPad: in the tiled two-pane
-                // layout the range moved to the
-                // selected card in the left results
-                // pane (user 2026-12-20 「把预估耗时
-                // 放到左边」), so the detail summary
-                // drops it there; phone / single-pane
-                // detail keeps it.
-                if !(tiledPane && store.resultsOpen),
-                   let range = e.routeDurationRange(r) {
-                    Divider()
-                    VStack(alignment: .leading, spacing: 2) {
-                            Text(e.li(["预估耗时", "預估耗時", "Estimated time"]))
-                                .font(.subheadline.weight(.semibold))
-                            Text(e.li(["刚好赶上–刚错过一班，含停站",
-                                       "剛好趕上–剛錯過一班，含停站",
-                                       "Just catch it – just miss it, incl. stops"]))
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                                .lineLimit(2)
-                        // 26C29 大数字移到左侧
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text("\(range.0)–\(range.1)")
-                                .font(.system(size: 34, weight: .bold, design: .rounded))
-                                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                            Text(e.li(["分钟", "分鐘", "min"])).font(.headline).foregroundColor(.secondary).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                        }
-                        if false {
-                        // Run #21 耗时单位裁切 (竖屏右栏 /
-                        // 半展横): the number's fixedSize
-                        // left the unit no width and 分钟
-                        // clipped at the card edge. Unit is
-                        // fixed now, the number may scale
-                        // down, and the group keeps priority
-                        // over the caption text beside it.
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text("\(range.0)–\(range.1)")
-                                .font(.system(size: 34, weight: .bold, design: .rounded))
-                                .monospacedDigit()
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.5)
-                            Text(e.li(["分钟", "分鐘", "min"]))
-                                .font(.headline)
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true,
-                                           vertical: false)
-                        }
-                        .layoutPriority(1)
-                        }
-                    }
-                }
                 let warn = e.routeOpWarning(r)
                 if !warn.isEmpty {
                     Text("⚠ \(warn)")
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.orange)
                 }
-                RouteChainView(route: r)
                 // Route badges on their own row: sharing the
                 // row with the action buttons left too little
                 // width once 中国铁路 + 航空公司 both showed —
@@ -5958,6 +5915,22 @@ struct RouteDetailView: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(TransferSolidCard())
+    }
+
+
+    private func summaryMetaLine(_ r: RouteOption, _ e: TransferEngine) -> String {
+        var parts: [String] = []
+        let tm = summaryTiming(r, e)
+        if tm.waitMin > 0, tm.rank <= 1 {
+            parts.append(e.li(["约等{w}分钟", "約等{w}分鐘", "~{w} min wait"])
+                .replacingOccurrences(of: "{w}", with: String(tm.waitMin)))
+        }
+        if let f = r.fare { parts.append(e.fareRangeText(f)) }
+        parts.append(r.transfers == 0
+            ? e.li(["直达", "直達", "Direct"])
+            : store.t("tr.transfers", ["n": String(r.transfers)]))
+        if let km = r.km { parts.append(store.t("tr.km", ["n": TransferEngine.kmText(km)])) }
+        return parts.joined(separator: " · ")
     }
 
     private func metaText(_ r: RouteOption, _ e: TransferEngine) -> String {
