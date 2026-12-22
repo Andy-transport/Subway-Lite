@@ -1,29 +1,20 @@
 version: 2.1
 jobs:
-  duo-cities1:
+  duo-cities-p1:
     macos:
       xcode: 27.3.0
     steps:
       - checkout
       - run:
-          name: Duo probe Xcode runtime hinge
-          command: |
-            xcodebuild -version
-            ls -d /Applications/Xcode*.app
-            xcrun simctl list runtimes
-            xcrun simctl list devicetypes | grep -i duo || true
-            xcrun simctl list devices available | grep -i duo || true
-            command -v brew && brew --version | head -1 || echo "no brew"
-      - run:
-          name: Duo cities1 six forms pinned 26C59
+          name: Duo cities p1 (cities 1-8) six forms pinned 26C59
           command: |
             chmod +x ./duo-sim-app.sh
             bash ./duo-sim-app.sh
-          no_output_timeout: 60m
+          no_output_timeout: 55m
       - store_artifacts:
           path: duo-artifacts
           destination: duo-artifacts
 workflows:
-  duo-cities1-c59:
+  duo-cities-p1-c59:
     jobs:
-      - duo-cities1
+      - duo-cities-p1

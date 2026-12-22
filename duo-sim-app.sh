@@ -834,8 +834,7 @@ cities_items() {
     "mo|媽閣|石排灣"
   do
     idx=$((idx+1))
-    if [ "$CITY_PART" = 1 ] && [ "$idx" -gt 24 ]; then continue; fi
-    if [ "$CITY_PART" = 2 ] && [ "$idx" -le 24 ]; then continue; fi
+    if [ "$idx" -lt 1 ] || [ "$idx" -gt 8 ]; then continue; fi
     slug=$(echo "$entry" | cut -d'|' -f1)
     from=$(echo "$entry" | cut -d'|' -f2)
     to=$(echo "$entry" | cut -d'|' -f3)
