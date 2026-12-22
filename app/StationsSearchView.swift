@@ -1778,8 +1778,10 @@ struct StationsStationDetailView: View {
                  : store.t("search.viewOnMap"))
                 .font(.body.weight(.semibold))
                 .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .adjustableGlass(interactive: true)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.plain)
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 12)
@@ -1816,8 +1818,10 @@ struct StationsStationDetailView: View {
                   systemImage: widgetStationSet ? "checkmark.circle.fill" : "square.grid.2x2")
                 .font(.body.weight(.semibold))
                 .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .adjustableGlass(interactive: true)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.plain)
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
     }
