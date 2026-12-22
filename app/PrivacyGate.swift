@@ -551,8 +551,10 @@ final class PrivacyGate: NSObject {
         var doneCfg = metroGlassButtonConfiguration()
         doneCfg.title = t("privacy.perm.done")
         doneCfg.cornerStyle = .capsule
-        doneCfg.baseBackgroundColor = .systemBlue
-        doneCfg.baseForegroundColor = .white
+        // Glass ignores baseBackgroundColor, so white
+        // text vanished on light glass (2026-12-22):
+        // blue text reads on the glass in both modes.
+        doneCfg.baseForegroundColor = .systemBlue
         doneCfg.titleTextAttributesTransformer =
             UIConfigurationTextAttributesTransformer { attrs in
                 var a = attrs
@@ -686,7 +688,9 @@ final class PrivacyGate: NSObject {
         liveStatusLabel?.textColor =
             Self.liveActivityStatusKey() == "privacy.perm.liveOn"
             ? .systemGreen : .secondaryLabel
-        liveEnableButton?.isHidden = Self.liveActivityStatusKey() != "privacy.perm.liveOff"
+        // Always show the button aligned with other rows
+        // (2026-12-22): it opens system Settings either way.
+        liveEnableButton?.isHidden = false
         switch PHPhotoLibrary.authorizationStatus(for: .addOnly) {
         case .authorized, .limited:
             photoStatusLabel?.text = t("more.loc.granted")
