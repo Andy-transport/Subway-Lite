@@ -154,11 +154,18 @@ func realMapBadgeSolidTextIsWhite(hex: String) -> Bool {
     if h.hasPrefix("#") { h = String(h.dropFirst()) }
     guard h.count == 6, let v = UInt32(h, radix: 16)
     else { return true }
-    let r = Double((v >> 16) & 0xff) / 255
-    let g = Double((v >> 8) & 0xff) / 255
-    let b = Double(v & 0xff) / 255
+    func lin(_ c: Double) -> Double {
+        c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+    }
+    let r = lin(Double((v >> 16) & 0xff) / 255)
+    let g = lin(Double((v >> 8) & 0xff) / 255)
+    let b = lin(Double(v & 0xff) / 255)
+    // WCAG relative luminance; pick whichever of white/black
+    // contrasts more (M101 orange D56827: white 3.6:1 vs
+    // black ~5.8:1; 11号线二期 ED796B: white 2.8:1 vs
+    // black ~7.5:1). Line colour itself unchanged.
     let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
-    return luminance < 0.60
+    return luminance < 0.179
 }
 
 protocol RealMapBridge: AnyObject {
