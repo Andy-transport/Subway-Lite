@@ -3077,6 +3077,14 @@ struct TransferHomeView: View {
         // there too; the drop formula itself keeps the
         // block inside the window, and a block that
         // nearly fills the height drops ~0.
+        // 2026-12-22 folded portrait: move up so the
+        // card top aligns with the time in the right
+        // status column (~84pt from window top; the
+        // column already pads 12pt).
+        if DuoLayout.windowSize.height > DuoLayout.windowSize.width,
+           !DuoLayout.isUnfolded(contentWidth: pageWidth) {
+            return 72
+        }
         let fullHeight = max(pageHeight,
             DuoLayout.windowSize.height
                 - DuoLayout.bottomTabBarClearance)
