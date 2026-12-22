@@ -175,7 +175,7 @@ BJ_OVERRIDES = [
         ("北宫", 39.84724, 116.16099, 1),
         ("张郭庄", 39.85675, 116.18099, 0),
         ("园博园西", 39.86872, 116.18667, 1),
-        ("衙门口西", 39.89523, 116.19716, 1),
+        ("体育场南街", 39.89523, 116.19716, 1),
         ("八角游乐园", 39.90611, 116.20651, 1)]),
     ("M101线一期", "商务园—张家湾东", [
         ("商务园", 39.94504, 116.64384, 1),
@@ -199,7 +199,7 @@ BJ_OVERRIDES = [
         ("型材", 39.90049, 116.16522, 1),
         ("锅炉厂南路", 39.89546, 116.17896, 1),
         ("衙门口西", 39.89523, 116.1879, 1),
-        ("体育场南街", 39.89545, 116.19780, 1),
+        ("体育场南街", 39.89523, 116.19716, 1),
         ("衙门口东", 39.89544, 116.21200, 1),
         ("鲁谷大街", 39.89189, 116.22388, 1),
         ("吴家村", 39.88833, 116.23170, 1),
@@ -280,12 +280,21 @@ BJ_JINGXIONG_PINS = {
     "金融岛": (39.0104806, 115.9561483),
     "雄安城际": (39.0101881, 115.9356489),
 }
+# 28号线 All9 (v3-after-Line28-All9 final state,
+# user定案 2026-12-22): all nine stations take the
+# new packed coordinates and every one is flagged
+# estimated (1) — including 东大桥/京广桥/大望路/
+# 大郊亭, whose old harvested coords were unflagged.
 BJ_CBD_ESTIMATES = {
-    "光华路": (39.91198, 116.46327),
-    "景辉街": (39.90873, 116.46412),
-    "茂兴西路": (39.90036, 116.47637),
-    "广渠路": (39.89147, 116.49777),
-    "广渠东路": (39.88687, 116.50289),
+    "东大桥": (39.92143, 116.4442),
+    "京广桥": (39.9175, 116.45602),
+    "光华路": (39.91204, 116.46338),
+    "景辉街": (39.90889, 116.46335),
+    "大望路": (39.90755, 116.47179),
+    "茂兴西路": (39.90086, 116.47647),
+    "大郊亭": (39.89292, 116.48107),
+    "广渠路": (39.89199, 116.49741),
+    "广渠东路": (39.88708, 116.50266),
 }
 
 # Harvest line names these overrides replace (old combined
@@ -563,10 +572,11 @@ def main():
                        for s in raw if s[0] != "昝岗"]
             stations = estimate(raw, latlng_table(city), city)
             if city == "bj" and name == "28号线(CBD线)一期":
-                # Keep verified coordinates; only replace estimates.
+                # All9: replace all nine with the new
+                # estimated coordinates (see above).
                 stations = [
                     [s[0], *BJ_CBD_ESTIMATES[s[0]], 1]
-                    if len(s) == 4 and s[3] == 1 and s[0] in BJ_CBD_ESTIMATES
+                    if s[0] in BJ_CBD_ESTIMATES
                     else s for s in stations]
             entry = {"line": name, "stations": stations}
             if line.get("segment"):

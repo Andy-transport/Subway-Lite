@@ -921,6 +921,21 @@ final class RealMapStore: ObservableObject {
     /// 换乘通道 pin -> packed point instead (120–500 m;
     /// beyond that it is a same-name different station
     /// or bad data, no connector).
+    /// 28号线 All9 (user定案 2026-12-22, v3-after-
+    /// Line28-All9): all nine packed stations carry
+    /// new estimated coordinates (flag=1) and pin
+    /// independently at their packed point — the line
+    /// must not snap onto a same-named operating pin
+    /// (东大桥/大望路/大郊亭) or merge its dot into
+    /// that pin, or the new alignment would bend back
+    /// to the old station points.
+    private func usesIndependentConstructionPins(
+        _ lineName: String
+    ) -> Bool {
+        city == "bj" && planOverlay && !dec2026Overlay
+            && lineName.hasPrefix("28号线")
+    }
+
     private func usesLine1BranchBajiaoPin(
         _ name: String, lineName: String
     ) -> Bool {
@@ -931,7 +946,8 @@ final class RealMapStore: ObservableObject {
     private func constructionDrawCoord(
         name: String, packed: CLLocationCoordinate2D, lineName: String
     ) -> CLLocationCoordinate2D {
-        guard !usesLine1BranchBajiaoPin(name, lineName: lineName),
+        guard !usesIndependentConstructionPins(lineName),
+              !usesLine1BranchBajiaoPin(name, lineName: lineName),
               let pin = stationDisplayCoord(name),
               Self.metresBetween(packed, pin) <= 120
         else { return packed }
@@ -4369,22 +4385,37 @@ final class RealMapStore: ObservableObject {
         else { return [] }
         var order: [String] = []
         var byName: [String: StationPin] = [:]
+        var independent: [StationPin] = []
         for line in coordLines {
             let hex = constructionColorHex(for: line)
             for station in line.stations {
                 guard let lat = station.lat,
                       let lon = station.lon else { continue }
-                // The 1 branch reference puts this stop at the crossing,
-                // east of the same-named 11 construction stop. Keep both
-                // construction pins instead of merging them by name.
-                let isBranchStop = city == "bj"
-                    && line.line == "1号线支线"
-                    && station.name == "衙门口西"
+                // 28号线 All9: independent pin at the
+                // packed estimated point, even where an
+                // operating station shares the name.
+                if usesIndependentConstructionPins(line.line) {
+                    independent.append(StationPin(
+                        pinID: "construction:28|\(station.name)",
+                        name: station.name,
+                        construction: true,
+                        coord: realMapDisplayCoord(
+                            lat: lat, lng: lon),
+                        interchange: false,
+                        colorHex: hex,
+                        colorHexes: [hex]))
+                    continue
+                }
+                // v3: 1号线支线体育场南街与11号线二期
+                // 同点同名, merge into one interchange
+                // dot by name (the v2 衙门口西 separate
+                // pin is gone). 八角游乐园 keeps its
+                // separate branch pin.
                 let isBranchBajiao = usesLine1BranchBajiaoPin(
                     station.name, lineName: line.line)
                 guard isBranchBajiao || !operatingNames.contains(station.name)
                 else { continue }
-                let pinKey = isBranchStop || isBranchBajiao
+                let pinKey = isBranchBajiao
                     ? "bj1branch|\(station.name)" : station.name
                 if var existing = byName[pinKey] {
                     if !existing.colorHexes.contains(hex) {
@@ -4407,7 +4438,7 @@ final class RealMapStore: ObservableObject {
                 order.append(pinKey)
             }
         }
-        return order.compactMap { byName[$0] }
+        return order.compactMap { byName[$0] } + independent
     }
 
     /// Map-tap selection (user 2026-12-06: 「配线图和地图也要
