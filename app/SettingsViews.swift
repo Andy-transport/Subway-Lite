@@ -1651,17 +1651,23 @@ struct LiquidGlassToggleView: View {
             Section {
                 glassSliderRow(
                     title: store.t("more.glass.master"),
-                    value: store.glassMaster) {
+                    value: store.glassMaster,
+                    isOn: store.glassMasterOn,
+                    onToggle: { store.setGlassScopeOn(scope: "master", on: $0) }) {
                         store.setGlassMaster(percent: $0)
                     }
                 glassSliderRow(
                     title: store.t("more.glass.general"),
-                    value: store.glassGeneral) {
+                    value: store.glassGeneral,
+                    isOn: store.glassGeneralOn,
+                    onToggle: { store.setGlassScopeOn(scope: "general", on: $0) }) {
                         store.setGlass(scope: "general", percent: $0)
                     }
                 glassSliderRow(
                     title: store.t("more.glass.query"),
-                    value: store.glassQuery) {
+                    value: store.glassQuery,
+                    isOn: store.glassQueryOn,
+                    onToggle: { store.setGlassScopeOn(scope: "query", on: $0) }) {
                         store.setGlass(scope: "query", percent: $0)
                     }
                 glassSliderRow(
@@ -1744,6 +1750,8 @@ struct LiquidGlassToggleView: View {
 
     private func glassSliderRow(
         title: String, value: Int,
+        isOn: Bool? = nil,
+        onToggle: ((Bool) -> Void)? = nil,
         onChange: @escaping (Int) -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -1753,6 +1761,11 @@ struct LiquidGlassToggleView: View {
                 Text("\(value)%")
                     .monospacedDigit()
                     .foregroundColor(.secondary)
+                if let isOn, let onToggle {
+                    Toggle("", isOn: Binding(
+                        get: { isOn }, set: onToggle))
+                        .labelsHidden()
+                }
             }
             Slider(
                 value: Binding(

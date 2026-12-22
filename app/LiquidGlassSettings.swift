@@ -77,6 +77,30 @@ enum GlassSettings {
         }
     }
 
+    // Per-scope glass switches (user 2026-12-22): 总/通用/
+    // 线路查询 each has a switch; OFF = that scope cancels
+    // glass mode entirely (solid, no glass), not fading.
+    static var masterEnabled: Bool {
+        get { (UserDefaults.standard.object(forKey: "metro-glass-master-enabled") as? Bool) ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "metro-glass-master-enabled")
+              NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
+              NotificationCenter.default.post(name: .glassTintChanged, object: nil) }
+    }
+    static var generalEnabled: Bool {
+        get { (UserDefaults.standard.object(forKey: "metro-glass-general-enabled") as? Bool) ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "metro-glass-general-enabled")
+              NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
+              NotificationCenter.default.post(name: .glassTintChanged, object: nil) }
+    }
+    static var queryEnabled: Bool {
+        get { (UserDefaults.standard.object(forKey: "metro-glass-query-enabled") as? Bool) ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "metro-glass-query-enabled")
+              NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
+              NotificationCenter.default.post(name: .glassTintChanged, object: nil) }
+    }
+    static var generalGlassOn: Bool { enabled && masterEnabled && generalEnabled }
+    static var queryGlassOn: Bool { enabled && masterEnabled && queryEnabled }
+
     /// Exactly iOS 26 (user 2026-12-17: iOS 27 不卡、
     /// 26 以下不变）: only 26.x gets the partial-glass
     /// option below. 27+ and <26 never see it and the
@@ -322,7 +346,7 @@ enum GlassSettings {
 /// semantic colours so light/dark both read correctly).
 /// Call sites keep setting image/title/cornerStyle after.
 func metroGlassButtonConfiguration() -> UIButton.Configuration {
-    if #available(iOS 26.0, *), GlassSettings.enabled {
+    if #available(iOS 26.0, *), GlassSettings.generalGlassOn {
         return UIButton.Configuration.glass()
     }
     var cfg = UIButton.Configuration.filled()
@@ -388,7 +412,7 @@ func metroConstructionBadgeGlassEffect(
 }
 
 func metroGlassEffect(clear: Bool = false) -> UIVisualEffect {
-    if #available(iOS 26.0, *), GlassSettings.enabled {
+    if #available(iOS 26.0, *), GlassSettings.generalGlassOn {
         return UIGlassEffect(style: clear ? .clear : .regular)
     }
     return UIBlurEffect(style: clear ? .systemThinMaterial : .systemMaterial)
@@ -441,7 +465,7 @@ final class GlassBackgroundView: UIVisualEffectView {
     @objc private func refresh() { apply(animated: window != nil) }
 
     private func apply(animated: Bool) {
-        if !GlassSettings.enabled {
+        if !GlassSettings.generalGlassOn {
             // Glass off: white card (user 2026-12-19),
             // no grey material.
             effect = nil

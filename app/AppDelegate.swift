@@ -6716,15 +6716,23 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
         // Glass off = white card (user 2026-12-19): solid
         // white / dark card colour, no grey material.
-        for v in generalGlassViews + queryGlassViews {
-            if GlassSettings.enabled {
+        for v in generalGlassViews {
+            if GlassSettings.generalGlassOn {
                 v.backgroundColor = nil
             } else {
                 v.effect = nil
                 v.backgroundColor = metroWhiteCardColor
             }
         }
-        if GlassSettings.enabled {
+        for v in queryGlassViews {
+            if GlassSettings.queryGlassOn {
+                v.backgroundColor = nil
+            } else {
+                v.effect = nil
+                v.backgroundColor = metroWhiteCardColor
+            }
+        }
+        if GlassSettings.generalGlassOn {
             for v in generalGlassViews {
                 // Selected-station label keeps its more-solid
                 // tinted glass (mapLabelGlassEffect), not plain.
@@ -6734,6 +6742,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                         ? mapCardGlassEffect()
                         : tintedGlassEffect(clear: false, opacity: glassGeneral)
             }
+        }
+        if GlassSettings.queryGlassOn {
             for v in queryGlassViews { v.effect = tintedGlassEffect(clear: true, opacity: glassQuery) }
         }
         // Line-map station card: plate alpha follows the

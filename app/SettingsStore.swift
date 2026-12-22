@@ -515,6 +515,9 @@ final class SettingsStore: ObservableObject {
     @Published var glassTab: Int = 0
     @Published var glassGeneral: Int = 0
     @Published var glassQuery: Int = 40
+    @Published var glassMasterOn: Bool = GlassSettings.masterEnabled
+    @Published var glassGeneralOn: Bool = GlassSettings.generalEnabled
+    @Published var glassQueryOn: Bool = GlassSettings.queryEnabled
     @Published var glassTimetableTransparency: Int = 50
     @Published var glassConstructionBadgeTransparency: Int = 45
     // Line-map download switches live in the web (localStorage),
@@ -789,6 +792,15 @@ final class SettingsStore: ObservableObject {
         default: return
         }
         bridge?.settingsApplyGlass(scope: scope, percent: v)
+    }
+
+    func setGlassScopeOn(scope: String, on: Bool) {
+        switch scope {
+        case "master": glassMasterOn = on; GlassSettings.masterEnabled = on
+        case "general": glassGeneralOn = on; GlassSettings.generalEnabled = on
+        case "query": glassQueryOn = on; GlassSettings.queryEnabled = on
+        default: return
+        }
     }
 
     func setGlassMaster(percent: Int) {
