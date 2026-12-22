@@ -1651,24 +1651,33 @@ struct LiquidGlassToggleView: View {
             Section {
                 glassSliderRow(
                     title: store.t("more.glass.master"),
-                    value: store.glassMaster,
-                    isOn: store.glassMasterOn, switchLabel: "关闭标识比例",
-                    onToggle: { store.setGlassScopeOn(scope: "master", on: $0) }) {
+                    value: store.glassMaster) {
                         store.setGlassMaster(percent: $0)
+                    }
+                glassSwitchRow(
+                    title: store.t("more.glass.offBadgeRatio"),
+                    isOn: store.glassMasterOn) {
+                        store.setGlassScopeOn(scope: "master", on: $0)
                     }
                 glassSliderRow(
                     title: store.t("more.glass.general"),
-                    value: store.glassGeneral,
-                    isOn: store.glassGeneralOn, switchLabel: "关闭标识玻璃",
-                    onToggle: { store.setGlassScopeOn(scope: "general", on: $0) }) {
+                    value: store.glassGeneral) {
                         store.setGlass(scope: "general", percent: $0)
+                    }
+                glassSwitchRow(
+                    title: store.t("more.glass.offBadgeGlass"),
+                    isOn: store.glassGeneralOn) {
+                        store.setGlassScopeOn(scope: "general", on: $0)
                     }
                 glassSliderRow(
                     title: store.t("more.glass.query"),
-                    value: store.glassQuery,
-                    isOn: store.glassQueryOn, switchLabel: "关闭时刻表按钮玻璃",
-                    onToggle: { store.setGlassScopeOn(scope: "query", on: $0) }) {
+                    value: store.glassQuery) {
                         store.setGlass(scope: "query", percent: $0)
+                    }
+                glassSwitchRow(
+                    title: store.t("more.glass.offTimetableGlass"),
+                    isOn: store.glassQueryOn) {
+                        store.setGlassScopeOn(scope: "query", on: $0)
                     }
                 glassSliderRow(
                     title: store.t("more.glass.timetable"),
@@ -1695,11 +1704,14 @@ struct LiquidGlassToggleView: View {
                 glassSliderRow(
                     title: store.t("more.glass.badgeHome"),
                     value: Int((glass.badgeHomeTransparency
-                                * 100).rounded()),
-                    isOn: glass.homeEnabled, switchLabel: "关闭主页比例",
-                    onToggle: { GlassSettings.homeEnabled = $0 }) {
+                                * 100).rounded())) {
                         GlassSettings.badgeHomeTransparency =
                             CGFloat($0) / 100
+                    }
+                glassSwitchRow(
+                    title: store.t("more.glass.offHomeRatio"),
+                    isOn: glass.homeEnabled) {
+                        GlassSettings.homeEnabled = $0
                     }
                 glassSliderRow(
                     title: store.t("more.glass.badgeMap"),
@@ -1712,7 +1724,7 @@ struct LiquidGlassToggleView: View {
                 // station cards (geographic + line map)
                 // have their own slider — 地图标识透明度 above is
                 // badges/labels and could not make the
-                // big card solid enough. Default 85%.
+                // big card solid enough. Default 60%.
                 glassSliderRow(
                     title: store.t("more.glass.mapStationCard"),
                     value: Int((glass.mapStationCardTransparency
@@ -1750,10 +1762,12 @@ struct LiquidGlassToggleView: View {
         .padContentColumn()
     }
 
+    /// Slider row only: name + percent + slider
+    /// (user 2026-12-22 「单独做开关」: the enhanced
+    /// switches squeezed into this row overlapped
+    /// the percent/slider).
     private func glassSliderRow(
         title: String, value: Int,
-        isOn: Bool? = nil, switchLabel: String? = nil,
-        onToggle: ((Bool) -> Void)? = nil,
         onChange: @escaping (Int) -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -1763,14 +1777,6 @@ struct LiquidGlassToggleView: View {
                 Text("\(value)%")
                     .monospacedDigit()
                     .foregroundColor(.secondary)
-                if let switchLabel {
-                    Text(switchLabel).font(.caption).foregroundColor(.secondary)
-                }
-                if let isOn, let onToggle {
-                    Toggle("", isOn: Binding(
-                        get: { isOn }, set: onToggle))
-                        .labelsHidden()
-                }
             }
             Slider(
                 value: Binding(
@@ -1779,6 +1785,23 @@ struct LiquidGlassToggleView: View {
                 in: 0...100, step: 1)
         }
         .padding(.vertical, 4)
+    }
+
+    /// Each enhanced switch on its OWN row: label
+    /// left, switch right, never sharing the slider
+    /// row (user 2026-12-22 「单独做开关」). Label
+    /// wraps instead of truncating in any language.
+    private func glassSwitchRow(
+        title: String, isOn: Bool,
+        onToggle: @escaping (Bool) -> Void
+    ) -> some View {
+        Toggle(isOn: Binding(
+            get: { isOn }, set: onToggle)
+        ) {
+            Text(title)
+                .foregroundColor(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
