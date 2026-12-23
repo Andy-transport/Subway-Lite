@@ -79,21 +79,7 @@ struct UpdateNotesView: View {
             "Dynamic Island recovers after being hidden; short transfer label.",
             "Line 22 dashed width matches the solid line.",
         ],
-    ],
-        "zh-Hant": [
-            "備忘錄改雙列高卡瀑布流，單層液態玻璃。",
-            "22號線恢復原路線，出入口按所屬線路連對站體，管莊補換乘通道。",
-            "金台路折線修復，地圖站卡改原生玻璃。",
-            "橫屏出發/到達玻璃點染色減淡。",
-        ],
-        "en": [
-            "Notes are now a two-column tall-card waterfall in single-layer Liquid Glass.",
-            "Line 22 route restored; exits connect to their own line's station body; Guanzhuang transfer channel added.",
-            "Jintailu kink fixed; map station card is native glass.",
-            "Landscape departure/arrival glass dots are less saturated.",
-        ],
     ]
-
     private static let c35Confirm: [String: String] = [
         "zh-Hans": "确定",
         "zh-Hant": "確定",
