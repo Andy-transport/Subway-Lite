@@ -2685,7 +2685,7 @@ final class RealMapStore: ObservableObject {
                 snappedCoords[st.n] = corrected
             }
             // Per-line pins + dashed transfer channels (C47).
-            // Only a genuinely separated box (>60 m from the
+            // Only a genuinely separated box (>30 m from the
             // main pin) gets its own pin. Near-crossing
             // interchanges （东直门： main pin ~21 m from both
             // the 2号线 and 首都机场线 platform points) keep
@@ -2737,7 +2737,7 @@ final class RealMapStore: ObservableObject {
                 // drawn along the track itself.
                 let mainOffTrack = nearest(
                     mainPinPt, metreLines[li]).dist
-                guard d > 60, d <= 500, mainOffTrack > 60,
+                guard d > 30, d <= 500, mainOffTrack > 30,
                       !kept.contains(where: {
                           hypot($0.x - p.pt.x,
                                 $0.y - p.pt.y) <= 15
@@ -5407,9 +5407,9 @@ struct RealMap17View: View {
             // lines, under the route trace / pins.
             ForEach(store.transferLinks()) { link in
                 MapPolyline(coordinates: link.coords)
-                    .stroke(Color.primary.opacity(0.65),
+                    .stroke(Color.primary.opacity(0.85),
                             style: StrokeStyle(
-                                lineWidth: 1.25,
+                                lineWidth: 1.75,
                                 lineCap: .round,
                                 dash: link.dashed
                                     ? [6, 5] : []))
@@ -5838,14 +5838,14 @@ struct RealMap16View: UIViewRepresentable {
             // dynamic colour).
             let linkColor = UIColor { trait in
                 trait.userInterfaceStyle == .dark
-                    ? UIColor(white: 1, alpha: 0.65)
-                    : UIColor(white: 0, alpha: 0.55)
+                    ? UIColor(white: 1, alpha: 0.85)
+                    : UIColor(white: 0, alpha: 0.75)
             }
             for link in store.transferLinks() {
                 let line = RealMapPolyline(coordinates: link.coords,
                                            count: link.coords.count)
                 line.strokeUIColor = linkColor
-                line.lineWidth = 1.25
+                line.lineWidth = 1.75
                 line.dashed = link.dashed
                 line.dashPattern = [6, 5]
                 overlays.append(line)

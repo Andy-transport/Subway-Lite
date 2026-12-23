@@ -71,6 +71,15 @@ enum BjPlanData {
     /// Plan-mode search is live only for Beijing while the
     /// 建设图 is the selected map type, the real-map (geo)
     /// overlay is not up, and the 通用 switch is on.
+    /// 建设图检索 switch alone (2026-12-23 user 「22呢」:
+    /// homepage from/to badges must carry construction
+    /// lines whenever the switch is on, even when the
+    /// selected map mode is not 建设图/建设地图).
+    static var switchOn: Bool {
+        (UserDefaults.standard.object(
+            forKey: "metro-plan-search") as? Bool) == true
+    }
+
     static func isActive(city: String) -> Bool {
         guard city == "bj" else { return false }
         let d = UserDefaults.standard

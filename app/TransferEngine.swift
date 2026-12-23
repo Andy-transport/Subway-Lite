@@ -155,9 +155,12 @@ final class TransferEngine {
         // 大兴机场线 badge; the merged name and the 丽泽商务区
         // north end are construction-only. Construction mode
         // active = unchanged.
-        let planInactive = city == "bj" && !BjPlanData.isActive(city: city)
-        let constructionInactive =
-            !ConstructionMap48.isSearchActive(city: city)
+        // 2026-12-23: badge gating follows the 建设图检索
+        // switch itself, not the selected map mode, so the
+        // homepage from/to badges carry 22号线 etc. whenever
+        // the switch is on （红庙「22呢」).
+        let planInactive = city == "bj" && !BjPlanData.switchOn
+        let constructionInactive = !BjPlanData.switchOn
         var out: [LineBadgeInfo] = []
         for k in data.lineOrder {
             guard let l = data.lines[k], l.stations.contains(name) else { continue }
@@ -202,9 +205,36 @@ final class TransferEngine {
         // reversing the 2026-12-13 hide-in-search
         // rule for the construction-on state only.
         // Off = unchanged below.
-        if BjPlanData.isActive(city: city)
-            || ConstructionMap48.isSearchActive(city: city) {
-            return all
+        if BjPlanData.switchOn {
+            // The homepage engine may hold operating-only
+            // data (map mode not 建设图/建设地图), so append
+            // any construction badge the data lacks —
+            // badge only, never routable/searchable here.
+            var out = all
+            func add(_ key: String, _ name: String,
+                     _ color: String) {
+                guard !out.contains(where: {
+                    $0.key == key || $0.name == name
+                }) else { return }
+                out.append(LineBadgeInfo(
+                    key: key, name: name, color: color,
+                    text: lineTextColor(color, key)))
+            }
+            if city == "bj", BjPlanData.line22.contains(name) {
+                add("22", "22号线", "F4C1CA")
+            }
+            for (i, packed) in ConstructionMap48
+                .packedLines(city: city).enumerated() {
+                if city == "bj",
+                   packed.line.hasPrefix("京雄快线") { continue }
+                guard packed.stations.contains(where: {
+                    $0.name == name
+                }) else { continue }
+                add("CON\(i)", packed.line,
+                    ConstructionMap48.searchColorHex(
+                        city: city, packed: packed, base: data))
+            }
+            return out
         }
         func isConstruction(_ ln: LineBadgeInfo) -> Bool {
             ln.key.hasPrefix("CON")

@@ -107,6 +107,9 @@ final class StationsSearchStore: ObservableObject {
     @Published var lineKey: String?
     /// Open station detail (timetable merged into Search).
     @Published var station: String?
+    /// First switch to Beijing Line 22 (user 2026-12-23):
+    /// one-time 人票合一 notice, persisted seen flag.
+    @Published var showLine22Notice = false
     /// Line-stations page view mode （列表 / 通长）; remembered
     /// across launches, default 列表.
     @Published var lineViewMode: LineStationsViewMode = .list {
@@ -227,6 +230,7 @@ final class StationsSearchStore: ObservableObject {
                     || e.lineName($0.name, $0.key).lowercased() == q
             } ?? e.ttLineFiltered(query: name).first
             if let hit = hit {
+                maybeLine22Notice(hit.key)
                 lineKey = hit.key
                 station = nil
                 query = ""
@@ -242,8 +246,17 @@ final class StationsSearchStore: ObservableObject {
 
     // MARK: Line-first picks
 
+    func maybeLine22Notice(_ key: String) {
+        guard city == "bj", key == "22" else { return }
+        let k = "metro-line22-renpiao-notice-seen"
+        guard !UserDefaults.standard.bool(forKey: k) else { return }
+        UserDefaults.standard.set(true, forKey: k)
+        showLine22Notice = true
+    }
+
     func pickLine(_ key: String, diagram: Bool = false) {
         if diagram { lineViewMode = .diagram }
+        maybeLine22Notice(key)
         lineKey = key
         station = nil
         query = ""
@@ -357,6 +370,12 @@ struct StationsSearchRootView: View {
         // hosting page background fills the strip
         // below. Other postures: clearance 0.
         .duoBottomBarViewport()
+        .alert(store.t("line22.notice.title"),
+               isPresented: $store.showLine22Notice) {
+            Button(store.t("line22.notice.ok"), role: .cancel) {}
+        } message: {
+            Text(store.t("line22.notice.body"))
+        }
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageWidth = g.size.width }
