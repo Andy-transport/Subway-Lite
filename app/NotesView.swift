@@ -63,6 +63,25 @@ enum NotesHistoryMode: String {
     case list
 }
 
+/// Single-layer native Liquid Glass for the tall
+/// waterfall cards (C64): system .regular only, no
+/// tint/backing/border/shadow, not tied to map sliders.
+private struct NotesTallCardGlass: ViewModifier {
+    var cornerRadius: CGFloat = 36
+    @ObservedObject private var glass = GlassTintModel.shared
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(
+            cornerRadius: cornerRadius, style: .continuous)
+        Group {
+            if #available(iOS 26.0, *), glass.enabled {
+                content.glassEffect(.regular, in: shape)
+            } else {
+                content.background(Color.metroWhiteCard, in: shape)
+            }
+        }
+    }
+}
+
 final class NotesStore: ObservableObject {
     weak var bridge: NotesBridge?
 
@@ -152,6 +171,16 @@ final class NotesStore: ObservableObject {
         if let raw = UserDefaults.standard.string(forKey: "metro-notes-history-mode"),
            let m = NotesHistoryMode(rawValue: raw) {
             historyMode = m
+        }
+        // C64: user rejected the staggered single-column
+        // list cards; the tall two-column waterfall is
+        // the settled presentation, so switch stored
+        // list users to gallery once.
+        if !UserDefaults.standard.bool(
+            forKey: "metro-notes-gallery-c64") {
+            UserDefaults.standard.set(
+                true, forKey: "metro-notes-gallery-c64")
+            historyMode = .gallery
         }
         loadChains()
     }
@@ -1771,6 +1800,7 @@ struct NotesRootView: View {
                 historyList
             }
         }
+        .background(Color(uiColor: .systemGroupedBackground))
     }
 
     // City name top-left (user spec). Top-right circular button opens a
@@ -2026,7 +2056,7 @@ struct NotesRootView: View {
     /// their content with only a small floor, like Apple
     /// Notes in landscape (user 2026-12-05).
     private var cardMinHeight: CGFloat {
-        galleryColumnCount > 2 ? 120 : galleryColumnWidth * 1.35
+        galleryColumnCount > 2 ? 120 : galleryColumnWidth * 1.52
     }
 
     // Apple Notes masonry with tall vertical cards: every card is at least
@@ -2035,9 +2065,10 @@ struct NotesRootView: View {
     // the columns still stagger instead of aligning in rows.
     // This estimate only balances the columns; the card sizes itself.
     private func estimatedCardHeight(_ chain: NoteChain) -> CGFloat {
-        let titleLines = min(2, max(1, (cardTitle(chain).count + 9) / 10))
-        let previewLines = min(14, max(1, (chainText(chain).count + 11) / 12))
-        let content = 30 + CGFloat(titleLines) * 22 + CGFloat(previewLines) * 20 + 32
+        let titleLines = min(2, max(1, (cardTitle(chain).count + 4) / 5))
+        let previewLines = min(8, max(1, (chainText(chain).count + 7) / 8))
+        let content = 40 + 22 + 8 + CGFloat(titleLines) * 34 + 8
+            + CGFloat(previewLines) * 23
         return max(cardMinHeight, content) + 14
     }
 
@@ -2050,24 +2081,25 @@ struct NotesRootView: View {
                 store.loadChain(chain)
             }
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(dateText(chain.createdAt))
-                    .font(.caption)
+                    .font(.body.weight(.semibold))
                     .foregroundColor(.secondary)
                 Text(cardTitle(chain))
-                    .font(.headline)
+                    .font(.title.weight(.bold))
                     .foregroundColor(.primary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text(chainText(chain))
-                    .font(.subheadline)
+                    .font(.body)
                     .foregroundColor(.secondary)
-                    .lineLimit(14)
+                    .lineLimit(8)
                     .multilineTextAlignment(.leading)
             }
-            .padding(16)
+            .padding(20)
             .frame(maxWidth: .infinity, minHeight: cardMinHeight, alignment: .topLeading)
-            .modifier(NativeGlassCardBackground(cornerRadius: 28))
+            .modifier(NotesTallCardGlass(cornerRadius: 36))
+            .contentShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
             .overlay(alignment: .topTrailing) {
                 if store.selecting {
                     selectionCircle(store.selectedIDs.contains(chain.id))

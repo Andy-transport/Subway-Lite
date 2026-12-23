@@ -59,25 +59,22 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "22号线17站站体轮廓与出入口补齐，出入口与站体相连。",
-            "地图顶部控件改玻璃，站卡不透明度下限抬高。",
-            "12月26日起12月地图自动变为地图。",
-            "运营通知封闭的出入口在地图上自动消失。",
-            "红庙22号线断线连上，金台路站位校对，S6轮廓去掉。",
+            "备忘录改双列高卡瀑布流，单层液态玻璃。",
+            "22号线恢复原路线，出入口按所属线路连对站体，管庄补换乘通道。",
+            "金台路折线修复，地图站卡改原生玻璃。",
+            "横屏出发/到达玻璃点染色减淡。",
         ],
         "zh-Hant": [
-            "22號線17站站體輪廓與出入口補齊，出入口與站體相連。",
-            "地圖頂部控件改玻璃，站卡不透明度下限抬高。",
-            "12月26日起12月地圖自動變為地圖。",
-            "運營通知封閉的出入口在地圖上自動消失。",
-            "紅廟22號線斷線連上，金台路站位校對，S6輪廓去掉。",
+            "備忘錄改雙列高卡瀑布流，單層液態玻璃。",
+            "22號線恢復原路線，出入口按所屬線路連對站體，管莊補換乘通道。",
+            "金台路折線修復，地圖站卡改原生玻璃。",
+            "橫屏出發/到達玻璃點染色減淡。",
         ],
         "en": [
-            "Line 22 station bodies and exits completed for 17 stations, exits connected to station bodies.",
-            "Map top controls are glass; station-card opacity floor raised.",
-            "From 26 December the December map automatically becomes the map.",
-            "Exits closed in service notices disappear from the map automatically.",
-            "Hongmiao Line 22 gap joined, Jintailu position checked, S6 outline removed.",
+            "Notes are now a two-column tall-card waterfall in single-layer Liquid Glass.",
+            "Line 22 route restored; exits connect to their own line's station body; Guanzhuang transfer channel added.",
+            "Jintailu kink fixed; map station card is native glass.",
+            "Landscape departure/arrival glass dots are less saturated.",
         ],
     ]
 
@@ -90,7 +87,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C63" else { return nil }
+        guard build == "26C64" else { return nil }
         return Self.c35Lines[language]
     }
 

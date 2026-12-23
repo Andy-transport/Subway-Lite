@@ -6173,8 +6173,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             let glass = UIVisualEffectView(effect: mapCardGlassEffect())
             // Plate-only alpha from the 地图站卡透明度
             // slider (content host above stays opaque).
-            glass.alpha = GlassSettings.enabled
-                ? mapCardGlassPlateAlpha() : 1
+            glass.alpha = 1 // C64 plain native glass
             glass.translatesAutoresizingMaskIntoConstraints = false
             mapCardView.addSubview(glass)
             mapCardGlassView = glass
@@ -6341,7 +6340,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if #available(iOS 26.0, *), GlassSettings.enabled {
             glass.effect = mapCardGlassEffect()
             glass.backgroundColor = nil
-            glass.alpha = mapCardGlassPlateAlpha()
+            glass.alpha = 1 // C64 plain native glass
         } else if #available(iOS 26.0, *) {
             glass.effect = nil
             glass.backgroundColor = metroWhiteCardColor
@@ -6365,13 +6364,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // 「卡片玻璃怎么又没了？」), plate alpha
             // from the 地图站卡透明度 slider. Tint
             // fixed; the slider moves transparency only.
-            let glass = UIGlassEffect(style: .regular)
-            glass.tintColor = UIColor {
-                $0.userInterfaceStyle == .dark
-                    ? UIColor(white: 0, alpha: 0.32)
-                    : UIColor(white: 1, alpha: 0.42)
-            }
-            return glass
+            // C64: plain native glass, no tint.
+            return UIGlassEffect(style: .regular)
         }
         return UIBlurEffect(style: .systemThickMaterial)
     }

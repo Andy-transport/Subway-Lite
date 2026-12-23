@@ -1801,6 +1801,7 @@ final class RealMapStore: ObservableObject {
         var id: String
         var name: String
         var colorHex: String
+        var lineKey: String = ""
         var kind: Kind = .schematic
         var center: CLLocationCoordinate2D
         var coords: [CLLocationCoordinate2D]
@@ -2114,8 +2115,22 @@ final class RealMapStore: ObservableObject {
             computeSnappedCoords()
             snappedModelVersion = modelVersion
         }
-        return transferLinkPaths
+        var links = transferLinkPaths
             + constructionTransferLinks()
+        // C64: 管庄八通线/22号线 bodies sit apart with
+        // no channel drawn (user screenshot). Join the
+        // two structure-body centres on the faces that
+        // draw 22号线; polyline itself untouched.
+        if city == "bj", planOverlay,
+           let a = structureGeoms["管庄"]?
+               .first(where: { $0.line == "1" })?.center,
+           let b = structureGeoms["管庄"]?
+               .first(where: { $0.line == "22" })?.center {
+            links.append(TransferLinkPath(
+                id: "guanzhuang|1-22", coords: [a, b],
+                dashed: dec2026Overlay))
+        }
+        return links
     }
 
     private var constructionLinkCache: [TransferLinkPath] = []
@@ -2770,6 +2785,20 @@ final class RealMapStore: ObservableObject {
             // Deliberately NOT a general crossing rule —
             // every other station keeps the snap/cluster
             // gates above; bundled JSON untouched.
+            // C64 single-station correction （金台路折线，
+            // user 2026-12-23): pin at the 6/14 crossing
+            // from the bundled track slices so the straight
+            // 6号线 alignment cannot kink at the station.
+            if e.city == "bj", st.n == "金台路" {
+                let corrected = realMapDisplayCoord(
+                    lat: 39.921592, lng: 116.472341)
+                mainPinPt = (
+                    (corrected.longitude - base.longitude)
+                        * kx,
+                    (corrected.latitude - base.latitude)
+                        * ky)
+                snappedCoords[st.n] = corrected
+            }
             if e.city == "bj", st.n == "苹果园" {
                 let corrected = realMapDisplayCoord(
                     lat: 39.924553, lng: 116.172256)
@@ -4061,6 +4090,7 @@ final class RealMapStore: ObservableObject {
                     angle: Double,
                     center: CLLocationCoordinate2D)] = []
         func add(name: String, colorHex: String,
+                 lineKey: String = "",
                  center: CLLocationCoordinate2D,
                  axis: (CLLocationCoordinate2D,
                         CLLocationCoordinate2D),
@@ -4127,6 +4157,7 @@ final class RealMapStore: ObservableObject {
             out.append(StationOutline(
                 id: "outline|\(out.count)|\(name)",
                 name: name, colorHex: colorHex,
+                lineKey: lineKey,
                 kind: kind,
                 center: center, coords: coords))
         }
@@ -4273,6 +4304,7 @@ final class RealMapStore: ObservableObject {
                             out.append(StationOutline(
                                 id: "structure|\(out.count)|\(name)|\(k)",
                                 name: name, colorHex: l.color,
+                                lineKey: k,
                                 kind: geom.kind,
                                 center: geom.center,
                                 coords: geom.coords))
@@ -4348,7 +4380,7 @@ final class RealMapStore: ObservableObject {
                             ?? chordAxis(center: center,
                                          prev: prev, next: next)
                         else { continue }
-                        add(name: name, colorHex: l.color,
+                        add(name: name, colorHex: l.color, lineKey: k,
                             center: center, axis: axis,
                             kind: .estimated,
                             halfLen: 90.0, halfWid: 14.0)
@@ -4390,12 +4422,12 @@ final class RealMapStore: ObservableObject {
                 // estimates (dashed 180x28 m), never as
                 // the solid schematic platform box.
                 if dec22 {
-                    add(name: name, colorHex: l.color,
+                    add(name: name, colorHex: l.color, lineKey: k,
                         center: center, axis: axis,
                         kind: .estimated,
                         halfLen: 90.0, halfWid: 14.0)
                 } else {
-                    add(name: name, colorHex: l.color,
+                    add(name: name, colorHex: l.color, lineKey: k,
                         center: center, axis: axis)
                 }
             }
@@ -4417,7 +4449,7 @@ final class RealMapStore: ObservableObject {
                lineName: "M101线一期") {
             add(name: "北运河东",
                 colorHex: e.data.lines["22"]?.color
-                    ?? "F4C1CA",
+                    ?? "F4C1CA", lineKey: "22",
                 center: line22.center,
                 axis: (line22.start, line22.end),
                 kind: .estimated,
@@ -4426,7 +4458,7 @@ final class RealMapStore: ObservableObject {
                 .first { $0.line.hasPrefix("M101") }
                 .map { constructionColorHex(for: $0) }
                 ?? "8E8E93"
-            add(name: "北运河东", colorHex: m101Color,
+            add(name: "北运河东", colorHex: m101Color, lineKey: "M101",
                 center: m101.center,
                 axis: (m101.start, m101.end),
                 kind: .estimated,
@@ -4510,7 +4542,7 @@ final class RealMapStore: ObservableObject {
                                 prev: prev, next: next)
                         else { continue }
                         add(name: station.name,
-                            colorHex: colorHex,
+                            colorHex: colorHex, lineKey: line.line,
                             center: center, axis: axis,
                             kind: .estimated,
                             halfLen: 90.0, halfWid: 14.0)
@@ -4562,6 +4594,7 @@ final class RealMapStore: ObservableObject {
                     out.append(StationOutline(
                         id: "structure22|\(out.count)|\(name)",
                         name: name, colorHex: color22,
+                        lineKey: "22",
                         kind: .face, center: geom.center,
                         coords: geom.coords))
                     continue
@@ -4577,7 +4610,7 @@ final class RealMapStore: ObservableObject {
                     ?? chordAxis(center: center,
                                  prev: prev, next: next)
                 else { continue }
-                add(name: name, colorHex: color22,
+                add(name: name, colorHex: color22, lineKey: "22",
                     center: center, axis: axis,
                     kind: .estimated,
                     halfLen: 90.0, halfWid: 14.0)
@@ -5838,15 +5871,58 @@ struct RealMap17View: View {
     private func exitConnectorTarget(
         _ exit: RealMapStore.StationExit
     ) -> CLLocationCoordinate2D? {
-        let outlines = store.stationOutlines()
+        // C64: exits join the body of the line they
+        // belong to (GeoJSON notes), never whichever
+        // body vertex happens to be nearest — 管庄
+        // A/B exits are 八通线 (line 1), C/D/E are
+        // 22号线; 运河商务区 A/B/D are 6号线, C/E/F/G
+        // are 22号线. Unlisted stations keep nearest.
+        let owner: String? = {
+            switch exit.station {
+            case "管庄":
+                return ["C", "D", "E1", "E2"]
+                    .contains(exit.letter) ? "22" : "1"
+            case "运河商务区":
+                return ["C", "E", "F", "G"]
+                    .contains(exit.letter) ? "22" : "6"
+            default: return nil
+            }
+        }()
+        var outlines = store.stationOutlines()
             .filter { $0.name == exit.station }
+        if let owner {
+            let owned = outlines.filter {
+                $0.lineKey == owner
+            }
+            if !owned.isEmpty { outlines = owned }
+        }
+        // Nearest point on the outline edge (not just
+        // a vertex, which dragged lines to corners).
         var best: CLLocationCoordinate2D?
         var bestD = Double.greatestFiniteMagnitude
-        for outline in outlines {
-            for p in outline.coords {
-                let d = hypot(p.latitude - exit.coord.latitude,
-                              p.longitude - exit.coord.longitude)
-                if d < bestD { bestD = d; best = p }
+        let kx = 111_320 * cos(exit.coord.latitude * .pi / 180)
+        for outline in outlines where outline.coords.count >= 2 {
+            for i in outline.coords.indices {
+                let a = outline.coords[i]
+                let b = outline.coords[
+                    (i + 1) % outline.coords.count]
+                let ax = (a.longitude - exit.coord.longitude) * kx
+                let ay = (a.latitude - exit.coord.latitude) * 111_320
+                let bx = (b.longitude - exit.coord.longitude) * kx
+                let by = (b.latitude - exit.coord.latitude) * 111_320
+                let dx = bx - ax, dy = by - ay
+                let len2 = dx * dx + dy * dy
+                let t = len2 > 0
+                    ? max(0, min(1, -(ax * dx + ay * dy) / len2))
+                    : 0
+                let qx = ax + t * dx, qy = ay + t * dy
+                let d = hypot(qx, qy)
+                if d < bestD {
+                    bestD = d
+                    best = CLLocationCoordinate2D(
+                        latitude: exit.coord.latitude + qy / 111_320,
+                        longitude: exit.coord.longitude + qx / kx)
+                }
             }
         }
         if let best { return best }
@@ -6930,20 +7006,22 @@ struct NativeGlassCardBackground: ViewModifier {
             // over the dark map read as a solid black
             // plate; light tint 0.25/0.35 only, map/lines
             // faintly show through).
-            content.background {
-                shape.fill(Color.clear)
-                    .glassEffect(
-                        .regular.tint(
-                            colorScheme == .dark
-                                ? Color.black.opacity(
-                                    stationCard ? 0.32 : 0.25)
-                                : Color.white.opacity(
-                                    stationCard ? 0.42 : 0.35)),
-                        in: shape)
-                    .opacity(stationCard
-                        ? Double(GlassSettings
-                            .mapStationCardPlateAlpha)
-                        : realMapBadgePlateAlpha())
+            if stationCard {
+                // C64: map station card is plain native
+                // Liquid Glass — system .regular, no
+                // tint, no plate-opacity overlay.
+                content.glassEffect(.regular, in: shape)
+            } else {
+                content.background {
+                    shape.fill(Color.clear)
+                        .glassEffect(
+                            .regular.tint(
+                                colorScheme == .dark
+                                    ? Color.black.opacity(0.25)
+                                    : Color.white.opacity(0.35)),
+                            in: shape)
+                        .opacity(realMapBadgePlateAlpha())
+                }
             }
         } else if liquidGlass {
             content.background(Color.metroWhiteCard, in: shape)

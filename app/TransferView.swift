@@ -3482,8 +3482,8 @@ struct TransferHomeView: View {
                 if #available(iOS 26.0, *), GlassSettings.enabled {
                     Circle().fill(Color.clear)
                         .glassEffect(.regular.tint(
-                            isFrom ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255)
-                                   : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255)),
+                            isFrom ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255).opacity(0.55)
+                                   : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255).opacity(0.55)),
                             in: Circle())
                 } else {
                     Circle()
