@@ -472,6 +472,7 @@ final class RealMapStore: ObservableObject {
         // instead of latching the smoothing fallback forever
         // (user 2026-12-13: 26A76 东四仍斜直线）.
         loadTrackData(c)
+        loadStationExits(c)
         loadStructureData(c)
         if c != city || engine == nil || planOverlay != loadedPlanOverlay {
             city = c
@@ -1316,6 +1317,50 @@ final class RealMapStore: ObservableObject {
     // Parsed once per city into display (GCJ-02) coords.
     // Cities without the file keep an empty table and every
     // segment falls back to the Catmull-Rom curve.
+    struct StationExit: Identifiable {
+        var id: String { "\(station)|\(letter)" }
+        var station: String
+        var letter: String
+        var coord: CLLocationCoordinate2D
+    }
+    @Published private(set) var stationExits: [StationExit] = []
+    private var exitsCity: String?
+    /// 出入口 ABCD 口钉 (user 2026-12-23): OSM
+    /// railway=subway_entrance points matched to the
+    /// official exit letters (station-exits/<city>.json,
+    /// Beijing 221 stations / 794 exits; unmatched or
+    /// unlettered OSM points are not drawn — no invented
+    /// exits). WGS-84 -> GCJ-02 like track data.
+    private func loadStationExits(_ c: String) {
+        if exitsCity == c { return }
+        exitsCity = c
+        stationExits = []
+        guard let url = TransferDataLoader.urlForPath(
+                "station-exits/\(c).json")
+                ?? Bundle.main.url(forResource: c,
+                    withExtension: "json",
+                    subdirectory: "station-exits"),
+              let data = try? Data(contentsOf: url),
+              let obj = try? JSONSerialization.jsonObject(
+                  with: data) as? [String: Any],
+              let exits = obj["exits"] as? [String: Any]
+        else { return }
+        var out: [StationExit] = []
+        for (station, val) in exits {
+            for row in (val as? [[Any]] ?? []) {
+                guard row.count >= 3,
+                      let letter = row[0] as? String,
+                      let lat = (row[1] as? NSNumber)?.doubleValue,
+                      let lon = (row[2] as? NSNumber)?.doubleValue
+                else { continue }
+                out.append(StationExit(
+                    station: station, letter: letter,
+                    coord: realMapDisplayCoord(lat: lat, lng: lon)))
+            }
+        }
+        stationExits = out
+    }
+
     private var trackSegs: [String: [String: [CLLocationCoordinate2D]]] = [:]
     private var trackCity: String?
     /// In-flight async track load (city + generation). Parsing
@@ -5482,6 +5527,23 @@ struct RealMap17View: View {
                         .allowsHitTesting(false)
                 }
             }
+            // 出入口 letter chips, street zoom only
+            // (span < 0.02) + culled to the camera area.
+            ForEach(visibleExits()) { exit in
+                Annotation("", coordinate: exit.coord,
+                           anchor: .center) {
+                    Text(exit.letter)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 2)
+                        .background(Color(red: 0.05, green: 0.45,
+                                          blue: 0.75),
+                                    in: RoundedRectangle(
+                                        cornerRadius: 4))
+                        .allowsHitTesting(false)
+                }
+            }
             // Route station dots on top of the network pins,
             // always shown (no zoom gate — the route is the
             // focus). White fill, deepened segment-colour
@@ -5672,6 +5734,19 @@ struct RealMap17View: View {
         let padLat = c.span.latitudeDelta * 0.95
         let padLng = c.span.longitudeDelta * 0.95
         return all.filter {
+            abs($0.coord.latitude - c.center.latitude) <= padLat
+                && abs($0.coord.longitude - c.center.longitude)
+                    <= padLng
+        }
+    }
+
+    private func visibleExits()
+        -> [RealMapStore.StationExit] {
+        guard let c = cullRegion,
+              c.span.latitudeDelta < 0.02 else { return [] }
+        let padLat = c.span.latitudeDelta * 0.95
+        let padLng = c.span.longitudeDelta * 0.95
+        return store.stationExits.filter {
             abs($0.coord.latitude - c.center.latitude) <= padLat
                 && abs($0.coord.longitude - c.center.longitude)
                     <= padLng
@@ -6070,7 +6145,7 @@ struct RealMap16View: UIViewRepresentable {
                 let glass = UIGlassEffect(style: .regular)
                 // Neutral glass: explicitly clear any tint
                 // a reused view may still carry.
-                glass.tintColor = nil
+                glass.tintColor = tint
                 chip.effect = glass
                 chip.backgroundColor = nil
                 chip.alpha = CGFloat(
@@ -6084,10 +6159,8 @@ struct RealMap16View: UIViewRepresentable {
             // Neutral glass takes the adaptive label
             // colour; only the solid line-colour fallback
             // uses the contrast pick.
-            label.textColor = useGlass
-                ? .label
-                : (realMapBadgeSolidTextIsWhite(
-                    hex: badge.colorHex) ? .white : .black)
+            label.textColor = realMapBadgeSolidTextIsWhite(
+                    hex: badge.colorHex) ? .white : .black
             let w = (badge.text as NSString).size(
                 withAttributes: [
                     .font: UIFont.systemFont(
@@ -6522,10 +6595,8 @@ struct MapLineBadgeView: View {
         // solid line-colour fallback (glass off / pre-26)
         // keeps the white/dark contrast pick by line
         // colour lightness.
-        let fg: Color = useGlass
-            ? .primary
-            : (realMapBadgeSolidTextIsWhite(
-                hex: badge.colorHex) ? .white : .black)
+        let fg: Color = realMapBadgeSolidTextIsWhite(
+                hex: badge.colorHex) ? .white : .black
         // Text only, centred — no leading dot (user
         // 2026-12-22 「所有点去掉」).
         let label = Text(badge.text)
@@ -6542,7 +6613,7 @@ struct MapLineBadgeView: View {
             // the text — never the whole capsule.
             label.background {
                 Capsule().fill(Color.clear)
-                    .glassEffect(.regular, in: Capsule())
+                    .glassEffect(.regular.tint(tint), in: Capsule())
                     .opacity(realMapBadgePlateAlpha())
             }
         } else {

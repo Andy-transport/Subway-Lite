@@ -1649,35 +1649,40 @@ struct LiquidGlassToggleView: View {
                 Text(store.t("more.glass.desc"))
             }
             Section {
-                glassSliderRow(
-                    title: store.t("more.glass.master"),
-                    value: store.glassMaster) {
-                        store.setGlassMaster(percent: $0)
-                    }
                 glassSwitchRow(
                     title: store.t("more.glass.offBadgeRatio"),
                     isOn: store.glassMasterOn) {
                         store.setGlassScopeOn(scope: "master", on: $0)
-                    }
-                glassSliderRow(
-                    title: store.t("more.glass.general"),
-                    value: store.glassGeneral) {
-                        store.setGlass(scope: "general", percent: $0)
                     }
                 glassSwitchRow(
                     title: store.t("more.glass.offBadgeGlass"),
                     isOn: store.glassGeneralOn) {
                         store.setGlassScopeOn(scope: "general", on: $0)
                     }
-                glassSliderRow(
-                    title: store.t("more.glass.query"),
-                    value: store.glassQuery) {
-                        store.setGlass(scope: "query", percent: $0)
-                    }
                 glassSwitchRow(
                     title: store.t("more.glass.offTimetableGlass"),
                     isOn: store.glassQueryOn) {
                         store.setGlassScopeOn(scope: "query", on: $0)
+                    }
+                glassSwitchRow(
+                    title: store.t("more.glass.offHomeRatio"),
+                    isOn: glass.homeEnabled) {
+                        GlassSettings.homeEnabled = $0
+                    }
+                glassSliderRow(
+                    title: store.t("more.glass.master"),
+                    value: store.glassMaster) {
+                        store.setGlassMaster(percent: $0)
+                    }
+                glassSliderRow(
+                    title: store.t("more.glass.general"),
+                    value: store.glassGeneral) {
+                        store.setGlass(scope: "general", percent: $0)
+                    }
+                glassSliderRow(
+                    title: store.t("more.glass.query"),
+                    value: store.glassQuery) {
+                        store.setGlass(scope: "query", percent: $0)
                     }
                 glassSliderRow(
                     title: store.t("more.glass.timetable"),
@@ -1707,11 +1712,6 @@ struct LiquidGlassToggleView: View {
                                 * 100).rounded())) {
                         GlassSettings.badgeHomeTransparency =
                             CGFloat($0) / 100
-                    }
-                glassSwitchRow(
-                    title: store.t("more.glass.offHomeRatio"),
-                    isOn: glass.homeEnabled) {
-                        GlassSettings.homeEnabled = $0
                     }
                 glassSliderRow(
                     title: store.t("more.glass.badgeMap"),

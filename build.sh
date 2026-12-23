@@ -841,6 +841,9 @@ test -f "$APP_ROOT/timetable/bj-full.json" || { echo "ERROR: timetable/bj-full.j
 # reads station-info/<city>.json; Beijing only for now).
 mkdir -p "$APP_ROOT/station-info"
 for f in web/station-info/*.json; do cp "$f" "$APP_ROOT/station-info/"; done
+mkdir -p "$APP_ROOT/station-exits"
+for f in web/station-exits/*.json; do cp "$f" "$APP_ROOT/station-exits/"; done
+test -f "$APP_ROOT/station-exits/bj.json" || { echo "ERROR: station-exits/bj.json missing - 出入口口钉 would not draw" >&2; exit 1; }
 test -f "$APP_ROOT/station-info/bj.json" || { echo "ERROR: station-info/bj.json missing - map card would show 暂无数据" >&2; exit 1; }
 # Real track geometry for the real map (all cities, user
 # 2026-12-13 「全部更换」; web/gen_track_geo.py +

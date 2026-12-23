@@ -3475,9 +3475,22 @@ struct TransferHomeView: View {
             }
         }()
         return HStack(alignment: .top, spacing: 10) {
-            Circle()
-                .fill(isFrom ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255)
-                             : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255))
+            // 出发/到达点改玻璃 (user 2026-12-23): single-layer
+            // native glass tinted green/red; solid fallback
+            // pre-26 / glass off.
+            Group {
+                if #available(iOS 26.0, *), GlassSettings.enabled {
+                    Circle().fill(Color.clear)
+                        .glassEffect(.regular.tint(
+                            isFrom ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255)
+                                   : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255)),
+                            in: Circle())
+                } else {
+                    Circle()
+                        .fill(isFrom ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255)
+                                     : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255))
+                }
+            }
                 .frame(width: 16, height: 16)
                 // Dot centre on the 18pt text centre: the label
                 // and the field share the same top (no top
