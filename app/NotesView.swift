@@ -2144,9 +2144,7 @@ struct NotesRootView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(Color(uiColor: .secondarySystemBackground),
-                        in: RoundedRectangle(cornerRadius: 24,
-                                             style: .continuous))
+            .modifier(NativeGlassCardBackground(cornerRadius: 24, liquidGlass: true))
             .padding(.leading, staggered ? 36 : 0)
             .padding(.trailing, staggered ? 0 : 36)
             .contentShape(Rectangle())
