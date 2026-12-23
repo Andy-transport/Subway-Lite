@@ -1704,18 +1704,21 @@ extension TransferEngine {
             case .before:
                 return NextTrainEstimate(kind: .beforeFirst, time: fn.first,
                                          mins: fn.mins, isLast: false,
-                                         isFirst: true, isEstimate: false,
+                                         isFirst: true,
+                                         isEstimate: fn.estimated,
                                          direction: d.dir)
             case .over:
                 return NextTrainEstimate(kind: .afterLast, time: fn.last,
                                          mins: 0, isLast: true,
-                                         isEstimate: false, direction: d.dir)
+                                         isEstimate: fn.estimated,
+                                         direction: d.dir)
             case .run:
                 guard let dep = fn.deps.first else { return nil }
                 return NextTrainEstimate(kind: .running, time: dep.time,
                                          mins: dep.mins, isLast: dep.isLast,
                                          isFirst: dep.isFirst,
-                                         isEstimate: false, isShort: dep.isShort,
+                                         isEstimate: fn.estimated,
+                                         isShort: dep.isShort,
                                          terminus: dep.terminus, direction: d.dir)
             }
         }

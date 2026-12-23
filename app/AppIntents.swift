@@ -355,6 +355,19 @@ enum SubwayTimetable {
     /// no pinyin tier.
     private static var stationPinyin: [String: [String: (py: String, ini: String)]] = [:]
 
+    /// 22号线 opening is unified 2026-12-26 (C65): its
+    /// first/last + derived minute grid (bj.json/bj-full
+    /// "22") stay out of Siri answers before that date.
+    /// Self-contained copy (this file compiles alone);
+    /// mirrors Dec2026MapSwitch in PlanData.swift.
+    static var line22Opened: Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let day = cal.date(from: DateComponents(
+            year: 2026, month: 12, day: 26)) else { return false }
+        return Date() >= day
+    }
+
     static func load() {
         loadLock.lock()
         defer { loadLock.unlock() }
@@ -377,6 +390,7 @@ enum SubwayTimetable {
                 guard let lines = rawLines as? [String: Any] else { continue }
                 var byLine: [String: [String: [String: [Int]]]] = [:]
                 for (lineKey, rawDirs) in lines {
+                    if lineKey == "22", !line22Opened { continue }
                     guard let dirs = rawDirs as? [String: Any] else { continue }
                     var byDir: [String: [String: [Int]]] = [:]
                     for (dir, rawBuckets) in dirs {
@@ -465,6 +479,8 @@ enum SubwayTimetable {
                     guard let lines = rawLines as? [String: Any] else { continue }
                     var byLine: [String: [DirEntry]] = [:]
                     for (lineKey, rawDirs) in lines {
+                        if city == "bj", lineKey == "22",
+                           !line22Opened { continue }
                         guard let dirs = rawDirs as? [[String: Any]] else { continue }
                         byLine[lineKey] = dirs.map { d in
                             DirEntry(dir: (d["dir"] as? String) ?? "",

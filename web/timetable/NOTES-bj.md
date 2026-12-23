@@ -648,3 +648,26 @@ in ~/workspace/bj-timetable-harvest/special-marks/. Local only.
 - 禁止重跑 convert_bj_full.py / gen_stations.py / gen_routes.py /
   finalize_routes.py 覆盖定点修复（convert 已加防覆盖断言；finalize
   的 LINES 与 routes.json 其他线路已漂移，重跑前须逐线对齐）。
+
+## 22号线 (C65, 2026-12-23)
+
+- Sources: user photo 首末班车时间表 (first/last; pink = 作者推测：
+  甘露园/运河商务区/芙蓉西路/北运河东/齐心庄/马昌营） + docx
+  《北京地铁22号线全线各站站台分时段列车时刻表-v3》（推算版，
+  工作日/双休日逐分钟，蓝色=小交路红庙—潞源东）.
+- `bj.json` "22": 20 stations, dirs 红庙/平谷， shortDir 潞源东
+  where published; pink stations carry `"est": 1` (dir-level:
+  运河商务区/芙蓉西路/北运河东 eastbound lasts are black in the
+  photo but share the row's 预估 label).
+- `bj-full.json` "22": 37 directions (docx has no 潞源东往平谷
+  grid; its first 05:59 is in bj.json, last stays null), every
+  grid `"est": 1` — derived minutes, app labels 预估 everywhere
+  (full-day grid, next trains, route anchoring).
+- Regenerate: `parse_line22_docx.py <docx> sections.json` then
+  `gen_line22.py sections.json` (cross-checks docx headers and
+  grid endpoints against the photo table; asserts on mismatch).
+- Opening unified 2026-12-26: before that, timetable shows only
+  with 建设图检索 on (main app); Siri/widget from 2026-12-26.
+- Source anomalies kept verbatim: 北运河东往红庙末班 22:38
+  (neighbours 芙蓉西路 22:51 / 潞源 22:46 — out of sequence in
+  both photo and docx); 燕郊 both-direction last 22:36.

@@ -159,7 +159,10 @@ final class TransferEngine {
         // switch itself, not the selected map mode, so the
         // homepage from/to badges carry 22号线 etc. whenever
         // the switch is on （红庙「22呢」).
+        // 22号线 opens 2026-12-26 (unified): badge shows in
+        // ordinary mode from that date.
         let planInactive = city == "bj" && !BjPlanData.switchOn
+            && !Dec2026MapSwitch.active
         let constructionInactive = !BjPlanData.switchOn
         var out: [LineBadgeInfo] = []
         for k in data.lineOrder {

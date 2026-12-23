@@ -84,16 +84,19 @@ extension TransferEngine {
     /// Data order itself is untouched.
     func ttLineList() -> [TtLineInfo] {
         var out: [TtLineInfo] = []
+        // 22号线 opens 2026-12-26 (unified): from that date
+        // it lists in ordinary mode when the data carries it.
         let planInactive = city == "bj" && !BjPlanData.isActive(city: city)
+            && !Dec2026MapSwitch.active
         for k in data.lineOrder {
             // JXB （昝岗支线） is merged into 大兴机场线-京雄快线
             // for display (user 2026-12-12 合二为一）: the line
             // list shows one line; 昝岗 appears as the branch
             // station off 雄安 in the DAX station list.
-            // 26C30: 22号线线路加回（取消的只是时刻表）;
-            // construction gating unchanged — ordinary mode
-            // hides it, 建设图 mode lists it. Timetable stays
-            // cancelled via dirsFor below.
+            // 26C30: 22号线线路加回. C65: timetable restored
+            // (首末班 + 推算逐分钟， labelled 预估); ordinary
+            // mode hides the line until the unified opening
+            // date 2026-12-26, 建设图 mode lists it before.
             if k == "JXB" || (planInactive && k == "22") { continue }
             // Packed construction lines (CON*) list only
             // while the 建设地图 is selected (user
@@ -357,6 +360,9 @@ extension TransferEngine {
         var mins: Int = 0
         var deps: [Dep] = []
         var lastSvcMin: Int = 0   // last departure, service-day minutes
+        /// Minutes come from a derived grid (22号线推算版),
+        /// not an operator table — label 预估.
+        var estimated: Bool = false
     }
 
     func fullTimes(station: String, line: String, dir: String) -> FullDirTimes? {
@@ -385,7 +391,7 @@ extension TransferEngine {
     /// Line-level, not station-level — a station missing
     /// its own table on a covered line keeps its entry and
     /// the page falls back to first/last there.
-    /// Lines with no table anywhere （亦庄T1 / 西郊线 / 22号线，
+    /// Lines with no table anywhere （亦庄T1 / 西郊线，
     /// and every line in cities without a `-full.json`) get
     /// no timetable entry at all.
     func hasFullTimetable(line: String) -> Bool {
@@ -494,10 +500,11 @@ extension TransferEngine {
         if nowSvc < Double(first) {
             return FullNext(kind: .before, first: fmt(first),
                             mins: Int((Double(first) - nowSvc).rounded(.up)),
-                            lastSvcMin: last)
+                            lastSvcMin: last, estimated: ft.estimated)
         }
         if nowSvc > Double(last) {
-            return FullNext(kind: .over, last: fmt(last), lastSvcMin: last)
+            return FullNext(kind: .over, last: fmt(last), lastSvcMin: last,
+                            estimated: ft.estimated)
         }
         let upcoming = deps.filter { Double($0) >= nowSvc }.prefix(3).map { m in
             FullNext.Dep(time: fmt(m),
@@ -505,7 +512,8 @@ extension TransferEngine {
                          isLast: m == last, isShort: short.contains(m),
                          terminus: term[m], isFirst: m == first)
         }
-        return FullNext(kind: .run, deps: Array(upcoming), lastSvcMin: last)
+        return FullNext(kind: .run, deps: Array(upcoming), lastSvcMin: last,
+                        estimated: ft.estimated)
     }
 
     /// Estimated current station of the train that next
@@ -670,7 +678,7 @@ extension TransferEngine {
             case .run:
                 return NextTrainsResult(kind: .run, items: fn.deps.map {
                     NextTrainsResult.Item(time: $0.time, mins: $0.mins,
-                                          est: false, last: $0.isLast,
+                                          est: fn.estimated, last: $0.isLast,
                                           short: $0.isShort,
                                           terminus: $0.terminus)
                 })
@@ -818,7 +826,17 @@ extension TransferEngine {
     /// no entry at this station (澳门 intermediate
     /// stations etc.). Synthesised rows are estimated.
     func dirsFor(station: String, line: String) -> [TimetableDir] {
-        if line == "22" { return [] } // 26C29
+        // 22号线首末班/逐分钟推算表接入 (C65, 2026-12-23,
+        // reversing the 26C29 cancellation). Opening is
+        // unified 2026-12-26: before that the timetable
+        // shows only with the 建设图检索 switch on
+        // (construction / December-map preview, pink-station
+        // and per-minute values labelled 预估); from
+        // 2026-12-26 it shows in ordinary mode too.
+        if line == "22", city == "bj",
+           !BjPlanData.switchOn, !Dec2026MapSwitch.active {
+            return []
+        }
         let real = data.timetable[station]?[line] ?? []
         if !real.isEmpty { return real }
         // Branch keys whose timetable lives under the
@@ -1291,6 +1309,9 @@ extension TransferEngine {
             return estimatedDayTable(station: station, line: line,
                                      dir: dir, weekend: weekend)
         }
+        // Derived grid (22号线推算版): same grid display,
+        // labelled 预估 like the B34 derived tables.
+        let gridEstimated = ft.estimated
         var raw = weekend ? ft.weekend : ft.weekday
         var short = weekend ? ft.shortWeekend : ft.shortWeekday
         var term = weekend ? ft.terminusWeekend : ft.terminusWeekday
@@ -1349,7 +1370,8 @@ extension TransferEngine {
             dwell: dwell,
             dwellLegend: ft.dwellLegend.filter {
                 Set(dwell.values).contains($0.terminus)
-            })
+            },
+            estimated: gridEstimated)
     }
 
     /// Whether "today" (service-day) uses the weekend table.

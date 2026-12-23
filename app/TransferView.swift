@@ -217,6 +217,22 @@ final class TransferStore: ObservableObject {
     }
 
     init() {
+        // C65 Live Activity recovery: a system-hidden
+        // island (horizontal swipe on the Dynamic
+        // Island hides it while the lock-screen card
+        // stays) only comes back on a later update.
+        // While awaiting a transfer the progress key
+        // is frozen, so no tick ever posts one.
+        // Returning to the foreground force-posts the
+        // current state once (alert only if the state
+        // actually changed while backgrounded, when
+        // the 10 s timer was suspended).
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.tripActive else { return }
+            self.tripTick(forcePost: true, alertIfChanged: true)
+        }
         history = TransferHistory.load()
         if let p = UserDefaults.standard.string(forKey: "metro-payment"),
            ["card", "cash", "applepay"].contains(p) {
@@ -1318,7 +1334,10 @@ final class TransferStore: ObservableObject {
         tripAwaitingBoarding = false
         tripSegStartMs = Date().timeIntervalSince1970 * 1000
         pageTripIdx = e.tripSegStartIndex(r, tripSegIdx)
-        tripTick(forcePost: true)
+        // Confirming boarding is a meaningful state
+        // change: alert update so a system-hidden
+        // island re-presents (C65).
+        tripTick(forcePost: true, alert: true)
     }
 
     func exitPageTrip() {
@@ -1394,7 +1413,8 @@ final class TransferStore: ObservableObject {
         bridge?.transferSyncSelectedRoute()
     }
 
-    func tripTick(forcePost: Bool = false) {
+    func tripTick(forcePost: Bool = false, alert: Bool = false,
+                  alertIfChanged: Bool = false) {
         guard tripActive else { return }
         let p = currentProgress()
         if p.done {
@@ -1409,10 +1429,23 @@ final class TransferStore: ObservableObject {
         // Post to the island only when something visible
         // changed (next station / awaiting / remaining), not
         // on every 10 s tick.
+        // C65: a visible change (entering a transfer,
+        // next station advancing, segment switch) is a
+        // meaningful state change — its update carries
+        // relevanceScore 100 + an alert configuration
+        // natively so an island the system temporarily
+        // hid (swipe-away; lock-screen card remains)
+        // re-presents instead of staying gone while
+        // the state is frozen. Ordinary ticks post
+        // nothing; a forced re-post of an unchanged
+        // state (foreground return) stays silent.
         let key = progressKey(p)
-        if forcePost || key != tripLastPostedKey {
+        let changed = key != tripLastPostedKey
+        if forcePost || changed {
             tripLastPostedKey = key
-            bridge?.transferTripPost(tripPayload(action: "update", p: p))
+            bridge?.transferTripPost(tripPayload(
+                action: "update", p: p,
+                alert: alert || changed && (alertIfChanged || !forcePost)))
         }
     }
 
@@ -1442,7 +1475,8 @@ final class TransferStore: ObservableObject {
                               nowMs: Date().timeIntervalSince1970 * 1000)
     }
 
-    private func tripPayload(action: String, p: TransferEngine.TripProgress) -> [String: Any] {
+    private func tripPayload(action: String, p: TransferEngine.TripProgress,
+                             alert: Bool = false) -> [String: Any] {
         guard let e = engine, let r = tripRoute else { return ["action": action] }
         let seg = (p.segIndex >= 0 && p.segIndex < r.segments.count)
             ? r.segments[p.segIndex] : e.tripRiddenSeg(r, p.cur + 1)
@@ -1467,6 +1501,18 @@ final class TransferStore: ObservableObject {
                 ? (seg.map { e.lineName($0.name, $0.line) } ?? p.next)
                 : p.next,
             "nextLabel": awaiting ? pendingLabel(e, r, p) : t("trip.next"),
+            // C65: compact island text. While awaiting,
+            // nextStation carries the full pending line
+            // name for the lock screen / expanded island,
+            // which truncated to 「1号…」 in the narrow
+            // compact pill — compact shows the short
+            // pending label （换乘 / 未到首班 / 时刻待确认）
+            // instead; riding, it is the next station.
+            "compactText": awaiting ? pendingLabel(e, r, p) : p.next,
+            // Meaningful-change update: native posts it
+            // with relevanceScore 100 + alert so a
+            // system-hidden island re-presents.
+            "alert": alert,
             "awaitingBoarding": awaiting,
             "remainingStops": p.remaining,
             "arrivalMs": tripEtaMs,
@@ -3084,6 +3130,22 @@ struct TransferHomeView: View {
         if DuoLayout.windowSize.height > DuoLayout.windowSize.width,
            !DuoLayout.isUnfolded(contentWidth: pageWidth) {
             return 72
+        }
+        // C65 (user 2026-12-23 Duo screenshot BCCBE1D6
+        // 「主页卡片和时间对齐」): unfolded landscape
+        // centred the block, leaving the card top far
+        // below the right-column time. Top-align
+        // instead: drop 16 + the column's own 12pt top
+        // padding puts the fields-card top at ~28pt,
+        // level with the time at the top of the right
+        // status column (the card itself stops short
+        // of that column, so nothing overlaps it).
+        // Other postures keep their settled placement
+        // (folded portrait above already aligns with
+        // its time; unfolded portrait / folded
+        // landscape keep centring).
+        if DuoLayout.hasRightReserveColumn {
+            return 16
         }
         let fullHeight = max(pageHeight,
             DuoLayout.windowSize.height
@@ -5460,6 +5522,34 @@ struct RouteDetailView: View {
     @State private var feedbackShown = false
     @State private var feedbackText = ""
 
+    /// C65: unfolded-Duo-landscape tiled detail —
+    /// title/card top-align with the right-column
+    /// time, exit button stays below the status
+    /// stack (see body).
+    private var detailTopAlignsWithTime: Bool {
+        tiledPane && DuoLayout.hasRightReserveColumn
+    }
+
+    private var detailExitButton: some View {
+        Button {
+            var txn = Transaction(animation: nil)
+            txn.disablesAnimations = true
+            withTransaction(txn) {
+                store.detailOpen = false
+            }
+        } label: {
+            Image(systemName: "xmark")
+                .font(.body.weight(.semibold))
+                .frame(width: 30, height: 30)
+        }
+        .modifier(NativeGlassCircleButtonStyle())
+        .foregroundColor(.primary)
+        .frame(width: DuoLayout.toolButtonSize,
+               height: DuoLayout.toolButtonSize)
+        .offset(x: DuoLayout.tiledExitTrailingShift)
+        .accessibilityLabel(store.t("search.cancel"))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if tiledPane {
@@ -5475,34 +5565,40 @@ struct RouteDetailView: View {
                 // closes the pane when detail was opened
                 // straight from home. Push layout keeps
                 // the system back button, no extra row.
+                // C65 (user 2026-12-23 Duo screenshot
+                // 43ED2251 「路线详情顶部和时间对齐」):
+                // unfolded landscape pushed the whole
+                // header 104pt down under the right
+                // status column, so the title and the
+                // summary card started far below the
+                // time. The title (centred in the pane,
+                // clear of that column) now top-aligns
+                // with the time (~28pt) and the card
+                // follows it up; the exit xmark stays
+                // in the reserve column below the
+                // time / Wi-Fi stack at its settled
+                // spot (overlay on the page VStack
+                // below, out of the header flow so it
+                // does not hold the card down). Other
+                // tiled postures (iPad / unfolded
+                // portrait, no reserve column) keep
+                // the in-flow header unchanged.
                 ZStack {
                     Text(store.t("trd.title"))
                         .font(.headline)
                         .lineLimit(1)
                         .padding(.horizontal, 56)
-                    HStack {
-                        Spacer()
-                        Button {
-                            var txn = Transaction(animation: nil)
-                            txn.disablesAnimations = true
-                            withTransaction(txn) {
-                                store.detailOpen = false
-                            }
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.body.weight(.semibold))
-                                .frame(width: 30, height: 30)
+                    if !detailTopAlignsWithTime {
+                        HStack {
+                            Spacer()
+                            detailExitButton
                         }
-                        .modifier(NativeGlassCircleButtonStyle())
-                        .foregroundColor(.primary)
-                        .frame(width: DuoLayout.toolButtonSize,
-                               height: DuoLayout.toolButtonSize)
-                        .offset(x: DuoLayout.tiledExitTrailingShift)
-                        .accessibilityLabel(store.t("search.cancel"))
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 10 + DuoLayout.tiledHeaderTopInset)
+                .padding(.top, detailTopAlignsWithTime
+                         ? 28
+                         : 10 + DuoLayout.tiledHeaderTopInset)
                 .padding(.bottom, 2)
             }
         ScrollView {
@@ -5533,6 +5629,21 @@ struct RouteDetailView: View {
                 .padding(.bottom, 28)
             }
         }
+        }
+        // C65: reserve-column exit button, out of flow
+        // (see the header note above) — same settled
+        // position as before (below the time / Wi-Fi
+        // stack, trailing edge 20pt from the window
+        // edge via the +80 shift), beside the raised
+        // summary card instead of above it. The card
+        // stops at the reserve's leading edge, so the
+        // button never covers card content.
+        .overlay(alignment: .topTrailing) {
+            if detailTopAlignsWithTime {
+                detailExitButton
+                    .padding(.top, 10 + DuoLayout.tiledHeaderTopInset)
+                    .padding(.trailing, 16)
+            }
         }
         .padContentColumn(background: nil)
         .background(Color(uiColor: .systemGroupedBackground))

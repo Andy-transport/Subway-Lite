@@ -334,6 +334,10 @@ struct FullDirTimes {
     var dwellWeekend: [Int: String] = [:]
     /// Dwell colour legend (hex, official text), bj-full dl.
     var dwellLegend: [(color: String, terminus: String)] = []
+    /// Derived minute grid, not operator-published
+    /// (bj-full "est": 1 — 22号线推算版 2026-12-23).
+    /// Every display of these minutes labels 预估.
+    var estimated: Bool = false
 }
 
 /// One official headway period for Shanghai (timetable/
@@ -651,7 +655,8 @@ enum TransferDataLoader {
                             originLegendWeekend: legendOpt("ole"),
                             dwellWeekday: terms("dw"),
                             dwellWeekend: terms("de"),
-                            dwellLegend: legendOf("dl"))
+                            dwellLegend: legendOf("dl"),
+                            estimated: tv["est"]?.truthy ?? false)
                     }
                     byLine[line] = byDir
                 }

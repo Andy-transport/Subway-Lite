@@ -125,10 +125,24 @@ struct LiveActivityWidget: Widget {
                         .allowsTightening(true)
                         .truncationMode(.tail)
                 } else {
-                    Text(context.state.nextStation)
+                    // C65: compact shows compactText —
+                    // while awaiting a transfer that is
+                    // the short 换乘 label, not the full
+                    // pending line name nextStation
+                    // carries for the lock screen /
+                    // expanded island (it truncated to
+                    // 「1号…」 in this narrow slot). Old
+                    // states without compactText fall
+                    // back to the label override while
+                    // awaiting, else nextStation.
+                    Text(context.state.compactText
+                         ?? (context.state.awaitingBoarding == true
+                             ? context.state.nextLabelOverride
+                             : nil)
+                         ?? context.state.nextStation)
                         .font(.caption2).fontWeight(.semibold)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.6)
                         .allowsTightening(true)
                         .truncationMode(.tail)
                 }
@@ -219,14 +233,18 @@ struct TripLineBadge: View {
     // station name next to it must BOTH stay fully readable:
     // whichever is longer scales down, neither may end in an
     // ellipsis. With squeezable on, the badge text scales
-    // down to 0.55 but keeps a floor width — the measured
-    // text width at 0.55 scale (see textFloorWidth) — so it
+    // down to 0.45 but keeps a floor width — the measured
+    // text width at 0.45 scale (see textFloorWidth) — so it
     // always renders in full, and the station name does the
     // yielding instead. History: fixedSize badge crushed
     // 「西单」 to one glyph (2026-12-02); then name-priority
     // crushed 「6号线」 to 「6…」 (2026-12-02, #245). The
-    // floor is the middle ground. Assumes the default
-    // .caption font (the only squeezable call sites).
+    // floor is the middle ground. C65: 0.55 -> 0.45 with
+    // the expanded-island tightening (Duo vertical island
+    // is narrower; the old floor + headline name could
+    // exceed the region and the system collapsed it).
+    // Assumes the default .caption font (the only
+    // squeezable call sites).
     var squeezable: Bool = false
     var body: some View {
         let plate = colorFromHex(hex)
@@ -234,10 +252,10 @@ struct TripLineBadge: View {
             .font(font).fontWeight(.bold)
             .foregroundColor(badgeTextColor(forPlateHex: hex))
             .lineLimit(1)
-            .minimumScaleFactor(squeezable ? 0.55 : 1)
+            .minimumScaleFactor(squeezable ? 0.45 : 1)
             .allowsTightening(squeezable)
             .truncationMode(.tail)
-            .frame(minWidth: squeezable ? textFloorWidth(name, style: .caption1, factor: 0.55) : nil)
+            .frame(minWidth: squeezable ? textFloorWidth(name, style: .caption1, factor: 0.45) : nil)
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(plate)
             .clipShape(RoundedRectangle(cornerRadius: 2))
@@ -380,21 +398,26 @@ struct TripIslandOrigin: View {
     let context: ActivityViewContext<TripAttributes>
     var body: some View {
         let attrs = context.attributes
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
+        // C65 expanded tightening: subheadline name,
+        // 4pt spacing, capped region height — the old
+        // headline + badge floor could exceed the Duo
+        // vertical island's expanded size and the
+        // system collapsed the presentation.
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 4) {
                 if !attrs.originLineName.isEmpty {
                     TripLineBadge(name: attrs.originLineName, hex: attrs.originThemeHex,
                                   squeezable: true)
                 }
                 Text(attrs.fromName)
-                    .font(.headline).fontWeight(.bold)
+                    .font(.subheadline).fontWeight(.bold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.55)
                     .allowsTightening(true)
                     .truncationMode(.tail)
                     // No layoutPriority: the badge's floor
                     // width is guaranteed inside TripLineBadge
-                    // (minWidth at 0.55 scale), so the name
+                    // (minWidth at 0.45 scale), so the name
                     // scales down into what remains instead of
                     // crushing the badge to an ellipsis (the
                     // old priority did exactly that to 「6号线」
@@ -405,12 +428,13 @@ struct TripIslandOrigin: View {
                 .foregroundColor(.secondary)
                 .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        // Keep clear of the island's rounded left edge. 8/6:
-        // on device the badge's top-left corner was still
-        // nicked by the island's corner radius at 4/2.
-        .padding(.leading, 8)
-        .padding(.top, 6)
+        .frame(maxWidth: .infinity, maxHeight: 44,
+               alignment: .topLeading)
+        // Keep clear of the island's rounded left edge
+        // (6/4 after the C65 tightening; 4/2 nicked the
+        // badge corner on device, 8/6 was the old size).
+        .padding(.leading, 6)
+        .padding(.top, 4)
     }
 }
 
@@ -422,10 +446,10 @@ struct TripIslandDestination: View {
     let context: ActivityViewContext<TripAttributes>
     var body: some View {
         let attrs = context.attributes
-        VStack(alignment: .trailing, spacing: 2) {
-            HStack(spacing: 6) {
+        VStack(alignment: .trailing, spacing: 1) {
+            HStack(spacing: 4) {
                 Text(attrs.toName)
-                    .font(.headline).fontWeight(.bold)
+                    .font(.subheadline).fontWeight(.bold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.55)
                     .allowsTightening(true)
@@ -444,11 +468,12 @@ struct TripIslandDestination: View {
                 .foregroundColor(.secondary)
                 .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
+        .frame(maxWidth: .infinity, maxHeight: 44,
+               alignment: .topTrailing)
         // Keep clear of the island's rounded right edge
-        // (mirrors the leading region's 8/6 inset).
-        .padding(.trailing, 8)
-        .padding(.top, 6)
+        // (mirrors the leading region's 6/4 inset).
+        .padding(.trailing, 6)
+        .padding(.top, 4)
     }
 }
 
@@ -474,7 +499,7 @@ struct TripIslandBottom: View {
         // right counts down to its estimated arrival, then
         // reads 列车到站 once that time passes (2026-12-16),
         // until the next trip update clears it (boarded).
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(state.nextLabelOverride ?? context.attributes.nextLabel)
@@ -483,7 +508,7 @@ struct TripIslandBottom: View {
                         .lineLimit(1)
                     if state.status == "arrived" {
                         Text(context.attributes.arrivedLabel)
-                            .font(.title3).fontWeight(.bold)
+                            .font(.headline).fontWeight(.bold)
                             .foregroundColor(theme)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
@@ -491,7 +516,7 @@ struct TripIslandBottom: View {
                             .truncationMode(.tail)
                     } else {
                         Text(state.nextStation)
-                            .font(.title3).fontWeight(.bold)
+                            .font(.headline).fontWeight(.bold)
                             .lineLimit(1)
                             .minimumScaleFactor(0.55)
                             .allowsTightening(true)
@@ -507,26 +532,26 @@ struct TripIslandBottom: View {
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
-                            // Fixed 68pt trailing width (the old timer
+                            // Fixed 56pt trailing width (the old timer
                             // fix): the timer's ideal width otherwise
                             // squeezes the next-station name.
                             Text(trainArrival, style: .timer)
-                                .font(.title3).fontWeight(.bold)
+                                .font(.headline).fontWeight(.bold)
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
-                                .frame(width: 68, alignment: .trailing)
+                                .frame(width: 56, alignment: .trailing)
                         } else {
                             // Arrival minute: 列车到站 in the
                             // countdown slot (user 2026-12-16),
                             // until the next trip update clears it.
                             Text(context.attributes.trainArrivedLabel ?? "即将发车")
-                                .font(.title3).fontWeight(.bold)
+                                .font(.headline).fontWeight(.bold)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
                                 .allowsTightening(true)
                                 .truncationMode(.tail)
-                                .frame(width: 68, alignment: .trailing)
+                                .frame(width: 56, alignment: .trailing)
                         }
                     }
                 }
@@ -541,24 +566,26 @@ struct TripIslandBottom: View {
                             .frame(width: max(0, geo.size.width * CGFloat(fraction)))
                     }
                 }
-                .frame(height: 7)
+                .frame(height: 5)
             }
             HStack {
                 Text(stopsText(context.attributes.stopsFormat, state.remainingStops))
-                    .font(.caption)
+                    .font(.caption2)
                     .foregroundColor(.secondary)
                     .lineLimit(1)
                 Spacer()
                 Text(context.attributes.tripLabel)
-                    .font(.caption)
+                    .font(.caption2)
                     .foregroundColor(.secondary)
             }
         }
         // 26H08: device showed this last row hugging the island's
         // bottom rounded corner with a slight clipped look — give
         // it breathing room above the bottom edge. 6 was still too
-        // tight on device (#207 screenshot), raised to 12.
-        // Large-card pass: 14 to match the bigger type above.
-        .padding(.bottom, 14)
+        // tight on device (#207 screenshot), raised to 12, then
+        // 14 for the large-card pass. C65 tightening (smaller
+        // type above): back to 8 so the expanded island fits
+        // the Duo vertical size without collapsing.
+        .padding(.bottom, 8)
     }
 }

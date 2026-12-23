@@ -553,7 +553,9 @@ enum BjPlanData {
                 d.edges.append((line22[i], line22[i + 1], "22"))
             }
         }
-        // 26C29: 22号线所有时刻表取消（含四站首末牌/建设图），只保留线路本体。
+        // C65 (2026-12-23): 22号线首末班/推算逐分钟时刻表接入
+        // (bj.json/bj-full.json "22", 预估标注；开通统一
+        // 2026-12-26, gate in TransferEngine.dirsFor).
         // 大兴机场线 + 京雄快线合二为一 (user 2026-12-12):
         // construction mode only — the 京雄快线 stations extend
         // the operating 大兴机场线 (DAX) into one through line

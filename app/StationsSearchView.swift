@@ -1015,9 +1015,9 @@ struct StationsSearchHomeView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 if lineKey == "22" {
-                    // 26C30 交路结构 only (user diagram
-                    // 2026-12-19; minutes NOT recorded —
-                    // 22号线时刻表已取消）.
+                    // 26C30 交路结构 (user diagram
+                    // 2026-12-19). C65: 首末班 + 推算逐分钟
+                    // 时刻表已接入，逐分钟标预估.
                     Text("交路：常规 红庙—平谷 · 小交路1 红庙—潞源东 · 小交路2 红庙—高楼 · 快车停靠 红庙/北运河东/潞源/神威大街/平谷（下行另停管庄/运河商务区/潞源东/燕郊/国农港）")
                         .font(.footnote)
                         .foregroundColor(.secondary)
@@ -2920,8 +2920,10 @@ struct LineOperatingBadge: View {
     var body: some View {
         TimelineView(.periodic(from: Date(), by: 60)) { context in
             // 26C31: 22号线调试中 (user: green -> #F5A623,
-            // text 调试中) regardless of first/last data.
-            if lineKey == "22" {
+            // text 调试中) until the unified opening date
+            // 2026-12-26; from then the normal operating
+            // status below takes over.
+            if lineKey == "22", !Dec2026MapSwitch.active {
                 HStack(spacing: 5) {
                     Circle().fill(Color.white)
                         .frame(width: 6, height: 6)

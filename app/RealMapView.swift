@@ -118,6 +118,13 @@ func deviceCoordToWGS84(lat: Double, lng: Double) -> (lat: Double, lng: Double) 
 let realMapPinSpanThreshold: CLLocationDegrees = 0.3
 let realMapLabelSpanThreshold: CLLocationDegrees = 0.16
 
+/// Network line stroke width, solid and dashed alike
+/// (C65, user 2026-12-23: 22号线虚线宽度 = 实线宽度）:
+/// the dashed 22号线红庙以西暂缓段 strokes at exactly
+/// the solid lines' width on both render paths — one
+/// shared constant, so the two can never drift apart.
+let realMapLineWidth: CGFloat = 3
+
 /// Tap-to-select tolerance for the real map, in metres: the web
 /// line map's mapTapAt accepts the nearest station within
 /// 26 screen px; mirror that here by converting 26 pt of the
@@ -1191,7 +1198,8 @@ final class RealMapStore: ObservableObject {
     // station+line with an estimated outline instead of a
     // blank) — never dyed a guessed colour （王府井 1号线
     // 横框曾染 8号线绿）; each station+line then draws ONE
-    // ring capped at 260x60 m and centred on its track
+    // ring capped at 260x60 m (Beijing 22号线
+    // 360x65 m, C65) and centred on its track
     // （东四十条 double-band cross, C45 device fault). Other
     // cities have no structure file yet and
     // keep the schematic platform box for opened stations
@@ -1755,7 +1763,8 @@ final class RealMapStore: ObservableObject {
     ///   face — a real OSM platform/station face polygon
     ///     (Beijing structure file), solid stroke + line-
     ///     colour fill. One ring per station+line, capped
-    ///     at 260x60 m and centred on the line's track
+    ///     at 260x60 m (Beijing 22号线 360x65 m, C65)
+    ///     and centred on the line's track
     ///     (C46: 草桥大兴机场线面 274x87 m clips to the cap,
     ///     东四十条's double edge bands merge to one ring);
     ///     a geometry outside the hard caps (principal
@@ -2107,6 +2116,103 @@ final class RealMapStore: ObservableObject {
         return snappedCoords[name]
     }
 
+    /// Draw coordinate for a Beijing 22号线 station on
+    /// the plan faces. 管庄 (C65, user authorised the
+    /// route change 2026-12-23): the pink alignment
+    /// runs through the 22号线 station body's own
+    /// centre, ~338 m east of the shared 八通线 pin,
+    /// instead of folding west to that pin and back
+    /// (the V kink in the C64 screenshot). The shared
+    /// pin itself stays put as the interchange marker;
+    /// only the 22号线 polyline (and its curve control
+    /// neighbours) use the body centre. 北运河东 keeps
+    /// its construction-face schematic centre. Every
+    /// other station is its ordinary display coord.
+    /// Until the structure file lands 管庄 falls back
+    /// to the shared pin, as before.
+    private func line22DrawCoord(
+        _ name: String
+    ) -> CLLocationCoordinate2D? {
+        if city == "bj", planOverlay, name == "管庄",
+           let center = structureGeoms["管庄"]?
+               .first(where: { $0.line == "22" })?.center {
+            return center
+        }
+        if city == "bj", planOverlay, !dec2026Overlay,
+           name == "北运河东",
+           let center = beiyunhedongConstructionGeometry(
+               lineName: "22号线")?.center {
+            return center
+        }
+        return stationDisplayCoord(name)
+    }
+
+    /// Closest pair of points on two polygon outlines
+    /// (edge to edge, C65): every vertex of each ring
+    /// projected onto every edge of the other, in local
+    /// metres — exact for disjoint station bodies, so
+    /// a transfer channel joins the facing edges
+    /// instead of spearing centre to centre through
+    /// both boxes.
+    private static func closestEdgePoints(
+        _ a: [CLLocationCoordinate2D],
+        _ b: [CLLocationCoordinate2D]
+    ) -> (CLLocationCoordinate2D,
+          CLLocationCoordinate2D)? {
+        guard a.count >= 2, b.count >= 2 else { return nil }
+        let origin = a[0]
+        let kx = 111_320 * cos(origin.latitude * .pi / 180)
+        func metres(_ c: CLLocationCoordinate2D)
+            -> (x: Double, y: Double) {
+            ((c.longitude - origin.longitude) * kx,
+             (c.latitude - origin.latitude) * 111_320)
+        }
+        func coord(_ p: (x: Double, y: Double))
+            -> CLLocationCoordinate2D {
+            CLLocationCoordinate2D(
+                latitude: origin.latitude + p.y / 111_320,
+                longitude: origin.longitude + p.x / kx)
+        }
+        func closestOnSegment(
+            _ p: (x: Double, y: Double),
+            _ s: (x: Double, y: Double),
+            _ e: (x: Double, y: Double)
+        ) -> (x: Double, y: Double) {
+            let dx = e.x - s.x, dy = e.y - s.y
+            let len2 = dx * dx + dy * dy
+            let t = len2 > 0
+                ? max(0, min(1, ((p.x - s.x) * dx
+                    + (p.y - s.y) * dy) / len2))
+                : 0
+            return (s.x + t * dx, s.y + t * dy)
+        }
+        let am = a.map(metres), bm = b.map(metres)
+        var best: (pa: (x: Double, y: Double),
+                   pb: (x: Double, y: Double),
+                   dist: Double)?
+        func consider(_ pa: (x: Double, y: Double),
+                      _ pb: (x: Double, y: Double)) {
+            let d = hypot(pa.x - pb.x, pa.y - pb.y)
+            if best == nil || d < best!.dist {
+                best = (pa, pb, d)
+            }
+        }
+        for p in am {
+            for i in bm.indices {
+                consider(p, closestOnSegment(
+                    p, bm[i], bm[(i + 1) % bm.count]))
+            }
+        }
+        for p in bm {
+            for i in am.indices {
+                consider(closestOnSegment(
+                    p, am[i], am[(i + 1) % am.count]), p)
+            }
+        }
+        guard let best else { return nil }
+        return (coord(best.pa), coord(best.pb))
+    }
+
     /// Thin transfer-channel segments for unsnapped
     /// interchanges (computed with the snap table),
     /// plus the 建设地图 channels below.
@@ -2118,16 +2224,23 @@ final class RealMapStore: ObservableObject {
         var links = transferLinkPaths
             + constructionTransferLinks()
         // C64: 管庄八通线/22号线 bodies sit apart with
-        // no channel drawn (user screenshot). Join the
-        // two structure-body centres on the faces that
-        // draw 22号线; polyline itself untouched.
+        // no channel drawn (user screenshot). C65: the
+        // channel joins the two bodies edge to edge
+        // (closest outline points) on the faces that
+        // draw 22号线 — centre to centre speared
+        // through both boxes and, while the 22号线
+        // body was over the old size cap and dropped,
+        // streaked ~335 m to empty ground.
         if city == "bj", planOverlay,
            let a = structureGeoms["管庄"]?
-               .first(where: { $0.line == "1" })?.center,
+               .first(where: { $0.line == "1" }),
            let b = structureGeoms["管庄"]?
-               .first(where: { $0.line == "22" })?.center {
+               .first(where: { $0.line == "22" }),
+           let (edgeA, edgeB) = Self.closestEdgePoints(
+               a.coords, b.coords) {
             links.append(TransferLinkPath(
-                id: "guanzhuang|1-22", coords: [a, b],
+                id: "guanzhuang|1-22",
+                coords: [edgeA, edgeB],
                 dashed: dec2026Overlay))
         }
         return links
@@ -2963,15 +3076,28 @@ final class RealMapStore: ObservableObject {
                 }
                 let iCF = canonIsFrom ? iF : iT
                 let iCT = canonIsFrom ? iT : iF
+                // C65: on Beijing 22号线 the control
+                // neighbours use the same draw coords as
+                // the endpoints (管庄 = its 22号线 body
+                // centre), or the spline tangent at
+                // 管庄 would still aim at the shared
+                // 八通线 pin and bend the alignment west.
+                func neighbourCoord(_ name: String)
+                    -> CLLocationCoordinate2D? {
+                    line == "22" && city == "bj"
+                        && planOverlay
+                        ? line22DrawCoord(name)
+                        : stationDisplayCoord(name)
+                }
                 if iCF > 0 {
-                    prevNeighbour = stationDisplayCoord(l.stations[iCF - 1])
+                    prevNeighbour = neighbourCoord(l.stations[iCF - 1])
                 } else if l.loop {
-                    prevNeighbour = stationDisplayCoord(l.stations[n - 1])
+                    prevNeighbour = neighbourCoord(l.stations[n - 1])
                 }
                 if iCT < n - 1 {
-                    nextNeighbour = stationDisplayCoord(l.stations[iCT + 1])
+                    nextNeighbour = neighbourCoord(l.stations[iCT + 1])
                 } else if l.loop {
-                    nextNeighbour = stationDisplayCoord(l.stations[0])
+                    nextNeighbour = neighbourCoord(l.stations[0])
                 }
             }
         }
@@ -3250,14 +3376,13 @@ final class RealMapStore: ObservableObject {
                 }
                 if city == "bj", planOverlay, !dec2026Overlay, k == "22",
                    let bends = Self.construction22ReferenceBends["\(a)>\(b)"],
-                   let start = (a == "北运河东"
-                       ? beiyunhedongConstructionGeometry(
-                           lineName: "22号线")?.center
-                       : stationDisplayCoord(a)),
-                   let end = (b == "北运河东"
-                       ? beiyunhedongConstructionGeometry(
-                           lineName: "22号线")?.center
-                       : stationDisplayCoord(b)) {
+                   // C65: 管庄 starts at its 22号线 body
+                   // centre (line22DrawCoord), so the
+                   // 管庄>永顺 reference bends run east
+                   // from the body, not from the shared
+                   // 八通线 pin ~338 m west.
+                   let start = line22DrawCoord(a),
+                   let end = line22DrawCoord(b) {
                     if coords.isEmpty { coords.append(start) }
                     coords.append(contentsOf: Self.roundedRoadCoords(
                         [start] + bends.map {
@@ -3299,11 +3424,14 @@ final class RealMapStore: ObservableObject {
                 // own pin where it has one (C47 per-line
                 // pins), so a trackless segment also ends
                 // at its own platform, not the shared pin.
+                // Beijing 22号线 endpoints are the
+                // line's own draw coords on both plan
+                // faces (C65 管庄 body centre; 北运河东
+                // construction-face centre), never the
+                // shared interchange pin.
                 guard let bCoord = (city == "bj"
-                        && planOverlay && !dec2026Overlay
-                        && k == "22" && b == "北运河东"
-                        ? beiyunhedongConstructionGeometry(
-                            lineName: "22号线")?.center
+                        && planOverlay && k == "22"
+                        ? line22DrawCoord(b)
                         : linePinCoord(b, line: k)
                             ?? stationDisplayCoord(b))
                 else { continue }
@@ -3313,10 +3441,8 @@ final class RealMapStore: ObservableObject {
                         from: pCoord, to: bCoord))
                     coords.append(bCoord)
                 } else if let aCoord = (city == "bj"
-                            && planOverlay && !dec2026Overlay
-                            && k == "22" && a == "北运河东"
-                            ? beiyunhedongConstructionGeometry(
-                                lineName: "22号线")?.center
+                            && planOverlay && k == "22"
+                            ? line22DrawCoord(a)
                             : linePinCoord(a, line: k)
                                 ?? stationDisplayCoord(a)) {
                     coords.append(aCoord)
@@ -3819,8 +3945,13 @@ final class RealMapStore: ObservableObject {
                 let adist = near.beyond
                     ? near.lateral : near.dist
                 let adiff = angleDiff(m.axisDeg, near.tangent)
+                // Width gate follows the candidate
+                // line's cap (C65: Beijing 22号线
+                // 65 m, every other line 60 m).
+                let capWidth = city == "bj"
+                    && track.key == "22" ? 65.0 : 60.0
                 if adist > 80
-                    || ((elongated || m.width > 60)
+                    || ((elongated || m.width > capWidth)
                         && adiff > 35) {
                     continue
                 }
@@ -3861,10 +3992,17 @@ final class RealMapStore: ObservableObject {
             }
         }
         // One ring per station+line, capped and centred.
-        let capLength = 260.0
-        let capWidth = 60.0
+        // C65 (user 2026-12-23): Beijing 22号线 bodies
+        // cap at 360x65 m — its real station bodies run
+        // 269–359 m long （管庄 291, 红庙 337, 潞源东
+        // 359) and the 260x60 m cap clipped/dropped
+        // them; every other line keeps 260x60 m.
         var rings: [(line: String, geom: StructureGeom)] = []
         for track in tracks {
+            let isBeijing22 = city == "bj"
+                && track.key == "22"
+            let capLength = isBeijing22 ? 360.0 : 260.0
+            let capWidth = isBeijing22 ? 65.0 : 60.0
             var group = assigned.filter { $0.line == track.key }
             if group.isEmpty { continue }
             if group.contains(where: { $0.dist <= 30 }) {
@@ -4555,8 +4693,14 @@ final class RealMapStore: ObservableObject {
             // (reference west curve + reference bends).
             let names22 = Self.dec2026Line22WestStations
                 + BjPlanData.line22
+            // C65: 管庄's point on this axis path is
+            // its 22号线 body centre, matching the
+            // drawn alignment (its real body replaces
+            // the estimated box below either way).
             let centers22 = names22.map {
-                stationDisplayCoord($0)
+                $0 == "管庄"
+                    ? line22DrawCoord($0)
+                    : stationDisplayCoord($0)
             }
             var path22: [CLLocationCoordinate2D] = []
             if centers22.count >= 3,
@@ -4618,8 +4762,13 @@ final class RealMapStore: ObservableObject {
         }
         // Defensive final size check (C56, 中国美术馆
         // 巨框 report): re-measure every outline's PCA
-        // length/width and drop anything over
-        // 260.5x60.5 m. Audit of the packed file found
+        // length/width and drop anything over the
+        // line's cap + 0.5 m tolerance — 260.5x60.5 m,
+        // Beijing 22号线 360.5x65.5 m (C65; this guard
+        // is what dropped 14 of its 17 real bodies,
+        // 管庄 291 m included, on the construction
+        // face, which appends the packed ring
+        // directly). Audit of the packed file found
         // no ring over the 260x60 m cap (largest
         // 260.4x60.4 m, inside this tolerance) and
         // 中国美术馆 8号线 face is 152.2x23.1 m — its
@@ -4667,7 +4816,10 @@ final class RealMapStore: ObservableObject {
             let extentU = hiU - loU, extentV = hiV - loV
             let length = max(extentU, extentV)
             let width = min(extentU, extentV)
-            return length <= 260.5 && width <= 60.5
+            let isBeijing22 = e.city == "bj"
+                && outline.lineKey == "22"
+            return length <= (isBeijing22 ? 360.5 : 260.5)
+                && width <= (isBeijing22 ? 65.5 : 60.5)
         }
     }
 
@@ -4948,7 +5100,9 @@ final class RealMapStore: ObservableObject {
     /// added from its entry when this station is on it.
     /// A line with no verified fact at all contributes
     /// no row (blank, never invented); expected opening
-    /// text is the entry's own 预计 wording.
+    /// text is the entry's own 预计 wording, except
+    /// Beijing 22号线, unified to 预计2026年12月26日
+    /// (C65).
     func constructionCardInfo(
         station name: String
     ) -> [ConstructionCardInfo] {
@@ -4964,9 +5118,17 @@ final class RealMapStore: ObservableObject {
                 stage: entry.stage.flatMap {
                     $0.isEmpty ? nil : $0
                 },
-                expected: entry.expected.flatMap {
-                    $0.isEmpty ? nil : $0
-                },
+                // C65 (user 2026-12-23): Beijing
+                // 22号线 opening is unified to
+                // 2026-12-26 on the map faces,
+                // whatever wording a stale seed/cloud
+                // entry still carries （预计2026年底）.
+                expected: city == "bj"
+                    && line == "22号线"
+                    ? "预计2026年12月26日"
+                    : entry.expected.flatMap {
+                        $0.isEmpty ? nil : $0
+                    },
                 constructionStart: entry
                     .constructionStart.flatMap {
                         $0.isEmpty ? nil : $0
@@ -5471,7 +5633,11 @@ struct RealMap17View: View {
                 MapPolyline(coordinates: path.coords)
                     .stroke(transferColor(fromHex: path.colorHex),
                             style: StrokeStyle(
-                                lineWidth: 3, lineCap: .round,
+                                // C65: dashed 22号线暂缓段
+                                // at the solid lines' width
+                                // (realMapLineWidth).
+                                lineWidth: realMapLineWidth,
+                                lineCap: .round,
                                 lineJoin: .round,
                                 // C49: 22号线红庙以西暂缓段
                                 // dashed on the Dec-2026
@@ -6065,6 +6231,10 @@ struct RealMap16View: UIViewRepresentable {
             var overlays: [MKOverlay] = store.linePaths().map { path in
                 let line = RealMapPolyline(coordinates: path.coords, count: path.coords.count)
                 line.colorHex = path.colorHex
+                // C65: dashed 22号线暂缓段 at the solid
+                // lines' width (realMapLineWidth, same
+                // constant as the SwiftUI path).
+                line.lineWidth = realMapLineWidth
                 // C49: 22号线红庙以西暂缓段 dashed
                 // (Dec-2026 face only); dashPattern
                 // default [8, 6] matches the SwiftUI path.
@@ -6635,7 +6805,7 @@ final class RealMapPolyline: MKPolyline {
     /// Explicit stroke colour (route halo); nil = colour
     /// from colorHex.
     var strokeUIColor: UIColor?
-    var lineWidth: CGFloat = 3
+    var lineWidth: CGFloat = realMapLineWidth
     var dashed = false
     /// Dash pattern when dashed (virtual-transfer walks
     /// [8, 6]; transfer channels [6, 5]).

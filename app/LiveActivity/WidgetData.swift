@@ -172,6 +172,17 @@ enum WidgetData {
     /// One city's timetable, loaded on demand (the widget only ever
     /// shows one station, so there is no reason to parse all 29
     /// files in the extension's tight memory budget).
+    /// 22号线 opening is unified 2026-12-26 (C65): its
+    /// first/last + derived minute grid stay out of the
+    /// widget before that date. Mirrors Dec2026MapSwitch.
+    static var line22Opened: Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let day = cal.date(from: DateComponents(
+            year: 2026, month: 12, day: 26)) else { return false }
+        return Date() >= day
+    }
+
     private static func timetable(city: String) -> [String: [String: [DirEntry]]] {
         // Same double-checked pattern as loadIndex: never hold
         // the lock across file IO / JSON parsing.
@@ -187,6 +198,8 @@ enum WidgetData {
                 guard let lines = rawLines as? [String: Any] else { continue }
                 var byLine: [String: [DirEntry]] = [:]
                 for (lineKey, rawDirs) in lines {
+                    if city == "bj", lineKey == "22",
+                       !line22Opened { continue }
                     guard let dirs = rawDirs as? [[String: Any]] else { continue }
                     byLine[lineKey] = dirs.map { d in
                         DirEntry(dir: (d["dir"] as? String) ?? "",
@@ -217,6 +230,7 @@ enum WidgetData {
                 guard let lines = rawLines as? [String: Any] else { continue }
                 var byLine: [String: [String: [String: [Int]]]] = [:]
                 for (lineKey, rawDirs) in lines {
+                    if lineKey == "22", !line22Opened { continue }
                     guard let dirs = rawDirs as? [String: Any] else { continue }
                     var byDir: [String: [String: [Int]]] = [:]
                     for (dir, rawBuckets) in dirs {

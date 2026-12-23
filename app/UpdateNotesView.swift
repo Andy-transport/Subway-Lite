@@ -59,11 +59,27 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "备忘录改双列高卡瀑布流，单层液态玻璃。",
-            "22号线恢复原路线，出入口按所属线路连对站体，管庄补换乘通道。",
-            "金台路折线修复，地图站卡改原生玻璃。",
-            "横屏出发/到达玻璃点染色减淡。",
+            "22号线站体框放宽，管庄轨道走22号线站体中心，换乘通道边到边。",
+            "22号线首末班与逐分钟时刻表加入，推测时间标预估；开通统一2026年12月26日。",
+            "Duo主页与路线详情顶部和时间对齐。",
+            "灵动岛被隐藏后可恢复，换乘时显示短文案。",
+            "22号线虚线宽度与实线一致。",
         ],
+        "zh-Hant": [
+            "22號線站體框放寬，管莊軌道走22號線站體中心，換乘通道邊到邊。",
+            "22號線首末班與逐分鐘時刻表加入，推測時間標預估；開通統一2026年12月26日。",
+            "Duo主頁與路線詳情頂部和時間對齊。",
+            "靈動島被隱藏後可恢復，換乘時顯示短文案。",
+            "22號線虛線寬度與實線一致。",
+        ],
+        "en": [
+            "Line 22 station bodies widened; Guanzhuang track runs through the Line 22 body centre, transfer channel edge to edge.",
+            "Line 22 first/last trains and per-minute timetable added, estimates labelled; opening unified to 26 Dec 2026.",
+            "Duo home and route detail tops aligned with the time.",
+            "Dynamic Island recovers after being hidden; short transfer label.",
+            "Line 22 dashed width matches the solid line.",
+        ],
+    ],
         "zh-Hant": [
             "備忘錄改雙列高卡瀑布流，單層液態玻璃。",
             "22號線恢復原路線，出入口按所屬線路連對站體，管莊補換乘通道。",
@@ -87,7 +103,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C64" else { return nil }
+        guard build == "26C65" else { return nil }
         return Self.c35Lines[language]
     }
 

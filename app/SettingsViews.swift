@@ -4827,7 +4827,7 @@ struct ConstructionProgressView: View {
         // 云端未收线路，constructionStart/expected
         // 只写官方/权威媒体确证口径，预计写预计，
         // 查不到留空——站卡建设信息离线也显示）。
-        ConstructionEntry(city: "bj", line: "22号线", segment: "红庙—平谷", stations: 20, stage: "调试/跑图试运行", detail: nil, expected: "预计2026年底基本具备开通条件", source: "京投公司:22号线空载试运行,年底基本具备开通条件", sourceDate: "2026-08-26", colorHex: "F4C1CA", constructionStart: "2016-12-23首次开工"),
+        ConstructionEntry(city: "bj", line: "22号线", segment: "红庙—平谷", stations: 20, stage: "调试/跑图试运行", detail: nil, expected: "预计2026年12月26日", source: "京投公司:22号线空载试运行,年底基本具备开通条件", sourceDate: "2026-08-26", colorHex: "F4C1CA", constructionStart: "2016-12-23首次开工"),
         ConstructionEntry(city: "bj", line: "28号线(CBD线)一期", segment: "东大桥—广渠东路", stations: 9, stage: "土建后加速/轨道·供电·机电安装招标", detail: nil, expected: "预计2029年左右全线通车", source: "轨道、供电等相继招标 地铁28号线建设提速(新京报)", sourceDate: "2026-10-21", colorHex: "476205", constructionStart: "2021-07-26首站光华路站开挖"),
         ConstructionEntry(city: "bj", line: "京雄快线（一期）", segment: "大兴机场—雄安航站楼(雄安城际)", stations: 8, stage: "调试/全线贯通试运行", detail: nil, expected: "预计2026年内具备与大兴机场线贯通运营条件", source: "Beijing-Xiongan Express Begins Full-Route Trial Operations", sourceDate: "2026-09-16", colorHex: "004E9B", constructionStart: "2021年初开工建设(发改委2021-02口径)"),
         ConstructionEntry(city: "bj", line: "3号线一期东段", segment: "管庄路西口—曹各庄北(远期预留)", stations: 5, stage: "土建启动", detail: nil, expected: nil, source: "地铁3号线一期东段启动建设(首都之窗/市重大项目办/京投)", sourceDate: "2025-12-19", colorHex: "C8102E", constructionStart: "2025-12-18正式进入建设阶段"),

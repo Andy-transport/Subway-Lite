@@ -10082,6 +10082,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // Cast back inside `if #available(iOS 16.2, *)` wherever it is
     // used. ActivityKit is weak-linked in build.sh.
     var tripActivity: Any?
+    // C65: activityStateUpdates observer task for the
+    // running trip activity (type-erased like
+    // tripActivity; cast to Task<Void, Never> to
+    // cancel). Records active/stale/ended/dismissed
+    // transitions to laLastResult so a vanished island
+    // can be told apart: still-active = system-hidden
+    // (swipe-away), dismissed/ended = really over.
+    var tripActivityStateTask: Any?
 
     // Handle the web's liveActivity posts:
     // {action: 'start'|'update'|'end', from, to, line, themeHex,
@@ -10131,6 +10139,38 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         UserDefaults.standard.set("\(f.string(from: Date())) \(s)", forKey: "laLastResult")
     }
 
+    // C65 diagnostics: stable name for an activity
+    // state (ActivityState is iOS 16.1+; callers are
+    // already inside 16.2 guards).
+    @available(iOS 16.2, *)
+    func laStateName(_ state: ActivityState) -> String {
+        switch state {
+        case .active: return "active"
+        case .stale: return "stale"
+        case .ended: return "ended"
+        case .dismissed: return "dismissed"
+        @unknown default: return "unknown"
+        }
+    }
+
+    // C65: watch the running activity's state and
+    // record every transition to laLastResult
+    // ("state:active" / "state:dismissed" / …). A
+    // swipe-hidden island stays .active (the update
+    // path re-presents it); .dismissed/.ended mean
+    // the user/system really ended it. Replaces any
+    // previous observer (new trip / adopted orphan).
+    @available(iOS 16.2, *)
+    func observeTripActivityState(_ activity: Activity<TripAttributes>) {
+        (tripActivityStateTask as? Task<Void, Never>)?.cancel()
+        tripActivityStateTask = Task { [weak self] in
+            for await state in activity.activityStateUpdates {
+                guard let self else { return }
+                self.recordLAResult("state:" + self.laStateName(state))
+            }
+        }
+    }
+
     func startTripActivity(_ dict: [String: Any]) {
         // Duo has no Dynamic Island (user 2026-12-18) — do
         // NOT gate this request on DuoLayout.isDuoWindow.
@@ -10164,6 +10204,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // endTripActivity). The arrival reminder likewise
         // reuses one identifier, so it replaces, never stacks.
         let olds = Activity<TripAttributes>.activities
+        // C65: stop watching the outgoing activity so
+        // its ended transition cannot overwrite this
+        // start's diagnostic result.
+        (tripActivityStateTask as? Task<Void, Never>)?.cancel()
+        tripActivityStateTask = nil
         if !olds.isEmpty {
             Task {
                 for old in olds {
@@ -10208,7 +10253,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             arrivalDate: arrival, status: "active",
             lineName: line, themeHex: theme,
             trainArrivalDate: trainArrival,
-            nextLabelOverride: dict["nextLabel"] as? String
+            nextLabelOverride: dict["nextLabel"] as? String,
+            awaitingBoarding: awaiting,
+            compactText: dict["compactText"] as? String
         )
         if !ActivityAuthorizationInfo().areActivitiesEnabled {
             // Live Activities off for this app (system Settings):
@@ -10217,13 +10264,27 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             tripActivity = nil
         } else {
             do {
+                // C65: relevanceScore 100 from the start
+                // (iOS 17+; older systems keep the plain
+                // content) so the trip wins island
+                // presentation and re-presents on the
+                // meaningful-change alert updates.
+                let content: ActivityContent<TripAttributes.ContentState>
+                if #available(iOS 17.0, *) {
+                    content = .init(state: state, staleDate: arrival,
+                                    relevanceScore: 100)
+                } else {
+                    content = .init(state: state, staleDate: arrival)
+                }
                 let activity = try Activity<TripAttributes>.request(
                     attributes: attrs,
-                    content: .init(state: state, staleDate: arrival),
+                    content: content,
                     pushType: nil
                 )
                 tripActivity = activity
-                recordLAResult("ok:" + String(activity.id.prefix(8)))
+                recordLAResult("ok:" + String(activity.id.prefix(8))
+                               + ":" + laStateName(activity.activityState))
+                observeTripActivityState(activity)
             } catch {
                 // System refused the request: record domain/code so
                 // the About page shows why (was silently swallowed).
@@ -10259,10 +10320,35 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             let arrival = Date(timeIntervalSince1970: arrivalMs / 1000)
             scheduleTripArrivalNotification(from: from, to: to, next: next, arrival: arrival)
         }
-        guard let activity = tripActivity as? Activity<TripAttributes>,
+        // C65: adopt a still-running orphan when the
+        // stored reference is gone (relaunch) instead
+        // of silently dropping the update — the
+        // foreground force-post recovery depends on
+        // reaching the activity that is actually up.
+        // A dismissed/ended activity is not adopted
+        // (respect the user's dismissal); that case
+        // is recorded so the diagnostic shows why no
+        // island came back.
+        var activity = tripActivity as? Activity<TripAttributes>
+        if activity == nil || activity?.activityState == .ended
+            || activity?.activityState == .dismissed {
+            activity = Activity<TripAttributes>.activities.first {
+                $0.activityState == .active || $0.activityState == .stale
+            }
+            if let adopted = activity {
+                tripActivity = adopted
+                observeTripActivityState(adopted)
+            }
+        }
+        guard let activity,
               let next = dict["nextStation"] as? String,
               let remaining = dict["remainingStops"] as? Int,
-              let arrivalMs = dict["arrivalMs"] as? Double else { return }
+              let arrivalMs = dict["arrivalMs"] as? Double else {
+            recordLAResult("update:no-activity")
+            return
+        }
+        recordLAResult("update:" + laStateName(activity.activityState)
+                       + (dict["alert"] as? Bool == true ? ":alert" : ""))
         let arrival = Date(timeIntervalSince1970: arrivalMs / 1000)
         // Badge follows the current segment: the web sends the
         // current line + colour on every update; keep the running
@@ -10282,9 +10368,43 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             arrivalDate: arrival, status: "active",
             lineName: line, themeHex: theme,
             trainArrivalDate: trainArrival,
-            nextLabelOverride: dict["nextLabel"] as? String
+            nextLabelOverride: dict["nextLabel"] as? String,
+            awaitingBoarding: awaiting,
+            compactText: dict["compactText"] as? String
         )
-        Task { await activity.update(.init(state: state, staleDate: arrival)) }
+        // C65: meaningful state changes (entering a
+        // transfer, next station advancing, boarding
+        // confirmed — flagged "alert" by the store)
+        // update with relevanceScore 100 + an alert
+        // configuration, which re-presents an island
+        // the system temporarily hid (swipe-away while
+        // the lock-screen card stays). Silent re-posts
+        // (foreground return, unchanged state) update
+        // plainly. AlertConfiguration / relevanceScore
+        // are iOS 17+; older systems get the plain
+        // update, as before.
+        let alert = dict["alert"] as? Bool ?? false
+        if alert, #available(iOS 17.0, *) {
+            let label = dict["nextLabel"] as? String ?? ""
+            let alertConfig = AlertConfiguration(
+                title: LocalizedStringResource(stringLiteral: label),
+                body: LocalizedStringResource(stringLiteral: next),
+                sound: .default)
+            Task {
+                await activity.update(
+                    .init(state: state, staleDate: arrival,
+                          relevanceScore: 100),
+                    alertConfiguration: alertConfig)
+            }
+        } else if #available(iOS 17.0, *) {
+            Task {
+                await activity.update(
+                    .init(state: state, staleDate: arrival,
+                          relevanceScore: 100))
+            }
+        } else {
+            Task { await activity.update(.init(state: state, staleDate: arrival)) }
+        }
     }
 
     func endTripActivity() {
@@ -10293,6 +10413,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // must clear the reminder on every OS, not just 16.2+.
         cancelTripArrivalNotification()
         tripActivity = nil
+        (tripActivityStateTask as? Task<Void, Never>)?.cancel()
+        tripActivityStateTask = nil
         guard #available(iOS 16.2, *) else { return }
         // End EVERY running trip activity, not just the stored one
         // (user 2026-12-07: 点击结束行程应该关闭灵动岛). The stored

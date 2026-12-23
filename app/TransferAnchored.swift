@@ -250,7 +250,8 @@ extension TransferEngine {
                 for m in usableRaw {
                     let s = svc(m)
                     byMin[s] = DepCandidate(min: s, terminus: term[m],
-                                            isShort: short.contains(m))
+                                            isShort: short.contains(m),
+                                            estimated: ft.estimated)
                 }
                 // FS-9 through minutes (weekday only) merge in:
                 // official departures, flagged through.

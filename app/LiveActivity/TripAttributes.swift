@@ -67,5 +67,17 @@ struct TripAttributes: ActivityAttributes {
         // carries the pending line name; nil = attributes'
         // nextLabel （下一站）.
         var nextLabelOverride: String? = nil
+        // C65: awaiting-boarding flag + short compact
+        // island text. While awaiting, nextStation
+        // carries the full pending line name (lock
+        // screen / expanded island), which truncates
+        // in the narrow compact pill (「1号…」);
+        // compactText is the short label （换乘 etc.)
+        // the compact trailing slot shows instead.
+        // Optional + default nil so states encoded
+        // before these fields existed still decode;
+        // the widget then falls back to nextStation.
+        var awaitingBoarding: Bool? = nil
+        var compactText: String? = nil
     }
 }
