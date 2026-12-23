@@ -99,8 +99,13 @@ enum BjPlanData {
     /// overlay on the MapKit （高德） basemap. Sourced from
     /// Wikidata/Wikipedia station coordinates (2026-12-12);
     /// 神威大街/潮白大街/高楼/齐心庄/昝岗 have no published
-    /// coordinate and are interpolated — approximate, map
-    /// display only. 昝岗 sits north-east of 雄安站 at the
+    /// coordinate — approximate, map display only. C66
+    /// (2026-12-23 user screenshots): the interpolated east
+    /// pins sat kilometres off the pink track; 燕郊/神威大街/
+    /// 潮白大街/高楼/国农港/平谷 now take their bundled
+    /// structure-outline centres (on the OSM alignment),
+    /// 齐心庄 the construction-reference point on the track,
+    /// 马坊物流港/马昌营 the track segment junctions. 昝岗 sits north-east of 雄安站 at the
     /// published 4.07 km branch spacing (depot access line
     /// joining at 雄安站's north side), not between
     /// 霸州开发区 and 雄安 on the main line. Operating interchange stations （管庄/北运河东/
@@ -115,15 +120,15 @@ enum BjPlanData {
         "芙蓉西路": (39.910322, 116.679352),
         "潞源": (39.9089444, 116.7154694),
         "潞源东": (39.9093028, 116.7325083),
-        "燕郊": (39.9410278, 116.8257222),
-        "神威大街": (39.96377, 116.86034),
-        "潮白大街": (39.98651, 116.89496),
-        "高楼": (40.00925, 116.92958),
-        "齐心庄": (40.03199, 116.9642),
-        "马坊物流港": (40.05157, 116.99401),
-        "马昌营": (40.1422, 117.0171),
-        "国农港": (40.148851, 117.062241),
-        "平谷": (40.14861, 117.08909),
+        "燕郊": (39.931977, 116.8098),
+        "神威大街": (39.971138, 116.806493),
+        "潮白大街": (39.990785, 116.80522),
+        "高楼": (40.002105, 116.85675),
+        "齐心庄": (39.99319, 116.93807),
+        "马坊物流港": (40.0525, 116.9942),
+        "马昌营": (40.1417, 117.0168),
+        "国农港": (40.149045, 117.063928),
+        "平谷": (40.148698, 117.088754),
         "永清临空": (39.3344583, 116.4603836),
         "霸州开发区": (39.172191, 116.335114),
         "昝岗": (39.0787, 116.1918),

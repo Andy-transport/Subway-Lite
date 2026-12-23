@@ -2015,7 +2015,9 @@ struct LineBadgeGlassPlate: ViewModifier {
     var scope: LineBadgeScope = .query
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glassOn {
+        if #available(iOS 26.0, *), glassOn, !glass.partialOff {
+            // C66: iOS 26 partial-off must also cover the numerous
+            // search/list badges; minute circles alone left search crashing.
             // C45 (user 2026-12-21 11:27 「是改透明度
             // 不是染色」; C44 device: query badges all
             // washed out, white text unreadable). Two
@@ -3294,6 +3296,9 @@ struct TransferHomeView: View {
                         .frame(width: 72)
                 }
             }
+            // C66: lock stack to button width; 72pt depart
+            // label must not shift buttons off sidebar axis.
+            .frame(width: 44)
             .padding(.top, DuoLayout.homeSideStackTop)
             .padding(.leading, side == .leading ? 20 : 0)
             .padding(.trailing, side == .leading ? 0 : 20)

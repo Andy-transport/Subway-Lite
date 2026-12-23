@@ -1392,7 +1392,7 @@ struct StationsSearchHomeView: View {
                     // search row while construction
                     // search is on (off = no badges,
                     // row unchanged).
-                    if BjPlanData.isActive(city: e.data.city)
+                    if lineKey == nil, BjPlanData.isActive(city: e.data.city)
                         || ConstructionMap48.isSearchActive(
                             city: e.data.city) {
                         let conBadges = e.stationLines(st.n)

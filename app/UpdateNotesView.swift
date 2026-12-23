@@ -59,25 +59,22 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "22号线站体框放宽，管庄轨道走22号线站体中心，换乘通道边到边。",
-            "22号线首末班与逐分钟时刻表加入，推测时间标预估；开通统一2026年12月26日。",
-            "Duo主页与路线详情顶部和时间对齐。",
-            "灵动岛被隐藏后可恢复，换乘时显示短文案。",
-            "22号线虚线宽度与实线一致。",
+            "修复iOS 26搜车站崩溃：关闭部分液态玻璃时线路徽章改实色，搜索结果去重。",
+            "普通面去掉22号线徽章（管庄、红庙、运河商务区、北运河东）。",
+            "Duo主页右侧按钮对齐。",
+            "东直门轨道折线校正，22号线东段站钉校到粉线上。",
         ],
         "zh-Hant": [
-            "22號線站體框放寬，管莊軌道走22號線站體中心，換乘通道邊到邊。",
-            "22號線首末班與逐分鐘時刻表加入，推測時間標預估；開通統一2026年12月26日。",
-            "Duo主頁與路線詳情頂部和時間對齊。",
-            "靈動島被隱藏後可恢復，換乘時顯示短文案。",
-            "22號線虛線寬度與實線一致。",
+            "修復iOS 26搜車站崩潰：關閉部分液態玻璃時線路徽章改實色，搜尋結果去重。",
+            "普通面去掉22號線徽章（管莊、紅廟、運河商務區、北運河東）。",
+            "Duo主頁右側按鈕對齊。",
+            "東直門軌道折線校正，22號線東段站釘校到粉線上。",
         ],
         "en": [
-            "Line 22 station bodies widened; Guanzhuang track runs through the Line 22 body centre, transfer channel edge to edge.",
-            "Line 22 first/last trains and per-minute timetable added, estimates labelled; opening unified to 26 Dec 2026.",
-            "Duo home and route detail tops aligned with the time.",
-            "Dynamic Island recovers after being hidden; short transfer label.",
-            "Line 22 dashed width matches the solid line.",
+            "Fixed iOS 26 station-search crash: solid line badges when partial Liquid Glass is off, search results de-duplicated.",
+            "Line 22 badges removed on the ordinary face (Guanzhuang, Hongmiao, Yunhe Shangwuqu, Beiyunhe Dong).",
+            "Duo home right-side buttons aligned.",
+            "Dongzhimen track kink corrected; Line 22 east pins moved onto the pink line.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -89,7 +86,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C65" else { return nil }
+        guard build == "26C66" else { return nil }
         return Self.c35Lines[language]
     }
 

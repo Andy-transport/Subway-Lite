@@ -2912,6 +2912,20 @@ final class RealMapStore: ObservableObject {
                         * ky)
                 snappedCoords[st.n] = corrected
             }
+            // C66 single-station correction （东直门折线）:
+            // cluster centroid sat 21m east of Line 2 track,
+            // bending it through the structure box. Pin at
+            // Line 2 x Airport Express slice crossing.
+            if e.city == "bj", st.n == "东直门" {
+                let corrected = realMapDisplayCoord(
+                    lat: 39.940004, lng: 116.427607)
+                mainPinPt = (
+                    (corrected.longitude - base.longitude)
+                        * kx,
+                    (corrected.latitude - base.latitude)
+                        * ky)
+                snappedCoords[st.n] = corrected
+            }
             if e.city == "bj", st.n == "苹果园" {
                 let corrected = realMapDisplayCoord(
                     lat: 39.924553, lng: 116.172256)

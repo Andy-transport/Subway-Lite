@@ -105,7 +105,8 @@ extension TransferEngine {
                 matched.append(st)
             }
         }
-        matched = sortByLineOrder(matched)
+        var seenNames = Set<String>()
+        matched = sortByLineOrder(matched).filter { seenNames.insert($0.n).inserted }
         var out: [Suggestion] = []
         for st in matched where out.count < 8 {
             out.append(Suggestion(st: st, lines: searchStationLines(st.n)))
@@ -126,7 +127,8 @@ extension TransferEngine {
                     || $0.py.contains(q) || $0.ini.contains(q) || $0.matchesAlias(q)
             }.prefix(200))
         }
-        return sortByLineOrder(list)
+        var seen = Set<String>()
+        return sortByLineOrder(list).filter { seen.insert($0.n).inserted }
     }
 
     // MARK: Nearby stations
