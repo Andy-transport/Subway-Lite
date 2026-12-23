@@ -106,6 +106,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // against those titles, and without this call the system
         // keeps whatever list it cached at install time.
         SubwayToolsShortcuts.updateAppShortcutParameters()
+        Self.applyDec26AlternateIconIfNeeded(application)
         // China-mainland storefront: Siri disabled outright —
         // refresh the cached flag AppIntents gate on, then index
         // stations only when Siri is allowed.
@@ -116,6 +117,28 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             else { SubwaySpotlightIndex.indexCurrentCityStations() }
         }
         return true
+    }
+
+    /// 2026-12-26 alternate icon (user 2026-12-23):
+    /// from that system date the app switches itself
+    /// to the Dec26 alternate icon. Mechanism only
+    /// until the artwork lands: it fires solely when
+    /// CFBundleAlternateIcons declares Dec26Icon, so
+    /// a build without the artwork is a no-op and no
+    /// placeholder image is invented.
+    static func applyDec26AlternateIconIfNeeded(
+        _ application: UIApplication
+    ) {
+        guard Dec2026MapSwitch.active,
+              application.supportsAlternateIcons,
+              application.alternateIconName != "Dec26Icon",
+              let icons = Bundle.main.infoDictionary?[
+                  "CFBundleIcons"] as? [String: Any],
+              let alternates = icons[
+                  "CFBundleAlternateIcons"] as? [String: Any],
+              alternates["Dec26Icon"] != nil
+        else { return }
+        application.setAlternateIconName("Dec26Icon") { _ in }
     }
 
     // Explicitly hand the system the scene configuration (build 42):
