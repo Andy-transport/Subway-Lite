@@ -1280,6 +1280,7 @@ fi
   --minimum-deployment-target 16.0 \
   --target-device iphone --target-device ipad \
   --app-icon AppIcon \
+  --alternate-app-icon Dec26Icon \
   --output-partial-info-plist "$ICON_PARTIAL" \
   "$ICON_XCASSETS"
 if [ ! -f "$APP_DIR/Assets.car" ]; then
