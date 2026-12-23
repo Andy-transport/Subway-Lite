@@ -2095,8 +2095,14 @@ struct NotesRootView: View {
         List {
             ForEach(store.groupedChains, id: \.0) { group in
                 Section(header: Text(store.t(group.0))) {
-                    ForEach(group.1) { chain in
-                        historyRow(chain)
+                    ForEach(Array(group.1.enumerated()),
+                            id: \.element.id) { idx, chain in
+                        historyRow(chain, staggered: idx % 2 == 1)
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(
+                                top: 6, leading: 16,
+                                bottom: 6, trailing: 16))
                     }
                 }
             }
@@ -2110,7 +2116,7 @@ struct NotesRootView: View {
     }
 
     @ViewBuilder
-    private func historyRow(_ chain: NoteChain) -> some View {
+    private func historyRow(_ chain: NoteChain, staggered: Bool = false) -> some View {
         let row = Button {
             if store.selecting {
                 store.toggleSelect(chain)
@@ -2136,6 +2142,13 @@ struct NotesRootView: View {
                         .foregroundColor(.secondary)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(Color(uiColor: .secondarySystemBackground),
+                        in: RoundedRectangle(cornerRadius: 24,
+                                             style: .continuous))
+            .padding(.leading, staggered ? 36 : 0)
+            .padding(.trailing, staggered ? 0 : 36)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
