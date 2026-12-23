@@ -326,7 +326,7 @@ enum GlassSettings {
     /// 0.32 at the call sites) keeps text readable
     /// without washing the glass out.
     static var mapStationCardPlateAlpha: CGFloat {
-        0.55 + 0.40 * mapStationCardTransparency
+        0.70 + 0.25 * mapStationCardTransparency
     }
 
     static func badgeTransparency(
