@@ -5438,7 +5438,7 @@ struct TeamView: View {
                 groupRow("more.team.ops", icon: "SetIconTeamOps", members: [
                     ("闫总", nil),
                     ("CRの瑞雪迎春", nil),
-                    ("兔糖-栖燕影", nil),
+                    ("兔糖-栖燕影", "more.team.drawing"),
                 ], hideBottom: true)
             }
         }

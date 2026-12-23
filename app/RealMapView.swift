@@ -457,9 +457,11 @@ final class RealMapStore: ObservableObject {
         syncRoute()
         let c = bridge.realMapCurrentCity
         let d = UserDefaults.standard
+        let planSearch = (d.object(forKey: "metro-plan-search") as? Bool) ?? false
         let newPlan = d.bool(forKey: "metro-map-plangeo")
-            && ((d.object(forKey: "metro-plan-search") as? Bool) ?? false)
+            && (planSearch || Dec2026MapSwitch.active)
         let dec = newPlan && c == "bj" && d.bool(forKey: "metro-map-dec2026")
+            && (planSearch || Dec2026MapSwitch.active)
         planOverlay = newPlan
         if dec != dec2026Overlay { dec2026Overlay = dec; modelVersion += 1 }
         if planOverlay {
@@ -1324,6 +1326,12 @@ final class RealMapStore: ObservableObject {
         var coord: CLLocationCoordinate2D
     }
     @Published private(set) var stationExits: [StationExit] = []
+    /// Exits closed by a currently-effective service
+    /// notice (user 2026-12-23): "station|letter" keys
+    /// parsed from service-alerts; those chips and
+    /// their connector lines disappear from the map
+    /// while the notice is in effect.
+    @Published private(set) var closedExits: Set<String> = []
     private var exitsCity: String?
     /// 出入口 ABCD 口钉 (user 2026-12-23): OSM
     /// railway=subway_entrance points matched to the
@@ -1359,6 +1367,49 @@ final class RealMapStore: ObservableObject {
             }
         }
         stationExits = out
+        loadClosedExits(c)
+    }
+
+    private func loadClosedExits(_ c: String) {
+        Task { [weak self] in
+            let alerts = await fetchBranchJSON(
+                [NoticeAlertItem].self,
+                path: "web/service-alerts.json",
+                forceRefresh: false)
+            guard let alerts else { return }
+            let today = NoticeView.todayString()
+            let stations = Set(self?.stationExits.map(\.station) ?? [])
+            var closed: Set<String> = []
+            for a in alerts where a.city == c
+                && a.from <= today
+                && (a.to == nil || a.to! >= today) {
+                let text = a.title + a.body
+                guard text.contains("封闭")
+                    || text.contains("退出服务")
+                    || text.contains("关闭")
+                    || text.contains("暂停使用")
+                else { continue }
+                for station in stations
+                where text.contains(station) {
+                    // Letter(s) named as X口 / X1口 in
+                    // the notice for this station.
+                    var rest = Substring(text)
+                    while let r = rest.range(
+                        of: "[A-Z][0-9]?口",
+                        options: .regularExpression) {
+                        let letter = String(rest[r].dropLast())
+                        closed.insert("\(station)|\(letter)")
+                        rest = rest[r.upperBound...]
+                    }
+                }
+            }
+            await MainActor.run {
+                guard let self, self.exitsCity == c else { return }
+                if closed != self.closedExits {
+                    self.closedExits = closed
+                }
+            }
+        }
     }
 
     private var trackSegs: [String: [String: [CLLocationCoordinate2D]]] = [:]
@@ -1896,7 +1947,7 @@ final class RealMapStore: ObservableObject {
         (39.821769, 116.314534), (39.823569, 116.313912), (39.825716, 116.313714),
     ]
 
-    private func stationDisplayCoord(_ name: String) -> CLLocationCoordinate2D? {
+    func stationDisplayCoord(_ name: String) -> CLLocationCoordinate2D? {
         if city == "bj", planOverlay, !dec2026Overlay,
            let (lat, lng) = Self.construction22ReferenceStations[name] {
             return realMapDisplayCoord(lat: lat, lng: lng)
@@ -4414,7 +4465,8 @@ final class RealMapStore: ObservableObject {
                let coordLines = constructionCoordLines {
                 for line in coordLines
                 where line.line
-                    != "亦庄线至5号线、10号线联络线" {
+                    != "亦庄线至5号线、10号线联络线"
+                    && !line.line.hasPrefix("S6") {
                     let colorHex =
                         constructionColorHex(for: line)
                     let centers:
@@ -4502,6 +4554,18 @@ final class RealMapStore: ObservableObject {
                 // 北运河东 22号线 dedicated 230x36
                 // box above.
                 if name == "北运河东" { continue }
+                // Real station body (17-station GeoJSON,
+                // 2026-12-23) replaces the estimated box
+                // on the construction face too.
+                if let geom = (structureGeoms[name] ?? [])
+                    .first(where: { $0.line == "22" }) {
+                    out.append(StationOutline(
+                        id: "structure22|\(out.count)|\(name)",
+                        name: name, colorHex: color22,
+                        kind: .face, center: geom.center,
+                        coords: geom.coords))
+                    continue
+                }
                 guard let center = centers22[index]
                 else { continue }
                 let prev = index > 0
@@ -5527,6 +5591,23 @@ struct RealMap17View: View {
                         .allowsHitTesting(false)
                 }
             }
+            // Exit connector lines (user 2026-12-23):
+            // each exit chip joins its station body —
+            // straight to the nearest outline edge
+            // (channel sense from the structure
+            // drawings; no surveyed channel geometry
+            // is bundled, so the nearest edge is the
+            // honest connection).
+            ForEach(visibleExits()) { exit in
+                if let target = exitConnectorTarget(exit) {
+                    MapPolyline(coordinates: [exit.coord, target])
+                        .stroke(Color(red: 0.05, green: 0.45,
+                                      blue: 0.75).opacity(0.75),
+                                style: StrokeStyle(
+                                    lineWidth: 1.6,
+                                    lineCap: .round))
+                }
+            }
             // 出入口 letter chips, street zoom only
             // (span < 0.02) + culled to the camera area.
             ForEach(visibleExits()) { exit in
@@ -5747,10 +5828,29 @@ struct RealMap17View: View {
         let padLat = c.span.latitudeDelta * 0.95
         let padLng = c.span.longitudeDelta * 0.95
         return store.stationExits.filter {
-            abs($0.coord.latitude - c.center.latitude) <= padLat
+            !store.closedExits.contains($0.id)
+                && abs($0.coord.latitude - c.center.latitude) <= padLat
                 && abs($0.coord.longitude - c.center.longitude)
                     <= padLng
         }
+    }
+
+    private func exitConnectorTarget(
+        _ exit: RealMapStore.StationExit
+    ) -> CLLocationCoordinate2D? {
+        let outlines = store.stationOutlines()
+            .filter { $0.name == exit.station }
+        var best: CLLocationCoordinate2D?
+        var bestD = Double.greatestFiniteMagnitude
+        for outline in outlines {
+            for p in outline.coords {
+                let d = hypot(p.latitude - exit.coord.latitude,
+                              p.longitude - exit.coord.longitude)
+                if d < bestD { bestD = d; best = p }
+            }
+        }
+        if let best { return best }
+        return store.stationDisplayCoord(exit.station)
     }
 
     private func needsRecull(_ r: MKCoordinateRegion) -> Bool {

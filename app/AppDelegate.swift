@@ -3696,7 +3696,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         var toolsHost = mapToolsPill!
         if #available(iOS 26.0, *) {
             let container = UIVisualEffectView(
-                effect: metroGlassEffect())
+                effect: UIGlassEffect(style: .regular))
             container.layer.cornerRadius = 22
             container.layer.cornerCurve = .continuous
             container.clipsToBounds = true
@@ -4158,7 +4158,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let name: String
         name = L("city." + currentCity)
         if #available(iOS 26.0, *) {
-            var config = metroGlassButtonConfiguration()
+            var config = UIButton.Configuration.glass()
             config.title = DuoLayout.isDuoWindow ? nil : name + "  ▾" // 26C29 Duo只留图
             config.image = cityPillLogoImage()?.withRenderingMode(.alwaysOriginal)
             config.imagePlacement = .leading
@@ -4320,7 +4320,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // 48城建设地图 (2026-12-20, user): the geographic
             // construction map exists for every city while
             // the 建设图检索 switch is on, not Beijing only.
-            if mapDec2026Mode && planSearchOn && currentCity == "bj" { return "dec2026" }
+            if mapDec2026Mode && currentCity == "bj"
+                && (planSearchOn || Dec2026MapSwitch.active) {
+                return Dec2026MapSwitch.active ? "geo" : "dec2026"
+            }
             return (mapPlanGeoMode && planSearchOn)
                 ? "planmap" : "geo"
         }
@@ -4351,8 +4354,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // (48城, 2026-12-20 user); switch on only, a
             // stale menu action falls back to plain 地图.
             mapGeoMode = true
-            mapDec2026Mode = type == "dec2026" && planSearchOn && currentCity == "bj"
-            mapPlanGeoMode = (type == "planmap" || mapDec2026Mode) && planSearchOn
+            mapDec2026Mode = currentCity == "bj"
+                && ((type == "dec2026" && planSearchOn)
+                    || (type == "geo" && Dec2026MapSwitch.active))
+            mapPlanGeoMode = (type == "planmap" && planSearchOn)
+                || mapDec2026Mode
             UserDefaults.standard.set(true, forKey: "metro-map-geo")
             UserDefaults.standard.set(mapPlanGeoMode, forKey: "metro-map-plangeo")
             UserDefaults.standard.set(mapDec2026Mode, forKey: "metro-map-dec2026")
@@ -4464,7 +4470,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // 22号线), the rest are 坐标待核 list-only. Same
         // 建设图检索 switch gate for every city: off = no
         // entry at all.
-        if planSearchOn && currentCity == "bj" {
+        if planSearchOn && currentCity == "bj" && !Dec2026MapSwitch.active {
             let dec2026 = UIAction(title: L("map.type.dec2026"),
                                    image: UIImage(systemName: "calendar"),
                                    state: type == "dec2026" ? .on : .off) { [weak self] _ in
