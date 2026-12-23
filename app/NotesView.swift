@@ -1501,8 +1501,8 @@ struct NotesRootView: View {
                                 shareResultAsImage()
                             } label: {
                                 Image(systemName: "square.and.arrow.up")
-                                    .font(.body.weight(.semibold))
-                                    .frame(width: 36, height: 32)
+                                    .font(.title3.weight(.semibold))
+                                    .frame(width: 48, height: 44)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -1520,12 +1520,12 @@ struct NotesRootView: View {
                                 }
                             } label: {
                                 Image(systemName: "ellipsis")
-                                    .font(.body.weight(.bold))
-                                    .frame(width: 36, height: 32)
+                                    .font(.title3.weight(.bold))
+                                    .frame(width: 48, height: 44)
                             }
                         }
                         .padding(.horizontal, 6)
-                        .modifier(NativeGlassCardBackground(cornerRadius: 20))
+                        .modifier(NativeGlassCardBackground(cornerRadius: 24))
                         .foregroundColor(.primary)
                         .fixedSize(horizontal: true, vertical: false)
                     }
