@@ -378,6 +378,8 @@ enum SettingsStrings {
         "cardface.offline": ["卡面需联网下载，当前无网络且尚未缓存，请联网后重试", "卡面需聯網下載，目前無網絡且尚未快取，請聯網後重試", "Card designs download on demand. You are offline and this card is not cached yet — reconnect and try again."],
         "cardface.bj22.title": ["北京轨道交通22号线开通纪念卡", "北京軌道交通22號線開通紀念卡", "Beijing Rail Transit Line 22 Opening Commemorative Card"],
         "cardface.bj22.desc": ["粉色卡面以列车与北京地标为主题，为22号线开通纪念示意。", "粉色卡面以列車與北京地標為主題，為22號線開通紀念示意。", "A pink design featuring a train and Beijing landmarks, as a Line 22 opening commemorative concept."],
+        "cardface.bj22route.title": ["北京轨道交通22号线线路纪念卡", "北京軌道交通22號線線路紀念卡", "Beijing Rail Transit Line 22 Route Commemorative Card"],
+        "cardface.bj22route.desc": ["粉色卡面以22号线线路与北京地标为主题，为开通纪念示意。", "粉色卡面以22號線線路與北京地標為主題，為開通紀念示意。", "A pink design featuring the Line 22 route and Beijing landmarks, as an opening commemorative concept."],
         "cardface.bjxiong.title": ["北京京雄快线开通纪念卡", "北京京雄快線開通紀念卡", "Beijing-Xiongan Express Opening Commemorative Card"],
         "cardface.bjxiong.desc": ["蓝色卡面以京雄快线列车与雄安站为主题，为开通纪念示意。", "藍色卡面以京雄快線列車與雄安站為主題，為開通紀念示意。", "A blue design featuring a Beijing-Xiongan Express train and Xiong'an Station, as an opening commemorative concept."],
         "cardface.sy.title": ["沈阳城市地标纪念卡", "瀋陽城市地標紀念卡", "Shenyang City Landmarks Commemorative Card"],

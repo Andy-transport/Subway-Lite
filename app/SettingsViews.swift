@@ -2244,7 +2244,8 @@ struct CardFaceView: View {
         switch cityKey {
         case "bj":
             return [("CardFaceBJCITY", "cardface.bjcity.title", "cardface.bjcity.desc"),
-                    ("CardFaceBJ22V2", "cardface.bj22.title", "cardface.bj22.desc")]
+                    ("CardFaceBJ22V2", "cardface.bj22.title", "cardface.bj22.desc"),
+                    ("CardFaceBJ22Route", "cardface.bj22route.title", "cardface.bj22route.desc")]
         case "sy":
             return [("CardFaceSY", "cardface.sy.title", "cardface.sy.desc")]
         case "sh":

@@ -389,6 +389,7 @@ enum CardFaceRemote {
     static let files: [String: String] = [
         "CardFaceBJCITY": "web/cardface-bj-city.b64",
         "CardFaceBJ22V2": "web/cardface-bj-22-v2.b64", // 2026-12-20 user供图换蜜桃版; new name/file busts cache-first file cache + jsDelivr
+        "CardFaceBJ22Route": "web/cardface-bj-22-route.b64", // 2026-12-23 user供图22号线纪念卡原图不重绘
         "CardFaceBJXiong": "web/cardface-bj-xiong.b64",
         "CardFaceSY": "web/cardface-sy.b64",
         "CardFaceSH": "web/cardface-sh.b64",
