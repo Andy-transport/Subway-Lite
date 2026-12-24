@@ -7,10 +7,15 @@ import Foundation
 // intents + AppShortcutsProvider, none of which belong (or safely
 // compile with -application-extension) in the appex. This file
 // re-implements just the timetable reading SubwayTimetable does,
-// against the SAME data files: build.sh copies web/timetable/*.json
-// and the generated timetable/index.json into the appex bundle
-// (step 3b), so Bundle.main here (the appex bundle) finds them under
-// timetable/ exactly like the app finds its own copies.
+// against the SAME data files. Since 26C74 the widget appex
+// bundles ONLY timetable/index.json (dedup: the per-city tables
+// were a second ~5 MB copy of the app's); the main app syncs its
+// timetable/*.json into the App Group container on every launch
+// (WidgetTimetableSync) and timetableURL below reads there
+// first, falling back to Bundle.main — which is where the Watch
+// companion (unchanged, still bundles its own copies) and the
+// pre-first-launch widget (index + empty data -> placeholder,
+// no crash) read from.
 //
 // Language: the appex cannot read the app's UserDefaults (no App
 // Group — sideload signing may not support one), so the metro-lang
@@ -36,6 +41,34 @@ enum WidgetData {
     // Same order as SubwayTimetable.cityOrder (AppIntents.swift).
     static let cityOrder = ["bj", "sy", "sh", "hb", "dl", "jh", "cz", "cq", "cc", "sz", "cd", "qd", "sjz", "tj", "wx", "gz", "nj", "wh", "hz", "zz", "xa", "su", "hf", "jn", "cs", "fz", "km", "nc", "ly", "dg", "ty", "nt", "lz", "hhht", "tz", "chuzhou", "fs", "gy", "nn", "nb", "sx", "wlmq", "wz", "wuhu", "xm", "xz", "hk", "mo"]
 
+    /// Resolve one timetable file by base name ("index", "bj",
+    /// "bj-full", "sh-headway", "sjz-20261226", ...): App Group
+    /// container first (26C74 dedup — the main app syncs its
+    /// bundled timetable there on launch), then this bundle's
+    /// own timetable/ copy. The bundle fallback is load-bearing
+    /// for the Watch companion (its group container is
+    /// watch-local and never synced; its bundle still carries
+    /// every file) and for the widget before the app's first
+    /// launch / when a re-signing tool stripped the group
+    /// (only index.json is bundled then; the rest resolve to
+    /// nil and callers degrade to empty data, never crash).
+    private static func timetableURL(_ name: String) -> URL? {
+        if let group = FileManager.default.containerURL(
+                forSecurityApplicationGroupIdentifier:
+                    "group.com.SubwayLite.Au") {
+            let url = group
+                .appendingPathComponent("timetable",
+                                        isDirectory: true)
+                .appendingPathComponent(name + ".json")
+            if FileManager.default.fileExists(atPath: url.path) {
+                return url
+            }
+        }
+        return Bundle.main.url(forResource: name,
+                               withExtension: "json",
+                               subdirectory: "timetable")
+    }
+
     private static let lock = NSLock()
     private static var indexLoaded = false
     private static var cityNames: [String: String] = [:]
@@ -52,8 +85,8 @@ enum WidgetData {
     private static var allStationsCache: [(city: String, station: String)]? = nil
     private static var timetableCache: [String: [String: [String: [DirEntry]]]] = [:]
     /// Beijing full-day departures (timetable/bj-full.json,
-    /// copied into the appex by build.sh like every other
-    /// timetable file): station -> line -> app direction ->
+    /// read via timetableURL — App Group since 26C74):
+    /// station -> line -> app direction ->
     /// bucket ("w"/"e"/"sw"/"se") -> minutes since 00:00.
     private static var bjFullCache: [String: [String: [String: [String: [Int]]]]]? = nil
     /// Shanghai official period headways (timetable/
@@ -139,7 +172,7 @@ enum WidgetData {
         var colors: [String: [String: String]] = [:]
         var stations: [String: [String]] = [:]
         var sequences: [String: [String: [String]]] = [:]
-        if let url = Bundle.main.url(forResource: "index", withExtension: "json", subdirectory: "timetable"),
+        if let url = timetableURL("index"),
            let data = try? Data(contentsOf: url),
            let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
             for (city, raw) in root {
@@ -262,7 +295,7 @@ enum WidgetData {
         lock.unlock()
         if let cached = cached { return cached }
         var stations: [String: [String: [DirEntry]]] = [:]
-        if let url = Bundle.main.url(forResource: city, withExtension: "json", subdirectory: "timetable"),
+        if let url = timetableURL(city),
            let data = try? Data(contentsOf: url),
            let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
             for (station, rawLines) in root {
@@ -283,9 +316,7 @@ enum WidgetData {
         }
         // 石家庄1号线 2026-12-26 整表替换 (C73).
         if city == "sjz", sjzLine1Opened,
-           let url = Bundle.main.url(
-               forResource: "sjz-20261226", withExtension: "json",
-               subdirectory: "timetable"),
+           let url = timetableURL("sjz-20261226"),
            let data = try? Data(contentsOf: url),
            let root = (try? JSONSerialization.jsonObject(with: data))
                as? [String: Any] {
@@ -306,7 +337,13 @@ enum WidgetData {
             }
         }
         lock.lock()
-        if timetableCache[cacheKey] == nil { timetableCache[cacheKey] = stations }
+        // Never cache an empty table: before the app's first
+        // launch syncs the App Group copy (26C74) the file is
+        // simply absent, and caching that emptiness would pin
+        // the placeholder for this process's lifetime.
+        if timetableCache[cacheKey] == nil, !stations.isEmpty {
+            timetableCache[cacheKey] = stations
+        }
         let result = timetableCache[cacheKey] ?? stations
         lock.unlock()
         return result
@@ -318,7 +355,7 @@ enum WidgetData {
         lock.unlock()
         if let cached = cached { return cached }
         var out: [String: [String: [String: [String: [Int]]]]] = [:]
-        if let url = Bundle.main.url(forResource: "bj-full", withExtension: "json", subdirectory: "timetable"),
+        if let url = timetableURL("bj-full"),
            let data = try? Data(contentsOf: url),
            let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
             for (station, rawLines) in root {
@@ -342,7 +379,7 @@ enum WidgetData {
             }
         }
         lock.lock()
-        if bjFullCache == nil { bjFullCache = out }
+        if bjFullCache == nil, !out.isEmpty { bjFullCache = out }
         let result = bjFullCache ?? out
         lock.unlock()
         return result
@@ -355,7 +392,7 @@ enum WidgetData {
         if let cached = cached { return cached }
         var out: [String: ShLine] = [:]
         var extOut: [String: [String: [String: String]]] = [:]
-        if let url = Bundle.main.url(forResource: "sh-headway", withExtension: "json", subdirectory: "timetable"),
+        if let url = timetableURL("sh-headway"),
            let data = try? Data(contentsOf: url),
            let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
            let linesObj = root["lines"] as? [String: Any] {
@@ -406,8 +443,10 @@ enum WidgetData {
             }
         }
         lock.lock()
-        if shHeadwayCache == nil { shHeadwayCache = out }
-        if shLastExtCache == nil { shLastExtCache = extOut }
+        if shHeadwayCache == nil, !out.isEmpty {
+            shHeadwayCache = out
+            shLastExtCache = extOut
+        }
         let result = shHeadwayCache ?? out
         lock.unlock()
         return result

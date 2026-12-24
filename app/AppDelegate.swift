@@ -106,6 +106,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // against those titles, and without this call the system
         // keeps whatever list it cached at install time.
         SubwayToolsShortcuts.updateAppShortcutParameters()
+        // 26C74: widget timetable dedup — the appex no longer
+        // bundles timetable/*.json; sync the app's copy into
+        // the App Group container for WidgetData to read
+        // (background, no-op when the group is absent).
+        WidgetTimetableSync.syncOnLaunch()
         Self.applyDec26AlternateIconIfNeeded(application)
         // China-mainland storefront: Siri disabled outright —
         // refresh the cached flag AppIntents gate on, then index
@@ -485,6 +490,17 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var cityPillHeightConstraint: NSLayoutConstraint?
     var cityPillWidthConstraint: NSLayoutConstraint? // Duo 44pt round tool button
     var cityPillCenterXConstraint: NSLayoutConstraint? // C44 Duo right-column axis
+    // C74 Duo贴边①: trip-cancel capsule anchors. Non-Duo
+    // keeps leading-under-city-pill; Duo centres it on
+    // the right-column axis below the tools pill (see
+    // syncMapToolsLayout) — leading-aligning the wider
+    // capsule to the 44pt city button hung its trailing
+    // half off the window edge over the ellipsis button
+    // (配线图页截图 2026-12-24).
+    var tripCancelLeadingConstraint: NSLayoutConstraint?
+    var tripCancelCenterXConstraint: NSLayoutConstraint?
+    var tripCancelTopConstraint: NSLayoutConstraint?
+    var tripCancelDuoTopConstraint: NSLayoutConstraint?
     var mapExitSizeConstraints: [NSLayoutConstraint] = []
     var subBackTopConstraint: NSLayoutConstraint?
     var subHeaderGlass: UIVisualEffectView!
@@ -1445,6 +1461,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // never pops again, but only 知道了 marks it read.
     var noticeCardQueue: [(item: NoticeAlertItem, id: String)] = []
     var noticeCardCurrentID: String? = nil
+    // C74 Duo贴边②: confined-card anchors (leading +
+    // width in window coords, recomputed on fold/unfold
+    // in updateServiceNoticeCardLayout). Nil off-Duo,
+    // where the card keeps its centred anchors.
+    var noticeCardLeadingConstraint: NSLayoutConstraint?
+    var noticeCardWidthConstraint: NSLayoutConstraint?
     var noticeCheckInFlight = false
     var noticeLastCheckAt: Date? = nil
     // Location (build 63): find the nearest station. The permission
@@ -2456,6 +2478,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // regular iPhone/iPad = horizontal capsule on the
     // city-pill row at top-right. Idempotent.
     func syncMapToolsLayout(force: Bool = false) {
+        // C74 Duo贴边②: a notice card up during a
+        // fold/unfold re-fits its confined rect here
+        // (every layout pass; no-op off-Duo / no card).
+        updateServiceNoticeCardLayout()
         guard mapToolsPill != nil,
               !mapToolsVerticalConstraints.isEmpty else { return }
         let vertical = DuoLayout.isDuoWindow
@@ -2530,11 +2556,23 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             cityPillTrailingConstraint?.isActive = false
             cityPillCenterXConstraint?.isActive = true
             mapToolsFallbackTop?.constant = pillTop + 56
+            // C74 Duo贴边①: cancel capsule centred on
+            // the column axis below the tools pill —
+            // fully inside the reserve column, clear
+            // of the window edge and the ellipsis.
+            tripCancelLeadingConstraint?.isActive = false
+            tripCancelTopConstraint?.isActive = false
+            tripCancelCenterXConstraint?.isActive = true
+            tripCancelDuoTopConstraint?.isActive = true
         } else {
             mapToolsFallbackTrailing?.constant = -12
             cityPillCenterXConstraint?.isActive = false
             cityPillTrailingConstraint?.isActive = false
             cityPillLeadingConstraint?.isActive = true
+            tripCancelCenterXConstraint?.isActive = false
+            tripCancelDuoTopConstraint?.isActive = false
+            tripCancelLeadingConstraint?.isActive = true
+            tripCancelTopConstraint?.isActive = true
         }
         // City pill home leading follows the same spec
         // (left 20 on Duo, 12 elsewhere); the back/exit
@@ -3813,6 +3851,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // safe-area/reserve arithmetic; trailing anchor is
         // dropped while this is active (syncMapToolsLayout).
         cityPillCenterXConstraint = cityPill.centerXAnchor.constraint(equalTo: mapToolsPill.centerXAnchor)
+        // C74 Duo贴边①: cancel capsule Duo anchors —
+        // centred on the same right-column axis as the
+        // city / ellipsis buttons and dropped below the
+        // tools pill, so the whole capsule sits inside
+        // the reserve column instead of hanging off the
+        // window edge over the ellipsis button.
+        // syncMapToolsLayout swaps these in/out with
+        // the leading/top pair below.
+        tripCancelLeadingConstraint = tripCancelButton.leadingAnchor.constraint(equalTo: cityPill.leadingAnchor)
+        tripCancelCenterXConstraint = tripCancelButton.centerXAnchor.constraint(equalTo: mapToolsPill.centerXAnchor)
+        tripCancelTopConstraint = tripCancelButton.topAnchor.constraint(equalTo: cityPill.bottomAnchor, constant: 8)
+        tripCancelDuoTopConstraint = tripCancelButton.topAnchor.constraint(equalTo: mapToolsPill.bottomAnchor, constant: 8)
         cityPillHeightConstraint?.isActive = true
         mapExitSizeConstraints = [
             mapExitButton.widthAnchor.constraint(equalToConstant: 36),
@@ -3832,10 +3882,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // 26A18: cancel-trip capsule sits under the city pill in
             // the same column (leading follows the pill, incl. its
             // jump-mode shift right), 36pt tall like the tools pill
-            // on the right; on a Duo it stays on the left, clear of
-            // the system side bar and below the status-bar time.
-            tripCancelButton.leadingAnchor.constraint(equalTo: cityPill.leadingAnchor),
-            tripCancelButton.topAnchor.constraint(equalTo: cityPill.bottomAnchor, constant: 8),
+            // on the right. C74: on Duo syncMapToolsLayout swaps
+            // this pair for the centred-below-tools pair above
+            // (the city pill is a 44pt round button in the right
+            // reserve column there, narrower than this capsule).
+            tripCancelLeadingConstraint!,
+            tripCancelTopConstraint!,
             tripCancelButton.heightAnchor.constraint(equalToConstant: 36),
             mapToolsFallbackTrailing!, // The content's right edge: with the Duo sidebar active this sits just left of the sidebar; otherwise it is the screen edge (the safe area inset left it floating mid-screen on the Duo).
             mapToolsFallbackTop!,
@@ -8894,6 +8946,83 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         presentNextServiceNoticeCard()
     }
 
+    /// C74 Duo贴边② (user 2026-12-24 定案「缩小放
+    /// 安全区左侧」): confined card rect in WINDOW
+    /// coords on Duo, nil = keep the centred card
+    /// (iPhone / iPad / unfolded-portrait Duo, where
+    /// no side sidebar exists). Folded portrait /
+    /// unfolded landscape: left safe 20pt, width up
+    /// to the 84pt right reserve column's leading
+    /// edge (cap 560), so the card never presses the
+    /// time / sidebar column — the old full-width
+    /// centred card (overlay - 48) ran under it, and
+    /// duoDialogCenterXOffset is 0 there because no
+    /// hinge is active when folded flat. Half-folded
+    /// (active vertical hinge): the card shrinks into
+    /// the wider hinge segment, centred in it — the
+    /// same side duoDialogCenterXOffset picks, so the
+    /// two never disagree. Folded left-landscape
+    /// mirrors to the right of the left column.
+    func serviceNoticeConfinedRect()
+        -> (leading: CGFloat, width: CGFloat)? {
+        guard DuoLayout.isDuoWindow,
+              let win = view.window else { return nil }
+        let winW = win.bounds.width
+        if let hinge = view.duoHingeFrame,
+           hinge.height > hinge.width {
+            let leftW = hinge.minX
+            let rightW = winW - hinge.maxX
+            let segMin: CGFloat = leftW >= rightW
+                ? 0 : hinge.maxX
+            let segW = max(leftW, rightW)
+            let w = min(560, segW - 48)
+            guard w > 200 else { return nil }
+            return (segMin + (segW - w) / 2, w)
+        }
+        switch DuoLayout.homeSideStack {
+        case .trailing:
+            let w = min(560, winW
+                - DuoLayout.reserveColumnWidth - 20)
+            guard w > 200 else { return nil }
+            return (20, w)
+        case .leading:
+            let w = min(560, winW
+                - DuoLayout.reserveColumnWidth - 20)
+            guard w > 200 else { return nil }
+            return (winW - 20 - w, w)
+        case .topTrailing, nil:
+            return nil
+        }
+    }
+
+    /// Re-fit a showing confined notice card after a
+    /// fold/unfold (called every layout pass from
+    /// syncMapToolsLayout). A posture with no side
+    /// column falls back to the normal centred rect
+    /// through the same two anchors.
+    func updateServiceNoticeCardLayout() {
+        guard let overlay = noticeCardView,
+              overlay.bounds.width > 0,
+              let leading = noticeCardLeadingConstraint,
+              let width = noticeCardWidthConstraint,
+              let win = overlay.window
+        else { return }
+        let rect = serviceNoticeConfinedRect() ?? {
+            let w = min(560, win.bounds.width - 48)
+            return (leading: (win.bounds.width - w) / 2,
+                    width: w)
+        }()
+        let overlayMinX = overlay.convert(
+            overlay.bounds, to: win).minX
+        let newLeading = rect.leading - overlayMinX
+        if abs(leading.constant - newLeading) > 0.5 {
+            leading.constant = newLeading
+        }
+        if abs(width.constant - rect.width) > 0.5 {
+            width.constant = rect.width
+        }
+    }
+
     func presentNextServiceNoticeCard() {
         guard noticeCardView == nil, !noticeCardQueue.isEmpty else { return }
         let (a, id) = noticeCardQueue.removeFirst()
@@ -9009,18 +9138,39 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Hug the body when short, cap and scroll when long.
         let scrollHug = scroll.heightAnchor.constraint(equalTo: stack.heightAnchor)
         scrollHug.priority = UILayoutPriority(999)
+        // C74 Duo贴边②: confined rect (above) replaces
+        // the centred anchors on Duo; off-Duo every
+        // anchor below is exactly as before. The
+        // overlay is pinned to this view's edges, so
+        // its window-space minX is the view's.
+        let confined = serviceNoticeConfinedRect()
+        let overlayMinX = view.window.map {
+            view.convert(view.bounds, to: $0).minX
+        } ?? 0
+        if let confined = confined {
+            noticeCardLeadingConstraint = card.leadingAnchor
+                .constraint(equalTo: overlay.leadingAnchor,
+                            constant: confined.leading
+                                - overlayMinX)
+            noticeCardWidthConstraint = card.widthAnchor
+                .constraint(equalToConstant: confined.width)
+        }
         NSLayoutConstraint.activate([
             overlay.topAnchor.constraint(equalTo: view.topAnchor),
             overlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             overlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             overlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            card.centerXAnchor.constraint(equalTo: overlay.centerXAnchor, constant: overlay.duoDialogCenterXOffset),
+            confined == nil
+                ? card.centerXAnchor.constraint(equalTo: overlay.centerXAnchor, constant: overlay.duoDialogCenterXOffset)
+                : noticeCardLeadingConstraint!,
             card.centerYAnchor.constraint(equalTo: overlay.centerYAnchor),
-            card.leadingAnchor.constraint(greaterThanOrEqualTo: overlay.leadingAnchor, constant: 24),
-            card.trailingAnchor.constraint(lessThanOrEqualTo: overlay.trailingAnchor, constant: -24),
+            card.leadingAnchor.constraint(greaterThanOrEqualTo: overlay.leadingAnchor, constant: confined == nil ? 24 : 0),
+            card.trailingAnchor.constraint(lessThanOrEqualTo: overlay.trailingAnchor, constant: confined == nil ? -24 : 0),
             card.topAnchor.constraint(greaterThanOrEqualTo: overlay.safeAreaLayoutGuide.topAnchor, constant: 20),
             card.bottomAnchor.constraint(lessThanOrEqualTo: overlay.safeAreaLayoutGuide.bottomAnchor, constant: -20),
-            card.widthAnchor.constraint(lessThanOrEqualToConstant: 560),
+            confined == nil
+                ? card.widthAnchor.constraint(lessThanOrEqualToConstant: 560)
+                : noticeCardWidthConstraint!,
             titleLabel.topAnchor.constraint(equalTo: content.topAnchor, constant: 28),
             titleLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
             titleLabel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
@@ -9062,10 +9212,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             midDivider.widthAnchor.constraint(equalToConstant: 0.5)
         ])
         // Phone: full width minus margins; wide screens cap at
-        // 560 above and centre.
-        let cardWidth = card.widthAnchor.constraint(equalTo: overlay.widthAnchor, constant: -48)
-        cardWidth.priority = UILayoutPriority(999)
-        cardWidth.isActive = true
+        // 560 above and centre. Duo confined: the fixed
+        // confined width above already sizes the card.
+        if confined == nil {
+            let cardWidth = card.widthAnchor.constraint(equalTo: overlay.widthAnchor, constant: -48)
+            cardWidth.priority = UILayoutPriority(999)
+            cardWidth.isActive = true
+        }
         noticeCardView = overlay
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseOut]) {
             overlay.alpha = 1
@@ -9093,6 +9246,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func dismissServiceNoticeCard(markRead: Bool) {
         guard let overlay = noticeCardView else { return }
         noticeCardView = nil
+        noticeCardLeadingConstraint = nil
+        noticeCardWidthConstraint = nil
         if let id = noticeCardCurrentID {
             let key = markRead ? "metro-notice-seen-ids" : "metro-notice-ignored-ids"
             let defaults = UserDefaults.standard

@@ -3208,6 +3208,27 @@ struct TransferHomeView: View {
         return max(0, (fullHeight - homeTopBlockHeight) / 2)
     }
 
+    /// C74 Duo贴边③ (user 2026-12-24 外屏乘车页
+    /// 截图「出发卡片右边缘与时间11:15对齐」): on
+    /// the folded Duo (right time / sidebar column)
+    /// the top block — 出发/到达卡 + 搜索/取消 +
+    /// 功能卡, one VStack — kept the usual 16pt
+    /// trailing padding INSIDE the hosting's 84pt
+    /// reserve, so its right edge sat 100pt from the
+    /// window edge, short of the time column. Drop
+    /// that trailing padding there so the cards'
+    /// right edge lands flush on the reserve
+    /// column's leading edge (84pt from the edge,
+    /// ~14pt clear of the time glyphs / side
+    /// buttons — aligned with the time column, not
+    /// touching it). Unfolded / inner-portrait /
+    /// left-landscape Duo and iPhone/iPad keep 16.
+    private var homeTopTrailingPadding: CGFloat {
+        DuoLayout.homeSideStack == .trailing
+            && !DuoLayout.isUnfolded(contentWidth: pageWidth)
+            ? 0 : 16
+    }
+
     private var homeColumn: some View {
         let suggestions = suggestionField.map { store.suggestions(for: $0) } ?? []
         return VStack(spacing: 0) {
@@ -3238,7 +3259,8 @@ struct TransferHomeView: View {
                     actionsRow
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.leading, 16)
+            .padding(.trailing, homeTopTrailingPadding)
             .padding(.top, tightHeight ? 4 : 12)
             .padding(.bottom, suggestions.isEmpty && !tightHeight ? 12 : 8)
             .background(GeometryReader { g in

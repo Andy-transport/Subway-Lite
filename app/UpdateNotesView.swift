@@ -59,19 +59,19 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "Duo侧边按钮与侧边栏对齐；搜索车站结果不再带线路标志。",
-            "12月线网图只含22号线，不再混入建设地图的京雄快线与建设车站。",
-            "石家庄1号线12月26日起延伸至东洋—槐安西路30站，启用工作日与双休日节假日双套首末班。",
+            "减小安装体积：去除符号表，组件时刻表改共享数据。",
+            "Duo外屏：配线图取消按钮收回、实时通知弹窗缩小放左侧、出发卡片与时间列对齐。",
+            "北京线路图并入22号线与红庙换乘，石家庄线路图延伸4站，12月26日起显示。",
         ],
         "zh-Hant": [
-            "Duo側邊按鈕與側邊欄對齊；搜尋車站結果不再帶線路標誌。",
-            "12月線網圖只含22號線，不再混入建設地圖的京雄快線與建設車站。",
-            "石家莊1號線12月26日起延伸至東洋—槐安西路30站，啟用工作日與雙休日節假日雙套首末班。",
+            "減小安裝體積：去除符號表，組件時刻表改共享數據。",
+            "Duo外屏：配線圖取消按鈕收回、即時通知彈窗縮小放左側、出發卡片與時間列對齊。",
+            "北京線路圖併入22號線與紅廟換乘，石家莊線路圖延伸4站，12月26日起顯示。",
         ],
         "en": [
-            "Duo side buttons align with the sidebar; station search results no longer carry line badges.",
-            "The December map contains Line 22 only, without Jingxiong Express or construction stations from the construction map.",
-            "From 26 December, Shijiazhuang Line 1 extends to 30 stations between Dongyang and Huaian West Road, with separate weekday and weekend/holiday first/last trains.",
+            "Smaller install: symbol tables stripped, widget timetables now shared.",
+            "Duo outer screen: track-diagram Cancel pulled back, service notice shrunk to the left, departure card aligned with the time column.",
+            "Beijing line map gains Line 22 and Hongmiao interchange; Shijiazhuang map extends by 4 stations, shown from 26 December.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -83,7 +83,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C73" else { return nil }
+        guard build == "26C74" else { return nil }
         return Self.c35Lines[language]
     }
 

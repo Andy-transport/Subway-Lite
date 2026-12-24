@@ -56,6 +56,67 @@ fi
 echo "Xcode version:"; xcodebuild -version
 echo "iOS SDK version:"; xcrun -sdk iphoneos --show-sdk-version
 
+ROOT="$PWD"
+
+# ---- dSYM + strip (26C74, all four targets) ----
+# Every shipped binary is compiled with -gline-tables-only
+# -save-temps in its own build/obj-* directory, so the object
+# files the Mach-O debug map points at still exist when
+# dsymutil runs (a plain one-step swiftc link deletes its temp
+# objects and dsymutil then produces a dSYM with no line info).
+# Order per target: compile -> (appex MH_APP_EXTENSION_SAFE
+# header patch) -> dsymutil -> strip -> post-strip assertions
+# -> ad-hoc codesign in step 3d (nested bundles first, main
+# binary last; nothing mutates a binary after it is signed, so
+# the outer CodeResources seal stays fresh). strip preserves
+# LC_UUID, so the dSYM still matches the stripped, signed
+# binary that ships.
+# dSYMs land in build/dsyms/ — outside Payload/, so they never
+# enter the IPA (step 4 zips Payload only; the final gate
+# asserts no .dSYM slipped in). CI must archive build/dsyms/
+# per build or TestFlight/App Store crash reports for that
+# build cannot be symbolicated.
+# Failure policy (non-blocking): if dsymutil fails or its
+# output is incomplete (missing objects, tiny DWARF), the
+# build continues and that binary gets strip -S only (debug
+# STABs removed, symbol table kept, so on-device crash logs
+# still carry function names). Full strip happens ONLY with a
+# verified dSYM in hand.
+# make_dsym <binary> <obj-dir> <binary-name> <dsym-path>
+make_dsym() {
+  _bin="$1"; _objdir="$2"; _name="$3"; _dsym="$4"
+  mkdir -p "$(dirname "$_dsym")"
+  rm -rf "$_dsym"
+  _log="$_dsym.dsymutil.log"
+  # Run from the obj dir so debug-map object paths resolve
+  # whether the driver recorded them relative or absolute.
+  if (cd "$_objdir" && xcrun dsymutil "$ROOT/$_bin" -o "$ROOT/$_dsym") >"$_log" 2>&1 \
+     && ! grep -q "unable to open object file" "$_log" \
+     && [ -f "$_dsym/Contents/Resources/DWARF/$_name" ] \
+     && [ "$(stat -f %z "$_dsym/Contents/Resources/DWARF/$_name")" -gt 16384 ]; then
+    cat "$_log"
+    echo "dSYM written: $_dsym"
+    return 0
+  fi
+  cat "$_log" || true
+  echo "WARNING: dsymutil failed or incomplete for $_bin (see $_log)"
+  rm -rf "$_dsym"
+  return 1
+}
+# strip_with_dsym <binary> <obj-dir> <binary-name>
+strip_with_dsym() {
+  if make_dsym "$1" "$2" "$3" "build/dsyms/$3.dSYM"; then
+    xcrun strip "$1" \
+      || echo "WARNING: strip failed for $1; shipping it unstripped"
+    echo "stripped (dSYM in build/dsyms): $1"
+  else
+    echo "WARNING: keeping symbol table in $1 (strip -S only) so crash logs stay readable without a dSYM"
+    xcrun strip -S "$1" \
+      || echo "WARNING: strip -S failed for $1; shipping it unstripped"
+  fi
+  ls -l "$1"
+}
+
 echo "== 1. offline web page =="
 cd web
 # Per-city line-map download sizes, computed from the actual map
@@ -93,7 +154,7 @@ mkdir -p build/obj
 # harvest below emits NO .swiftconstvalues at all (experiments 1-3,
 # 2026-11-21); with it plus the plain-AppIntent declarations the
 # harvest produces the real 57 KB file the metadata step consumes.
-SWIFT_SOURCES="app/AppDelegate.swift app/UpdateNotesView.swift app/AppIntents.swift app/SearchConditionsViewController.swift app/TrainIcon.swift app/AppearanceView.swift app/LanguageView.swift app/LiveActivity/TripAttributes.swift app/SettingsStore.swift app/SettingsStrings.swift app/ExtraStrings.swift app/SettingsData.swift app/SettingsSeedData.swift app/SettingsViews.swift app/SettingsHosting.swift app/MapStationCard.swift app/StationElevation.swift app/PrivacyGate.swift app/TransferData.swift app/PlanData.swift app/TransferTables.swift app/TransferEngine.swift app/TransferFare.swift app/TransferLabels.swift app/TransferAnchored.swift app/TransferSearch.swift app/TransferView.swift app/TransferHosting.swift app/MeetingPoint.swift app/NativeTabData.swift app/TimetableView.swift app/TimetableHosting.swift app/StationArchive.swift app/StationsSearchView.swift app/StationsSearchHosting.swift app/LineDiagramView.swift app/LineDiagramHosting.swift app/NotesView.swift app/NotesHosting.swift app/RealMapView.swift app/RealMapHosting.swift app/CGoStudioViews.swift app/CGoDesigners.swift app/CGoPictograms.swift app/CGoMainSignView.swift app/CGoWallStaViews.swift app/LiquidGlassSettings.swift app/AdjustableGlass.swift app/SpeedometerView.swift app/TrafficFunctionView.swift app/AIClient.swift app/PhotoExport.swift"
+SWIFT_SOURCES="app/AppDelegate.swift app/WidgetTimetableSync.swift app/UpdateNotesView.swift app/AppIntents.swift app/SearchConditionsViewController.swift app/TrainIcon.swift app/AppearanceView.swift app/LanguageView.swift app/LiveActivity/TripAttributes.swift app/SettingsStore.swift app/SettingsStrings.swift app/ExtraStrings.swift app/SettingsData.swift app/SettingsSeedData.swift app/SettingsViews.swift app/SettingsHosting.swift app/MapStationCard.swift app/StationElevation.swift app/PrivacyGate.swift app/TransferData.swift app/PlanData.swift app/TransferTables.swift app/TransferEngine.swift app/TransferFare.swift app/TransferLabels.swift app/TransferAnchored.swift app/TransferSearch.swift app/TransferView.swift app/TransferHosting.swift app/MeetingPoint.swift app/NativeTabData.swift app/TimetableView.swift app/TimetableHosting.swift app/StationArchive.swift app/StationsSearchView.swift app/StationsSearchHosting.swift app/LineDiagramView.swift app/LineDiagramHosting.swift app/NotesView.swift app/NotesHosting.swift app/RealMapView.swift app/RealMapHosting.swift app/CGoStudioViews.swift app/CGoDesigners.swift app/CGoPictograms.swift app/CGoMainSignView.swift app/CGoWallStaViews.swift app/LiquidGlassSettings.swift app/AdjustableGlass.swift app/SpeedometerView.swift app/TrafficFunctionView.swift app/AIClient.swift app/PhotoExport.swift"
 xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -parse-as-library -emit-const-values \
   -const-gather-protocols-list Metro_const_extract_protocols.json \
   -module-name Metro -c \
@@ -101,10 +162,19 @@ xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -parse-as-library -emi
   app/AppIntents.swift -o build/obj/AppIntents-harvest.o \
   || echo "WARNING: AppIntents const-values harvest failed; continuing without Siri metadata"
 ls -la build/obj/*.swiftconstvalues || echo "WARNING: no .swiftconstvalues produced"
-xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -parse-as-library -emit-const-values \
+# 26C74: compile inside build/obj-main with -gline-tables-only
+# -save-temps so dsymutil can find the objects (see the helper
+# comment above); sources/output go absolute for the subshell.
+# The const-values harvest above is untouched and remains the
+# metadata processor's only input.
+mkdir -p build/obj-main
+SWIFT_SOURCES_ABS=""
+for src in $SWIFT_SOURCES; do SWIFT_SOURCES_ABS="$SWIFT_SOURCES_ABS $ROOT/$src"; done
+(cd build/obj-main && xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -gline-tables-only -save-temps -parse-as-library -emit-const-values \
   -module-name Metro \
   -framework UIKit -framework WebKit -framework AppIntents -framework CoreSpotlight -framework StoreKit -framework UserNotifications -framework SwiftUI -framework PDFKit -framework Photos -framework PhotosUI -framework WidgetKit -framework LinkPresentation -Xlinker -weak_framework -Xlinker ActivityKit \
-  $SWIFT_SOURCES -o "build/Payload/Subway Tools.app/Subway Tools"
+  $SWIFT_SOURCES_ABS -o "$ROOT/build/Payload/Subway Tools.app/Subway Tools")
+strip_with_dsym "build/Payload/Subway Tools.app/Subway Tools" build/obj-main "Subway Tools"
 # The metadata processor locates the module's const values beside the
 # binary (Xcode leaves them in the products dir during its run); copy
 # any harvested file in for the extraction step; it is removed again
@@ -282,13 +352,19 @@ mkdir -p "$APPEX_DIR"
 # the widget appex below (IntentConfiguration) and the
 # separate WidgetIntents.appex (INExtension options handler,
 # step 2d), and joins the 2c const-values harvest.
-xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.1 -O -parse-as-library -application-extension \
+# 26C74: -gline-tables-only -save-temps in a dedicated obj dir
+# for dsymutil+strip below (obj-widget stays the 2c harvest's).
+WIDGET_SOURCES="app/LiveActivity/TripAttributes.swift app/LiveActivity/LiveActivityWidget.swift app/LiveActivity/WidgetData.swift app/LiveActivity/FirstLastTrainWidget.swift app/LiveActivity/FirstLastConfigurableWidget.swift app/LiveActivity/SelectWidgetStationIntent.swift"
+WIDGET_SOURCES_ABS=""
+for src in $WIDGET_SOURCES; do WIDGET_SOURCES_ABS="$WIDGET_SOURCES_ABS $ROOT/$src"; done
+mkdir -p build/obj-widget-link
+(cd build/obj-widget-link && xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.1 -O -gline-tables-only -save-temps -parse-as-library -application-extension \
   -Xlinker -application_extension \
   -Xlinker -e -Xlinker _NSExtensionMain \
   -module-name Metro \
   -framework SwiftUI -framework WidgetKit -framework ActivityKit -framework AppIntents -framework Intents \
-  app/LiveActivity/TripAttributes.swift app/LiveActivity/LiveActivityWidget.swift app/LiveActivity/WidgetData.swift app/LiveActivity/FirstLastTrainWidget.swift app/LiveActivity/FirstLastConfigurableWidget.swift app/LiveActivity/SelectWidgetStationIntent.swift \
-  -o "$APPEX_DIR/LiveActivityWidget"
+  $WIDGET_SOURCES_ABS \
+  -o "$ROOT/$APPEX_DIR/LiveActivityWidget")
 cp app/LiveActivity/LiveActivity-Info.plist "$APPEX_DIR/Info.plist"
 # Dedup: appex manifest is byte-identical to the app one; single source.
 cp app/PrivacyInfo.xcprivacy "$APPEX_DIR/PrivacyInfo.xcprivacy"
@@ -321,6 +397,13 @@ with open(path, "r+b") as f:
         f.write(struct.pack("<I", flags | 0x02000000))
         print("set MH_APP_EXTENSION_SAFE on appex binary (flags %#010x -> %#010x)" % (flags, flags | 0x02000000))
 PYEOF
+# 26C74: dsymutil + strip AFTER the header patch above and
+# BEFORE the assertions below, so the flag/entry checks verify
+# the exact binary that ships (strip must not clear
+# MH_APP_EXTENSION_SAFE or drop the _NSExtensionMain undefined
+# symbol; if it ever does, this build fails here, not on
+# device). Signing still happens later, in step 3d.
+strip_with_dsym "$APPEX_DIR/LiveActivityWidget" build/obj-widget-link LiveActivityWidget
 # FAIL THE BUILD if the appex binary is not marked app-extension-safe
 # (MH_APP_EXTENSION_SAFE, 0x02000000 in the Mach-O header flags):
 # without it the system never launches the extension and the island
@@ -389,9 +472,7 @@ mkdir -p build/obj-widget
 # (SelectWidgetStationIntent.swift, replacing intentscompiler
 # output — see 2b) joins too or the harvest compile cannot
 # type-check either file.
-WIDGET_SOURCES="app/LiveActivity/TripAttributes.swift app/LiveActivity/LiveActivityWidget.swift app/LiveActivity/WidgetData.swift app/LiveActivity/FirstLastTrainWidget.swift app/LiveActivity/FirstLastConfigurableWidget.swift app/LiveActivity/SelectWidgetStationIntent.swift"
-WIDGET_SOURCES_ABS=""
-for src in $WIDGET_SOURCES; do WIDGET_SOURCES_ABS="$WIDGET_SOURCES_ABS $ROOT/$src"; done
+# WIDGET_SOURCES / WIDGET_SOURCES_ABS are defined in 2b.
 (cd build/obj-widget && xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.1 -O -parse-as-library -application-extension -emit-const-values \
   -const-gather-protocols-list "$ROOT/Metro_const_extract_protocols.json" \
   -module-name Metro -c \
@@ -459,13 +540,18 @@ echo "== 2d. Widget intents extension (legacy INIntent options handler) =="
 # copied in step 3b next to the widget appex copy.
 INTENTS_APPEX_DIR="build/Payload/Subway Tools.app/PlugIns/WidgetIntents.appex"
 mkdir -p "$INTENTS_APPEX_DIR"
-xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.1 -O -parse-as-library -application-extension \
+# 26C74: same dsymutil+strip recipe as 2b (own obj dir).
+INTENTS_SOURCES="app/LiveActivity/IntentHandler.swift app/LiveActivity/WidgetIntentData.swift app/LiveActivity/SelectWidgetStationIntent.swift"
+INTENTS_SOURCES_ABS=""
+for src in $INTENTS_SOURCES; do INTENTS_SOURCES_ABS="$INTENTS_SOURCES_ABS $ROOT/$src"; done
+mkdir -p build/obj-intents
+(cd build/obj-intents && xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.1 -O -gline-tables-only -save-temps -parse-as-library -application-extension \
   -Xlinker -application_extension \
   -Xlinker -e -Xlinker _NSExtensionMain \
   -module-name Metro \
   -framework Intents -framework Foundation \
-  app/LiveActivity/IntentHandler.swift app/LiveActivity/WidgetIntentData.swift app/LiveActivity/SelectWidgetStationIntent.swift \
-  -o "$INTENTS_APPEX_DIR/WidgetIntents"
+  $INTENTS_SOURCES_ABS \
+  -o "$ROOT/$INTENTS_APPEX_DIR/WidgetIntents")
 cp app/LiveActivity/WidgetIntents-Info.plist "$INTENTS_APPEX_DIR/Info.plist"
 cp app/LiveActivity/WidgetIntents-PrivacyInfo.xcprivacy "$INTENTS_APPEX_DIR/PrivacyInfo.xcprivacy"
 # Same intent definition as the widget appex (see 2b): the
@@ -489,6 +575,9 @@ with open(path, "r+b") as f:
         f.write(struct.pack("<I", flags | 0x02000000))
         print("set MH_APP_EXTENSION_SAFE on intents appex binary (flags %#010x -> %#010x)" % (flags, flags | 0x02000000))
 PYEOF
+# 26C74: dsymutil + strip after the header patch, before the
+# assertions below verify the shipped binary (see 2b).
+strip_with_dsym "$INTENTS_APPEX_DIR/WidgetIntents" build/obj-intents WidgetIntents
 python3 - "$INTENTS_APPEX_DIR/WidgetIntents" <<'PYEOF'
 import struct, sys
 with open(sys.argv[1], "rb") as f:
@@ -534,17 +623,56 @@ echo "== 2e. Watch companion app (Watch/Subway Lite Watch.app) =="
 # the App Group entitlements happens in step 3d.
 WATCH_DIR="build/Payload/Subway Tools.app/Watch/Subway Lite Watch.app"
 mkdir -p "$WATCH_DIR" build/obj-watch
+# 26C74: per-arch obj dirs (the two slices' saved objects share
+# basenames and must not overwrite each other before dsymutil).
+WATCH_SOURCES_ABS="$ROOT/app/Watch/WatchApp.swift $ROOT/app/LiveActivity/WidgetData.swift"
 for arch in arm64_32 arm64; do
-  xcrun -sdk watchos swiftc -target ${arch}-apple-watchos10.0 -O -parse-as-library \
+  mkdir -p "build/obj-watch-$arch"
+  (cd "build/obj-watch-$arch" && xcrun -sdk watchos swiftc -target ${arch}-apple-watchos10.0 -O -gline-tables-only -save-temps -parse-as-library \
     -module-name MetroWatch \
     -framework SwiftUI -framework CoreLocation -framework Foundation \
-    app/Watch/WatchApp.swift app/LiveActivity/WidgetData.swift \
-    -o "build/obj-watch/Subway Lite Watch-$arch"
+    $WATCH_SOURCES_ABS \
+    -o "$ROOT/build/obj-watch/Subway Lite Watch-$arch")
 done
 xcrun lipo -create "build/obj-watch/Subway Lite Watch-arm64_32" \
   "build/obj-watch/Subway Lite Watch-arm64" \
   -o "$WATCH_DIR/Subway Lite Watch"
 chmod +x "$WATCH_DIR/Subway Lite Watch"
+# 26C74: dsymutil each slice from its own obj dir, lipo the
+# DWARF files into one fat dSYM bundle, then strip the fat
+# binary (strip handles both slices). Any failure along the
+# way is non-blocking: strip -S only, symbol table kept.
+WATCH_DSYM_OK=1
+for arch in arm64_32 arm64; do
+  make_dsym "build/obj-watch/Subway Lite Watch-$arch" "build/obj-watch-$arch" \
+    "Subway Lite Watch-$arch" "build/dsyms/slices/Subway Lite Watch-$arch.dSYM" \
+    || WATCH_DSYM_OK=0
+done
+WATCH_DSYM="build/dsyms/Subway Lite Watch.dSYM"
+rm -rf "$WATCH_DSYM"
+if [ "$WATCH_DSYM_OK" = "1" ]; then
+  mkdir -p "$WATCH_DSYM/Contents/Resources/DWARF"
+  cp "build/dsyms/slices/Subway Lite Watch-arm64.dSYM/Contents/Info.plist" \
+     "$WATCH_DSYM/Contents/Info.plist" || WATCH_DSYM_OK=0
+  xcrun lipo -create \
+    "build/dsyms/slices/Subway Lite Watch-arm64_32.dSYM/Contents/Resources/DWARF/Subway Lite Watch-arm64_32" \
+    "build/dsyms/slices/Subway Lite Watch-arm64.dSYM/Contents/Resources/DWARF/Subway Lite Watch-arm64" \
+    -o "$WATCH_DSYM/Contents/Resources/DWARF/Subway Lite Watch" \
+    || WATCH_DSYM_OK=0
+fi
+if [ "$WATCH_DSYM_OK" = "1" ]; then
+  echo "dSYM written: $WATCH_DSYM"
+  xcrun strip "$WATCH_DIR/Subway Lite Watch" \
+    || echo "WARNING: strip failed for Watch binary; shipping it unstripped"
+  echo "stripped (dSYM in build/dsyms): $WATCH_DIR/Subway Lite Watch"
+else
+  echo "WARNING: Watch dSYM incomplete; keeping symbol table (strip -S only)"
+  rm -rf "$WATCH_DSYM"
+  xcrun strip -S "$WATCH_DIR/Subway Lite Watch" \
+    || echo "WARNING: strip -S failed for Watch binary; shipping it unstripped"
+fi
+ls -l "$WATCH_DIR/Subway Lite Watch"
+ls -la build/dsyms || true
 cp app/Watch/Watch-Info.plist "$WATCH_DIR/Info.plist"
 cp app/Watch/PrivacyInfo.xcprivacy "$WATCH_DIR/PrivacyInfo.xcprivacy"
 cp -r app/Watch/zh-Hans.lproj app/Watch/zh-Hant.lproj app/Watch/en.lproj "$WATCH_DIR/"
@@ -840,8 +968,10 @@ mkdir -p "$APP_ROOT/timetable" "$APP_ROOT/latlng"
 for f in web/timetable/*.json; do cp "$f" "$APP_ROOT/timetable/"; done
 rm -f "$APP_ROOT"/timetable/kh.json "$APP_ROOT"/timetable/tp.json "$APP_ROOT"/timetable/tyu.json "$APP_ROOT"/timetable/tc.json
 # Beijing full-day timetable rides the same glob (bj-full.json,
-# generated by web/convert_bj_full.py); the appex copy below
-# picks it up too, so the widget answers from real departures.
+# generated by web/convert_bj_full.py); since 26C74 the widget
+# reads it from the App Group copy the app syncs on launch
+# (WidgetTimetableSync), so it still answers from real
+# departures without bundling a second copy in the appex.
 test -f "$APP_ROOT/timetable/bj-full.json" || { echo "ERROR: timetable/bj-full.json missing - Beijing next-train would fall back to estimates" >&2; exit 1; }
 # Station exits/facilities for the 车站地图 card (RealMapView
 # reads station-info/<city>.json; Beijing only for now).
@@ -956,18 +1086,26 @@ with open(out, "w", encoding="utf-8") as f:
 print("wrote", out, "cities:", len(index))
 PYEOF
 ls "$APP_ROOT/timetable" | head -20
-# First/last-train widget (26H08): the appex is a separate bundle
-# and cannot read the app's resources, so copy the SAME timetable
-# files (per-city first/last JSON + the index just generated) into
-# the appex. WidgetData.swift reads them from its own Bundle.main
-# under timetable/, exactly like SubwayTimetable does in the app.
+# First/last-train widget timetable dedup (26C74): the appex
+# bundles ONLY timetable/index.json (city/line names, station
+# lists, sequences — the fallback that lets the widget render
+# its station pick before the app's first launch). The per-city
+# tables + bj-full + sh-headway are NOT copied anymore: the
+# main app syncs its bundled timetable/*.json into the App
+# Group container on every launch (WidgetTimetableSync) and
+# WidgetData.timetableURL reads there first, degrading to
+# index + empty data (placeholder, no crash) until the first
+# sync or if a re-signing tool strips the group. The Watch
+# companion below keeps its own full copy (its group container
+# is watch-local and never synced).
 mkdir -p "$APPEX_DIR/timetable"
-for f in "$APP_ROOT"/timetable/*.json; do cp "$f" "$APPEX_DIR/timetable/"; done
-test -f "$APPEX_DIR/timetable/index.json" || { echo "ERROR: appex timetable/index.json missing - widget would have no data" >&2; exit 1; }
-test -f "$APPEX_DIR/timetable/bj.json" || { echo "ERROR: appex timetable/bj.json missing - widget would have no data" >&2; exit 1; }
-test -f "$APPEX_DIR/timetable/bj-full.json" || { echo "ERROR: appex timetable/bj-full.json missing - widget next-train would fall back to estimates" >&2; exit 1; }
-echo "widget timetable data copied into appex:"
-ls "$APPEX_DIR/timetable" | head -20
+cp "$APP_ROOT/timetable/index.json" "$APPEX_DIR/timetable/"
+test -f "$APPEX_DIR/timetable/index.json" || { echo "ERROR: appex timetable/index.json missing - widget would have no fallback data" >&2; exit 1; }
+test ! -f "$APPEX_DIR/timetable/bj.json" || { echo "ERROR: appex timetable/bj.json present - 26C74 dedup regressed (widget must read the App Group copy)" >&2; exit 1; }
+test ! -f "$APPEX_DIR/timetable/bj-full.json" || { echo "ERROR: appex timetable/bj-full.json present - 26C74 dedup regressed (widget must read the App Group copy)" >&2; exit 1; }
+[ "$(ls "$APPEX_DIR/timetable" | wc -l)" -eq 1 ] || { echo "ERROR: appex timetable/ must contain index.json only (26C74 dedup)" >&2; ls "$APPEX_DIR/timetable" >&2; exit 1; }
+echo "widget timetable dedup verified (appex carries index.json only):"
+ls "$APPEX_DIR/timetable"
 # The INExtension options handler (WidgetIntents.appex, step 2d)
 # reads only the index (city names + station names) for the
 # widget edit panel's option lists — copy just that one file.
@@ -977,10 +1115,13 @@ test -f "$INTENTS_APPEX_DIR/timetable/index.json" || { echo "ERROR: WidgetIntent
 echo "intents appex index copied:"
 ls "$INTENTS_APPEX_DIR/timetable"
 
-# Watch companion data (step 2e): the same offline subset the
-# widget carries — per-city first/last JSON + index + Beijing
+# Watch companion data (step 2e): unchanged by the 26C74
+# widget dedup — the Watch bundle still carries the full
+# offline subset (per-city first/last JSON + index + Beijing
 # full-day + Shanghai headways under timetable/, station
-# coordinates under latlng/ for 附近车站. Draft files stay out.
+# coordinates under latlng/ for 附近车站）, because its App
+# Group container is watch-local and the iPhone app's sync
+# never reaches it. Draft files stay out.
 mkdir -p "$WATCH_DIR/timetable" "$WATCH_DIR/latlng"
 for f in "$APP_ROOT"/timetable/*.json; do cp "$f" "$WATCH_DIR/timetable/"; done
 rm -f "$WATCH_DIR"/timetable/*.draft.json
@@ -1393,6 +1534,11 @@ else
 fi
 
 echo "== 3d. App Group entitlements (ad-hoc sign both binaries) =="
+# 26C74: dsymutil+strip already ran per target right after
+# each compile (2/2b/2d/2e, appex after the header patch);
+# signing here is the LAST mutation of every binary, so no
+# strip or patch can invalidate a signature or the outer
+# CodeResources seal.
 # In-app widget station pick (user 2026-12-02): the station detail
 # page writes the picked station into the App Group suite
 # group.com.SubwayLite.Au and the first/last-train widget
@@ -1500,6 +1646,24 @@ required = [
     app + "Watch/Subway Lite Watch.app/Info.plist",
 ]
 missing = [r for r in required if r not in names]
+# 26C74 gates: dSYMs live in build/dsyms and must never enter
+# the IPA; the widget appex carries timetable/index.json only
+# (per-city tables come from the App Group sync at runtime).
+dsyms = [n for n in names if ".dSYM" in n]
+if dsyms:
+    print("ERROR: IPA contains dSYM files:", file=sys.stderr)
+    for d in dsyms:
+        print("  " + d, file=sys.stderr)
+    sys.exit(1)
+appex_tt = sorted(n for n in names
+                  if n.startswith(app + "PlugIns/LiveActivityWidget.appex/timetable/"))
+if appex_tt != [app + "PlugIns/LiveActivityWidget.appex/timetable/index.json"]:
+    print("ERROR: widget appex timetable/ must contain index.json only, got:",
+          file=sys.stderr)
+    for n in appex_tt:
+        print("  " + n, file=sys.stderr)
+    sys.exit(1)
+print("IPA gates verified: no dSYM inside, widget appex timetable is index.json only")
 if missing:
     print("ERROR: IPA is missing embedded extensions:", file=sys.stderr)
     for m in missing:

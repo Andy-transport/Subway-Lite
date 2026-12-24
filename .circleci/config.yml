@@ -21,6 +21,9 @@ jobs:
       - store_artifacts:
           path: build/Subway Tools.ipa
           destination: Subway-Tools.ipa
+      - store_artifacts:
+          path: build/dsyms
+          destination: dsyms
 workflows:
   build-ipa:
     jobs:
