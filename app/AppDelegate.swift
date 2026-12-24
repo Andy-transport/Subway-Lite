@@ -1598,7 +1598,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         "glass.partial.off": ["关闭部分液态玻璃", "關閉部分液態玻璃", "Turn Off Part of Liquid Glass"],
         "glass.partial.keep": ["保持开启", "保持開啟", "Keep It On"],
         "glass.enhanced.title": ["是否开启更高 Liquid 增强模式？", "是否開啟更高 Liquid 增強模式？", "Turn on enhanced Liquid mode?"],
-        "glass.enhanced.desc": ["开启后，标识比例、标识玻璃、时刻表按钮玻璃、主页比例等增强项默认开启，可在设置「外观」→ Liquid Glass 里逐项关闭。不开启则这些增强项默认关闭，系统正常的玻璃保留不变。", "開啟後，標識比例、標識玻璃、時刻表按鈕玻璃、主頁比例等增強項預設開啟，可在設定「外觀」→ Liquid Glass 裡逐項關閉。不開啟則這些增強項預設關閉，系統正常的玻璃保留不變。", "When on, the enhanced items (badge ratio, badge glass, timetable button glass, home ratio) default on and can be turned off individually in Settings > Appearance > Liquid Glass. When off, they default off and the system's normal glass stays unchanged."],
+        "glass.enhanced.desc": ["开启后，标识玻璃、时刻表按钮玻璃、主页玻璃等增强项默认开启，可在设置「外观」→ Liquid Glass 里逐项关闭。不开启则这些增强项默认关闭，系统正常的玻璃保留不变。", "開啟後，標識玻璃、時刻表按鈕玻璃、主頁玻璃等增強項預設開啟，可在設定「外觀」→ Liquid Glass 裡逐項關閉。不開啟則這些增強項預設關閉，系統正常的玻璃保留不變。", "When on, the enhanced items (badge glass, timetable button glass, home glass) default on and can be turned off individually in Settings > Appearance > Liquid Glass. When off, they default off and the system's normal glass stays unchanged."],
         "glass.enhanced.on": ["开启增强模式", "開啟增強模式", "Turn On Enhanced Mode"],
         "glass.enhanced.off": ["不开启", "不開啟", "Not Now"],
         "alerts.type.extension": ["延长运营", "延長運營", "Extended hours"],
@@ -8124,6 +8124,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         btn.overrideUserInterfaceStyle = effectiveDarkResolved() ? .dark : .light
         let img = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
         if #available(iOS 26.0, *) {
+            // C72 (user 2026-12-24 配线图截图）: native
+            // Liquid Glass like the city pill / tools
+            // capsule beside it. metroGlassButtonConfiguration
+            // now follows ONLY the total Liquid Glass
+            // switch, so the 标识比例/标识玻璃 switches
+            // can no longer leave this X solid white
+            // while its neighbours stay glass.
             var config = metroGlassButtonConfiguration()
             config.image = img
             config.baseForegroundColor = accentColor()
@@ -8670,7 +8677,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     private func applyEnhancedGlassChoice(_ on: Bool) {
         // Enhanced items only; system normal glass
         // (GlassSettings.enabled) is never touched.
-        GlassSettings.masterEnabled = on
+        // C72: 标识比例 has no switch any more and stays
+        // enhanced-on regardless of this choice.
         GlassSettings.generalEnabled = on
         GlassSettings.queryEnabled = on
         GlassSettings.homeEnabled = on

@@ -1881,22 +1881,45 @@ final class RealMapStore: ObservableObject {
         var dashed: Bool = false
     }
 
-    /// One thin transfer-channel segment: the pin
-    /// to one serving line's platform point (nearest point on
-    /// that line's track), for interchanges whose station
-    /// boxes never cross so the pin cannot snap onto every
-    /// line (see pin snap / transfer links below).
+    /// One thin transfer-channel segment for an
+    /// interchange whose station boxes never cross so the
+    /// pin cannot snap onto every line (see pin snap /
+    /// transfer links below). C72 (user 2026-12-24
+    /// 「全部换乘通道改灰色实线，两车站中点相连接」):
+    /// every channel on every face （普通地图 / 建设地图 /
+    /// 2026年12月线网图） draws as a grey solid line whose
+    /// endpoints are the two station bodies' midpoints —
+    /// the centres of the outlines actually drawn on that
+    /// face (stationOutlines), not the main pin, a
+    /// per-line pin, a packed point, a raw structure
+    /// geometry centre (validated/clipped outlines can
+    /// sit metres away from it — 珠市口 C70) or a
+    /// closest-edge point （管庄 C65 edge-to-edge dashed).
+    /// Constructors below only record which pair of
+    /// bodies the channel joins (station + line keys, in
+    /// StationOutline.lineKey terms) plus fallback
+    /// endpoint coords for a body that does not draw on
+    /// the current face (e.g. a suppressed operating
+    /// estimated ring on the 建设地图）; transferLinks()
+    /// remaps both endpoints onto the drawn bodies.
+    /// Coverage and gating are unchanged: which
+    /// interchanges get a channel, track geometry and
+    /// pins are exactly as before.
     struct TransferLinkPath: Identifiable {
         var id: String
         var coords: [CLLocationCoordinate2D]
-        /// Dashed where the channel ends at a per-line pin
-        /// (C47: 线间虚线换乘通道 — 东直门 13号线 pin to the
-        /// 2号线 pin, 平安里 19号线 pin to the 4/6号线 pin).
-        /// Construction-map channels are solid
-        /// (user 2026-12-22 「用实线」).
-        var dashed: Bool = false
-        /// C70: literal mid-grey solid (珠市口).
-        var grey: Bool = false
+        /// Station whose two bodies this channel joins.
+        var station: String = ""
+        /// Line key of the far body (the coords.last end).
+        var lineKey: String = ""
+        /// Line key of the near body (the coords.first
+        /// end) where the pair is explicit （管庄 1↔22,
+        /// 珠市口 7↔8, 北运河东 22↔M101↔6); empty means
+        /// the drawn body of this station nearest the
+        /// first endpoint, excluding the far body — the
+        /// main pin's own cluster body for operating and
+        /// packed-point channels.
+        var otherLineKey: String = ""
     }
 
     /// One map line badge （每线挂标识， user 2026-12-20
@@ -2253,9 +2276,10 @@ final class RealMapStore: ObservableObject {
     /// The line's track trims to its own pin
     /// (trimmedTrackCoords), so the alignment runs straight
     /// through its platform instead of chord-cutting to the
-    /// shared pin, and a dashed transfer channel joins the
-    /// per-line pin back to the main pin. Computed with
-    /// the snap table on the same cache cycle.
+    /// shared pin, and a grey solid transfer channel joins
+    /// the two bodies' midpoints (C72; the per-line pin
+    /// itself is unchanged). Computed with the snap table
+    /// on the same cache cycle.
     private var linePinCoords:
         [String: [String: CLLocationCoordinate2D]] = [:]
     private var snappedModelVersion = -1
@@ -2382,38 +2406,61 @@ final class RealMapStore: ObservableObject {
         return (coord(best.pa), coord(best.pb))
     }
 
+    private var transferLinkCache: [TransferLinkPath] = []
+    private var transferLinkCacheKey = ""
+
     /// Thin transfer-channel segments for unsnapped
     /// interchanges (computed with the snap table),
-    /// plus the 建设地图 channels below.
+    /// plus the 建设地图 channels below. C72: the
+    /// assembled set — operating per-line-pin channels,
+    /// 建设地图 packed-point channels, the explicit
+    /// 管庄 / 珠市口 / 北运河东 pairs — is normalised
+    /// at the end so every channel is a grey solid
+    /// line between the two drawn station bodies'
+    /// midpoints on the current face (see
+    /// TransferLinkPath). Cached per model/face: the
+    /// SwiftUI body asks on every camera frame.
     func transferLinks() -> [TransferLinkPath] {
         if snappedModelVersion != modelVersion {
             computeSnappedCoords()
             snappedModelVersion = modelVersion
         }
+        let cacheKey = "\(modelVersion)|\(city)"
+            + "|\(planOverlay)|\(dec2026Overlay)"
+            + "|\(constructionCoordLines?.count ?? -1)"
+            + "|\(structureGeoms.count)"
+        if cacheKey == transferLinkCacheKey {
+            return transferLinkCache
+        }
         var links = transferLinkPaths
             + constructionTransferLinks()
         // C64: 管庄八通线/22号线 bodies sit apart with
-        // no channel drawn (user screenshot). C65: the
-        // channel joins the two bodies edge to edge
-        // (closest outline points) on the faces that
-        // draw 22号线 — centre to centre speared
-        // through both boxes and, while the 22号线
-        // body was over the old size cap and dropped,
-        // streaked ~335 m to empty ground.
+        // no channel drawn (user screenshot). C65 joined
+        // them edge to edge, dashed on the Dec-2026
+        // face; C72 supersedes that styling — grey
+        // solid, body midpoint to body midpoint, like
+        // every other channel (normalised below; the
+        // raw centres here are only the fallback for a
+        // face where a body does not draw).
         if city == "bj", planOverlay,
            let a = structureGeoms["管庄"]?
                .first(where: { $0.line == "1" }),
            let b = structureGeoms["管庄"]?
-               .first(where: { $0.line == "22" }),
-           let (edgeA, edgeB) = Self.closestEdgePoints(
-               a.coords, b.coords) {
+               .first(where: { $0.line == "22" }) {
             links.append(TransferLinkPath(
                 id: "guanzhuang|1-22",
-                coords: [edgeA, edgeB],
-                dashed: dec2026Overlay))
+                coords: [a.center, b.center],
+                station: "管庄", lineKey: "22",
+                otherLineKey: "1"))
         }
         // C70 珠市口 (user 2026-12-24): connect the two
         // station-body midpoints with a grey solid line.
+        // C72: the endpoints are the drawn outlines'
+        // centres (normalised below), not these raw
+        // packed-geometry centres — validation can clip
+        // / recentre a ring metres away from its raw
+        // centre, which left the C70 line ending off
+        // the drawn bodies' midpoints.
         if city == "bj",
            let a = structureGeoms["珠市口"]?
                .first(where: { $0.line == "7" }),
@@ -2425,7 +2472,8 @@ final class RealMapStore: ObservableObject {
             links.append(TransferLinkPath(
                 id: "zhushikou|7-8",
                 coords: [a.center, b.center],
-                dashed: false, grey: true))
+                station: "珠市口", lineKey: "8",
+                otherLineKey: "7"))
         }
         // 北运河东: user reference (2026-12-24) shows the
         // two approaches and the intervening M101 station
@@ -2435,6 +2483,10 @@ final class RealMapStore: ObservableObject {
         // Use it only for the schematic transfer alignment;
         // do not render M101 as an operating line or assert
         // that its platform itself is a pedestrian passage.
+        // C72: grey solid like every channel, and the two
+        // endpoints remap onto the drawn 22号线 / 6号线
+        // body midpoints below; the M101 approach
+        // waypoints between them stay.
         if city == "bj", planOverlay, dec2026Overlay {
             links.removeAll {
                 $0.id == "北运河东|22" || $0.id == "北运河东|6"
@@ -2466,10 +2518,89 @@ final class RealMapStore: ObservableObject {
                     links.append(TransferLinkPath(
                         id: "beiyunhedong|22-6",
                         coords: [entry, elbow, southeast, exit],
-                        dashed: true))
+                        station: "北运河东", lineKey: "6",
+                        otherLineKey: "22"))
                 }
             }
         }
+        // C72 midpoint normalisation: replace each
+        // channel's first/last coord with the centre of
+        // the station body actually drawn on this face
+        // for that end (stationOutlines — validated
+        // packed rings, synthesised estimated boxes,
+        // schematic boxes and the 建设地图 construction
+        // boxes all carry their drawn centre there).
+        // Intermediate waypoints （北运河东 M101
+        // approaches) are kept. An end whose body does
+        // not draw on this face keeps its constructor
+        // coord (pin / packed point / raw centre), so
+        // no channel disappears or streaks to a body
+        // that is not there; the 700 m guard likewise
+        // refuses a same-named body far from the
+        // endpoint it would replace (bad geometry).
+        var bodiesByStation: [String: [StationOutline]] = [:]
+        for outline in stationOutlines() {
+            bodiesByStation[outline.name, default: []]
+                .append(outline)
+        }
+        func drawnCentre(
+            _ bodies: [StationOutline], lineKey: String,
+            near endpoint: CLLocationCoordinate2D
+        ) -> CLLocationCoordinate2D? {
+            // The dedicated 北运河东 M101 body carries
+            // lineKey "M101" while the generic packed
+            // channel names its line "M101线一期".
+            let key = lineKey.hasPrefix("M101")
+                ? "M101" : lineKey
+            let match = bodies
+                .filter { $0.lineKey == key }
+                .min {
+                    Self.metresBetween($0.center, endpoint)
+                        < Self.metresBetween($1.center, endpoint)
+                }
+            guard let match,
+                  Self.metresBetween(match.center, endpoint)
+                      <= 700
+            else { return nil }
+            return match.center
+        }
+        links = links.map { link in
+            guard link.coords.count >= 2,
+                  !link.station.isEmpty,
+                  let bodies = bodiesByStation[link.station],
+                  !bodies.isEmpty
+            else { return link }
+            var out = link
+            let first = link.coords[0]
+            let last = link.coords[link.coords.count - 1]
+            if !link.lineKey.isEmpty,
+               let centre = drawnCentre(
+                   bodies, lineKey: link.lineKey, near: last) {
+                out.coords[out.coords.count - 1] = centre
+            }
+            if !link.otherLineKey.isEmpty {
+                if let centre = drawnCentre(
+                       bodies, lineKey: link.otherLineKey,
+                       near: first) {
+                    out.coords[0] = centre
+                }
+            } else if let near = bodies
+                .filter({
+                    $0.lineKey != (link.lineKey
+                        .hasPrefix("M101")
+                        ? "M101" : link.lineKey)
+                })
+                .min(by: {
+                    Self.metresBetween($0.center, first)
+                        < Self.metresBetween($1.center, first)
+                }),
+                Self.metresBetween(near.center, first) <= 700 {
+                out.coords[0] = near.center
+            }
+            return out
+        }
+        transferLinkCache = links
+        transferLinkCacheKey = cacheKey
         return links
     }
 
@@ -2486,8 +2617,12 @@ final class RealMapStore: ObservableObject {
     /// channel as operating interchanges, pin ->
     /// packed point, instead of leaving the lines
     /// visually disconnected or bending them into a
-    /// rectangle around the station. Solid stroke
-    /// (user 2026-12-22 「用实线」). Within 120 m the
+    /// rectangle around the station. Grey solid
+    /// (user 2026-12-22 「用实线」, C72 grey +
+    /// body-midpoint endpoints normalised in
+    /// transferLinks — the pin / packed point here
+    /// only decide coverage and act as fallbacks).
+    /// Within 120 m the
     /// line itself snaps onto the pin
     /// (constructionDrawCoord, 延长线接上既有） and no
     /// channel is needed; beyond 500 m it is a
@@ -2556,14 +2691,18 @@ final class RealMapStore: ObservableObject {
                 kept.append(o.coord)
                 out.append(TransferLinkPath(
                     id: "construction-link|\(name)|\(o.line)",
-                    coords: [pin, o.coord]))
+                    coords: [pin, o.coord],
+                    station: name, lineKey: o.line))
             }
         }
         // 北运河东 (user image 2026-12-22): the long
         // concourse sense is 22号线 SW end -> M101 NW
         // end, then M101 SE end -> the north side of
-        // the existing 6号线 face. Solid construction
-        // channels, like the packed-point links above.
+        // the existing 6号线 face. C72: both segments
+        // draw grey solid between the drawn bodies'
+        // midpoints (22↔M101, M101↔6, normalised in
+        // transferLinks); the approach endpoints here
+        // only gate coverage and act as fallbacks.
         if city == "bj",
            let line22 = beiyunhedongConstructionGeometry(
                lineName: "22号线"),
@@ -2591,28 +2730,38 @@ final class RealMapStore: ObservableObject {
                    Self.metresBetween(exit, south) <= 30 {
                     out.append(TransferLinkPath(
                         id: "construction-link|北运河东|22-M101",
-                        coords: [entry, m101.start]))
+                        coords: [entry, m101.start],
+                        station: "北运河东", lineKey: "M101",
+                        otherLineKey: "22"))
                     out.append(TransferLinkPath(
                         id: "construction-link|北运河东|M101-6",
-                        coords: [m101.end, exit]))
+                        coords: [m101.end, exit],
+                        station: "北运河东", lineKey: "6",
+                        otherLineKey: "M101"))
                 }
             } else {
                 out.append(TransferLinkPath(
                     id: "construction-link|北运河东|22-M101",
-                    coords: [line22.start, m101.start]))
+                    coords: [line22.start, m101.start],
+                    station: "北运河东", lineKey: "M101",
+                    otherLineKey: "22"))
                 out.append(TransferLinkPath(
                     id: "construction-link|北运河东|M101-6",
                     coords: [m101.end,
                              CLLocationCoordinate2D(
                                  latitude: line6.center.latitude
                                      + 8 / 111_320,
-                                 longitude: m101.end.longitude)]))
+                                 longitude: m101.end.longitude)],
+                    station: "北运河东", lineKey: "6",
+                    otherLineKey: "M101"))
             }
         }
-        // C71 inserted stations: solid channel from the
+        // C71 inserted stations: channel from the
         // operating pin to the estimated box centre on
         // the inserted line's track （广渠门外 7↔17,
-        // 望京南 14↔首都机场线）.
+        // 望京南 14↔首都机场线）; C72 grey solid,
+        // endpoints normalised to the two drawn bodies'
+        // midpoints in transferLinks.
         if city == "bj" {
             for (station, line, from, to) in [
                 ("广渠门外", "17", "潘家园西", "永安里"),
@@ -2624,7 +2773,8 @@ final class RealMapStore: ObservableObject {
                        from: from, to: to) {
                     out.append(TransferLinkPath(
                         id: "construction-link|\(station)|\(line)",
-                        coords: [pin, g.center]))
+                        coords: [pin, g.center],
+                        station: station, lineKey: line))
                 }
             }
         }
@@ -3210,7 +3360,7 @@ final class RealMapStore: ObservableObject {
             // 116.172256, from the bundled track slices)
             // so both lines run through their boxes and
             // the dot. S1's box stays genuinely separated
-            // and keeps its own pin + dashed channel below.
+            // and keeps its own pin + channel below.
             // Deliberately NOT a general crossing rule —
             // every other station keeps the snap/cluster
             // gates above; bundled JSON untouched.
@@ -3252,7 +3402,8 @@ final class RealMapStore: ObservableObject {
                         * ky)
                 snappedCoords[st.n] = corrected
             }
-            // Per-line pins + dashed transfer channels (C47).
+            // Per-line pins + transfer channels (C47;
+            // C72 grey solid, body-midpoint endpoints).
             // Only a genuinely separated box (>30 m from the
             // main pin) gets its own pin. Near-crossing
             // interchanges （东直门： main pin ~21 m from both
@@ -3274,8 +3425,12 @@ final class RealMapStore: ObservableObject {
             // (C46 screenshot). The pin sits on the line's
             // track at its packed structure outline's centre
             // where one exists for that line, else at the
-            // platform point; the dashed channel joins it
-            // back to the main pin （线间虚线换乘通道）.
+            // platform point; the channel joins it back
+            // towards the main pin — C72 draws it grey
+            // solid between the two drawn bodies'
+            // midpoints (normalised in transferLinks;
+            // the pins here only gate coverage and act
+            // as fallback endpoints, pins unchanged).
             guard lines.count >= 2 else { continue }
             let mainPinCoord = CLLocationCoordinate2D(
                 latitude: base.latitude + mainPinPt.y / ky,
@@ -3370,7 +3525,7 @@ final class RealMapStore: ObservableObject {
                 transferLinkPaths.append(TransferLinkPath(
                     id: "\(st.n)|\(line)",
                     coords: [mainPinCoord, pinCoord],
-                    dashed: true))
+                    station: st.n, lineKey: line))
             }
         }
     }
@@ -6163,21 +6318,22 @@ struct RealMap17View: View {
                                             .dec2026Overlay)
                                    ? [2, 3] : [])))
             }
-            // Transfer channels (user 2026-12-13; C47
-            // per-line pins): thin grey from the main pin
-            // to each far line's own pin at non-crossing
-            // interchanges — dashed for those operating
-            // channels （线间虚线换乘通道）, solid for the
-            // 建设地图 packed-point channels — over the
-            // lines, under the route trace / pins.
+            // Transfer channels (C72, user 2026-12-24):
+            // every channel on every face is a thin grey
+            // SOLID line between the two drawn station
+            // bodies' midpoints (endpoints normalised in
+            // store.transferLinks) — no dashed operating
+            // channels, no black/white pin-to-pin lines.
+            // Over the lines/outlines, under the route
+            // trace / pins. Exit connector lines below
+            // are a separate blue overlay, untouched.
             ForEach(store.transferLinks()) { link in
                 MapPolyline(coordinates: link.coords)
-                    .stroke(link.grey ? Color.gray : Color.primary.opacity(0.85),
+                    .stroke(Color.gray,
                             style: StrokeStyle(
                                 lineWidth: 1.75,
                                 lineCap: .round,
-                                dash: link.dashed
-                                    ? [6, 5] : []))
+                                lineJoin: .round))
             }
             // Route trace (same route the line-map page
             // marks): per-segment polylines in deepened
@@ -6737,23 +6893,15 @@ struct RealMap16View: UIViewRepresentable {
                 poly.outline = outline
                 overlays.append(poly)
             }
-            // Transfer channels: thin grey main pin ->
-            // per-line pin at non-crossing interchanges,
-            // dashed for operating channels, solid for
-            // 建设地图 channels (same as the iOS 17 path;
-            // dynamic colour).
-            let linkColor = UIColor { trait in
-                trait.userInterfaceStyle == .dark
-                    ? UIColor(white: 1, alpha: 0.85)
-                    : UIColor(white: 0, alpha: 0.75)
-            }
+            // Transfer channels (C72): thin grey SOLID,
+            // body midpoint to body midpoint, every face
+            // (same as the iOS 17 path above).
             for link in store.transferLinks() {
                 let line = RealMapPolyline(coordinates: link.coords,
                                            count: link.coords.count)
-                line.strokeUIColor = link.grey ? .systemGray : linkColor
+                line.strokeUIColor = .systemGray
                 line.lineWidth = 1.75
-                line.dashed = link.dashed
-                line.dashPattern = [6, 5]
+                line.dashed = false
                 overlays.append(line)
             }
             // Route trace over the network lines: white

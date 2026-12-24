@@ -2050,7 +2050,12 @@ struct LineBadgeGlassPlate: ViewModifier {
     var scope: LineBadgeScope = .query
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glassOn, !glass.partialOff {
+        // C72: the 标识玻璃 switch (badgeGlassEnabled)
+        // gates THIS plate — on = tinted glass, off =
+        // solid official plate below. General buttons
+        // no longer follow it (see generalGlassOn).
+        if #available(iOS 26.0, *), glassOn,
+           glass.badgeGlassEnabled, !glass.partialOff {
             // C66: iOS 26 partial-off must also cover the numerous
             // search/list badges; minute circles alone left search crashing.
             // C45 (user 2026-12-21 11:27 「是改透明度

@@ -1658,11 +1658,12 @@ struct LiquidGlassToggleView: View {
                 Text(store.t("more.glass.desc"))
             }
             Section {
-                glassSwitchRow(
-                    title: store.t("more.glass.offBadgeRatio"),
-                    isOn: store.glassMasterOn) {
-                        store.setGlassScopeOn(scope: "master", on: $0)
-                    }
+                // C72 (user 2026-12-24): 关闭标识比例 row
+                // removed; badge ratio stays enhanced-on
+                // permanently (GlassSettings.masterEnabled).
+                // Labels below read positively — switch ON
+                // = that glass is ON (the old 关闭… labels
+                // read inverted against isOn).
                 glassSwitchRow(
                     title: store.t("more.glass.offBadgeGlass"),
                     isOn: store.glassGeneralOn) {
@@ -4601,7 +4602,7 @@ struct ConstructionLineDetailView: View {
                 }
             }
         }
-        .navigationTitle(entry.segment.map { "\(entry.line) · \($0)" } ?? entry.line)
+        .navigationTitle(entry.segment.map { "\(ConstructionMap48.displayLineName(city: entry.city, packed: entry.line)) · \($0)" } ?? ConstructionMap48.displayLineName(city: entry.city, packed: entry.line))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -4731,7 +4732,7 @@ struct ConstructionProgressView: View {
                         RoundedRectangle(cornerRadius: 3)
                             .fill(Color(hex: e.colorHex ?? "FF9500"))
                             .frame(width: 22, height: 8)
-                        Text(e.segment.map { "\(e.line) · \($0)" } ?? e.line)
+                        Text(e.segment.map { "\(ConstructionMap48.displayLineName(city: e.city, packed: e.line)) · \($0)" } ?? ConstructionMap48.displayLineName(city: e.city, packed: e.line))
                             .font(.headline)
                     }
                     if let st = e.stage, !st.isEmpty {
@@ -4773,7 +4774,7 @@ struct ConstructionProgressView: View {
                 RoundedRectangle(cornerRadius: 3).fill(color)
                     .frame(width: 22, height: 8)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(e.segment.map { "\(e.line) \($0)" } ?? e.line)
+                    Text(e.segment.map { "\(ConstructionMap48.displayLineName(city: e.city, packed: e.line)) \($0)" } ?? ConstructionMap48.displayLineName(city: e.city, packed: e.line))
                         .font(.subheadline.weight(.semibold))
                     Text([e.stage, e.expected].compactMap { $0 }
                         .joined(separator: " · "))
