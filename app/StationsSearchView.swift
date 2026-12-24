@@ -886,6 +886,43 @@ struct StationsSearchHomeView: View {
     // MARK: One line's stations (station order + first/last summary,
     // or the embedded 车站通长 diagram behind the 列表 / 通长 toggle)
 
+    /// One merged-branch station row (C72): the branch
+    /// line key (BR-<main>-<n>) plus the station, shown
+    /// indented after the junction station in the main
+    /// line's station list.
+    private struct BranchSpurRow: Identifiable {
+        var key: String
+        var station: TransferStation
+        var id: String { key + "|" + station.n }
+    }
+
+    /// Branch stations of `lineKey` whose junction is
+    /// `after`: every BR-<lineKey>-* spur line in the
+    /// search data, its non-junction stations in packed
+    /// order. The junction is the spur station that sits
+    /// in the main line's sequence （天通苑东/上清桥南/
+    /// 八角游乐园）.
+    private func branchSpurRows(engine e: TransferEngine,
+                                lineKey: String,
+                                after junction: String)
+        -> [BranchSpurRow] {
+        guard let main = e.data.lines[lineKey] else { return [] }
+        var out: [BranchSpurRow] = []
+        for k in e.data.lineOrder
+        where k.hasPrefix("BR-" + lineKey + "-") {
+            guard let branch = e.data.lines[k],
+                  branch.stations.contains(junction),
+                  main.stations.contains(junction)
+            else { continue }
+            for name in branch.stations where name != junction {
+                if let st = e.data.stationByName[name] {
+                    out.append(BranchSpurRow(key: k, station: st))
+                }
+            }
+        }
+        return out
+    }
+
     private func lineStations(engine e: TransferEngine, lineKey: String) -> some View {
         let info = e.ttLineList().first(where: { $0.key == lineKey })
         let stations = (info?.stations ?? []).compactMap { e.data.stationByName[$0] }
@@ -1096,11 +1133,31 @@ struct StationsSearchHomeView: View {
                             // 应该是支出去一个站；支线与主线合二
                             // 为一）: shown indented right after
                             // 雄安， never in the main sequence.
-                            if lineKey == "DAX", st.n == "雄安", !lineSearching,
+                            // C72: 雄安 sits on the 京雄快线
+                            // (JX) list in 建设地图 search data;
+                            // DAX keeps the spur for 建设图 data.
+                            if (lineKey == "JX" || lineKey == "DAX"),
+                               st.n == "雄安", !lineSearching,
                                e.data.lines["JXB"] != nil,
                                let branch = e.data.stationByName["昝岗"] {
                                 stationRow(engine: e, st: branch, lineKey: "JXB")
                                     .padding(.leading, 24)
+                            }
+                            // C72 merged branch spurs （17支线/
+                            // 19北延支线/1支线）: branch stations
+                            // list indented after the junction
+                            // station, never in the main
+                            // sequence and never as their own
+                            // line.
+                            if !lineSearching {
+                                ForEach(branchSpurRows(engine: e,
+                                                       lineKey: lineKey,
+                                                       after: st.n)) { spur in
+                                    stationRow(engine: e,
+                                               st: spur.station,
+                                               lineKey: spur.key)
+                                        .padding(.leading, 24)
+                                }
                             }
                         }
                         if lineSearching && shownStations.isEmpty {
@@ -1403,8 +1460,10 @@ struct StationsSearchHomeView: View {
                         let conBadges = e.stationLines(st.n)
                             .filter { ln in
                                 ln.key.hasPrefix("CON")
+                                    || ln.key.hasPrefix("BR-")
                                     || ln.key == "22"
                                     || ln.key == "JXB"
+                                    || ln.key == "JX"
                                     || (ln.key == "DAX"
                                         && !BjPlanData
                                             .operatingDaxStations
@@ -1964,7 +2023,9 @@ struct StationsStationDetailView: View {
         return engine.stationLines(station).filter { ln in
             !shown.contains(ln.key)
                 && (ln.key.hasPrefix("CON")
+                    || ln.key.hasPrefix("BR-")
                     || ln.key == "22" || ln.key == "JXB"
+                    || ln.key == "JX"
                     || (ln.key == "DAX"
                         && !BjPlanData.operatingDaxStations
                             .contains(station)))

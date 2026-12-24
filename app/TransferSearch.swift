@@ -27,10 +27,22 @@ extension TransferEngine {
         // 建设地图进搜索）: stations served only by them
         // resolve/search only while the 建设地图 is
         // selected, even on a stale augmented engine.
+        // C72: merged Beijing branch spurs (BR-*) and the
+        // 京雄快线 search line (JX) are construction-only
+        // exactly like the packed CON lines.
+        func isConstructionKey(_ k: String) -> Bool {
+            k.hasPrefix("CON") || k.hasPrefix("BR-") || k == "JX"
+        }
         if !ConstructionMap48.isSearchActive(city: city),
-           data.lineOrder.contains(where: { $0.hasPrefix("CON") }) {
+           !data.constructionOnlyStations.isEmpty {
+            out = out.filter {
+                !data.constructionOnlyStations.contains($0.n)
+            }
+        }
+        if !ConstructionMap48.isSearchActive(city: city),
+           data.lineOrder.contains(where: isConstructionKey) {
             var operating = Set<String>()
-            for k in data.lineOrder where !k.hasPrefix("CON") {
+            for k in data.lineOrder where !isConstructionKey(k) {
                 operating.formUnion(data.lines[k]?.stations ?? [])
             }
             out = out.filter { operating.contains($0.n) }

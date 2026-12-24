@@ -255,12 +255,15 @@ final class LineDiagramStore: ObservableObject {
 
     /// Stations in travel order for the selected direction.
     func travelStations(_ line: TransferEngine.TtLineInfo) -> [String] {
-        // 26C03 user: 京雄快线 removed from line diagram;
-        // 2026-12-19 user: 丽泽商务区 segment added back.
-        // DAX diagram shows 丽泽商务区—草桥—大兴新城—大兴机场
-        // (ttLineList already supplies exactly these; the
-        // filter guards a stale augmented station list).
-        let sts = line.key == "DAX" ? BjPlanData.displayedDaxStations : line.stations
+        // DAX diagram: ordinary/建设图 data shows the
+        // operating sequence (displayedDaxStations guard
+        // against a stale augmented list); 建设地图
+        // search data carries the merged 北延 sequence
+        // 丽泽商务区—草桥—大兴新城—大兴机场 (C72), 京雄快线
+        // diagrams separately under JX.
+        let sts = (line.key == "DAX"
+            && !ConstructionMap48.isSearchActive(city: city))
+            ? BjPlanData.displayedDaxStations : line.stations
         return reversed ? Array(sts.reversed()) : sts
     }
 

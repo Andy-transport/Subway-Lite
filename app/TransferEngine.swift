@@ -164,12 +164,22 @@ final class TransferEngine {
         let planInactive = city == "bj" && !BjPlanData.switchOn
             && !Dec2026MapSwitch.active
         let constructionInactive = !BjPlanData.switchOn
+        // C72: a merged construction-only station （南彩
+        // on 15号线 etc.) carries no badge at all once
+        // construction search is off, even on a stale
+        // augmented engine — it has no operating line.
+        if constructionInactive,
+           data.constructionOnlyStations.contains(name) {
+            return []
+        }
         var out: [LineBadgeInfo] = []
         for k in data.lineOrder {
             guard let l = data.lines[k], l.stations.contains(name) else { continue }
-            if constructionInactive, k.hasPrefix("CON") { continue }
+            if constructionInactive,
+               k.hasPrefix("CON") || k.hasPrefix("BR-")
+                || k == "JX" { continue }
             if planInactive {
-                if k == "22" || k == "JXB" { continue }
+                if k == "22" || k == "JXB" || k == "JX" { continue }
                 if k == "DAX" && !BjPlanData.operatingDaxStations.contains(name) {
                     continue
                 }
@@ -228,20 +238,41 @@ final class TransferEngine {
             }
             for (i, packed) in ConstructionMap48
                 .packedLines(city: city).enumerated() {
-                if city == "bj",
-                   packed.line.hasPrefix("京雄快线") { continue }
                 guard packed.stations.contains(where: {
                     $0.name == name
                 }) else { continue }
-                add("CON\(i)", packed.line,
-                    ConstructionMap48.searchColorHex(
-                        city: city, packed: packed, base: data))
+                if city == "bj" {
+                    // C72: extension/remodel stations badge
+                    // the existing line they merged into,
+                    // new lines badge their 定案名
+                    // (21/28/101/20号线/京雄快线）; 福寿岭/
+                    // 亦庄联络线 carry no badge at all.
+                    guard let display = ConstructionMap48
+                        .beijingDisplayName(packed: packed.line)
+                    else { continue }
+                    let target = ConstructionMap48
+                        .beijingMergeTargetKey(packed: packed.line)
+                    let key = target
+                        ?? (packed.line.hasPrefix("京雄快线")
+                            ? "JX" : "CON\(i)")
+                    add(key, display,
+                        target.flatMap { data.lines[$0]?.color }
+                            ?? ConstructionMap48.searchColorHex(
+                                city: city, packed: packed,
+                                base: data))
+                } else {
+                    add("CON\(i)", packed.line,
+                        ConstructionMap48.searchColorHex(
+                            city: city, packed: packed, base: data))
+                }
             }
             return out
         }
         func isConstruction(_ ln: LineBadgeInfo) -> Bool {
             ln.key.hasPrefix("CON")
+                || ln.key.hasPrefix("BR-")
                 || ln.key == "22" || ln.key == "JXB"
+                || ln.key == "JX"
                 || (ln.key == "DAX"
                     && !BjPlanData.operatingDaxStations.contains(name))
         }
@@ -281,8 +312,8 @@ final class TransferEngine {
         "bj": [
             "陶然桥": ["14"], "八角游乐园": ["1"],
             "老观里": ["T1"], "台湖西": ["YZ"],
-            "昝岗": ["JXB", "DAX"], "雄州": ["DAX"],
-            "大学": ["DAX"], "金融岛": ["DAX"],
+            "昝岗": ["JXB", "DAX"], "雄州": ["DAX", "JX"],
+            "大学": ["DAX", "JX"], "金融岛": ["DAX", "JX"],
             "广渠门外": ["17"],
         ],
     ]

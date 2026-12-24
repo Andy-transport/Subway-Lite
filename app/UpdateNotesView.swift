@@ -59,19 +59,19 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "车站详情去掉每条线路的出发/到达按钮，点击该线路的该车站弹出出发/到达选择；搜索条件、地图按钮与站卡出发/到达标记改液态玻璃。",
-            "17号线广渠门外补车站结构；20号线标识叫20号线；建设地图管庄、北运河东走向与换乘通道修正；望京、望京南结构与出入口修正。",
-            "站台估算说明移到法律政策；搜索结果上限收紧，减少宽泛搜索卡顿。早间低峰半价需在搜索条件选交通卡后显示。",
+            "延伸线路与改造车站并入既有线路，搜索与线路列表不再单列；S6叫21号线、M101叫101线、CBD一期叫28号线、20号线叫20号线。",
+            "全部换乘通道改灰色实线，连接两车站中点；搜索条件与配线图关闭按钮恢复液态玻璃，搜索条件顶部不再被裁切。",
+            "删除关闭标识比例开关；标识玻璃开关改名并真实生效。",
         ],
         "zh-Hant": [
-            "車站詳情去掉每條線路的出發/到達按鈕，點擊該線路的該車站彈出出發/到達選擇；搜尋條件、地圖按鈕與站卡出發/到達標記改液態玻璃。",
-            "17號線廣渠門外補車站結構；20號線標識叫20號線；建設地圖管莊、北運河東走向與換乘通道修正；望京、望京南結構與出入口修正。",
-            "站台估算說明移到法律政策；搜尋結果上限收緊，減少寬泛搜尋卡頓。早間低峰半價需在搜尋條件選交通卡後顯示。",
+            "延伸線路與改造車站併入既有線路，搜尋與線路列表不再單列；S6叫21號線、M101叫101線、CBD一期叫28號線、20號線叫20號線。",
+            "全部換乘通道改灰色實線，連接兩車站中點；搜尋條件與配線圖關閉按鈕恢復液態玻璃，搜尋條件頂部不再被裁切。",
+            "刪除關閉標識比例開關；標識玻璃開關改名並真實生效。",
         ],
         "en": [
-            "Per-line From/To buttons removed from station details — tap the station on a line to choose From/To. Search conditions, map buttons and station-card markers now use Liquid Glass.",
-            "Station outline restored for Guangqumen Wai (Line 17); Line 20 badge reads Line 20; Guanzhuang and Beiyunhedong alignment and transfer links fixed on the construction map; Wangjing and Wangjingnan outlines and exits corrected.",
-            "Platform-estimate note moved to Legal. Search results capped tighter to reduce stalls on broad queries. Early off-peak half fare shows after choosing Transit Card in search conditions.",
+            "Extensions and rebuilt stations are merged into their existing lines in search and line lists. S6 is Line 21, M101 is Line 101, CBD Phase 1 is Line 28, and Line 20 stays Line 20.",
+            "All transfer links are now solid grey lines joining station midpoints. Liquid Glass restored on search-condition and diagram close buttons; search-condition top clipping fixed.",
+            "Badge-ratio switch removed; the badge-glass switch is renamed and now takes effect.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -83,7 +83,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C71" else { return nil }
+        guard build == "26C72" else { return nil }
         return Self.c35Lines[language]
     }
 

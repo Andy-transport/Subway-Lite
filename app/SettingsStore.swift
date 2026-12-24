@@ -516,7 +516,8 @@ final class SettingsStore: ObservableObject {
     @Published var glassTab: Int = 0
     @Published var glassGeneral: Int = 0
     @Published var glassQuery: Int = 40
-    @Published var glassMasterOn: Bool = GlassSettings.masterEnabled
+    // C72: no glassMasterOn mirror — the 标识比例
+    // switch is removed and stays enhanced-on.
     @Published var glassGeneralOn: Bool = GlassSettings.generalEnabled
     @Published var glassQueryOn: Bool = GlassSettings.queryEnabled
     @Published var glassTimetableTransparency: Int = 50
@@ -693,6 +694,16 @@ final class SettingsStore: ObservableObject {
             (GlassSettings.constructionBadgeTransparency * 100).rounded())
         liquidGlassEnabled = GlassSettings.enabled
         liquidGlassPartialOff = GlassSettings.partialOff
+        // C72: re-read the enhanced-item switch mirrors
+        // too — they were missing here, so after the
+        // first-install enhanced-mode page (or any
+        // out-of-Settings change) the Liquid Glass page
+        // could show stale 标识玻璃/时刻表按钮玻璃
+        // states. reloadFromDefaults runs on Settings
+        // open, so the rows now always show the stored
+        // truth.
+        glassGeneralOn = GlassSettings.generalEnabled
+        glassQueryOn = GlassSettings.queryEnabled
         if let v = d.object(forKey: "metro-info-refresh") as? Bool {
             infoRefresh = v
         }
@@ -797,7 +808,6 @@ final class SettingsStore: ObservableObject {
 
     func setGlassScopeOn(scope: String, on: Bool) {
         switch scope {
-        case "master": glassMasterOn = on; GlassSettings.masterEnabled = on
         case "general": glassGeneralOn = on; GlassSettings.generalEnabled = on
         case "query": glassQueryOn = on; GlassSettings.queryEnabled = on
         default: return

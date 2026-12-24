@@ -77,15 +77,24 @@ enum GlassSettings {
         }
     }
 
-    // Per-scope glass switches (user 2026-12-22): 总/通用/
-    // 线路查询 each has a switch; OFF = that scope cancels
-    // glass mode entirely (solid, no glass), not fading.
+    // Per-scope glass switches (user 2026-12-22): each
+    // scope has a switch; OFF = that scope cancels glass
+    // mode entirely (solid, no glass), not fading.
+    // C72 (user 2026-12-24): the 关闭标识比例 switch is
+    // removed from Settings and the badge-ratio enhanced
+    // item stays permanently in its original enhanced-on
+    // state. Any value stored by older builds (the old
+    // label read inverted, so a stored false was common)
+    // is ignored and can no longer cascade into any
+    // glass gate.
     static var masterEnabled: Bool {
-        get { (UserDefaults.standard.object(forKey: "metro-glass-master-enabled") as? Bool) ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "metro-glass-master-enabled")
-              NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
-              NotificationCenter.default.post(name: .glassTintChanged, object: nil) }
+        get { true }
+        set { _ = newValue }
     }
+    /// 标识玻璃 (line-badge glass plates only, C72):
+    /// ON = badges use tinted system glass, OFF = solid
+    /// official plates. It must never gate general
+    /// buttons/cards — see generalGlassOn below.
     static var generalEnabled: Bool {
         get { (UserDefaults.standard.object(forKey: "metro-glass-general-enabled") as? Bool) ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "metro-glass-general-enabled")
@@ -104,8 +113,19 @@ enum GlassSettings {
               NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
               NotificationCenter.default.post(name: .glassTintChanged, object: nil) }
     }
-    static var generalGlassOn: Bool { enabled && masterEnabled && generalEnabled }
-    static var queryGlassOn: Bool { enabled && masterEnabled && queryEnabled }
+    /// General button/card glass (C72 decoupling, user
+    /// 2026-12-24 搜索条件页按钮玻璃消失）: ONLY the
+    /// one-tap Liquid Glass switch gates it (call sites
+    /// add the iOS 26 check). The enhanced-item switches
+    /// （标识比例/标识玻璃） used to be chained in here,
+    /// so turning either off silently stripped glass
+    /// from search-conditions buttons, the map exit X
+    /// and every other general surface, contradicting
+    /// the enhanced-mode copy （系统正常的玻璃保留不变）.
+    static var generalGlassOn: Bool { enabled }
+    /// Timetable-button glass scope: total switch + its
+    /// own switch only (no badge-ratio chain, C72).
+    static var queryGlassOn: Bool { enabled && queryEnabled }
 
     /// Exactly iOS 26 (user 2026-12-17: iOS 27 不卡、
     /// 26 以下不变）: only 26.x gets the partial-glass
@@ -414,7 +434,10 @@ var metroWhiteCardColor: UIColor {
 func metroConstructionBadgeGlassEffect(
     tint: UIColor
 ) -> UIVisualEffect {
-    if #available(iOS 26.0, *), GlassSettings.enabled {
+    // Badge glass follows the 标识玻璃 switch (C72),
+    // like LineBadgeGlassPlate; general buttons do not.
+    if #available(iOS 26.0, *), GlassSettings.enabled,
+       GlassSettings.generalEnabled {
         let glass = UIGlassEffect(style: .regular)
         // Tint strength FIXED at the shipped 0.55 (user
         // 2026-12-21 09:23 「改的是透明度，你不应该改

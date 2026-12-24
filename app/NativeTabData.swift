@@ -97,20 +97,37 @@ extension TransferEngine {
             // (首末班 + 推算逐分钟， labelled 预估); ordinary
             // mode hides the line until the unified opening
             // date 2026-12-26, 建设图 mode lists it before.
-            if k == "JXB" || (planInactive && k == "22") { continue }
-            // Packed construction lines (CON*) list only
-            // while the 建设地图 is selected (user
-            // 2026-12-20); a stale augmented engine must
-            // not leak them into ordinary search/通长.
-            if k.hasPrefix("CON"),
+            // C72: same-name branch spurs (BR-*) never
+            // list separately; their stations ride the
+            // main line's list/detail badges.
+            if k == "JXB" || k.hasPrefix("BR-")
+                || (planInactive && k == "22") { continue }
+            // Packed construction lines (CON*) and the
+            // 京雄快线 search line (JX) list only while
+            // the 建设地图 is selected (user 2026-12-20);
+            // a stale augmented engine must not leak them
+            // into ordinary search/通长.
+            if k.hasPrefix("CON") || k == "JX",
                !ConstructionMap48.isSearchActive(city: city) { continue }
             guard let l = data.lines[k] else { continue }
-            // DAX display stations (2026-12-19 user: 丽泽商务区
-            // added back, 京雄快线/昝岗 stay removed): exactly
-            // 丽泽商务区—草桥—大兴新城—大兴机场 in ordinary and
-            // construction data alike, so line-list termini,
-            // station count and the diagram all agree.
-            let stations = k == "DAX" ? BjPlanData.displayedDaxStations : l.stations
+            // DAX display stations: ordinary/建设图 data
+            // shows the operating sequence only
+            // (displayedDaxStations); in 建设地图 search
+            // data the 北延 has merged in (C72), so the
+            // line's own sequence 丽泽商务区—草桥—大兴新城
+            // —大兴机场 lists, with 京雄快线 separate (JX).
+            var stations = (k == "DAX"
+                && !ConstructionMap48.isSearchActive(city: city))
+                ? BjPlanData.displayedDaxStations : l.stations
+            // Stale augmented engine after construction
+            // search closes: merged construction-only
+            // stations leave the listed sequences too.
+            if !ConstructionMap48.isSearchActive(city: city),
+               !data.constructionOnlyStations.isEmpty {
+                stations = stations.filter {
+                    !data.constructionOnlyStations.contains($0)
+                }
+            }
             out.append(TtLineInfo(key: k, name: l.name, color: l.color,
                                   text: lineTextColor(l.color, k),
                                   stations: stations, loop: l.loop))

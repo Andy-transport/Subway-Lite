@@ -54,6 +54,13 @@ final class GlassTintModel: ObservableObject {
     @Published var mapStationCardTransparency: CGFloat =
         GlassSettings.mapStationCardTransparency
     @Published var homeEnabled: Bool = GlassSettings.homeEnabled
+    /// 标识玻璃 switch (C72): line-badge plates only.
+    /// Published here so flipping it in Settings
+    /// re-renders every badge at once (previously the
+    /// switch gated general buttons instead and badges
+    /// never reacted — user 2026-12-24 无反应）.
+    @Published var badgeGlassEnabled: Bool =
+        GlassSettings.generalEnabled
 
     func badgeTransparency(
         scope: LineBadgeScope
@@ -108,6 +115,10 @@ final class GlassTintModel: ObservableObject {
                 }
                 let he = GlassSettings.homeEnabled
                 if self.homeEnabled != he { self.homeEnabled = he }
+                let bg = GlassSettings.generalEnabled
+                if self.badgeGlassEnabled != bg {
+                    self.badgeGlassEnabled = bg
+                }
                 self.refreshTick &+= 1
             }
             .store(in: &bag)

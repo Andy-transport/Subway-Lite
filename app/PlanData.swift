@@ -956,8 +956,10 @@ enum ConstructionMap48 {
     // its station order, and construction-only stations
     // become searchable. Beijing keeps its existing
     // BjPlanData augmentation (22号线/京雄快线/插入站）
-    // underneath; the packed lines ride on top, minus
-    // 京雄快线 which that augmentation already carries.
+    // underneath; since C72 the Beijing packed segments
+    // merge into their existing lines (beijingMerge)
+    // instead of listing separately, and new lines list
+    // under their 定案名.
     // No edges are added: these lines are display/search
     // only and must never become routable on the 乘车
     // page, which keeps its own (Beijing-only) plan data.
@@ -1137,6 +1139,192 @@ enum ConstructionMap48 {
         "福寿岭": ("fushouling", "fsl", ""),
     ]
 
+    /// Beijing packed-line display name (C72, user
+    /// 2026-12-24 「把延伸线路和改造车站融入既有线路」):
+    /// 定案名 S6=21号线、CBD一期=28号线、M101=101线、
+    /// R4/20=20号线、19北延/南延=19号线、丽金=房山线、
+    /// 1支线=1号线、11二期=11号线、大兴机场北延=
+    /// 大兴机场线、京雄快线；福寿岭/亦庄联络线无标识
+    /// (nil). Display only — packed data keys (the
+    /// construction-bj.json `line` strings) are untouched,
+    /// so map drawing / matchScore keep matching on the
+    /// harvested names.
+    static func beijingDisplayName(packed: String) -> String? {
+        if packed.hasPrefix("亦庄线"),
+           packed.contains("联络线") { return nil }
+        if packed.contains("福寿岭") { return nil }
+        if packed.hasPrefix("京雄快线") { return "京雄快线" }
+        if packed.hasPrefix("R4线")
+            || packed.hasPrefix("20号线") { return "20号线" }
+        if packed.hasPrefix("M101") { return "101线" }
+        if packed.hasPrefix("S6线") { return "21号线" }
+        if packed.hasPrefix("28号线")
+            || packed.contains("CBD") { return "28号线" }
+        if packed.contains("丽金线") { return "房山线" }
+        if packed.hasPrefix("1号线支线") { return "1号线" }
+        if packed.hasPrefix("19号线") { return "19号线" }
+        if packed.hasPrefix("18号线") { return "18号线" }
+        if packed.hasPrefix("17号线") { return "17号线" }
+        if packed.hasPrefix("15号线") { return "15号线" }
+        if packed.hasPrefix("13号线") { return "13号线" }
+        if packed.hasPrefix("12号线") { return "12号线" }
+        if packed.hasPrefix("11号线") { return "11号线" }
+        if packed.hasPrefix("大兴机场线") { return "大兴机场线" }
+        if packed.hasPrefix("7号线") { return "7号线" }
+        if packed.hasPrefix("3号线") { return "3号线" }
+        if packed.hasPrefix("亦庄线") { return "亦庄线" }
+        if packed.hasPrefix("1号线") { return "1号线" }
+        return packed
+    }
+
+    /// Display name for a construction-progress entry:
+    /// Beijing entries read under the 定案名 above, the
+    /// no-badge projects （福寿岭/联络线） and every other
+    /// city keep their project name. Entry.line itself
+    /// is never rewritten (matching/drawing keys).
+    static func displayLineName(city: String?,
+                                packed: String) -> String {
+        guard (city ?? "bj") == "bj" else { return packed }
+        return beijingDisplayName(packed: packed) ?? packed
+    }
+
+    /// How a Beijing packed construction line joins the
+    /// search/通长 data (C72): extension/remodel segments
+    /// splice into the existing line's station sequence
+    /// instead of listing as their own line; branches
+    /// ride as a same-name spur line (hidden from the
+    /// line list, like JXB); the 13/18号线改造拆分 packed
+    /// sequences are the future full lines, so they
+    /// replace those lines' sequences in this copy;
+    /// genuinely new lines （21/28/101/20号线） list under
+    /// their 定案名. Station order always comes from the
+    /// packed data — nothing is invented here.
+    enum BjPackedMerge {
+        case newLine
+        /// Packed runs outward from its first station,
+        /// the existing line's terminus: append the rest
+        /// after that anchor (3/12/15/19南延/11/丽金→房山/
+        /// 亦庄台湖加站）.
+        case appendAfterAnchor(String)
+        /// Packed runs outward from its first station,
+        /// the existing line's head: prepend the rest
+        /// reversed (7三期北延/19北延）.
+        case prependReversed(String)
+        /// Packed ends at the existing line's head
+        /// station: prepend the rest in packed order
+        /// （福寿岭→1号线/大兴机场北延→大兴机场线）.
+        case prependBeforeAnchor(String)
+        /// Branch off a mid-line station （17支线/19北延
+        /// 支线/1支线）: same-name spur, never spliced
+        /// into the main sequence.
+        case branch(String)
+        case replace(String)
+        /// No sequence change: 京雄快线 (restructured
+        /// onto its own JX line below) and the 亦庄联络线
+        /// （肖村—宋家庄 already adjacent on 亦庄线）.
+        case drop
+    }
+
+    static func beijingMerge(packed: String) -> BjPackedMerge {
+        if packed.hasPrefix("京雄快线") { return .drop }
+        if packed.contains("福寿岭") {
+            return .prependBeforeAnchor("1")
+        }
+        if packed.hasPrefix("亦庄线"),
+           packed.contains("联络线") { return .drop }
+        if packed.hasPrefix("3号线") {
+            return .appendAfterAnchor("3")
+        }
+        if packed.hasPrefix("12号线") {
+            return .appendAfterAnchor("12")
+        }
+        if packed.hasPrefix("7号线") {
+            return .prependReversed("7")
+        }
+        if packed.hasPrefix("15号线") {
+            return .appendAfterAnchor("15")
+        }
+        if packed.hasPrefix("17号线") { return .branch("17") }
+        if packed.hasPrefix("大兴机场线") {
+            return .prependBeforeAnchor("DAX")
+        }
+        if packed.contains("北延支线") { return .branch("19") }
+        if packed.hasPrefix("19号线"),
+           packed.contains("南延") {
+            return .appendAfterAnchor("19")
+        }
+        if packed.hasPrefix("19号线") {
+            return .prependReversed("19")
+        }
+        if packed.hasPrefix("1号线支线") { return .branch("1") }
+        if packed.hasPrefix("11号线") {
+            return .appendAfterAnchor("11")
+        }
+        if packed.contains("丽金线") {
+            return .appendAfterAnchor("FS")
+        }
+        if packed.hasPrefix("13号线") { return .replace("13") }
+        if packed.hasPrefix("18号线") { return .replace("18") }
+        if packed.hasPrefix("亦庄线") {
+            return .appendAfterAnchor("YZ")
+        }
+        return .newLine
+    }
+
+    /// Existing line key a Beijing packed line merges
+    /// into, nil for new lines / dropped segments.
+    /// Badge-append path (homepage from/to) uses this so
+    /// an extension station badges its existing line,
+    /// never the packed segment name.
+    static func beijingMergeTargetKey(packed: String) -> String? {
+        switch beijingMerge(packed: packed) {
+        case .appendAfterAnchor(let k): return k
+        case .prependReversed(let k): return k
+        case .prependBeforeAnchor(let k): return k
+        case .branch(let k): return k
+        case .replace(let k): return k
+        case .newLine, .drop: return nil
+        }
+    }
+
+    /// Splice fresh stations into an existing line's
+    /// sequence beside the anchor station. Stations
+    /// already on the line are never duplicated.
+    private static func splicePacked(
+        _ d: TransferCityData, key: String,
+        insert stations: [String], anchor: String,
+        after: Bool
+    ) {
+        guard var line = d.lines[key],
+              let idx = line.stations.firstIndex(of: anchor)
+        else { return }
+        let fresh = stations.filter {
+            !line.stations.contains($0)
+        }
+        guard !fresh.isEmpty else { return }
+        line.stations.insert(contentsOf: fresh,
+                             at: after ? idx + 1 : idx)
+        d.lines[key] = line
+    }
+
+    /// Same-name branch spur line (key BR-<main>-<n>):
+    /// hidden from the line list (NativeTabData), badges
+    /// dedupe by name against the main line, branch
+    /// stations list indented after the junction station
+    /// in the main line's station list.
+    private static func addBranchPacked(
+        _ d: TransferCityData, mainKey: String,
+        packed: [String], index: Int
+    ) {
+        guard let main = d.lines[mainKey] else { return }
+        let key = "BR-\(mainKey)-\(index)"
+        guard d.lines[key] == nil else { return }
+        d.lines[key] = TransferLine(
+            key: key, name: main.name, color: main.color,
+            stations: packed, loop: false)
+        d.lineOrder.append(key)
+    }
+
     /// Search/通长 copy of a city's data with the packed
     /// construction lines added (keys CON0, CON1, …).
     /// Lines with fewer than two stations (single-station
@@ -1179,36 +1367,50 @@ enum ConstructionMap48 {
             d.bjThroughFS9 = base.bjThroughFS9
             d.bjRestroom = base.bjRestroom
         }
+        if city == "bj" {
+            // C72: 京雄快线 lists/badges under its own
+            // 定案名 in search/通长 instead of riding the
+            // 大兴机场线 sequence. This copy only — the
+            // BjPlanData routing data keeps DAX+JXB merged
+            // for through running and fares. DAX here is
+            // the operating sequence; the 北延 merge below
+            // prepends 丽泽商务区. JXB （昝岗 spur) takes
+            // the 京雄快线 name so its badge dedupes with
+            // JX instead of reading 大兴机场线.
+            if var dax = d.lines["DAX"] {
+                dax.name = "大兴机场线"
+                dax.stations = ["草桥", "大兴新城", "大兴机场"]
+                d.lines["DAX"] = dax
+            }
+            if d.lines["JX"] == nil {
+                d.lines["JX"] = TransferLine(
+                    key: "JX", name: "京雄快线",
+                    color: d.lines["DAX"]?.color ?? "004A9F",
+                    stations: BjPlanData.jingxiong,
+                    loop: false)
+                d.lineOrder.append("JX")
+            }
+            if var jxb = d.lines["JXB"] {
+                jxb.name = "京雄快线"
+                d.lines["JXB"] = jxb
+            }
+        }
+        let prePackedNames = Set(d.stationByName.keys)
         let packed = packedLines(city: city)
         var nameCounts: [String: Int] = [:]
         for line in packed { nameCounts[line.line, default: 0] += 1 }
         var index = 0
-        for line in packed {
-            // 京雄快线 already rides the BjPlanData
-            // augmentation as 大兴机场线 through stations.
-            if city == "bj", line.line.hasPrefix("京雄快线") {
-                continue
-            }
+        for (packedIndex, line) in packed.enumerated() {
             var seen = Set<String>()
-            var stationNames = line.stations.map(\.name).filter {
+            let stationNames = line.stations.map(\.name).filter {
                 seen.insert($0).inserted
             }
-            // 福寿岭启用改造 is a single-station project
-            // (user 2026-12-20 crossed 苹果园 out of its
-            // station list): search/通长 show 福寿岭 only.
-            // The packed pair stays for the 建设地图 segment
-            // 福寿岭—苹果园, which still draws to the
-            // operating 苹果园 pin.
-            if city == "bj",
-               line.line.contains("福寿岭") {
-                stationNames = stationNames.filter {
-                    $0 == "福寿岭"
-                }
+            // Non-Beijing behaviour unchanged: lines with
+            // fewer than two stations never list and their
+            // stations never join search.
+            if city != "bj", stationNames.count < 2 {
+                continue
             }
-            guard stationNames.count >= 2
-                    || (stationNames.count == 1
-                        && line.line.contains("福寿岭"))
-            else { continue }
             for st in line.stations
             where d.stationByName[st.name] == nil {
                 // English/pinyin for construction stations
@@ -1228,9 +1430,69 @@ enum ConstructionMap48 {
                 d.stations.append(station)
                 d.stationByName[st.name] = station
             }
+            if city == "bj" {
+                // C72 merge: extension/remodel segments
+                // join the existing line's sequence (or
+                // ride as a same-name branch) and never
+                // list as their own line. No edges are
+                // added — this copy is search/通长 only,
+                // the 乘车 page keeps its own plan data
+                // and these segments stay unroutable.
+                switch beijingMerge(packed: line.line) {
+                case .drop:
+                    continue
+                case .appendAfterAnchor(let key):
+                    if let anchor = stationNames.first {
+                        splicePacked(
+                            d, key: key,
+                            insert: Array(stationNames.dropFirst()),
+                            anchor: anchor, after: true)
+                    }
+                    continue
+                case .prependReversed(let key):
+                    if let anchor = stationNames.first {
+                        splicePacked(
+                            d, key: key,
+                            insert: Array(
+                                stationNames.dropFirst().reversed()),
+                            anchor: anchor, after: false)
+                    }
+                    continue
+                case .prependBeforeAnchor(let key):
+                    if let anchor = stationNames.last {
+                        splicePacked(
+                            d, key: key,
+                            insert: Array(stationNames.dropLast()),
+                            anchor: anchor, after: false)
+                    }
+                    continue
+                case .branch(let key):
+                    addBranchPacked(d, mainKey: key,
+                                    packed: stationNames,
+                                    index: packedIndex)
+                    continue
+                case .replace(let key):
+                    if var existing = d.lines[key] {
+                        existing.stations = stationNames
+                        d.lines[key] = existing
+                    }
+                    continue
+                case .newLine:
+                    break
+                }
+            }
+            guard stationNames.count >= 2 else { continue }
             var displayName = line.line
-            if (nameCounts[line.line] ?? 0) > 1,
-               let segment = line.segment, !segment.isEmpty {
+            if city == "bj",
+               let renamed = beijingDisplayName(
+                   packed: line.line) {
+                // New Beijing lines list under the 定案名
+                // (21/28/101/20号线), never the packed
+                // project name.
+                displayName = renamed
+            } else if (nameCounts[line.line] ?? 0) > 1,
+                      let segment = line.segment,
+                      !segment.isEmpty {
                 displayName = line.line + "·" + segment
             }
             let key = "CON\(index)"
@@ -1243,6 +1505,8 @@ enum ConstructionMap48 {
                 stations: stationNames, loop: false)
             d.lineOrder.append(key)
         }
+        d.constructionOnlyStations = Set(d.stationByName.keys)
+            .subtracting(prePackedNames)
         return d
     }
 

@@ -495,9 +495,11 @@ enum SettingsStrings {
         "more.glass.badgeHome": ["主页不透明度", "主頁不透明度", "Home Opacity"],
         "more.glass.badgeMap": ["地图标识不透明度", "地圖標識不透明度", "Map Badge Opacity"],
         "more.glass.mapStationCard": ["地图站卡不透明度", "地圖站卡不透明度", "Map Station Card Opacity"],
-        "more.glass.offBadgeRatio": ["关闭标识比例", "關閉標識比例", "Turn Off Badge Ratio"],
-        "more.glass.offBadgeGlass": ["关闭标识玻璃", "關閉標識玻璃", "Turn Off Badge Glass"],
-        "more.glass.offTimetableGlass": ["关闭时刻表按钮玻璃", "關閉時刻表按鈕玻璃", "Turn Off Timetable Button Glass"],
+        // C72: positive labels — switch ON = glass ON
+        // (keys kept; 关闭标识比例 entry removed with
+        // its switch, user 2026-12-24).
+        "more.glass.offBadgeGlass": ["标识玻璃", "標識玻璃", "Badge Glass"],
+        "more.glass.offTimetableGlass": ["时刻表按钮玻璃", "時刻表按鈕玻璃", "Timetable Button Glass"],
         "more.glass.offHomeRatio": ["打开主页玻璃", "打開主頁玻璃", "Home Glass"],
         "more.glass.partial": ["关闭部分液态玻璃", "關閉部分液態玻璃", "Turn Off Part of Liquid Glass"],
         "more.glass.partial.desc": ["仅 iOS 26：只把时刻表分钟圈等数量较多的玻璃改成普通色盘，按钮、卡片和底栏的玻璃不变，可提升流畅度。", "僅 iOS 26：只把時刻表分鐘圈等數量較多的玻璃改成普通色盤，按鈕、卡片和底欄的玻璃不變，可提升流暢度。", "iOS 26 only: only the numerous small glass surfaces, such as timetable minute circles, become plain tinted discs; buttons, cards and the tab bar keep their glass. This can improve smoothness."],

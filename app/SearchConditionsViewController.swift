@@ -44,6 +44,9 @@ final class SearchConditionsViewController: UIViewController {
     private var payButtons: [String: UIButton] = [:]
     private var nowButton: UIButton!
     private var doneButton: UIButton!
+    /// C72 top-clipping fix: initial scroll offset is
+    /// pinned once after first layout (see viewDidLayoutSubviews).
+    private var didPinInitialScrollOffset = false
 
     private func L(_ key: String) -> String { labels[key] ?? key }
 
@@ -67,10 +70,14 @@ final class SearchConditionsViewController: UIViewController {
     }
 
     // True when real Liquid Glass is in effect (iOS 26+ and
-    // the one-tap glass switch is on).
+    // the one-tap Liquid Glass switch is on). C72: ONLY
+    // that total switch gates this page's buttons — the
+    // 标识比例/标识玻璃 enhanced switches must not chain
+    // in (they stripped this page's glass on 2026-12-24
+    // while the total switch was on).
     static var glassActive: Bool {
         if #available(iOS 26.0, *) {
-            return GlassSettings.generalGlassOn
+            return GlassSettings.enabled
         }
         return false
     }
@@ -133,7 +140,7 @@ final class SearchConditionsViewController: UIViewController {
     // ordinary material when glass is off / below iOS 26.
     static func buttonGlassEffect(tint: UIColor?) -> UIVisualEffect {
         if #available(iOS 26.0, *),
-           GlassSettings.generalGlassOn {
+           GlassSettings.enabled {
             let glass = UIGlassEffect(style: .regular)
             glass.isInteractive = true
             glass.tintColor = tint
@@ -335,6 +342,18 @@ final class SearchConditionsViewController: UIViewController {
                 scrollView.contentInset.bottom = inset
                 scrollView.verticalScrollIndicatorInsets.bottom = inset
             }
+            // C72: pin the initial offset to the very top
+            // once layout has settled, so entry never
+            // starts part-scrolled with 查询模式 clipped
+            // (see contentInsetAdjustmentBehavior above).
+            // Once only — later layouts (rotation/Duo fold)
+            // keep the user's scroll position.
+            if !didPinInitialScrollOffset,
+               scrollView.bounds.height > 0 {
+                didPinInitialScrollOffset = true
+                scrollView.contentOffset = CGPoint(
+                    x: 0, y: -scrollView.contentInset.top)
+            }
         }
     }
 
@@ -363,6 +382,21 @@ final class SearchConditionsViewController: UIViewController {
 
         let scroll = UIScrollView()
         scrollView = scroll
+        // C72 (user 2026-12-24 screenshots, pre- and
+        // post-C71 identical): 查询模式 title + the top
+        // half of the 出发/到达 cards were clipped flat
+        // at the scroll frame's top edge on entry. The
+        // scroll frame already anchors to the safe area
+        // (below the floating navigation bar), so the
+        // system must not add its own content-inset
+        // adjustment on top — that double-count shifted
+        // the initial content up under the bar. .never +
+        // zero top inset + the one-time offset pin in
+        // viewDidLayoutSubviews keep the first section
+        // fully below the bar; scrolling is unchanged.
+        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.contentInset.top = 0
+        scroll.verticalScrollIndicatorInsets.top = 0
         scroll.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scroll)
         let column = UIStackView()

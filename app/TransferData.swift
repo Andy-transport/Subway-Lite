@@ -449,6 +449,15 @@ final class TransferCityData {
     /// Restroom nearest-door table (web/restroom-doors-bj.json,
     /// harvested 2026-12-06; only "high" confidence is shown).
     var bjRestroom: TransferJSON?
+    /// Stations that exist only in the construction
+    /// search copy (C72 merged extension/new-line
+    /// stations): set by ConstructionMap48
+    /// .augmentedForSearch, empty in operating and
+    /// routing data. Guards use it so a stale augmented
+    /// engine never leaks them once construction search
+    /// closes, even though merged stations now sit in
+    /// operating lines' sequences.
+    var constructionOnlyStations: Set<String> = []
     init(city: String) { self.city = city }
 }
 
