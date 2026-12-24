@@ -2820,7 +2820,7 @@
 						<template v-if="ttStationFiltered.length">
 							<div class="sp-count">{{ t('tt.stationSection') }}</div>
 							<div class="sp-row" v-for="st in ttStationFiltered" :key="'ttst-' + st.n" @click="pickTtStation(st)">
-								<div class="sp-name">{{ stName(st) }}<span :class="isConstructionClosed(st.n) ? 'closed-tag' : 'deferred-tag'" v-if="isDeferred(st.n)">{{ t(isConstructionClosed(st.n) ? 'tt.constructionClosed' : 'tt.deferred') }}</span></div>
+								<div class="sp-name">{{ stName(st) }}<span :class="isConstructionClosed(st.n) ? 'closed-tag' : 'deferred-tag'" v-if="isDeferred(st.n) && st.n !== '广渠门外'">{{ t(isConstructionClosed(st.n) ? 'tt.constructionClosed' : 'tt.deferred') }}</span></div>
 								<div class="sp-py tt-st-badges"><span class="tt-badge ln-badge" v-for="ln in searchStationLines(st.n)" :key="ln.key" :class="{ named: badgeParts(ln).named }" :style="{ background: '#' + ln.color, color: ln.text }"><span class="ln-num">{{ badgeParts(ln).left }}</span><span class="ln-txt"><span class="ln-zh">{{ badgeParts(ln).top }}</span><span class="ln-en">{{ badgeParts(ln).bottom }}</span></span></span></div>
 							</div>
 						</template>
@@ -5309,6 +5309,17 @@ function titlePy(py) {
 			// (mapPlanWatermarkForExport), everything else stays
 			// clean. The group only ever held <text> children
 			// (no nested <g>).
+			// C70 (user 2026-12-24): 17号线广渠门外 added to
+			// the 建设图 — reroute the 17号线 segment through
+			// the station circle and make it interchange
+			// sized. Idempotent; repairs cached/CDN copies.
+			function metroFixGuangqumenwai(svg) {
+				if (typeof svg !== 'string') return svg;
+				svg = svg.replace('M 214.28 28.33 L 214.28 99.05000000000001 C 214.28 104.05000000000001 217.81553390593274 112.58553390593275 221.35106781186548 116.12106781186549 L 238.56 133.33',
+					'M 214.28 28.33 L 214.28 93.35 L 204.28 103.35 L 234.28 133.33 L 238.56 133.33');
+				return svg.replace('<circle id="stn_core_stn_84agEGpEiM" r="4" stroke="black" stroke-width="0.5"',
+					'<circle id="stn_core_stn_84agEGpEiM" r="6" stroke="black" stroke-width="1"');
+			}
 			function metroStripMapWatermark(svg) {
 				if (typeof svg !== 'string') return svg;
 				// Brand texts first: if a legacy stamp ever nested
@@ -7299,7 +7310,7 @@ function titlePy(py) {
 					loadPlanMap(forceDownload) {
 						var self = this;
 						if (this.bjPlanMap && metroPlanHasAddedLines(this.bjPlanMap)) this.bjPlanMap = ''; // C49: added-lines copy must not resurface from memory
-						if (this.bjPlanMap) { this.bjPlanMap = metroStripPlanJingxiong(metroStripMapWatermark(this.bjPlanMap)); return Promise.resolve(this.bjPlanMap); }
+						if (this.bjPlanMap) { this.bjPlanMap = metroFixGuangqumenwai(metroStripPlanJingxiong(metroStripMapWatermark(this.bjPlanMap))); return Promise.resolve(this.bjPlanMap); }
 						if (this._planInflight) return this._planInflight;
 						// RMP exports name the root <svg id="canvas">;
 						// every other map in the app uses id="svg8" —
@@ -7330,7 +7341,7 @@ function titlePy(py) {
 						mapIdbDelete('map:bjplan2050');
 						var p = mapIdbGet('map:bjplan').then(function(cached) {
 							if (cached && metroPlanHasAddedLines(cached)) { mapIdbDelete('map:bjplan'); cached = null; } // C49 (2026-12-21): 手摆三期/京雄新增线旧缓存失效重下（拆字标签也算）；恢复版原图无标记，正常缓存
-						if (cached && planSvgOk(cached)) { var fixed = metroStripPlanJingxiong(metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(cached)))); if (fixed !== cached) mapIdbPut('map:bjplan', fixed); self.bjPlanMap = fixed; self.mapPlanState = 'ready'; return fixed; }
+						if (cached && planSvgOk(cached)) { var fixed = metroFixGuangqumenwai(metroStripPlanJingxiong(metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(cached))))); if (fixed !== cached) mapIdbPut('map:bjplan', fixed); self.bjPlanMap = fixed; self.mapPlanState = 'ready'; return fixed; }
 							if (cached) mapIdbDelete('map:bjplan');
 							return (forceDownload ? Promise.resolve(true) : self.cellularGate()).then(function(ok) {
 								if (!ok) { if (window._metroIsCellular) self.cellularBlocked = true; else self.wifiBlocked = true; throw new Error('download off'); }
@@ -7356,7 +7367,7 @@ function titlePy(py) {
 									}).catch(function() { return tryPlan(i + 1); });
 								};
 								return tryPlan(0).then(function(svg) {
-									var dom = metroStripPlanJingxiong(metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(svg))));
+									var dom = metroFixGuangqumenwai(metroStripPlanJingxiong(metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(svg)))));
 									self.bjPlanMap = dom;
 									self.setMapBytesProgress('bjplan', null);
 									self.mapPlanState = 'ready';
@@ -10329,7 +10340,7 @@ function titlePy(py) {
 					isDeferred(name, lineKey) { // 暂缓开通 + 虚线圆形 (user 2026-12-12; native mirror)
 						if (this.city !== 'bj') return false;
 						// 红庙 removed 2026-12-13: opens with 22号线 in construction mode, no deferred label
-						var table = { '陶然桥': ['14'], '八角游乐园': ['1'], '老观里': ['T1'], '台湖西': ['YZ'], '昝岗': ['JXB', 'DAX'], '雄州': ['DAX'], '大学': ['DAX'], '金融岛': ['DAX'], '丽泽商务区': ['DAX'] }; // +建设图 open=false 四站 (user 2026-12-13)
+						var table = { '陶然桥': ['14'], '八角游乐园': ['1'], '老观里': ['T1'], '台湖西': ['YZ'], '昝岗': ['JXB', 'DAX'], '雄州': ['DAX'], '大学': ['DAX'], '金融岛': ['DAX'], '丽泽商务区': ['DAX'], '广渠门外': ['17'] }; // +建设图 open=false 四站 (user 2026-12-13)
 						var keys = table[name];
 						if (!keys) return false;
 						return lineKey ? keys.indexOf(lineKey) >= 0 : true;
