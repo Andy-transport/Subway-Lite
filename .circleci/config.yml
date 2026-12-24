@@ -1,32 +1,29 @@
 version: 2.1
 jobs:
-  build:
+  duo-core:
     macos:
       xcode: 27.3.0
-    environment:
-      METRO_XCODE_VERSION: '27.3'
     steps:
       - checkout
       - run:
-          name: Checkout native-26h
+          name: Duo probe Xcode runtime hinge
           command: |
-            git fetch origin native-26h
-            git checkout -B native-26h origin/native-26h
+            xcodebuild -version
+            ls -d /Applications/Xcode*.app
+            xcrun simctl list runtimes
+            xcrun simctl list devicetypes | grep -i duo || true
+            xcrun simctl list devices available | grep -i duo || true
+            command -v brew && brew --version | head -1 || echo "no brew"
       - run:
-          name: Build IPA
+          name: Duo core six forms pinned 26C74
           command: |
-            chmod +x ./build.sh
-            ./build.sh
-          no_output_timeout: 30m
+            chmod +x ./duo-sim-app.sh
+            bash ./duo-sim-app.sh
+          no_output_timeout: 60m
       - store_artifacts:
-          path: build/Subway Tools.ipa
-          destination: Subway-Tools.ipa
-      - store_artifacts:
-          path: build/dsyms
-          destination: dsyms
+          path: duo-artifacts
+          destination: duo-artifacts
 workflows:
-  build-ipa:
+  duo-core-c74:
     jobs:
-      - build
-
-# trigger 26C59 c59-batch2
+      - duo-core
