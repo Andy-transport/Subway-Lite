@@ -59,16 +59,16 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "管庄、金台路轨道折线修正；北运河东22号线与6号线站体补换乘通道连接。",
-            "Duo对齐：路线方案与时间对齐、主页卡片与信号圈顶端对齐，路线方案关闭按钮与右侧圆钮位置修正。",
+            "建设地图标识统一：20号线与M101改101线，延伸线融入既有线名，福寿岭与联络线不挂标识；切换建设地图时搜索同步出现建设线路。",
+            "运河商务区、北运河东、草桥、东四站体与轨道修正；出入口按普通/建设面门控并去重。",
         ],
         "zh-Hant": [
-            "管庄、金台路軌道折線修正；北運河東22號線與6號線站體補換乘通道連接。",
-            "Duo對齊：路線方案與時間對齊、主頁卡片與信號圈頂端對齊，路線方案關閉按鈕與右側圓鈕位置修正。",
+            "建設地圖標識統一：20號線與M101改101線，延伸線融入既有線名，福壽嶺與聯絡線不掛標識；切換建設地圖時搜尋同步出現建設路線。",
+            "運河商務區、北運河東、草橋、東四站體與軌道修正；出入口按普通/建設面門控並去重。",
         ],
         "en": [
-            "Guanzhuang and Jintai Lu track kinks corrected; Beiyunhe Dong Line 22 and Line 6 station boxes now joined by a transfer channel.",
-            "Duo alignment: route results align with the time, the home card with the signal circle top, and the results close button and right round buttons are repositioned.",
+            "Construction-map badges unified: Line 20 and M101 now read Line 101, extensions merge into existing line names, and Fushouling and the link line carry no badge; switching to the construction map refreshes Search with construction lines.",
+            "Yunhe Shangwu Qu, Beiyunhe Dong, Caoqiao and Dongsi station boxes and tracks corrected; exits are gated by map face and de-duplicated.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -80,7 +80,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C68" else { return nil }
+        guard build == "26C69" else { return nil }
         return Self.c35Lines[language]
     }
 

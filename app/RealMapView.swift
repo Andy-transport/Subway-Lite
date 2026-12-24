@@ -901,6 +901,19 @@ final class RealMapStore: ObservableObject {
     private func constructionDrawCoord(
         name: String, packed: CLLocationCoordinate2D, lineName: String
     ) -> CLLocationCoordinate2D {
+        if city == "bj", name == "草桥",
+           lineName == "大兴机场线北延" {
+            // Continue the operating DAX alignment at its
+            // own western platform, never the 10号线 pin.
+            if let raw = trackSegmentCoords(
+                line: "DAX", from: "草桥", to: "大兴新城")?.first,
+               let drawn = trimmedTrackCoords(
+                line: "DAX", from: "草桥", to: "大兴新城")?.first,
+               Self.metresBetween(raw, drawn) <= 200 {
+                return drawn
+            }
+            return packed
+        }
         if name == "北运河东",
            lineName.hasPrefix("M101"),
            let geom = beiyunhedongConstructionGeometry(
@@ -1314,6 +1327,17 @@ final class RealMapStore: ObservableObject {
                 }
                 if !list.isEmpty { parsed[station] = list }
             }
+            // The augmented Beijing maps renamed 通州北关 to
+            // 运河商务区, but the 6号线 face in the structure
+            // pack is still keyed by the old name. Reuse the
+            // existing ring (not a new estimate) under the new
+            // name. Keep the old key for the ordinary map.
+            if let oldFace = parsed["通州北关"]?.filter(
+                { $0.line == "6" }), !oldFace.isEmpty,
+               !(parsed["运河商务区"] ?? []).contains(
+                   where: { $0.line == "6" }) {
+                parsed["运河商务区", default: []] += oldFace
+            }
             if !parsed.isEmpty { return parsed }
         }
         return [:]
@@ -1541,6 +1565,18 @@ final class RealMapStore: ObservableObject {
         if let pts = trackSegs[line]?["\(to)>\(from)"] {
             return Array(pts.reversed())
         }
+        // Same rename as the structure pack. Without this
+        // lookup the two 6号线 segments became fallback
+        // chords through the new display name.
+        if city == "bj", line == "6",
+           from == "运河商务区" || to == "运河商务区" {
+            let f = from == "运河商务区" ? "通州北关" : from
+            let t = to == "运河商务区" ? "通州北关" : to
+            if let pts = trackSegs[line]?["\(f)>\(t)"] { return pts }
+            if let pts = trackSegs[line]?["\(t)>\(f)"] {
+                return Array(pts.reversed())
+            }
+        }
         return nil
     }
 
@@ -1644,8 +1680,10 @@ final class RealMapStore: ObservableObject {
         // Never trim the corrected December 22号线 endpoint
         // back toward the old shared pin.
         func endpoint(_ name: String) -> CLLocationCoordinate2D? {
-            if city == "bj", planOverlay, dec2026Overlay,
-               line == "22", (name == "北运河东" || name == "管庄"),
+            if city == "bj", planOverlay, line == "22",
+               name == "运河商务区"
+                   || (dec2026Overlay
+                       && (name == "北运河东" || name == "管庄")),
                let body = structureGeoms[name]?.first(
                    where: { $0.line == "22" && $0.kind == .face }) {
                 return body.center
@@ -1662,11 +1700,11 @@ final class RealMapStore: ObservableObject {
         // the existing line pin, preserving all other
         // vertices and the two transfer pins/channels.
         if city == "bj", line == "6", seg.count >= 2 {
-            if from == "金台路",
+            if (from == "金台路" || from == "北运河东"),
                Self.metresBetween(seg[0], pinA) <= 60 {
                 seg[0] = pinA
             }
-            if to == "金台路",
+            if (to == "金台路" || to == "北运河东"),
                Self.metresBetween(seg[seg.count - 1], pinB) <= 60 {
                 seg[seg.count - 1] = pinB
             }
@@ -2222,8 +2260,9 @@ final class RealMapStore: ObservableObject {
     private func line22DrawCoord(
         _ name: String
     ) -> CLLocationCoordinate2D? {
-        if city == "bj", planOverlay, name == "管庄",
-           let center = structureGeoms["管庄"]?
+        if city == "bj", planOverlay,
+           name == "管庄" || name == "运河商务区",
+           let center = structureGeoms[name]?
                .first(where: { $0.line == "22" })?.center {
             return center
         }
@@ -2338,24 +2377,48 @@ final class RealMapStore: ObservableObject {
                 coords: [edgeA, edgeB],
                 dashed: dec2026Overlay))
         }
-        // C68 (user 2026-12-24 「换乘通道连接」
-        // 北运河东 screenshot): 12月面 22号线 body
-        // (NW) and 6号线 body (SE) sat unconnected
-        // ~448m centre to centre. Same edge-to-edge
-        // dashed channel as 管庄, dec face only —
-        // the construction face already joins them
-        // via M101, ordinary face draws no 22号线.
-        if city == "bj", planOverlay, dec2026Overlay,
-           let a = structureGeoms["北运河东"]?
-               .first(where: { $0.line == "22" }),
-           let b = structureGeoms["北运河东"]?
-               .first(where: { $0.line == "6" }),
-           let (edgeA, edgeB) = Self.closestEdgePoints(
-               a.coords, b.coords) {
-            links.append(TransferLinkPath(
-                id: "beiyunhedong|22-6",
-                coords: [edgeA, edgeB],
-                dashed: true))
+        // 北运河东: user reference (2026-12-24) shows the
+        // two approaches and the intervening M101 station
+        // area, rather than a nearest-edge diagonal. The
+        // packed M101 shape includes the narrow approaches
+        // and the wide station body from the user's drawing.
+        // Use it only for the schematic transfer alignment;
+        // do not render M101 as an operating line or assert
+        // that its platform itself is a pedestrian passage.
+        if city == "bj", planOverlay, dec2026Overlay {
+            links.removeAll {
+                $0.id == "北运河东|22" || $0.id == "北运河东|6"
+            }
+            let geoms = structureGeoms["北运河东"] ?? []
+            if let line22 = geoms.first(where: { $0.line == "22" }),
+               let channel = geoms.first(where: { $0.line == "M101" }),
+               let line6 = geoms.first(where: { $0.line == "6" }),
+               channel.coords.count == 13 {
+                let c = channel.coords
+                func mid(_ a: Int, _ b: Int) -> CLLocationCoordinate2D {
+                    CLLocationCoordinate2D(
+                        latitude: (c[a].latitude + c[b].latitude) / 2,
+                        longitude: (c[a].longitude + c[b].longitude) / 2)
+                }
+                // Paired vertices of the supplied reference:
+                // northern approach, M101 NW elbow, SE end,
+                // and southern approach to Line 6.
+                let north = mid(0, 12)
+                let elbow = mid(2, 10)
+                let southeast = mid(3, 9)
+                let south = mid(5, 6)
+                if let (_, entry) = Self.closestEdgePoints(
+                       [north, north], line22.coords),
+                   let (_, exit) = Self.closestEdgePoints(
+                       [south, south], line6.coords),
+                   Self.metresBetween(north, entry) <= 30,
+                   Self.metresBetween(south, exit) <= 30 {
+                    links.append(TransferLinkPath(
+                        id: "beiyunhedong|22-6",
+                        coords: [entry, elbow, southeast, exit],
+                        dashed: true))
+                }
+            }
         }
         return links
     }
@@ -2398,6 +2461,8 @@ final class RealMapStore: ObservableObject {
         var order: [String] = []
         for line in coordLines {
             for station in line.stations {
+                if city == "bj", line.line == "大兴机场线北延",
+                   station.name == "草桥" { continue }
                 guard let lat = station.lat,
                       let lon = station.lon else { continue }
                 if occurrences[station.name] == nil {
@@ -2620,7 +2685,44 @@ final class RealMapStore: ObservableObject {
         }
         // Packed construction lines （建设地图 only): road
         // path or station order, snapped like the drawing.
+        // C69 badge wording (user 2026-12-24): extension /
+        // connecting segments merge into the existing line
+        // name — 20号线 and M101 both read 101线， 19号线
+        //北延/南延 read 19号线， 丽金线 reads 房山线，
+        // 1号线支线 reads 1号线， 11号线二期 reads 11号线，
+        // 大兴机场线北延 reads 大兴机场线， 京雄快线 reads
+        // 京雄快线. Display text only; packed data keys
+        // (line == "M101" etc.) are untouched. 福寿岭改造
+        // and the 亦庄线联络线 carry no badge at all.
+        func constructionBadgeText(_ packed: String) -> String? {
+            guard city == "bj" else { return packed }
+            if packed.contains("福寿岭")
+                || packed == "亦庄线至5号线、10号线联络线" {
+                return nil
+            }
+            if packed.hasPrefix("京雄快线") { return "京雄快线" }
+            if packed.hasPrefix("R4线") || packed.hasPrefix("20号线")
+                || packed.hasPrefix("M101") { return "101线" }
+            if packed.hasPrefix("19号线") { return "19号线" }
+            if packed.contains("丽金线") { return "房山线" }
+            if packed.hasPrefix("1号线支线") { return "1号线" }
+            if packed.hasPrefix("11号线") { return "11号线" }
+            if packed.hasPrefix("大兴机场线") { return "大兴机场线" }
+            if packed.hasPrefix("3号线") { return "3号线" }
+            if packed.hasPrefix("12号线") { return "12号线" }
+            if packed.hasPrefix("7号线") { return "7号线" }
+            if packed.hasPrefix("15号线") { return "15号线" }
+            if packed.hasPrefix("17号线") { return "17号线" }
+            if packed.hasPrefix("28号线") { return "28号线" }
+            if packed.hasPrefix("13号线") { return "13号线" }
+            if packed.hasPrefix("18号线") { return "18号线" }
+            if packed.hasPrefix("S6线") { return "S6线" }
+            if packed.hasPrefix("亦庄线") { return "亦庄线" }
+            return packed
+        }
         for (index, line) in coordLines.enumerated() {
+            guard let badgeText = constructionBadgeText(line.line)
+            else { continue }
             var coords: [CLLocationCoordinate2D] = []
             if line.path.count >= 2 {
                 coords = line.path.map {
@@ -2639,7 +2741,7 @@ final class RealMapStore: ObservableObject {
             if let cand = candidate(
                 index: 1000 + index,
                 id: "map-badge-construction-\(index)",
-                text: line.line,
+                text: badgeText,
                 colorHex: constructionColorHex(for: line),
                 coords: coords) {
                 lines.append(cand)
@@ -4566,7 +4668,9 @@ final class RealMapStore: ObservableObject {
                     if !geoms.isEmpty {
                         for geom in geoms
                         where !(constructionFace
-                                && geom.kind == .estimated) {
+                                && geom.kind == .estimated
+                                && !(e.city == "bj" && name == "东四"
+                                     && k == "6")) {
                             out.append(StationOutline(
                                 id: "structure|\(out.count)|\(name)|\(k)",
                                 name: name, colorHex: l.color,
@@ -4787,6 +4891,13 @@ final class RealMapStore: ObservableObject {
                     }
                     for (index, station)
                         in line.stations.enumerated() {
+                        // 草桥 already has its existing
+                        // DAX station body; the extension
+                        // must not get a second outline.
+                        if line.line == "大兴机场线北延",
+                           station.name == "草桥" {
+                            continue
+                        }
                         // 北运河东 M101 dedicated
                         // 210x34 box above.
                         if station.name == "北运河东",
@@ -6154,8 +6265,36 @@ struct RealMap17View: View {
               c.span.latitudeDelta < 0.02 else { return [] }
         let padLat = c.span.latitudeDelta * 0.95
         let padLng = c.span.longitudeDelta * 0.95
+        // C69 face gate + dedup (exits audit 2026-12-24):
+        // 22号线 exits only exist on the plan faces
+        // （建设地图 / 12月线网图） — ordinary face must not
+        // draw them or join them to the operating body.
+        // 通州北关 A/B/C and 运河商务区 A/B are the same
+        // physical exits under the old/new station name:
+        // ordinary face keeps 通州北关， plan faces keep
+        // 运河商务区， never both stacked.
+        let plan = store.planOverlay
+        func faceOK(_ e: RealMapStore.StationExit) -> Bool {
+            guard store.city == "bj" else { return true }
+            if plan {
+                return e.station != "通州北关"
+            }
+            switch e.station {
+            case "红庙", "定福庄", "永顺", "芙蓉西路",
+                 "潞源", "潞源东", "燕郊", "神威大街",
+                 "潮白大街", "高楼", "国农港", "平谷":
+                return false
+            case "管庄":
+                return !["C", "D", "E1", "E2"].contains(e.letter)
+            case "运河商务区":
+                return e.letter == "D"
+            default:
+                return true
+            }
+        }
         return store.stationExits.filter {
-            !store.closedExits.contains($0.id)
+            faceOK($0)
+                && !store.closedExits.contains($0.id)
                 && abs($0.coord.latitude - c.center.latitude) <= padLat
                 && abs($0.coord.longitude - c.center.longitude)
                     <= padLng

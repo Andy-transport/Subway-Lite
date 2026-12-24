@@ -91,13 +91,13 @@ BJ_OVERRIDES = [
     ("亦庄线台湖车辆段加站", "亦庄火车站—台湖", [
         ("亦庄火车站", 39.8111, 116.595, 0),
         ("台湖", 39.82647, 116.60035, 1)]),
-    # 大兴机场线北延: 丽泽商务区—草桥 (both operating
-    # station coords from latlng-bj, unflagged). Drawn
+    # 大兴机场线北延: 丽泽商务区—草桥 (草桥 at
+    # the operating DAX track endpoint, not the 10号线 pin). Drawn
     # only on the 建设地图 as a packed line in DAX colour
     # (operatingColorHex head match 大兴机场线）.
     ("大兴机场线北延", "丽泽商务区—草桥", [
         ("丽泽商务区", 39.86627, 116.32563, 0),
-        ("草桥", 39.84453, 116.34528, 0)]),
+        ("草桥", 39.84613, 116.342482, 0)]),
     ("R4线一期北段(20号线一期)", "管庄路西口—燕京桥", [
         ("管庄路西口", 39.975923, 116.566123, 0),
         ("3号航站楼", 40.051757, 116.60985, 0),

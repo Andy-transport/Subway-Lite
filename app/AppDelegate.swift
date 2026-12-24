@@ -4396,6 +4396,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             } else {
                 presentNativeRealMap()
             }
+            // C69 (user 2026-12-24 「搜索要出现当切换到
+            // 建设地图的时候」): switching map face reloads
+            // Search/通长 at once, so construction lines
+            // appear (or leave) without waiting for the
+            // Search tab's next appearance sync.
+            stationsSearchStore?.syncFromShell()
+            lineDiagramStore?.syncFromShell()
             cityPill.menu = cityMenu()
             return
         }
