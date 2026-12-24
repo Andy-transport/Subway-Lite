@@ -59,13 +59,16 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "北运河东22号线走向校正：芙蓉西路—北运河东—潞源两段轨道改走22号线站体中心，站体可正常绘制。",
+            "管庄、金台路轨道折线修正；北运河东22号线与6号线站体补换乘通道连接。",
+            "Duo对齐：路线方案与时间对齐、主页卡片与信号圈顶端对齐，路线方案关闭按钮与右侧圆钮位置修正。",
         ],
         "zh-Hant": [
-            "北運河東22號線走向校正：芙蓉西路—北運河東—潞源兩段軌道改走22號線站體中心，站體可正常繪製。",
+            "管庄、金台路軌道折線修正；北運河東22號線與6號線站體補換乘通道連接。",
+            "Duo對齊：路線方案與時間對齊、主頁卡片與信號圈頂端對齊，路線方案關閉按鈕與右側圓鈕位置修正。",
         ],
         "en": [
-            "Beiyunhe Dong Line 22 alignment corrected: Furong Xilu-Beiyunhe Dong-Luyuan track now passes through the Line 22 station box centre.",
+            "Guanzhuang and Jintai Lu track kinks corrected; Beiyunhe Dong Line 22 and Line 6 station boxes now joined by a transfer channel.",
+            "Duo alignment: route results align with the time, the home card with the signal circle top, and the results close button and right round buttons are repositioned.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -77,7 +80,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C67" else { return nil }
+        guard build == "26C68" else { return nil }
         return Self.c35Lines[language]
     }
 

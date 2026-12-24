@@ -1556,11 +1556,49 @@ final class RealMapStore: ObservableObject {
             line: line, from: from, to: to)
         else { return nil }
         guard city == "bj", planOverlay, dec2026Overlay, line == "22",
-              coords.count >= 2,
-              let body = structureGeoms["北运河东"]?.first(
+              coords.count >= 2 else { return coords }
+        let pair = Set([from, to])
+        // 管庄: the shared 八通线 pin was packed as the
+        // 22号线 slice joint, west of the actual 22 body.
+        // Restore the slice joint at the supplied body and
+        // discard points on its wrong side: simply moving
+        // the first point would leave a westward backtrack.
+        if pair == Set(["定福庄", "管庄"])
+            || pair == Set(["管庄", "永顺"]) {
+            guard let body = structureGeoms["管庄"]?.first(
+                where: { $0.line == "22" && $0.kind == .face })
+            else { return coords }
+            let reversed = from == "永顺" || to == "定福庄"
+            var forward = reversed ? Array(coords.reversed()) : coords
+            let incoming = pair.contains("定福庄")
+            let oldJoint = incoming ? forward.last! : forward[0]
+            if Self.metresBetween(oldJoint, body.center) > 100 {
+                if incoming {
+                    forward.removeLast()
+                    // Recover the west-of-body point from the
+                    // following raw slice; exclude the old joint.
+                    if let next = trackSegmentCoords(
+                        line: "22", from: "管庄", to: "永顺"),
+                       let tail = forward.last {
+                        forward += next.dropFirst().filter {
+                            $0.longitude > tail.longitude
+                                && $0.longitude < body.center.longitude - 0.002
+                        }
+                    }
+                    forward.append(body.center)
+                } else {
+                    let east = forward.drop(while: {
+                        $0.longitude <= body.center.longitude
+                    })
+                    guard !east.isEmpty else { return coords }
+                    forward = [body.center] + Array(east)
+                }
+            }
+            return reversed ? Array(forward.reversed()) : forward
+        }
+        guard let body = structureGeoms["北运河东"]?.first(
                 where: { $0.line == "22" && $0.kind == .face })
         else { return coords }
-        let pair = Set([from, to])
         guard pair == Set(["芙蓉西路", "北运河东"])
             || pair == Set(["北运河东", "潞源"])
         else { return coords }
@@ -1600,14 +1638,14 @@ final class RealMapStore: ObservableObject {
     /// slice, as before.
     private func trimmedTrackCoords(line: String, from: String, to: String)
         -> [CLLocationCoordinate2D]? {
-        guard let seg = displayTrackSegmentCoords(
+        guard var seg = displayTrackSegmentCoords(
             line: line, from: from, to: to)
         else { return nil }
         // Never trim the corrected December 22号线 endpoint
         // back toward the old shared pin.
         func endpoint(_ name: String) -> CLLocationCoordinate2D? {
             if city == "bj", planOverlay, dec2026Overlay,
-               line == "22", name == "北运河东",
+               line == "22", (name == "北运河东" || name == "管庄"),
                let body = structureGeoms[name]?.first(
                    where: { $0.line == "22" && $0.kind == .face }) {
                 return body.center
@@ -1616,8 +1654,24 @@ final class RealMapStore: ObservableObject {
                 ?? stationDisplayCoord(name)
         }
         guard let pinA = endpoint(from),
-              let pinB = endpoint(to),
-              let head = seg.first else { return seg }
+              let pinB = endpoint(to) else { return seg }
+        // 金台路6号线: projecting the pin just beyond the
+        // track slice's old joint retained that joint as a
+        // second vertex a few metres later, producing a
+        // short diagonal kink. Move the joint itself to
+        // the existing line pin, preserving all other
+        // vertices and the two transfer pins/channels.
+        if city == "bj", line == "6", seg.count >= 2 {
+            if from == "金台路",
+               Self.metresBetween(seg[0], pinA) <= 60 {
+                seg[0] = pinA
+            }
+            if to == "金台路",
+               Self.metresBetween(seg[seg.count - 1], pinB) <= 60 {
+                seg[seg.count - 1] = pinB
+            }
+        }
+        guard let head = seg.first else { return seg }
         // Local metres around the slice head.
         let kx = 111_320 * cos(head.latitude * .pi / 180)
         let ky = 111_320.0
@@ -2283,6 +2337,25 @@ final class RealMapStore: ObservableObject {
                 id: "guanzhuang|1-22",
                 coords: [edgeA, edgeB],
                 dashed: dec2026Overlay))
+        }
+        // C68 (user 2026-12-24 「换乘通道连接」
+        // 北运河东 screenshot): 12月面 22号线 body
+        // (NW) and 6号线 body (SE) sat unconnected
+        // ~448m centre to centre. Same edge-to-edge
+        // dashed channel as 管庄, dec face only —
+        // the construction face already joins them
+        // via M101, ordinary face draws no 22号线.
+        if city == "bj", planOverlay, dec2026Overlay,
+           let a = structureGeoms["北运河东"]?
+               .first(where: { $0.line == "22" }),
+           let b = structureGeoms["北运河东"]?
+               .first(where: { $0.line == "6" }),
+           let (edgeA, edgeB) = Self.closestEdgePoints(
+               a.coords, b.coords) {
+            links.append(TransferLinkPath(
+                id: "beiyunhedong|22-6",
+                coords: [edgeA, edgeB],
+                dashed: true))
         }
         return links
     }

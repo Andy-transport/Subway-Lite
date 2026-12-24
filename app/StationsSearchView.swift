@@ -783,7 +783,12 @@ struct StationsSearchHomeView: View {
             // Trailing 20 in every right-column posture
             // (44pt button centred in the 84pt column /
             // under the inner-portrait status bar).
-            .padding(.trailing, side == .leading ? 0 : 20)
+            // C68 (「按钮没对齐」): unfolded-portrait
+            // sidebar capsule is wider, its axis sits
+            // ~7pt left of the trailing-20 button
+            // axis; shift left to share the axis.
+            .padding(.trailing, side == .leading ? 0
+                     : DuoLayout.isUnfoldedPortrait ? 27 : 20)
             .frame(maxWidth: .infinity,
                    alignment: side == .leading
                        ? .topLeading : .topTrailing)

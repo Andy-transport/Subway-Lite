@@ -2507,8 +2507,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             if mapToolsFallbackTrailing?.isActive == false {
                 mapToolsFallbackTrailing?.isActive = true
             }
+            // C68 (「按钮没对齐」配线图页): unfolded-
+            // portrait sidebar axis sits ~7pt left
+            // of the trailing-20 axis; land the
+            // city / ellipsis buttons on it there.
             mapToolsFallbackTrailing?.constant =
-                view.safeAreaInsets.right + gapRight - 20
+                view.safeAreaInsets.right + gapRight
+                - (DuoLayout.isUnfoldedPortrait ? 27 : 20)
             // 26C29: city button right side above 更多，
             // icon only, same axis; 更多 moves down one slot.
             cityPillLeadingConstraint?.isActive = false

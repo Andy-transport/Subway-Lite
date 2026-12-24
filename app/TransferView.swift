@@ -3147,7 +3147,12 @@ struct TransferHomeView: View {
         // its time; unfolded portrait / folded
         // landscape keep centring).
         if DuoLayout.hasRightReserveColumn {
-            return 16
+            // C68 (user 2026-12-24 「和信号圈顶端
+            // 对齐」): C65 aligned the card top with
+            // the time (~28pt); the signal circle
+            // below it starts ~50pt down, so drop
+            // 38 + 12pt column padding = ~50pt.
+            return 38
         }
         let fullHeight = max(pageHeight,
             DuoLayout.windowSize.height
@@ -4395,8 +4400,15 @@ struct RouteResultsView: View {
                             // tiled wide keeps 20; full-page
                             // Duo keeps its 88 sidebar
                             // clearance.
-                            .padding(.trailing, duo ? 88
-                                     : tiled ? 16 : 20)
+                            // C68: tiled wide keeps the
+                            // 16pt trailing the exit
+                            // button axis math assumes
+                            // (duo 88 left the xmark
+                            // ~72pt left of the sidebar
+                            // axis — 「按钮位置不对」);
+                            // full-page Duo keeps 88.
+                            .padding(.trailing, tiled ? 16
+                                     : duo ? 88 : 20)
                             .frame(maxWidth: .infinity, alignment: .center)
                     }
                 } else {
@@ -4407,6 +4419,35 @@ struct RouteResultsView: View {
                 }
             }
             .background(Color(uiColor: .systemGroupedBackground))
+            // C68: reserve-column exit xmark out of
+            // flow (title raised to the time, button
+            // stays below the status stack, axis
+            // centred in the reserve column).
+            .overlay(alignment: .topTrailing) {
+                if tiled, !store.detailOpen,
+                   DuoLayout.hasRightReserveColumn {
+                    Button {
+                        var txn = Transaction(animation: nil)
+                        txn.disablesAnimations = true
+                        withTransaction(txn) {
+                            store.resultsOpen = false
+                        }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.body.weight(.semibold))
+                            .frame(width: 30, height: 30)
+                    }
+                    .modifier(NativeGlassCircleButtonStyle())
+                    .foregroundColor(.primary)
+                    .frame(width: DuoLayout.toolButtonSize,
+                           height: DuoLayout.toolButtonSize)
+                    .offset(x: DuoLayout.tiledExitTrailingShift)
+                    .padding(.top, 10
+                             + DuoLayout.tiledHeaderTopInset)
+                    .padding(.trailing, 16)
+                    .accessibilityLabel(store.t("search.cancel"))
+                }
+            }
             // B49: tiled layout swaps the pane to the detail
             // outright (secondaryPane priority); only the
             // push layout pushes it over the results.
@@ -4449,7 +4490,8 @@ struct RouteResultsView: View {
                     // this one past the pane edge via the
                     // +80 reserve shift). Keep only the
                     // detail's ×, which returns here.
-                    if !store.detailOpen {
+                    if !store.detailOpen,
+                       !DuoLayout.hasRightReserveColumn {
                     Button {
                         var txn = Transaction(animation: nil)
                         txn.disablesAnimations = true
@@ -4497,7 +4539,17 @@ struct RouteResultsView: View {
         // push layout keeps 12/12.
         .padding(.leading, wide ? 0 : tiled ? 20 : 12)
         .padding(.trailing, wide ? 0 : tiled ? 16 : 12)
-        .padding(.top, (wide ? 14 : 8)
+        // C68 (user 2026-12-24 「路线方案和时间
+        // 对齐」): tiled unfolded-landscape results
+        // title top-aligns with the right-column
+        // time (~28pt, same as C65 route detail)
+        // instead of dropping 104pt under the
+        // status stack; the exit xmark stays below
+        // the stack via the overlay in body.
+        .padding(.top, tiled
+            && DuoLayout.hasRightReserveColumn
+            ? 28
+            : (wide ? 14 : 8)
             + (tiled ? DuoLayout.tiledHeaderTopInset : 0))
         // Normal scroll tail; bottom-bar clearance
         // is the root viewport's (duoBottomBarViewport).
