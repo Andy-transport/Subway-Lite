@@ -229,6 +229,12 @@ a='echo "== 4. package IPA =="\ncd build'
 b='echo "== 4. package IPA =="\nfind build/Payload -name "*.dSYM" -type d -prune -exec rm -rf {} + || true\ncd build'
 print("sim patch strip-dsym-from-payload x%d" % src.count(a))
 src=src.replace(a,b,1)
+# 26C74 gate also counts the zip directory entry timetable/ as an extra
+# file; ignore directory entries when checking index.json-only.
+a2='appex_tt = sorted(n for n in names\n                  if n.startswith(app + "PlugIns/LiveActivityWidget.appex/timetable/"))'
+b2=a2+'\nappex_tt = [n for n in appex_tt if not n.endswith("/")]'
+print("sim patch timetable-gate-dir x%d" % src.count(a2))
+src=src.replace(a2,b2,1)
 open('build.sh','w').write(src)
 PY
 # Simulator-only: skip What's New / welcome pages (iPad-verified;
