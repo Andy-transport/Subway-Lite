@@ -5249,7 +5249,7 @@ function titlePy(py) {
 				}
 			};
 			/* MAP_SIZES_START */
-			var MAP_SIZES = {"bj": 1473435, "cc": 431588, "cd": 457957, "chuzhou": 2141, "cq": 406102, "cs": 216753, "cz": 39642, "dg": 7795, "dl": 170384, "fs": 14495, "fz": 221216, "gy": 18037, "gz": 1022410, "hb": 67131, "hf": 409631, "hhht": 8562, "hk": 20746, "hz": 387596, "jh": 37580, "jn": 599636, "km": 105499, "ly": 40515, "lz": 5583, "mo": 3449, "nb": 36767, "nc": 144466, "nj": 407584, "nn": 18996, "nt": 8497, "qd": 200930, "sh": 518199, "sjz": 42014, "su": 290258, "sx": 8754, "sy": 295404, "sz": 516503, "tj": 312376, "ty": 10890, "tz": 3087, "wh": 982294, "wlmq": 6292, "wuhu": 6910, "wx": 100020, "wz": 7032, "xa": 287338, "xm": 17922, "xz": 13735, "zz": 711351};
+			var MAP_SIZES = {"bj": 1488481, "cc": 431588, "cd": 457957, "chuzhou": 2141, "cq": 406102, "cs": 216753, "cz": 39637, "dg": 7795, "dl": 170384, "fs": 14495, "fz": 221216, "gy": 18037, "gz": 1022410, "hb": 67131, "hf": 409631, "hhht": 8562, "hk": 20747, "hz": 387596, "jh": 37580, "jn": 599636, "km": 105499, "ly": 40515, "lz": 5583, "mo": 3449, "nb": 36767, "nc": 144466, "nj": 407584, "nn": 18996, "nt": 8497, "qd": 200930, "sh": 518199, "sjz": 44190, "su": 290258, "sx": 8754, "sy": 295404, "sz": 516503, "tj": 312376, "ty": 10890, "tz": 3087, "wh": 982294, "wlmq": 6292, "wuhu": 6910, "wx": 100020, "wz": 7032, "xa": 287338, "xm": 17922, "xz": 13735, "zz": 711351};
 			/* MAP_SIZES_END */
 			function mapIdbGet(key) {
 				return mapDb().then(function(db) {
@@ -5371,6 +5371,57 @@ function titlePy(py) {
 				return svg.replace('<circle id="stn_core_stn_84agEGpEiM" r="4" stroke="black" stroke-width="0.5"',
 					'<circle id="stn_core_stn_84agEGpEiM" r="6" stroke="black" stroke-width="1"');
 			}
+			// C74 (2026-12-24): Beijing 22号线 (红庙—平谷, 20
+			// stations, 红庙→14号线, 通州北关→运河商务区) and
+			// Shijiazhuang 1号线两端延伸 (槐安西路/上庄/
+			// 东上泽/东洋) are drawn into the static 线路图
+			// SVGs (beijing/map-line.svg, shijiazhuang/map.svg)
+			// but open 2026-12-26 — the schematic faces have no
+			// date gate of their own, so gate here, mirroring
+			// the SjzLine1Dec26 / 22号线 Asia/Shanghai date
+			// gates elsewhere. New artwork groups carry
+			// id="dec26_*"; before the date they are hidden,
+			// the 通州北关 rename and the interchange-circle /
+			// flipped-label / expanded-viewBox adjustments
+			// (data-dec26x / data-dec26-pre|post /
+			// data-dec26-root) are reverted, and from the date
+			// everything is restored. Fully reversible on
+			// purpose: a gated copy written back to the
+			// IndexedDB map cache un-gates itself on the
+			// first load from 2026-12-26. String ops only —
+			// no DOM parse of the 1.5 MB Beijing SVG per load.
+			// Runs inside metroStripMapWatermark, which every
+			// line-map load path (bundled seed / memory /
+			// cache / download / export) already passes
+			// through; maps without dec26 markers (incl.
+			// 建设图 map-plan.svg) return untouched.
+			function metroGateDec26Map(svg) {
+				if (typeof svg !== 'string' || svg.indexOf('dec26') === -1) return svg;
+				var open = Date.now() + 8 * 3600 * 1000 >= Date.UTC(2026, 11, 26);
+				if (open) {
+					svg = svg.replace(/<g display="none" id="dec26_/g, '<g id="dec26_');
+					svg = svg.replace(/>通州北关</g, '>运河商务区<')
+						.replace(/>Tongzhou Beiguan</g, '>Canal Business District<');
+				} else {
+					svg = svg.replace(/<g id="dec26_/g, '<g display="none" id="dec26_');
+					svg = svg.replace(/>运河商务区</g, '>通州北关<')
+						.replace(/>Canal Business District</g, '>Tongzhou Beiguan<');
+				}
+				svg = svg.replace(/(<circle id="[^"]*" data-dec26x="1" r=")(?:4|6)(" stroke="black" stroke-width=")(?:0\.5|1)(")/g,
+					function(m, a, b, c) { return a + (open ? '6' : '4') + b + (open ? '1' : '0.5') + c; });
+				svg = svg.replace(/(<g id="stn_name_[^"]*" )transform="[^"]*"( text-anchor="\w+" data-dec26-pre="([^"]*)" data-dec26-post="([^"]*)")/g,
+					function(m, a, b, pre, post) { return a + 'transform="' + (open ? post : pre) + '"' + b; });
+				var root = svg.match(/<svg[^>]*data-dec26-root="1"[^>]*>/);
+				if (root) {
+					var tag = root[0], newTag = tag, side = open ? 'post' : 'pre';
+					[['viewbox', 'viewBox'], ['width', ' width'], ['height', ' height']].forEach(function(pair) {
+						var v = tag.match(new RegExp('data-dec26-' + side + '-' + pair[0] + '="([^"]*)"'));
+						if (v) newTag = newTag.replace(new RegExp(pair[1] + '="[^"]*"'), pair[1] + '="' + v[1] + '"');
+					});
+					if (newTag !== tag) svg = svg.replace(tag, newTag);
+				}
+				return svg;
+			}
 			function metroStripMapWatermark(svg) {
 				if (typeof svg !== 'string') return svg;
 				// Brand texts first: if a legacy stamp ever nested
@@ -5380,7 +5431,7 @@ function titlePy(py) {
 				svg = svg.replace(/<text[^>]*>(?:远期规划2050\+ · )?轻地铁\/Subway Lite<\/text>/g, '');
 				var prev;
 				do { prev = svg; svg = svg.replace(/<g(?:\s[^>]*)?>\s*<\/g>/g, ''); } while (svg !== prev);
-				return svg.replace(/<g id="metro-(?:plan|export)-watermark"[^>]*>[\s\S]*?<\/g>/g, '');
+				return metroGateDec26Map(svg.replace(/<g id="metro-(?:plan|export)-watermark"[^>]*>[\s\S]*?<\/g>/g, ''));
 			}
 			// C45 (user 2026-12-21 「建设图那个京雄快线
 			// 去掉」): the 京雄快线 segment is removed from
@@ -7227,7 +7278,7 @@ function titlePy(py) {
 						if (!url) return Promise.resolve(null);
 						this.mapState[c] = 'loading';
 						var p = mapIdbGet('map:' + c).then(function(cached) {
-							if (cached && !metroSvgValid(cached)) { mapIdbDelete('map:' + c); cached = null; } if (cached && c === 'sjz' && cached.indexOf('c35-sjz-rmp84-2026-12') < 0) { mapIdbDelete('map:' + c); cached = null; } // 26C35 石家庄换用户 RMP 图（version84），旧缓存失效
+							if (cached && !metroSvgValid(cached)) { mapIdbDelete('map:' + c); cached = null; } if (cached && c === 'sjz' && cached.indexOf('c74-sjz-dec26-2026-12-26') < 0) { mapIdbDelete('map:' + c); cached = null; } // C74 石家庄1号线两端延伸入图，旧缓存失效
 							if (cached && c === 'hf' && cached.indexOf('c35-hf-s1-2026-12') < 0) { mapIdbDelete('map:' + c); cached = null; } // 26C35 合肥S1省中医院西区已开通改图，旧缓存失效
 							if (cached && c === 'cd' && cached.indexOf('c35-cd-lqy-2026-12') < 0) { mapIdbDelete('map:' + c); cached = null; } // 26C35 成都2号线龙泉驿火车站已开通去暂未开通标注，旧缓存失效
 							if (cached) { var rawCached = cached; cached = metroStripMapWatermark(metroFixDeferredParen(cached)); if (cached !== rawCached) mapIdbPut('map:' + c, cached); }
@@ -7341,6 +7392,7 @@ function titlePy(py) {
 						}
 						return mapIdbGet('map:' + c).then(function(cached) {
 							if (cached && !metroSvgValid(cached)) { mapIdbDelete('map:' + c); return null; }
+							if (cached && c === 'sjz' && cached.indexOf('c74-sjz-dec26-2026-12-26') < 0) { mapIdbDelete('map:' + c); return null; } // C74 石家庄新图，旧缓存失效（同 ensureMap）
 							if (!cached) return null;
 							var rawCached2 = cached; cached = metroStripMapWatermark(metroFixDeferredParen(cached)); if (cached !== rawCached2) mapIdbPut('map:' + c, cached);
 							if (!self._mapMem) self._mapMem = {};
