@@ -161,7 +161,7 @@ rm -rf "$BUILD_DIR"; mkdir -p "$BUILD_DIR"
 # duo-sim-test (snapshot pushes made the branches conflict). Fetch
 # native-26h and archive it into the build copy; fall back to the
 # duo-sim-test tree only if the fetch fails (logged, version noted).
-PIN_SHA=3961c68c49fae3c8a33dea3643cd5c88bfdd4033
+PIN_SHA=299df0755eb808fbe5dffc41764a8eda877f0b79
 if git fetch --depth 1 origin "$PIN_SHA" >> "$ART/fetch-native.log" 2>&1 \
    && git archive FETCH_HEAD | tar -x -C "$BUILD_DIR"; then
   log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26C74"
