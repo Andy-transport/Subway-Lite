@@ -774,6 +774,12 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoInnerPo
 # (user 2026-12-17: 内屏同iPad), no extra files.
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoOuter.jpg','wb').write(base64.b64decode(open('app/splash-duo-outer.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoOuterDark.jpg','wb').write(base64.b64decode(open('app/splash-duo-outer-dark.b64').read()))"
+# C71 pink window (2026-12-26): supplied pink splash pair +
+# Beijing Temple-of-Heaven pink mark, picked at runtime only
+# inside the window (Dec26PinkTheme); originals untouched.
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDec26Pink.jpg','wb').write(base64.b64decode(open('app/splash-dec26-pink.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDec26PinkDark.jpg','wb').write(base64.b64decode(open('app/splash-dec26-pink-dark.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/BeijingLogoDec26Pink.png','wb').write(base64.b64decode(open('app/beijing-logo-dec26-pink.b64').read()))"
 # BUG04 dedup: the former SplashST.png/SplashSTDark.png copies held the
 # same JPEG bytes under .png names and are gone. UIImage(named:) missed
 # the .jpg pair on device (26D104), but both loaders (AppDelegate splash,

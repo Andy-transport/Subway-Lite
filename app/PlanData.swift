@@ -700,6 +700,32 @@ enum Dec2026MapSwitch {
     }
 }
 
+/// Pink Line-22 theme window (C71, user 2026-12-24):
+/// 2026-12-26 00:00 to 2026-12-27 00:00 Asia/Shanghai
+/// system time only. Inside the window the splash
+/// posters, the home Search button (Beijing) and the
+/// Beijing Temple-of-Heaven city mark turn pink;
+/// outside it every surface is exactly as before.
+/// The Dec-26 alternate-icon mechanism above is
+/// untouched while the window runs; after it ends
+/// AppDelegate restores the primary icon.
+enum Dec26PinkTheme {
+    static var active: Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let start = cal.date(from: DateComponents(
+                year: 2026, month: 12, day: 26)),
+              let end = cal.date(from: DateComponents(
+                year: 2026, month: 12, day: 27))
+        else { return false }
+        let now = Date()
+        return now >= start && now < end
+    }
+    /// Beijing 22号线 colour as already carried in-app
+    /// (PlanData / TransferEngine "F4C1CA").
+    static let line22Hex = "F4C1CA"
+}
+
 enum ConstructionMap48 {
     /// All 48 city keys, in SettingsData order. The map
     /// menu shows the 建设地图 entry for each of these

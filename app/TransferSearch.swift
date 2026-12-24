@@ -116,6 +116,14 @@ extension TransferEngine {
 
     /// Web filteredStations (Search tab semantics; used for the
     /// pick-from-search flow parity).
+    /// C71 watchdog mitigation (2026-12-24): result cap
+    /// 200 -> 80. The C65 ips main thread was stuck in
+    /// SwiftUI Stack/Padding layout; the search list is
+    /// already LazyVStack with fixed-height badges, so
+    /// bounding the total row count is the remaining
+    /// low-risk lever (broad one-character queries no
+    /// longer build/scroll through 200 badge rows).
+    /// Count text already reported the capped count.
     func filteredStations(query: String) -> [TransferStation] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let list: [TransferStation]
@@ -125,7 +133,7 @@ extension TransferEngine {
             list = Array(planGuarded(data.stations).filter {
                 $0.n.contains(q) || transferToHant($0.n).contains(q)
                     || $0.py.contains(q) || $0.ini.contains(q) || $0.matchesAlias(q)
-            }.prefix(200))
+            }.prefix(80))
         }
         var seen = Set<String>()
         return sortByLineOrder(list).filter { seen.insert($0.n).inserted }

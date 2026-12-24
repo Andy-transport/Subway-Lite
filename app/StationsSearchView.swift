@@ -1541,6 +1541,13 @@ struct StationsStationDetailView: View {
     /// (label flips to the done state; the pick itself is
     /// handed to the widget via the App Group suite).
     @State private var widgetStationSet = false
+    /// C71 (user 2026-12-24): the per-line 出发/到达
+    /// buttons are gone; tapping a line's badge row on
+    /// this detail pops the departure/destination
+    /// choice for this station on that line. Holds the
+    /// tapped line's display name for the dialog title;
+    /// the choice itself reuses store.setEndpoint.
+    @State private var endpointPickLineName: String?
     /// Station-features paragraph starts collapsed to a
     /// two-line preview (user 2026-12-17 「站特色默认折叠
     /// 点开全文」); tapping it expands the full text,
@@ -1756,6 +1763,12 @@ struct StationsStationDetailView: View {
                     ForEach(constructionDetailLines, id: \.key) { ln in
                         HStack(spacing: 8) {
                             LineBadgeView(parts: engine.badgeParts(ln), colorHex: ln.color, textHex: ln.text)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    endpointPickLineName =
+                                        engine.lineName(ln.name, ln.key)
+                                }
+                                .accessibilityAddTraits(.isButton)
                             Text(store.t("map.constructionInfo"))
                                 .font(.footnote)
                                 .foregroundColor(.secondary)
@@ -1798,6 +1811,29 @@ struct StationsStationDetailView: View {
         // station name moves into the nav bar title — hiding
         // the system back button would kill the pop gesture.
         .background(colorScheme == .dark ? Color.black : Color.white)
+        // C71 endpoint choice, popped by tapping a
+        // line's badge row; reuses the exact setEndpoint
+        // chain the removed buttons ran.
+        .confirmationDialog(
+            endpointPickLineName.map {
+                "\(engine.stNameStr(station)) · \($0)"
+            } ?? engine.stNameStr(station),
+            isPresented: Binding(
+                get: { endpointPickLineName != nil },
+                set: { if !$0 { endpointPickLineName = nil } }),
+            titleVisibility: .visible) {
+            Button(store.t("map.setFrom")) {
+                endpointPickLineName = nil
+                store.setEndpoint(name: station, which: "from")
+            }
+            Button(store.t("map.setTo")) {
+                endpointPickLineName = nil
+                store.setEndpoint(name: station, which: "to")
+            }
+            Button(store.t("search.cancel"), role: .cancel) {
+                endpointPickLineName = nil
+            }
+        }
         .navigationTitle(engine.stNameStr(station))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -1964,41 +2000,35 @@ struct StationsStationDetailView: View {
                 }
                 Spacer(minLength: 8)
             }
-            // Top row of equal-width buttons per line
-            // (user 2026-12-17 「把上面变成三个出发到达
-            // 时刻表」, then 「没有时刻表就不留时刻表
-            // 入口了」): 出发 / 到达 / 时刻表 side by side
-            // under the line badge when the line has a
-            // full-day table; lines without one show only
-            // 出发 / 到达, still equal width.
-            if narrowDetailButtonGrid {
-                // 2x2 in the narrow tiled portrait pane
-                // (see narrowDetailButtonGrid): labels
-                // stay whole instead of truncating.
-                VStack(spacing: 8) {
-                    HStack(spacing: 8) {
-                        detailEndpointButton(which: "from")
-                        detailEndpointButton(which: "to")
-                    }
-                    HStack(spacing: 8) {
-                        if engine.hasFullTimetable(line: ln.key) {
-                            lineTimetableButton(line: ln, dirs: dirs, now: now)
-                        } else {
-                            Color.clear
-                                .frame(maxWidth: .infinity,
-                                       minHeight: detailButtonHeight)
-                        }
-                        runningDiagramButton(line: ln)
-                    }
+            // C71: tap this line's station row to choose
+            // 出发/到达 (dialog on body).
+            .contentShape(Rectangle())
+            .onTapGesture {
+                endpointPickLineName =
+                    engine.lineName(ln.name, ln.key)
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(engine.lineName(ln.name, ln.key))
+            .accessibilityHint(store.t("map.setFrom") + " / "
+                               + store.t("map.setTo"))
+            // C71 (user 2026-12-24): no per-line 出发/到达
+            // buttons any more — tapping the line badge
+            // row above pops the choice. 时刻表 / 运行图
+            // keep their row exactly as before; a line
+            // with neither entry shows no button row.
+            if engine.hasFullTimetable(line: ln.key) {
+                HStack(spacing: 8) {
+                    lineTimetableButton(line: ln, dirs: dirs, now: now)
+                    runningDiagramButton(line: ln)
                 }
             } else {
                 HStack(spacing: 8) {
-                    detailEndpointButton(which: "from")
-                    detailEndpointButton(which: "to")
-                    if engine.hasFullTimetable(line: ln.key) {
-                        lineTimetableButton(line: ln, dirs: dirs, now: now)
-                    }
                     runningDiagramButton(line: ln)
+                    if narrowDetailButtonGrid {
+                        Color.clear
+                            .frame(maxWidth: .infinity,
+                                   minHeight: detailButtonHeight)
+                    }
                 }
             }
             if let hidden = engine.timetableHiddenReason(
@@ -2135,34 +2165,6 @@ struct StationsStationDetailView: View {
             .modifier(DetailEndpointGlass(tint: quadColors("tt").bg))
             .frame(maxWidth: detailButtonMaxWidth)
         }
-    }
-
-    /// Tinted-glass 出发 (#2D84B2) / 到达 (#E88A4A) capsule in
-    /// the top three-button row; colours match the transfer page's
-    /// endpoint dots, deepened so the white label stays
-    /// clearly readable on the tinted glass in both
-    /// appearances (user 2026-12-17: 染色玻璃效果，文字
-    /// 正常显示). Glass off / below iOS 26 = solid fill.
-    private func detailEndpointButton(which: String) -> some View {
-        let isFrom = which == "from"
-        let quad = quadColors(which)
-        let tint = quad.bg
-        return Button {
-            store.setEndpoint(name: station, which: which)
-        } label: {
-            Text(store.t(isFrom ? "tr.depart" : "tr.arrive"))
-                .font(.footnote.weight(.semibold))
-                .foregroundColor(quad.fg)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.horizontal, 6)
-                .frame(maxWidth: .infinity, minHeight: detailButtonHeight)
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .modifier(DetailEndpointGlass(tint: tint))
-        .frame(maxWidth: detailButtonMaxWidth)
-        .accessibilityLabel(store.t(isFrom ? "map.setFrom" : "map.setTo"))
     }
 
     // Beijing reserved structures at this station (same as the

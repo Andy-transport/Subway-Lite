@@ -844,6 +844,46 @@ struct StationEndpointButtons: View {
     let toTitle: String
     let onFrom: () -> Void
     let onTo: () -> Void
+    @ObservedObject private var glass = GlassTintModel.shared
+
+    // C71 (user 2026-12-24): the departure circle /
+    // destination square themselves become Liquid Glass
+    // — same size, same blue/green outline, same text
+    // and layout; only the hollow interior takes one
+    // native tinted-glass layer. Glass off / below
+    // iOS 26 keeps the original hollow outline.
+    @ViewBuilder
+    private func endpointGlyph(square: Bool,
+                               color: Color) -> some View {
+        let outline = Group {
+            if square {
+                RoundedRectangle(cornerRadius: 3,
+                                 style: .continuous)
+                    .stroke(color, lineWidth: 3)
+                    .frame(width: 17, height: 17)
+            } else {
+                Circle()
+                    .stroke(color, lineWidth: 3)
+                    .frame(width: 18, height: 18)
+            }
+        }
+        if #available(iOS 26.0, *), glass.enabled {
+            if square {
+                outline.glassEffect(
+                    .regular.tint(color.opacity(0.35))
+                        .interactive(),
+                    in: RoundedRectangle(cornerRadius: 3,
+                                         style: .continuous))
+            } else {
+                outline.glassEffect(
+                    .regular.tint(color.opacity(0.35))
+                        .interactive(),
+                    in: Circle())
+            }
+        } else {
+            outline
+        }
+    }
 
     // 26C05 定案 (user 2026-12-19 06:35, replacing the
     // 26C04 solid square plates): icon + text sit
@@ -855,18 +895,15 @@ struct StationEndpointButtons: View {
             Divider()
             HStack(spacing: 8) {
                 endpointButton(title: fromTitle, action: onFrom) {
-                    Circle()
-                        .stroke(Color.blue, lineWidth: 3)
-                        .frame(width: 18, height: 18)
+                    endpointGlyph(square: false, color: .blue)
                         .allowsHitTesting(false)
                 }
                 endpointButton(title: toTitle, action: onTo) {
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .stroke(Color(red: 0x30 / 255,
-                                      green: 0xD1 / 255,
-                                      blue: 0x58 / 255),
-                                lineWidth: 3)
-                        .frame(width: 17, height: 17)
+                    endpointGlyph(
+                        square: true,
+                        color: Color(red: 0x30 / 255,
+                                     green: 0xD1 / 255,
+                                     blue: 0x58 / 255))
                         .allowsHitTesting(false)
                 }
             }

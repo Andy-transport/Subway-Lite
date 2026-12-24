@@ -159,6 +159,11 @@ for _sn in ["general", "location", "features", "upcoming", "mileage", "flow", "b
 assert "</script" not in stations, "stations json must not contain </script"
 html = sub_once(r'/\*__METRO_STATIONS__\*/\[\]', lambda _: stations, html, "stations json")
 html = sub_once(r'/\*__BJ_LOGO__\*/', lambda _: logo_b64, html, "bj logo")
+# C71 pink window Beijing Temple-of-Heaven mark (supplied pink
+# artwork, white ground keyed transparent; app/*.b64 is the
+# same source build.sh decodes to BeijingLogoDec26Pink.png).
+bj_logo_pink_b64 = (BASE.parent / "app" / "beijing-logo-dec26-pink.b64").read_text(encoding="utf-8").strip()
+html = sub_once(r'/\*__BJ_LOGO_DEC26_PINK__\*/', lambda _: bj_logo_pink_b64, html, "bj logo dec26 pink")
 xiongan_logo_b64 = (BASE / "upcoming-logos" / "xiongan.b64").read_text(encoding="utf-8").strip()
 html = sub_once(r'/\*__XIONGAN_LOGO__\*/', lambda _: xiongan_logo_b64, html, "xiongan logo")
 # Card faces: not inlined and not bundled. Template downloads
@@ -408,6 +413,12 @@ duo_outer_splash_b64 = (BASE.parent / "app" / "splash-duo-outer.b64").read_text(
 duo_outer_splash_dark_b64 = (BASE.parent / "app" / "splash-duo-outer-dark.b64").read_text(encoding="utf-8").strip()
 html = sub_once(r'/\*__DUO_OUTER_SPLASH__\*/', lambda _: duo_outer_splash_b64, html, "duo outer splash")
 html = sub_once(r'/\*__DUO_OUTER_SPLASH_DARK__\*/', lambda _: duo_outer_splash_dark_b64, html, "duo outer splash dark")
+# C71 pink window splash pair (supplied light/dark posters;
+# same app/*.b64 sources build.sh decodes for the native splash).
+dec26_pink_splash_b64 = (BASE.parent / "app" / "splash-dec26-pink.b64").read_text(encoding="utf-8").strip()
+dec26_pink_splash_dark_b64 = (BASE.parent / "app" / "splash-dec26-pink-dark.b64").read_text(encoding="utf-8").strip()
+html = sub_once(r'/\*__DEC26_PINK_SPLASH__\*/', lambda _: dec26_pink_splash_b64, html, "dec26 pink splash")
+html = sub_once(r'/\*__DEC26_PINK_SPLASH_DARK__\*/', lambda _: dec26_pink_splash_dark_b64, html, "dec26 pink splash dark")
 
 # 26F128: the Siri settings-row icon inline is gone with the Siri
 # Shortcuts feature (the placeholders left the template too).

@@ -69,8 +69,29 @@ final class SearchConditionsViewController: UIViewController {
     // True when real Liquid Glass is in effect (iOS 26+ and
     // the one-tap glass switch is on).
     static var glassActive: Bool {
-        if #available(iOS 26.0, *) { return GlassSettings.enabled }
+        if #available(iOS 26.0, *) {
+            return GlassSettings.generalGlassOn
+        }
         return false
+    }
+    // C71 (user 2026-12-24 screenshot: 交通卡/现金/现在出发/
+    // 完成 read as solid plates): a full-strength accent in
+    // baseBackgroundColor turns the system glass capsule
+    // into a solid fill. Tinted BUTTON glass therefore
+    // carries the accent at partial alpha — one native
+    // glass layer, no backing/border/shadow — so the page
+    // shows through and it reads as Liquid Glass, while
+    // dynamicOnAccentColor keeps the label readable.
+    // Glass off / below iOS 26 keeps the solid accent.
+    private func buttonTintColor() -> UIColor {
+        let base = tintAccentColor()
+        guard Self.glassActive else { return base }
+        return UIColor { trait in
+            base.resolvedColor(with: trait)
+                .withAlphaComponent(
+                    trait.userInterfaceStyle == .dark
+                        ? 0.55 : 0.38)
+        }
     }
     static func darkened(_ color: UIColor, _ factor: CGFloat) -> UIColor {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
@@ -111,7 +132,8 @@ final class SearchConditionsViewController: UIViewController {
     // Single-layer interactive glass, optionally accent-tinted;
     // ordinary material when glass is off / below iOS 26.
     static func buttonGlassEffect(tint: UIColor?) -> UIVisualEffect {
-        if #available(iOS 26.0, *), GlassSettings.enabled {
+        if #available(iOS 26.0, *),
+           GlassSettings.generalGlassOn {
             let glass = UIGlassEffect(style: .regular)
             glass.isInteractive = true
             glass.tintColor = tint
@@ -583,6 +605,7 @@ final class SearchConditionsViewController: UIViewController {
         nowCfg.subtitle = L("search.nowSub")
         nowCfg.imagePadding = 8
         nowCfg.cornerStyle = .large
+        if Self.glassActive { nowCfg.baseBackgroundColor = nil }
         nowCfg.baseForegroundColor = .label
         nowCfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
             var a = attrs
@@ -592,7 +615,7 @@ final class SearchConditionsViewController: UIViewController {
         nowButton.configuration = nowCfg
         var doneCfg = metroGlassButtonConfiguration()
         doneCfg.title = L("time.done")
-        doneCfg.baseBackgroundColor = tintAccentColor()
+        doneCfg.baseBackgroundColor = buttonTintColor()
         doneCfg.baseForegroundColor = dynamicOnAccentColor()
         doneCfg.cornerStyle = .large
         doneCfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
@@ -621,9 +644,11 @@ final class SearchConditionsViewController: UIViewController {
                 return a
             }
             if key == payment {
-                cfg.baseBackgroundColor = tintAccentColor()
+                cfg.baseBackgroundColor = buttonTintColor()
                 cfg.baseForegroundColor = dynamicOnAccentColor()
             } else {
+                // Untinted native glass (nil tint); the
+                // filled fallback keeps its white card.
                 if Self.glassActive { cfg.baseBackgroundColor = nil }
                 cfg.baseForegroundColor = .label
             }

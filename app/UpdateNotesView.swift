@@ -59,19 +59,19 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "出发/到达去掉清除按钮，点击已选车站重新切换；建设地图标识：S6线改21号线、CBD一期叫28号线、19号线北延南延叫19号线。",
-            "17号线广渠门外加入建设图（暂缓开通）；7号线建设地图补车站结构；珠市口两站体中点灰色实线连接；22号线东段站体恢复真轮廓。",
-            "北京早间低峰半价：工作日7:00前在25座指定站持一卡通进站，路线查询票价按5折显示（机场线除外）。",
+            "车站详情去掉每条线路的出发/到达按钮，点击该线路的该车站弹出出发/到达选择；搜索条件、地图按钮与站卡出发/到达标记改液态玻璃。",
+            "17号线广渠门外补车站结构；20号线标识叫20号线；建设地图管庄、北运河东走向与换乘通道修正；望京、望京南结构与出入口修正。",
+            "站台估算说明移到法律政策；搜索结果上限收紧，减少宽泛搜索卡顿。早间低峰半价需在搜索条件选交通卡后显示。",
         ],
         "zh-Hant": [
-            "出發/到達去掉清除按鈕，點擊已選車站重新切換；建設地圖標識：S6線改21號線、CBD一期叫28號線、19號線北延南延叫19號線。",
-            "17號線廣渠門外加入建設圖（暫緩開通）；7號線建設地圖補車站結構；珠市口兩站體中點灰色實線連接；22號線東段站體恢復真輪廓。",
-            "北京早間低峰半價：工作日7:00前在25座指定站持一卡通進站，路線查詢票價按5折顯示（機場線除外）。",
+            "車站詳情去掉每條線路的出發/到達按鈕，點擊該線路的該車站彈出出發/到達選擇；搜尋條件、地圖按鈕與站卡出發/到達標記改液態玻璃。",
+            "17號線廣渠門外補車站結構；20號線標識叫20號線；建設地圖管莊、北運河東走向與換乘通道修正；望京、望京南結構與出入口修正。",
+            "站台估算說明移到法律政策；搜尋結果上限收緊，減少寬泛搜尋卡頓。早間低峰半價需在搜尋條件選交通卡後顯示。",
         ],
         "en": [
-            "Clear buttons removed from From/To — tap a chosen station to switch it. Construction-map badges: S6 now reads Line 21, CBD Phase 1 reads Line 28, Line 19 extensions read Line 19.",
-            "Guangqumen Wai (Line 17, deferred) added to the construction diagram; Line 7 station outlines restored on the construction map; Zhushikou bodies joined midpoint to midpoint in solid grey; Line 22 east bodies use their real outlines again.",
-            "Beijing early off-peak half fare: weekday Yikatong entry before 07:00 at 25 designated stations shows half fare in route search (airport lines excluded).",
+            "Per-line From/To buttons removed from station details — tap the station on a line to choose From/To. Search conditions, map buttons and station-card markers now use Liquid Glass.",
+            "Station outline restored for Guangqumen Wai (Line 17); Line 20 badge reads Line 20; Guanzhuang and Beiyunhedong alignment and transfer links fixed on the construction map; Wangjing and Wangjingnan outlines and exits corrected.",
+            "Platform-estimate note moved to Legal. Search results capped tighter to reduce stalls on broad queries. Early off-peak half fare shows after choosing Transit Card in search conditions.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -83,7 +83,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C70" else { return nil }
+        guard build == "26C71" else { return nil }
         return Self.c35Lines[language]
     }
 
