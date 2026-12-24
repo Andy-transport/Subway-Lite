@@ -359,6 +359,16 @@ b7="""        if let simClock = UserDefaults.standard.string(forKey: "metro-sim-
         }
 """ + a7
 print("sim patch sim-clock x%d" % tv.count(a7)); tv=tv.replace(a7,b7,1)
+# 26C74 run fix: cityDidChange resets departTime to nil after init, so
+# the clock pin above was lost and routes showed "not in operating
+# hours" when the runner clock was after last train. Re-apply right
+# after the reset line (before loadCity/installEngine reads departTime).
+a8='        departTime = nil; searchDate = nil; arriveTarget = nil; pendingCond = nil; routeTab = "rec"'
+b8=a8+'''
+        if let simClock = UserDefaults.standard.string(forKey: "metro-sim-clock"), !simClock.isEmpty {
+            departTime = simClock
+        }'''
+print("sim patch sim-clock-after-city x%d" % tv.count(a8)); tv=tv.replace(a8,b8,1)
 a6='''        if UserDefaults.standard.bool(forKey: "metro-sim-autostart-trip") {'''
 b6='''        if UserDefaults.standard.bool(forKey: "metro-sim-route-detail") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
