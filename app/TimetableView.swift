@@ -823,7 +823,7 @@ struct TimetableDirRow: View {
                         .font(.subheadline)
                         .foregroundColor(.red)
                 } else if effDir.first != nil || effDir.last != nil {
-                    Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.dirStationStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
+                    Text("\(effDir.firstText { store.t($0) })  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.shortLast.map { "（\(store.t("tt.shortRouteTerminus", ["s": engine.dirStationStr(effDir.shortDir ?? "")])) \($0)）" } ?? "")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                     opBadge

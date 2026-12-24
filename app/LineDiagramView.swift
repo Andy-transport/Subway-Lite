@@ -145,7 +145,11 @@ final class LineDiagramStore: ObservableObject {
     /// this the diagram kept the operating network only, so
     /// plan-only lines （22号线/京雄快线） never resolved and
     /// the 通长 page spun forever (user 2026-12-10).
-    private var planActive = false
+    /// Data variant the engine was built with
+    /// (ConstructionMap48.searchDataVariant: 0 operating,
+    /// 1 建设图 full, 2 建设地图 packed, 3 December
+    /// 22号线 only); a face switch reloads on change.
+    private var dataVariant = 0
 
     @Published var city: String = "bj"
     /// Line shown by the diagram, driven by the Search
@@ -193,7 +197,7 @@ final class LineDiagramStore: ObservableObject {
         let c = bridge.lineDiagramCurrentCity
         if c != city || engine == nil {
             cityDidChange(c)
-        } else if ConstructionMap48.searchDataActive(city: c) != planActive {
+        } else if ConstructionMap48.searchDataVariant(city: c) != dataVariant {
             // Plan-mode toggle only: swap the engine data,
             // keep the shown line / direction untouched.
             loadCity(c)
@@ -226,13 +230,20 @@ final class LineDiagramStore: ObservableObject {
             guard let self = self, gen == self.loadGeneration else { return }
             if let data = data {
                 let lang = self.bridge?.lineDiagramSettingsStore?.effectiveLanguage ?? .zhHans
-                self.planActive = ConstructionMap48.searchDataActive(city: c)
+                self.dataVariant = ConstructionMap48.searchDataVariant(city: c)
                 // 建设地图 mode: packed construction lines
                 // get a 通长 diagram too (user 2026-12-20).
+                // December face: 22号线-only variant, never
+                // the full construction set (C73).
                 self.engine = TransferEngine(
-                    data: ConstructionMap48.isSearchActive(city: c)
+                    data: self.dataVariant == 2
                         ? ConstructionMap48.augmentedForSearch(data)
-                        : (self.planActive ? BjPlanData.augmented(data) : data),
+                        : (self.dataVariant == 3
+                            ? BjPlanData.augmented(
+                                data, dec2026Only: true)
+                            : (self.dataVariant == 1
+                                ? BjPlanData.augmented(data)
+                                : data)),
                     lang: lang)
                 self.dataReady = true
                 self.dataVersion += 1

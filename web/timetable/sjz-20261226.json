@@ -1,0 +1,482 @@
+{
+ "槐安西路": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": null,
+    "firstWeekendHoliday": null,
+    "last": null
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:30",
+    "last": "22:00"
+   }
+  ]
+ },
+ "上庄": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:38",
+    "firstWeekendHoliday": "06:37",
+    "last": "23:08"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:32",
+    "last": "22:02"
+   }
+  ]
+ },
+ "西王": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:35",
+    "firstWeekendHoliday": "06:34",
+    "last": "23:04"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:30",
+    "last": "22:05"
+   }
+  ]
+ },
+ "时光街": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:32",
+    "last": "23:02"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:32",
+    "last": "22:08"
+   }
+  ]
+ },
+ "长城桥": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:30",
+    "last": "23:00"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:34",
+    "firstWeekendHoliday": "06:34",
+    "last": "22:10"
+   }
+  ]
+ },
+ "和平医院": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:34",
+    "firstWeekendHoliday": "06:34",
+    "last": "22:58"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:30",
+    "last": "22:12"
+   }
+  ]
+ },
+ "烈士陵园": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:32",
+    "last": "22:55"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:32",
+    "last": "22:14"
+   }
+  ]
+ },
+ "新百广场": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:30",
+    "last": "22:53"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:34",
+    "firstWeekendHoliday": "06:34",
+    "last": "22:17"
+   }
+  ]
+ },
+ "解放广场": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:34",
+    "firstWeekendHoliday": "06:35",
+    "last": "22:51"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:36",
+    "last": "22:19"
+   }
+  ]
+ },
+ "平安大街": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:32",
+    "last": "22:49"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:30",
+    "last": "22:21"
+   }
+  ]
+ },
+ "北国商城": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:30",
+    "last": "22:47"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:34",
+    "firstWeekendHoliday": "06:33",
+    "last": "22:23"
+   }
+  ]
+ },
+ "博物院": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:35",
+    "last": "22:45"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:36",
+    "firstWeekendHoliday": "06:35",
+    "last": "22:25"
+   }
+  ]
+ },
+ "体育场": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:33",
+    "last": "22:43"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:37",
+    "last": "22:27"
+   }
+  ]
+ },
+ "北宋": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:33",
+    "firstWeekendHoliday": "06:31",
+    "last": "22:40"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:31",
+    "last": "22:30"
+   }
+  ]
+ },
+ "谈固": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:31",
+    "firstWeekendHoliday": "06:36",
+    "last": "22:38"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:35",
+    "firstWeekendHoliday": "06:34",
+    "last": "22:32"
+   }
+  ]
+ },
+ "朝晖桥": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:33",
+    "firstWeekendHoliday": "06:33",
+    "last": "22:35"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:37",
+    "last": "22:35"
+   }
+  ]
+ },
+ "白佛": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:31",
+    "firstWeekendHoliday": "06:31",
+    "last": "22:33"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:31",
+    "last": "22:37"
+   }
+  ]
+ },
+ "留村": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:33",
+    "firstWeekendHoliday": "06:36",
+    "last": "22:30"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:35",
+    "firstWeekendHoliday": "06:34",
+    "last": "22:40"
+   }
+  ]
+ },
+ "火炬广场": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:31",
+    "firstWeekendHoliday": "06:33",
+    "last": "22:27"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:36",
+    "last": "22:42"
+   }
+  ]
+ },
+ "石家庄东站": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:34",
+    "firstWeekendHoliday": "06:31",
+    "last": "22:25"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:39",
+    "last": "22:45"
+   }
+  ]
+ },
+ "南村": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:37",
+    "last": "22:23"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:34",
+    "firstWeekendHoliday": "06:41",
+    "last": "22:47"
+   }
+  ]
+ },
+ "洨河大道": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:34",
+    "last": "22:20"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:37",
+    "firstWeekendHoliday": "06:43",
+    "last": "22:50"
+   }
+  ]
+ },
+ "西庄": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:40",
+    "firstWeekendHoliday": "06:40",
+    "last": "22:18"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:31",
+    "firstWeekendHoliday": "06:30",
+    "last": "22:52"
+   }
+  ]
+ },
+ "东庄": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:38",
+    "firstWeekendHoliday": "06:38",
+    "last": "22:16"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:33",
+    "firstWeekendHoliday": "06:32",
+    "last": "22:54"
+   }
+  ]
+ },
+ "会展中心": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:33",
+    "firstWeekendHoliday": "06:33",
+    "last": "22:11"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:36",
+    "last": "22:58"
+   }
+  ]
+ },
+ "商务中心": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:31",
+    "firstWeekendHoliday": "06:31",
+    "last": "22:09"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:32",
+    "firstWeekendHoliday": "06:38",
+    "last": "23:01"
+   }
+  ]
+ },
+ "园博园": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:37",
+    "firstWeekendHoliday": "06:37",
+    "last": "22:07"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:34",
+    "firstWeekendHoliday": "06:41",
+    "last": "23:03"
+   }
+  ]
+ },
+ "福泽": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:35",
+    "firstWeekendHoliday": "06:35",
+    "last": "22:05"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:36",
+    "firstWeekendHoliday": "06:43",
+    "last": "23:05"
+   }
+  ]
+ },
+ "东上泽": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:33",
+    "firstWeekendHoliday": "06:33",
+    "last": "22:03"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": "06:38",
+    "firstWeekendHoliday": "06:45",
+    "last": "23:07"
+   }
+  ]
+ },
+ "东洋": {
+  "1": [
+   {
+    "dir": "槐安西路",
+    "firstWeekday": "06:30",
+    "firstWeekendHoliday": "06:30",
+    "last": "22:00"
+   },
+   {
+    "dir": "东洋",
+    "firstWeekday": null,
+    "firstWeekendHoliday": null,
+    "last": null
+   }
+  ]
+ }
+}

@@ -89,8 +89,10 @@ final class NotesStore: ObservableObject {
     @Published var dataReady = false
     @Published var dataVersion = 0
     private var loadGeneration = 0
-    /// 建设图检索 state the loaded engine was built with.
-    private var planActive = false
+    /// Data variant the engine was built with
+    /// (BjPlanData.dataVariant: 0 operating, 1 full
+    /// construction, 2 December 22号线 only).
+    private var dataVariant = 0
 
     @Published var city: String = "bj"
     @Published var accentColor: UIColor = .systemBlue
@@ -299,7 +301,7 @@ final class NotesStore: ObservableObject {
         let c = bridge.notesCurrentCity
         if c != city || engine == nil {
             cityDidChange(c)
-        } else if BjPlanData.isActive(city: c) != planActive {
+        } else if BjPlanData.dataVariant(city: c) != dataVariant {
             // Plan-mode toggle only: swap the engine data,
             // keep the editor text / chains untouched. Drop
             // the computed result: it may carry 22号线/京雄快线
@@ -344,9 +346,13 @@ final class NotesStore: ObservableObject {
             guard let self = self, gen == self.loadGeneration else { return }
             if let data = data {
                 let lang = self.bridge?.notesSettingsStore?.effectiveLanguage ?? .zhHans
-                self.planActive = BjPlanData.isActive(city: c)
+                self.dataVariant = BjPlanData.dataVariant(city: c)
                 self.engine = TransferEngine(
-                    data: self.planActive ? BjPlanData.augmented(data) : data,
+                    data: self.dataVariant == 2
+                        ? BjPlanData.augmented(
+                            data, dec2026Only: true)
+                        : (self.dataVariant == 1
+                            ? BjPlanData.augmented(data) : data),
                     lang: lang)
                 self.dataReady = true
                 self.dataVersion += 1

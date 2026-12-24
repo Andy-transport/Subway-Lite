@@ -272,6 +272,24 @@ struct TimetableDir {
     var dir: String
     var first: String?
     var last: String?
+    /// Dual first-train sets where the operator publishes
+    /// separate weekday / weekend-holiday firsts with one
+    /// shared last (石家庄1号线 from 2026-12-26, C73).
+    /// `first` carries today's resolved set; both raw sets
+    /// stay for the labelled display. Nil elsewhere.
+    var firstWeekday: String? = nil
+    var firstWeekendHoliday: String? = nil
+
+    /// First-train display text: both labelled sets when
+    /// they differ, the single resolved first otherwise.
+    func firstText(_ t: (String) -> String) -> String {
+        if let wd = firstWeekday, let wh = firstWeekendHoliday,
+           wd != wh {
+            return "\(t("tt.firstWeekday")) \(wd) · "
+                + "\(t("tt.firstWeekendHoliday")) \(wh)"
+        }
+        return "\(t("tt.first")) \(first ?? "—")"
+    }
     /// Short-turn (区间车) terminus + its last departure, where
     /// published (e.g. Line 18 eastbound to 霍营东). Display +
     /// operating-hours only; the full-train last stays `last`.
@@ -589,6 +607,8 @@ enum TransferDataLoader {
                         TimetableDir(dir: $0["dir"]?.str ?? "",
                                      first: $0["first"]?.str,
                                      last: $0["last"]?.str,
+                                     firstWeekday: $0["firstWeekday"]?.str,
+                                     firstWeekendHoliday: $0["firstWeekendHoliday"]?.str,
                                      shortDir: $0["shortDir"]?.str,
                                      shortLast: $0["shortLast"]?.str,
                                      estimated: $0["est"]?.truthy ?? false)
@@ -831,7 +851,142 @@ enum TransferDataLoader {
             }
         }
 
+        // 石家庄1号线 2026-12-26 启用 (C73): from that
+        // Asia/Shanghai date the operating data is the
+        // 30-station 东洋—槐安西路 line with the whole
+        // first/last table replaced (dual weekday /
+        // weekend-holiday firsts, shared lasts); before it
+        // the bundled 26-station 西王—福泽 data stands
+        // untouched. Applied here, at the single loader
+        // every native face shares (搜索/详情/通长/地图/
+        // 规划/备忘录/时刻表), so no face can drift.
+        if city == "sjz", SjzLine1Dec26.active {
+            SjzLine1Dec26.apply(to: d) { loadJSON($0) }
+        }
+
         return d
+    }
+}
+
+/// 石家庄1号线东洋—槐安西路启用门控 (C73, user date
+/// 2026-12-26; the two source posters carry no effective
+/// date, so this is the user's date, never shown as an
+/// official announcement). New-station English/pinyin/
+/// initials have no source and stay blank; map pins reuse
+/// the flagged-estimated construction coordinates already
+/// packed in construction-sjz.json (not surveyed — see
+/// residuals), and the schematic x/y extend the existing
+/// 50/55-pt spacing. No exits/structure/fare mileage is
+/// invented: routing mileage stays the schematic estimate
+/// every non-Beijing city already uses.
+enum SjzLine1Dec26 {
+    static var active: Bool { active(now: Date()) }
+
+    static func active(now: Date) -> Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let day = cal.date(from: DateComponents(
+            year: 2026, month: 12, day: 26)) else { return false }
+        return now >= day
+    }
+
+    /// Weekend/holiday first-train set applies on Sat/Sun
+    /// and statutory-holiday rest days (same 2026/2027
+    /// State Council table the Beijing fare gate uses).
+    /// 调休 weekend workdays are not in that table and
+    /// follow the plain-weekend rule — the posters do not
+    /// say; flagged as a residual, not guessed.
+    static func weekendHoliday(now: Date = Date()) -> Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        let wd = cal.component(.weekday, from: now)
+        if wd == 1 || wd == 7 { return true }
+        let c = cal.dateComponents([.year, .month, .day], from: now)
+        let key = String(format: "%04d-%02d-%02d",
+                         c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        return TransferEngine.bjHolidayRestDays.contains(key)
+    }
+
+    /// Cache stamp so a process running across midnight
+    /// (activation, or weekday↔weekend firsts) reloads.
+    static var stamp: String {
+        active ? (weekendHoliday() ? "sjz26-we" : "sjz26-wd") : "sjz-old"
+    }
+
+    /// Construction segments that become operating on
+    /// 2026-12-26; the construction faces drop them from
+    /// that date so the extension never draws twice.
+    static let openedConstructionLines: Set<String> = [
+        "1号线二期北段", "1号线三期",
+    ]
+
+    /// West→east operating sequence from 2026-12-26.
+    static let stations = [
+        "槐安西路", "上庄", "西王", "时光街", "长城桥",
+        "和平医院", "烈士陵园", "新百广场", "解放广场",
+        "平安大街", "北国商城", "博物院", "体育场", "北宋",
+        "谈固", "朝晖桥", "白佛", "留村", "火炬广场",
+        "石家庄东站", "南村", "洨河大道", "西庄", "东庄",
+        "会展中心", "商务中心", "园博园", "福泽", "东上泽",
+        "东洋",
+    ]
+
+    /// New stations: schematic x/y (existing spacing
+    /// extended) + the flagged-estimated construction
+    /// coordinates (construction-sjz.json, estimate flag
+    /// 1). English/pinyin/initials blank — no source.
+    private static let newStations:
+        [(name: String, x: Double, y: Double,
+          lat: Double, lng: Double)] = [
+        ("槐安西路", -100, 0, 38.03, 114.372),
+        ("上庄", -50, 0, 38.039, 114.384),
+        ("东上泽", 875, -495, 38.167, 114.616),
+        ("东洋", 875, -550, 38.181, 114.617),
+    ]
+
+    static func apply(to d: TransferCityData,
+                      loadJSON: (String) -> TransferJSON?) {
+        for ns in newStations where d.stationByName[ns.name] == nil {
+            let st = TransferStation(
+                n: ns.name, py: "", ini: "",
+                x: ns.x, y: ns.y, en: "",
+                lat: ns.lat, lng: ns.lng)
+            d.stations.append(st)
+            d.stationByName[ns.name] = st
+        }
+        if var line = d.lines["1"] {
+            line.stations = stations
+            d.lines["1"] = line
+        }
+        let have = Set(d.edges.map { "\($0.0)>\($0.1)>\($0.2)" })
+        for (a, b) in zip(stations, stations.dropFirst()) {
+            if !have.contains("\(a)>\(b)>1"),
+               !have.contains("\(b)>\(a)>1") {
+                d.edges.append((a, b, "1"))
+            }
+        }
+        // Whole-table replacement from the dated file;
+        // `first` resolves to today's set, both raw sets
+        // ride along for the labelled display.
+        guard let tt = loadJSON("timetable/sjz-20261226.json"),
+              let pairs = tt.obj else { return }
+        let we = weekendHoliday()
+        for (name, lv) in pairs {
+            for (line, dirs) in lv.obj ?? [] where line == "1" {
+                var byLine = d.timetable[name] ?? [:]
+                byLine[line] = (dirs.arr ?? []).map { dir in
+                    let wd = dir["firstWeekday"]?.str
+                    let wh = dir["firstWeekendHoliday"]?.str
+                    return TimetableDir(
+                        dir: dir["dir"]?.str ?? "",
+                        first: we ? wh : wd,
+                        last: dir["last"]?.str,
+                        firstWeekday: wd,
+                        firstWeekendHoliday: wh)
+                }
+                d.timetable[name] = byLine
+            }
+        }
     }
 }
 

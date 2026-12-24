@@ -20,14 +20,19 @@ final class NativeCityDataCache {
     /// completion runs on the main queue. Callers guard staleness
     /// with their own generation counter, like TransferStore.
     func load(_ city: String, completion: @escaping (TransferCityData?) -> Void) {
-        if let hit = cache[city] {
+        // 石家庄1号线 2026-12-26 启用 (C73): the stamp
+        // flips at activation and at weekday↔weekend
+        // first-train changes, so a process running across
+        // midnight never serves the stale table.
+        let key = city == "sjz" ? city + "|" + SjzLine1Dec26.stamp : city
+        if let hit = cache[key] {
             DispatchQueue.main.async { completion(hit) }
             return
         }
         queue.async { [weak self] in
             let data = TransferDataLoader.loadCity(city)
             DispatchQueue.main.async {
-                if let data = data { self?.cache[city] = data }
+                if let data = data { self?.cache[key] = data }
                 completion(data)
             }
         }
@@ -87,6 +92,7 @@ extension TransferEngine {
         // 22号线 opens 2026-12-26 (unified): from that date
         // it lists in ordinary mode when the data carries it.
         let planInactive = city == "bj" && !BjPlanData.isActive(city: city)
+            && !BjPlanData.isDec2026Active(city: city)
             && !Dec2026MapSwitch.active
         for k in data.lineOrder {
             // JXB （昝岗支线） is merged into 大兴机场线-京雄快线
@@ -126,6 +132,18 @@ extension TransferEngine {
                !data.constructionOnlyStations.isEmpty {
                 stations = stations.filter {
                     !data.constructionOnlyStations.contains($0)
+                }
+            }
+            // December face (C73): construction-insertion
+            // stations leave the listed sequences even on
+            // a stale full engine; 红庙 stays on 14号线,
+            // 广渠门外 stays on 7号线 only.
+            if BjPlanData.isDec2026Active(city: city) {
+                let excluded =
+                    BjPlanData.dec2026ExcludedStationNames
+                stations = stations.filter {
+                    !excluded.contains($0)
+                        && !(k == "17" && $0 == "广渠门外")
                 }
             }
             out.append(TtLineInfo(key: k, name: l.name, color: l.color,

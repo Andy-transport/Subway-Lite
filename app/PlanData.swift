@@ -80,6 +80,49 @@ enum BjPlanData {
             forKey: "metro-plan-search") as? Bool) == true
     }
 
+    /// Stations the December face must never show even on
+    /// a stale full-construction engine: 京雄快线 plus the
+    /// construction insertions, minus 22号线. 九号村 is
+    /// subtracted back out — it is already an operating
+    /// 亦庄T1 station in the base data (its plan `ins`
+    /// entry is a no-op), so it stays on the December
+    /// face like every operating station.
+    static var dec2026ExcludedStationNames: Set<String> {
+        planOnlyStationNames
+            .subtracting(line22)
+            .subtracting(["九号村"])
+    }
+
+    /// The 2026年12月线网图 face is selected (C73): the
+    /// geographic map with only 22号线 added over the
+    /// operating network. Mirrors RealMapStore's dec
+    /// computation exactly (geo + plangeo + dec2026
+    /// defaults, gated by the 建设图检索 switch before
+    /// 2026-12-26 and by the date switch from then on, when
+    /// the December map becomes the ordinary 地图）. This
+    /// face must never load the full construction data:
+    /// no 京雄快线 merge, no construction insertions into
+    /// operating lines （广渠门外→17/陶然桥→14/九号村/
+    /// 老观里/台湖西/八角游乐园→1) — only 22号线, the
+    /// 通州北关→运河商务区 rename and 红庙→14号线 (the
+    /// 22号线 interchange, 暂缓开通 on 14号线）.
+    static func isDec2026Active(city: String) -> Bool {
+        guard city == "bj" else { return false }
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "metro-map-geo"),
+              d.bool(forKey: "metro-map-plangeo"),
+              d.bool(forKey: "metro-map-dec2026") else {
+            return false
+        }
+        return switchOn || Dec2026MapSwitch.active
+    }
+
+    /// Full construction data is live: 建设图 schematic or
+    /// 建设地图 (planmap). The December face is excluded —
+    /// it carries its own variant (isDec2026Active /
+    /// augmented(dec2026Only:)), so search/通长/乘车/
+    /// 备忘录/站卡徽章 cannot pick up 京雄快线 or the
+    /// construction insertions through this gate.
     static func isActive(city: String) -> Bool {
         guard city == "bj" else { return false }
         let d = UserDefaults.standard
@@ -89,9 +132,21 @@ enum BjPlanData {
         // construction lines overlaid — plan search/notes stay
         // live there too; the plain 地图 mode hides them.
         if d.bool(forKey: "metro-map-geo") {
+            // December face: not full construction data.
+            if d.bool(forKey: "metro-map-dec2026") { return false }
             return d.bool(forKey: "metro-map-plangeo")
         }
         return d.string(forKey: "metro-bj-maptype") == "plan"
+    }
+
+    /// Which Beijing data set a page must load, as a
+    /// reload key: 0 operating, 1 full construction
+    /// （建设图/建设地图）, 2 December variant. Stores
+    /// compare this instead of a Bool so switching
+    /// 建设地图↔12月线网图 (both "augmented") reloads.
+    static func dataVariant(city: String) -> Int {
+        if isDec2026Active(city: city) { return 2 }
+        return isActive(city: city) ? 1 : 0
     }
 
     /// WGS-84 coordinates for the 22号线 / 京雄快线 stations
@@ -257,7 +312,18 @@ enum BjPlanData {
     /// stations carry construction-map coordinates (search
     /// display + map locate only — fares for plan lines are
     /// handled in TransferFare, never from mixed coords).
-    static func augmented(_ base: TransferCityData) -> TransferCityData {
+    ///
+    /// dec2026Only (C73, 2026年12月线网图 variant): only
+    /// 22号线 over the operating network, plus the
+    /// 通州北关→运河商务区 rename and the 红庙→14号线
+    /// insertion. 京雄快线 is not merged into DAX, no JXB
+    /// branch, and no other construction insertion
+    /// （广渠门外→17/陶然桥→14/九号村/老观里/台湖西/
+    /// 八角游乐园→1) or plan-only station joins. The
+    /// full variant (建设图/建设地图） is unchanged.
+    static func augmented(_ base: TransferCityData,
+                          dec2026Only: Bool = false)
+        -> TransferCityData {
         // B35: never trap on duplicate keys (renaming
         // 通州北关 -> 运河商务区 can collide with an existing
         // 运河商务区 entry in cached/updated data, and
@@ -394,6 +460,10 @@ enum BjPlanData {
             return v
         }
         for st in planStations() where d.stationByName[st.n] == nil {
+            // December variant: 22号线 stations only — the
+            // 京雄快线 and construction-insertion stations
+            // never join the station list.
+            if dec2026Only, !line22.contains(st.n) { continue }
             d.stations.append(st)
             d.stationByName[st.n] = st
         }
@@ -426,7 +496,8 @@ enum BjPlanData {
         var placed = Set(base.stationByName.keys)
         _ = planStations()
         for (station, _, neighbours) in cachedInsertions ?? []
-        where !placed.contains(station) {
+        where !placed.contains(station)
+            && (!dec2026Only || station == "红庙") {
             guard let ps = planByName[station] else { continue }
             let ops = neighbours.compactMap { nb -> (String, TransferStation, TransferStation)? in
                 guard let op = base.stationByName[nb], let pp = planByName[nb]
@@ -451,7 +522,8 @@ enum BjPlanData {
                 placed.insert(station)
             }
         }
-        for chain in [line22, jingxiong, jingxiongBranch] {
+        for chain in dec2026Only
+            ? [line22] : [line22, jingxiong, jingxiongBranch] {
             var progress = true
             while progress {
                 progress = false
@@ -481,6 +553,10 @@ enum BjPlanData {
         // the inserted station.
         _ = planStations()
         for (station, lineName, neighbours) in cachedInsertions ?? [] {
+            // December variant keeps only 红庙→14号线 (the
+            // 22号线 interchange); 运河商务区 is already on
+            // 6号线 via the rename above.
+            if dec2026Only, station != "红庙" { continue }
             guard let key = d.lineOrder.first(where: { d.lines[$0]?.name == lineName }),
                   var line = d.lines[key],
                   !line.stations.contains(station) else { continue }
@@ -526,7 +602,8 @@ enum BjPlanData {
             return String(format: "%02d:%02d", v / 60, v % 60)
         }
         for (station, lineName, neighbours) in cachedInsertions ?? []
-        where neighbours.count == 2 {
+        where neighbours.count == 2
+            && (!dec2026Only || station == "红庙") {
             guard let key = d.lineOrder.first(where: { d.lines[$0]?.name == lineName }),
                   d.timetable[station]?[key] == nil,
                   let a = d.timetable[neighbours[0]]?[key],
@@ -574,13 +651,17 @@ enum BjPlanData {
             // (station + segment + deferred label).
             dax.stations.removeAll { $0 == "丽泽商务区" }
             d.edges.removeAll { $0.2 == "DAX" && ($0.0 == "丽泽商务区" || $0.1 == "丽泽商务区") }
-            for st in jingxiong where !dax.stations.contains(st) {
-                dax.stations.append(st)
+            // December variant: DAX stays the operating
+            // 大兴机场线 — 京雄快线 is not merged in.
+            if !dec2026Only {
+                for st in jingxiong where !dax.stations.contains(st) {
+                    dax.stations.append(st)
+                }
+                for i in 0..<(jingxiong.count - 1) {
+                    d.edges.append((jingxiong[i], jingxiong[i + 1], "DAX"))
+                }
             }
             d.lines["DAX"] = dax
-            for i in 0..<(jingxiong.count - 1) {
-                d.edges.append((jingxiong[i], jingxiong[i + 1], "DAX"))
-            }
         }
         // 昝岗 branch merged into the main line (user
         // 2026-12-12: 大兴机场线-京雄快线和支线合二为一；
@@ -591,7 +672,7 @@ enum BjPlanData {
         // station sequence). Through running at 雄安 is wired
         // in TransferAnchored's through pairs, so routing
         // counts no transfer there; badges dedupe by name.
-        if d.lines["JXB"] == nil {
+        if !dec2026Only, d.lines["JXB"] == nil {
             d.lines["JXB"] = TransferLine(key: "JXB", name: "大兴机场线",
                                           color: d.lines["DAX"]?.color ?? "004A9F",
                                           stations: jingxiongBranch,
@@ -978,11 +1059,18 @@ enum ConstructionMap48 {
         return true
     }
 
-    /// Search/通长 data carries construction lines in
-    /// either plan mode (Beijing 建设图 schematic, or
-    /// 建设地图 in any city). Stores reload on change.
-    static func searchDataActive(city: String) -> Bool {
-        BjPlanData.isActive(city: city) || isSearchActive(city: city)
+    /// Which data set Search/通长 must load, as a reload
+    /// key (C73): 0 operating, 1 Beijing full construction
+    /// （建设图 schematic), 2 packed construction lines
+    /// （建设地图， any city), 3 December variant (Beijing
+    /// 22号线 only). A Bool was not enough: 建设地图 and
+    /// 12月线网图 both counted "active", so switching
+    /// between them never reloaded and the December face
+    /// kept the full construction data.
+    static func searchDataVariant(city: String) -> Int {
+        if BjPlanData.isDec2026Active(city: city) { return 3 }
+        if isSearchActive(city: city) { return 2 }
+        return BjPlanData.isActive(city: city) ? 1 : 0
     }
 
     /// Packed construction lines for a city, parsed from
@@ -991,7 +1079,18 @@ enum ConstructionMap48 {
     /// file is an empty list, never invented lines.
     private static var packedCache: [String: [ConstructionCoordLine]] = [:]
     static func packedLines(city c: String) -> [ConstructionCoordLine] {
-        if let hit = packedCache[c] { return hit }
+        // 石家庄1号线两端延伸 2026-12-26 转运营 (C73):
+        // drop them from the construction set from that
+        // date (filtered per call, cache stays raw, so a
+        // process across midnight flips too).
+        func gated(_ lines: [ConstructionCoordLine])
+            -> [ConstructionCoordLine] {
+            guard c == "sjz", SjzLine1Dec26.active else { return lines }
+            return lines.filter {
+                !SjzLine1Dec26.openedConstructionLines.contains($0.line)
+            }
+        }
+        if let hit = packedCache[c] { return gated(hit) }
         var out: [ConstructionCoordLine] = []
         let name = "construction-\(c)"
         var candidates: [URL] = []
@@ -1041,7 +1140,7 @@ enum ConstructionMap48 {
             break
         }
         packedCache[c] = out
-        return out
+        return gated(out)
     }
 
     /// Search and 通长 use the bundled entries for the selected city.

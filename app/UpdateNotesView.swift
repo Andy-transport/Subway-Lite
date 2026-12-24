@@ -59,19 +59,19 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "延伸线路与改造车站并入既有线路，搜索与线路列表不再单列；S6叫21号线、M101叫101线、CBD一期叫28号线、20号线叫20号线。",
-            "全部换乘通道改灰色实线，连接两车站中点；搜索条件与配线图关闭按钮恢复液态玻璃，搜索条件顶部不再被裁切。",
-            "删除关闭标识比例开关；标识玻璃开关改名并真实生效。",
+            "Duo侧边按钮与侧边栏对齐；搜索车站结果不再带线路标志。",
+            "12月线网图只含22号线，不再混入建设地图的京雄快线与建设车站。",
+            "石家庄1号线12月26日起延伸至东洋—槐安西路30站，启用工作日与双休日节假日双套首末班。",
         ],
         "zh-Hant": [
-            "延伸線路與改造車站併入既有線路，搜尋與線路列表不再單列；S6叫21號線、M101叫101線、CBD一期叫28號線、20號線叫20號線。",
-            "全部換乘通道改灰色實線，連接兩車站中點；搜尋條件與配線圖關閉按鈕恢復液態玻璃，搜尋條件頂部不再被裁切。",
-            "刪除關閉標識比例開關；標識玻璃開關改名並真實生效。",
+            "Duo側邊按鈕與側邊欄對齊；搜尋車站結果不再帶線路標誌。",
+            "12月線網圖只含22號線，不再混入建設地圖的京雄快線與建設車站。",
+            "石家莊1號線12月26日起延伸至東洋—槐安西路30站，啟用工作日與雙休日節假日雙套首末班。",
         ],
         "en": [
-            "Extensions and rebuilt stations are merged into their existing lines in search and line lists. S6 is Line 21, M101 is Line 101, CBD Phase 1 is Line 28, and Line 20 stays Line 20.",
-            "All transfer links are now solid grey lines joining station midpoints. Liquid Glass restored on search-condition and diagram close buttons; search-condition top clipping fixed.",
-            "Badge-ratio switch removed; the badge-glass switch is renamed and now takes effect.",
+            "Duo side buttons align with the sidebar; station search results no longer carry line badges.",
+            "The December map contains Line 22 only, without Jingxiong Express or construction stations from the construction map.",
+            "From 26 December, Shijiazhuang Line 1 extends to 30 stations between Dongyang and Huaian West Road, with separate weekday and weekend/holiday first/last trains.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -83,7 +83,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C72" else { return nil }
+        guard build == "26C73" else { return nil }
         return Self.c35Lines[language]
     }
 

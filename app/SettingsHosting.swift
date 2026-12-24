@@ -717,8 +717,9 @@ extension MapViewController: SettingsBridge {
     func settingsPlanSearchChanged(_ on: Bool) {
         if !on && mapPlanGeoMode {
             mapPlanGeoMode = false
+            mapDec2026Mode = false
             UserDefaults.standard.set(false, forKey: "metro-map-plangeo")
-        UserDefaults.standard.set(false, forKey: "metro-map-dec2026")
+            UserDefaults.standard.set(false, forKey: "metro-map-dec2026")
             syncMapGeoModeToWeb()
         }
         // Rebuild every native page's data set at once, not

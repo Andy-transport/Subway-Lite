@@ -164,6 +164,17 @@ final class TransferEngine {
         let planInactive = city == "bj" && !BjPlanData.switchOn
             && !Dec2026MapSwitch.active
         let constructionInactive = !BjPlanData.switchOn
+        // December face (C73): badges are the operating
+        // lines plus 22号线 (and 红庙's 14号线) only —
+        // 京雄快线 / construction-insertion badges never
+        // render here, even on a stale full-construction
+        // or packed engine. 建设地图/建设图 unchanged.
+        let decFace = BjPlanData.isDec2026Active(city: city)
+        if decFace,
+           BjPlanData.dec2026ExcludedStationNames.contains(name)
+            || data.constructionOnlyStations.contains(name) {
+            return []
+        }
         // C72: a merged construction-only station （南彩
         // on 15号线 etc.) carries no badge at all once
         // construction search is off, even on a stale
@@ -178,13 +189,25 @@ final class TransferEngine {
             if constructionInactive,
                k.hasPrefix("CON") || k.hasPrefix("BR-")
                 || k == "JX" { continue }
+            if decFace {
+                if k == "JXB" || k == "JX"
+                    || k.hasPrefix("CON")
+                    || k.hasPrefix("BR-") { continue }
+                // 广渠门外's 17号线 is a construction
+                // insertion; its operating 7号线 stays.
+                if k == "17", name == "广渠门外" { continue }
+                if k == "DAX",
+                   !BjPlanData.operatingDaxStations
+                    .contains(name) { continue }
+            }
             if planInactive {
                 if k == "22" || k == "JXB" || k == "JX" { continue }
                 if k == "DAX" && !BjPlanData.operatingDaxStations.contains(name) {
                     continue
                 }
             }
-            let displayName = (planInactive && k == "DAX") ? "大兴机场线" : l.name
+            let displayName = ((planInactive || decFace)
+                && k == "DAX") ? "大兴机场线" : l.name
             // Merged branch lines share the main line's name
             // (大兴机场线-京雄快线 + 昝岗支线 JXB, user
             // 2026-12-12 合二为一）: one badge, not two.
@@ -218,7 +241,8 @@ final class TransferEngine {
         // reversing the 2026-12-13 hide-in-search
         // rule for the construction-on state only.
         // Off = unchanged below.
-        if BjPlanData.switchOn {
+        if BjPlanData.switchOn
+            || BjPlanData.isDec2026Active(city: city) {
             // The homepage engine may hold operating-only
             // data (map mode not 建设图/建设地图), so append
             // any construction badge the data lacks —
@@ -235,6 +259,11 @@ final class TransferEngine {
             }
             if city == "bj", BjPlanData.line22.contains(name) {
                 add("22", "22号线", "F4C1CA")
+            }
+            // December face: 22号线 is the only addition —
+            // no packed construction badges (C73).
+            if BjPlanData.isDec2026Active(city: city) {
+                return out
             }
             for (i, packed) in ConstructionMap48
                 .packedLines(city: city).enumerated() {
@@ -319,6 +348,10 @@ final class TransferEngine {
     ]
 
     func isDeferred(station: String, lineKey: String?) -> Bool {
+        // December face (C73): none of these construction
+        // stations/lines is present there （广渠门外 shows
+        // as its operating 7号线 station only).
+        if BjPlanData.isDec2026Active(city: city) { return false }
         guard let byStation = Self.deferredLineKeys[city],
               let keys = byStation[station] else { return false }
         if let lineKey = lineKey { return keys.contains(lineKey) }
@@ -336,6 +369,7 @@ final class TransferEngine {
     ]
 
     func isConstructionClosed(station: String, lineKey: String?) -> Bool {
+        if BjPlanData.isDec2026Active(city: city) { return false }
         guard let byStation = Self.constructionClosedLineKeys[city],
               let keys = byStation[station] else { return false }
         if let lineKey = lineKey { return keys.contains(lineKey) }
@@ -1521,7 +1555,7 @@ final class TransferEngine {
     func odFare(_ fromName: String, _ toName: String) -> Int? {
         if fromName.isEmpty || toName.isEmpty { return nil }
         let key = city + "|" + fromName + "|" + toName + "|" + (searchDate ?? "")
-            + "|" + (BjPlanData.isActive(city: city) ? "plan" : "normal")
+            + "|v\(BjPlanData.dataVariant(city: city))"
         if let c = odFareCache, c.key == key { return c.fare }
         let sr = shortestRoute(fromName: fromName, toName: toName)
         let fare = sr.flatMap { routeFare($0) }

@@ -368,6 +368,42 @@ enum SubwayTimetable {
         return Date() >= day
     }
 
+    /// 石家庄1号线东洋—槐安西路 2026-12-26 启用 (C73):
+    /// same gate; from it timetable/sjz-20261226.json
+    /// replaces line 1 whole in load() below (dual
+    /// weekday / weekend-holiday firsts resolved to
+    /// today, shared lasts). Self-contained copies.
+    static var sjzWeekendHoliday: Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        let now = Date()
+        let wd = cal.component(.weekday, from: now)
+        if wd == 1 || wd == 7 { return true }
+        let c = cal.dateComponents([.year, .month, .day], from: now)
+        let key = String(format: "%04d-%02d-%02d",
+                         c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        // Statutory-holiday rest days 2026/2027; mirror of
+        // TransferEngine.bjHolidayRestDays — keep in sync.
+        return [
+            "2026-01-01", "2026-01-02",
+            "2026-02-16", "2026-02-17", "2026-02-18",
+            "2026-02-19", "2026-02-20", "2026-02-23",
+            "2026-04-06", "2026-05-01", "2026-05-04",
+            "2026-05-05", "2026-06-19", "2026-09-25",
+            "2026-10-01", "2026-10-02", "2026-10-05",
+            "2026-10-06", "2026-10-07",
+            "2027-01-01",
+            "2027-02-05", "2027-02-08", "2027-02-09",
+            "2027-02-10", "2027-02-11", "2027-02-12",
+            "2027-04-05", "2027-05-03", "2027-05-04",
+            "2027-05-05", "2027-06-09", "2027-09-15",
+            "2027-10-01", "2027-10-04", "2027-10-05",
+            "2027-10-06", "2027-10-07",
+        ].contains(key)
+    }
+
+    static let sjzLine1NewStations = ["槐安西路", "上庄", "东上泽", "东洋"]
+
     static func load() {
         loadLock.lock()
         defer { loadLock.unlock() }
@@ -512,6 +548,44 @@ enum SubwayTimetable {
                     }
                 }
                 if !m.isEmpty { stationPinyin[city] = m }
+            }
+        }
+        // 石家庄1号线 2026-12-26 整表替换 (C73). Load
+        // runs once per process; intent processes are
+        // short-lived, so the midnight flip lands on the
+        // next invocation.
+        if line22Opened {
+            var sjzStations = cityStations["sjz"] ?? []
+            for name in sjzLine1NewStations
+            where !sjzStations.contains(name) {
+                sjzStations.append(name)
+            }
+            cityStations["sjz"] = sjzStations
+            if let url = Bundle.main.url(
+                   forResource: "sjz-20261226",
+                   withExtension: "json",
+                   subdirectory: "timetable"),
+               let data = try? Data(contentsOf: url),
+               let root = (try? JSONSerialization.jsonObject(
+                   with: data)) as? [String: Any] {
+                let we = sjzWeekendHoliday
+                var stations = timetables["sjz"] ?? [:]
+                for (station, rawLines) in root {
+                    guard let lines = rawLines as? [String: Any],
+                          let dirs = lines["1"] as? [[String: Any]]
+                    else { continue }
+                    var byLine = stations[station] ?? [:]
+                    byLine["1"] = dirs.map { d in
+                        DirEntry(
+                            dir: (d["dir"] as? String) ?? "",
+                            first: (we ? d["firstWeekendHoliday"]
+                                        : d["firstWeekday"])
+                                as? String,
+                            last: d["last"] as? String)
+                    }
+                    stations[station] = byLine
+                }
+                timetables["sjz"] = stations
             }
         }
     }

@@ -1071,6 +1071,8 @@ enum SettingsStrings {
         "tt.extraTrains": ["定点班车", "定點班車", "extra trains"],
         "tt.allDay": ["全天", "全天", "All day"],
         "tt.first": ["首班", "首班", "First"],
+        "tt.firstWeekday": ["工作日首班", "工作日首班", "Weekday first"],
+        "tt.firstWeekendHoliday": ["双休日/节假日首班", "雙休日/節假日首班", "Weekend/holiday first"],
         "tt.firstShort": ["首", "首", "First"],
         "tt.foundLines": ["找到 {n} 条", "找到 {n} 條", "{n} lines found"],
         "tt.fullTable": ["全天时刻表", "全天時刻表", "Full-day timetable"],

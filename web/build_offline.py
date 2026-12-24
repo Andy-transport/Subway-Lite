@@ -1770,6 +1770,10 @@ qd_tt_path = BASE / "timetable" / "qd.json"
 qd_tt = qd_tt_path.read_text(encoding="utf-8") if qd_tt_path.exists() else "{}"
 sjz_tt_path = BASE / "timetable" / "sjz.json"
 sjz_tt = sjz_tt_path.read_text(encoding="utf-8") if sjz_tt_path.exists() else "{}"
+# 石家庄1号线 2026-12-26 整表替换 (C73): dated table inlined
+# beside the old one; template.html date-gates the merge.
+sjz_tt26_path = BASE / "timetable" / "sjz-20261226.json"
+sjz_tt26 = sjz_tt26_path.read_text(encoding="utf-8") if sjz_tt26_path.exists() else "{}"
 tj_tt_path = BASE / "timetable" / "tj.json"
 tj_tt = tj_tt_path.read_text(encoding="utf-8") if tj_tt_path.exists() else "{}"
 wx_tt_path = BASE / "timetable" / "wx.json"
@@ -1855,6 +1859,7 @@ assert "</script" not in sz_tt, "sz timetable json must not contain </script"
 assert "</script" not in cd_tt, "cd timetable json must not contain </script"
 assert "</script" not in qd_tt, "qd timetable json must not contain </script"
 assert "</script" not in sjz_tt, "sjz timetable json must not contain </script"
+assert "</script" not in sjz_tt26, "sjz-20261226 timetable json must not contain </script"
 assert "</script" not in tj_tt, "tj timetable json must not contain </script"
 assert "</script" not in wx_tt, "wx timetable json must not contain </script"
 assert "</script" not in ly_tt, "ly timetable json must not contain </script"
@@ -1883,6 +1888,7 @@ html = sub_once(r'/\*__SZ_TIMETABLE__\*/\{\}', lambda _: sz_tt, html, "sz timeta
 html = sub_once(r'/\*__CD_TIMETABLE__\*/\{\}', lambda _: cd_tt, html, "cd timetable json")
 html = sub_once(r'/\*__QD_TIMETABLE__\*/\{\}', lambda _: qd_tt, html, "qd timetable json")
 html = sub_once(r'/\*__SJZ_TIMETABLE__\*/\{\}', lambda _: sjz_tt, html, "sjz timetable json")
+html = sub_once(r'/\*__SJZ_TIMETABLE_20261226__\*/\{\}', lambda _: sjz_tt26, html, "sjz-20261226 timetable json")
 html = sub_once(r'/\*__TJ_TIMETABLE__\*/\{\}', lambda _: tj_tt, html, "tj timetable json")
 html = sub_once(r'/\*__WX_TIMETABLE__\*/\{\}', lambda _: wx_tt, html, "wx timetable json")
 html = sub_once(r'/\*__LY_TIMETABLE__\*/\{\}', lambda _: ly_tt, html, "ly timetable json")

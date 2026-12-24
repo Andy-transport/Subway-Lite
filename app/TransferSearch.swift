@@ -19,7 +19,13 @@ extension TransferEngine {
     /// are filtered in stationLines.
     func planGuarded(_ stations: [TransferStation]) -> [TransferStation] {
         var out = stations
-        if city == "bj", !BjPlanData.isActive(city: city) {
+        if city == "bj", BjPlanData.isDec2026Active(city: city) {
+            // December face (C73): 22号线 stations resolve,
+            // 京雄快线 / construction-insertion stations
+            // never do, even on a stale full engine.
+            let excluded = BjPlanData.dec2026ExcludedStationNames
+            out = out.filter { !excluded.contains($0.n) }
+        } else if city == "bj", !BjPlanData.isActive(city: city) {
             let planOnly = BjPlanData.planOnlyStationNames
             out = out.filter { !planOnly.contains($0.n) }
         }

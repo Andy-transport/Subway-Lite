@@ -157,6 +157,20 @@ enum WidgetData {
                 }
             }
         }
+        // 石家庄1号线 2026-12-26 启用 (C73): the index
+        // still carries the 26-station sequence; extend
+        // the station list + line-1 sequence in memory.
+        if sjzLine1Opened {
+            var sjzStations = stations["sjz"] ?? []
+            for name in sjzLine1Stations
+            where !sjzStations.contains(name) {
+                sjzStations.append(name)
+            }
+            stations["sjz"] = sjzStations
+            var sjzSeq = sequences["sjz"] ?? [:]
+            sjzSeq["1"] = sjzLine1Stations
+            sequences["sjz"] = sjzSeq
+        }
         lock.lock()
         if !indexLoaded {
             cityNames = names
@@ -183,11 +197,68 @@ enum WidgetData {
         return Date() >= day
     }
 
+    /// 石家庄1号线东洋—槐安西路 2026-12-26 启用 (C73):
+    /// same Asia/Shanghai date gate as the app's
+    /// SjzLine1Dec26 (self-contained copy — this file
+    /// compiles into the widget/Watch appexes alone).
+    /// Before it the bundled 26-station table stands;
+    /// from it timetable/sjz-20261226.json replaces
+    /// line 1 whole (dual weekday / weekend-holiday
+    /// firsts resolved to today, shared lasts).
+    static var sjzLine1Opened: Bool { line22Opened }
+
+    static var sjzWeekendHoliday: Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        let now = Date()
+        let wd = cal.component(.weekday, from: now)
+        if wd == 1 || wd == 7 { return true }
+        let c = cal.dateComponents([.year, .month, .day], from: now)
+        let key = String(format: "%04d-%02d-%02d",
+                         c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        // Statutory-holiday rest days 2026/2027; mirror of
+        // TransferEngine.bjHolidayRestDays — keep in sync.
+        // 调休 weekend workdays follow the weekend rule
+        // (posters do not say; residual).
+        return [
+            "2026-01-01", "2026-01-02",
+            "2026-02-16", "2026-02-17", "2026-02-18",
+            "2026-02-19", "2026-02-20", "2026-02-23",
+            "2026-04-06", "2026-05-01", "2026-05-04",
+            "2026-05-05", "2026-06-19", "2026-09-25",
+            "2026-10-01", "2026-10-02", "2026-10-05",
+            "2026-10-06", "2026-10-07",
+            "2027-01-01",
+            "2027-02-05", "2027-02-08", "2027-02-09",
+            "2027-02-10", "2027-02-11", "2027-02-12",
+            "2027-04-05", "2027-05-03", "2027-05-04",
+            "2027-05-05", "2027-06-09", "2027-09-15",
+            "2027-10-01", "2027-10-04", "2027-10-05",
+            "2027-10-06", "2027-10-07",
+        ].contains(key)
+    }
+
+    static let sjzLine1Stations = [
+        "槐安西路", "上庄", "西王", "时光街", "长城桥",
+        "和平医院", "烈士陵园", "新百广场", "解放广场",
+        "平安大街", "北国商城", "博物院", "体育场", "北宋",
+        "谈固", "朝晖桥", "白佛", "留村", "火炬广场",
+        "石家庄东站", "南村", "洨河大道", "西庄", "东庄",
+        "会展中心", "商务中心", "园博园", "福泽", "东上泽",
+        "东洋",
+    ]
+
     private static func timetable(city: String) -> [String: [String: [DirEntry]]] {
         // Same double-checked pattern as loadIndex: never hold
         // the lock across file IO / JSON parsing.
+        // 石家庄 stamp flips at the 2026-12-26 activation
+        // and weekday↔weekend first changes (C73).
+        let cacheKey = city == "sjz"
+            ? city + (sjzLine1Opened
+                ? (sjzWeekendHoliday ? "|26we" : "|26wd") : "|old")
+            : city
         lock.lock()
-        let cached = timetableCache[city]
+        let cached = timetableCache[cacheKey]
         lock.unlock()
         if let cached = cached { return cached }
         var stations: [String: [String: [DirEntry]]] = [:]
@@ -210,9 +281,33 @@ enum WidgetData {
                 stations[station] = byLine
             }
         }
+        // 石家庄1号线 2026-12-26 整表替换 (C73).
+        if city == "sjz", sjzLine1Opened,
+           let url = Bundle.main.url(
+               forResource: "sjz-20261226", withExtension: "json",
+               subdirectory: "timetable"),
+           let data = try? Data(contentsOf: url),
+           let root = (try? JSONSerialization.jsonObject(with: data))
+               as? [String: Any] {
+            let we = sjzWeekendHoliday
+            for (station, rawLines) in root {
+                guard let lines = rawLines as? [String: Any],
+                      let dirs = lines["1"] as? [[String: Any]]
+                else { continue }
+                var byLine = stations[station] ?? [:]
+                byLine["1"] = dirs.map { d in
+                    DirEntry(
+                        dir: (d["dir"] as? String) ?? "",
+                        first: (we ? d["firstWeekendHoliday"]
+                                    : d["firstWeekday"]) as? String,
+                        last: d["last"] as? String)
+                }
+                stations[station] = byLine
+            }
+        }
         lock.lock()
-        if timetableCache[city] == nil { timetableCache[city] = stations }
-        let result = timetableCache[city] ?? stations
+        if timetableCache[cacheKey] == nil { timetableCache[cacheKey] = stations }
+        let result = timetableCache[cacheKey] ?? stations
         lock.unlock()
         return result
     }

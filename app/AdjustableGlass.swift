@@ -525,6 +525,43 @@ enum DuoLayout {
             || isWideColumnLayout(contentWidth: contentWidth)
     }
 
+    /// Align round tools with the actual system sidebar, rather than
+    /// assuming the 84pt reserve is the width of the visible capsule.
+    /// Folded portrait: sidebar axis is ~48pt from the edge, so the
+    /// 44pt tool's edge is ~26pt from the edge. Use this fallback if
+    /// the system bar has not appeared yet or is temporarily hidden.
+    static func sideToolEdgeInset(for side: HomeSideStack) -> CGFloat {
+        let winSize = windowSize
+        let leading = side == .leading
+        let fallback: CGFloat = !leading && winSize.height > winSize.width
+            ? (isUnfoldedPortrait ? 27 : 26) : 20
+        guard let win = keyWindow,
+              let f = visibleSystemTabBarFrame(in: win),
+              f.height > f.width, f.width > 0,
+              f.width <= 120 else { return fallback }
+        let distance = leading ? f.midX - win.bounds.minX
+            : win.bounds.maxX - f.midX
+        // Reject a transient frame on the opposite edge or mid-window.
+        guard distance >= toolButtonSize / 2,
+              distance <= 75 else { return fallback }
+        return distance - toolButtonSize / 2
+    }
+
+    private static func visibleSystemTabBarFrame(in win: UIWindow) -> CGRect? {
+        // Public UIKit bar only; no private system-subview inspection.
+        func findTabBar(_ view: UIView, depth: Int) -> UITabBar? {
+            guard !view.isHidden, view.alpha > 0.01 else { return nil }
+            if let bar = view as? UITabBar { return bar }
+            guard depth < 6 else { return nil }
+            for sub in view.subviews {
+                if let bar = findTabBar(sub, depth: depth + 1) { return bar }
+            }
+            return nil
+        }
+        guard let bar = findTabBar(win, depth: 0) else { return nil }
+        return bar.convert(bar.bounds, to: win)
+    }
+
     /// Bottom clearance under the floating bottom tab
     /// bar (run #21 / C41 audit: 全展竖 / 半展竖
     /// 669x951 底栏压末行/末卡, 设置右栏轨道视野半遮,
@@ -546,26 +583,8 @@ enum DuoLayout {
     static var bottomTabBarClearance: CGFloat {
         guard isUnfoldedPortrait, let win = keyWindow
         else { return 0 }
-        // Depth-limited: the system bar sits a few
-        // levels under the window (root -> tab
-        // controller view -> tab bar); never walk the
-        // hosted pages' view trees on every render.
-        func findTabBar(_ view: UIView,
-                        depth: Int) -> UITabBar? {
-            if let bar = view as? UITabBar, !bar.isHidden,
-               bar.alpha > 0.01 { return bar }
-            guard depth < 6 else { return nil }
-            for sub in view.subviews {
-                if let bar = findTabBar(sub,
-                                        depth: depth + 1) {
-                    return bar
-                }
-            }
-            return nil
-        }
-        guard let bar = findTabBar(win, depth: 0)
+        guard let f = visibleSystemTabBarFrame(in: win)
         else { return 0 }
-        let f = bar.convert(bar.bounds, to: win)
         // Horizontal bottom bar only (side/top bars and
         // a bar mid-hide animation measure 0).
         guard f.width > f.height,
