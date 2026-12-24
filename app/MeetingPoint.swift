@@ -388,8 +388,8 @@ enum MeetingSearchHistory {
 /// 84pt reserve column, below the status stack (the
 /// header already drops by tiledHeaderTopInset) and
 /// above the sidebar group; tiledHeader shifts it
-/// +80 so its trailing edge sits 20pt from the
-/// window edge. Non-Duo tiled (iPad) keeps the plain
+/// by the measured-axis shift
+/// (tiledExitTrailingShift). Non-Duo tiled (iPad) keeps the plain
 /// 36pt in-content button unchanged.
 private struct MeetingDuoToolButtonStyle: ViewModifier {
     func body(content: Content) -> some View {

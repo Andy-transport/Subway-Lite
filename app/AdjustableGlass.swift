@@ -252,25 +252,41 @@ enum DuoLayout {
     // in the column sits 20pt from the window edge
     // (84/2 - 44/2). Tiled headers pad 16pt inside
     // content that stops at the reserve's leading
-    // edge, so the exit button needs +80 to land its
-    // trailing edge 20pt from the window edge,
-    // centred in the column under the status icons
-    // and aligned with the sidebar capsule axis.
-    // (Was 62: centre 18pt left of the column axis.)
+    // edge, so the exit button's shift must cancel
+    // reserve + 16 down to the side-tool edge inset.
+    // C74 (user 2026-12-24 内屏按钮都没对齐): that
+    // inset is the MEASURED sidebar axis
+    // (sideToolEdgeInset), not the fixed 20 the old
+    // +80 assumed — unfolded landscape's real axis
+    // sits a few points off the 84pt column centre,
+    // so every tiled exit / trailing tool button
+    // (transfer results / detail / city picker,
+    // meeting header, search line / station /
+    // timetable headers — all pad trailing 16 inside
+    // the reserve) was off-axis by that difference.
+    // Fallback inset 20 reproduces the old +80
+    // exactly when the system bar is not measurable.
     static let reserveColumnWidth: CGFloat = 84
     static let contentLeadingDistance: CGFloat = 20
     static let toolButtonSize: CGFloat = 44
     static var tiledExitTrailingShift: CGFloat {
-        if hasRightReserveColumn { return 80 }
+        if hasRightReserveColumn {
+            return reserveColumnWidth + 16
+                - sideToolEdgeInset(for: .trailing)
+        }
         // Unfolded portrait (run #20 无退出×): no
         // reserve column, pane content already ends
         // 16pt from the window edge, so the landscape
-        // +80 pushed the whole 44pt button off-screen
-        // (trailing edge 64pt past the edge). -4 lands
-        // its trailing edge 20pt from the window edge
-        // (left-20 / right-column spec), under the
-        // top-right time / Wi-Fi.
-        return isUnfoldedPortrait ? -4 : 0
+        // shift would push the whole 44pt button
+        // off-screen. Shift by 16 - inset instead so
+        // its trailing edge lands on the same
+        // top-trailing axis as the home / search side
+        // stacks in this posture (fallback inset 27,
+        // was a fixed -4 landing at 20, 7pt right of
+        // the side-stack axis). iPad tiling: 0.
+        return isUnfoldedPortrait
+            ? 16 - sideToolEdgeInset(for: .trailing)
+            : 0
     }
 
     /// Ride-home city + depart-time buttons on Duo

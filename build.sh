@@ -1661,7 +1661,8 @@ if dsyms:
         print("  " + d, file=sys.stderr)
     sys.exit(1)
 appex_tt = sorted(n for n in names
-                  if n.startswith(app + "PlugIns/LiveActivityWidget.appex/timetable/"))
+                  if n.startswith(app + "PlugIns/LiveActivityWidget.appex/timetable/")
+                  and not n.endswith("/"))
 if appex_tt != [app + "PlugIns/LiveActivityWidget.appex/timetable/index.json"]:
     print("ERROR: widget appex timetable/ must contain index.json only, got:",
           file=sys.stderr)

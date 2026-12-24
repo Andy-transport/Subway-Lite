@@ -533,8 +533,11 @@ private struct SettingsTiledExitModifier: ViewModifier {
             // status row instead, like the station
             // detail tiled header: reserve a 52pt band
             // above the detail list and put the round
-            // exit button in it at trailing 20pt
-            // (right-column axis, under the Wi-Fi).
+            // exit button in it on the top-trailing
+            // side-tool axis (C74: sideToolEdgeInset,
+            // fallback 27 in this posture — was fixed
+            // trailing 20, 7pt right of the home /
+            // search side stacks), under the Wi-Fi.
             // Landscape / iPad keep the toolbar item,
             // which already lands in the right 84pt
             // reserve column there.
@@ -550,8 +553,8 @@ private struct SettingsTiledExitModifier: ViewModifier {
                     .frame(width: DuoLayout.toolButtonSize,
                            height: DuoLayout.toolButtonSize)
                     .foregroundColor(.primary)
-                    .padding(.trailing,
-                             DuoLayout.contentLeadingDistance)
+                    .padding(.trailing, DuoLayout
+                        .sideToolEdgeInset(for: .trailing))
                     .accessibilityLabel(label)
                 }
         } else if tiledPane {

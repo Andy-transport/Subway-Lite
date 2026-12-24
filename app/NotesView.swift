@@ -1571,9 +1571,10 @@ struct NotesRootView: View {
     }
 
     /// Duo unfolded-landscape editor tools (user
-    /// 2026-12-19 spec): 44pt round buttons centred in
-    /// the right 84pt reserve column (20pt from the
-    /// window edge), stacked vertically below the
+    /// 2026-12-19 spec): 44pt round buttons on the
+    /// measured sidebar axis in the right reserve
+    /// column (C74: sideToolEdgeInset, was fixed
+    /// trailing 20), stacked below the
     /// status stack at the same top offset as the
     /// ride-home side stack, above the sidebar group.
     /// While typing the single yellow ✓ （完成） takes
@@ -1632,7 +1633,12 @@ struct NotesRootView: View {
             }
         }
         .padding(.top, DuoLayout.homeSideStackTop)
-        .padding(.trailing, DuoLayout.contentLeadingDistance)
+        // C74: measured sidebar axis, not fixed 20 —
+        // same inset the transfer / search side stacks
+        // use; ignoresSafeArea below means no reserve
+        // is stacked under this padding.
+        .padding(.trailing,
+                 DuoLayout.sideToolEdgeInset(for: .trailing))
         .frame(maxWidth: .infinity, maxHeight: .infinity,
                alignment: .topTrailing)
         // The detail column stops at the reserve's
