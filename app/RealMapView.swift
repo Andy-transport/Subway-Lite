@@ -6142,19 +6142,40 @@ struct RealMapHomeView: View {
                 .modifier(NativeGlassCapsuleButtonStyle())
                 .controlSize(.regular)
                 // Duo button spec (user 2026-12-19):
-                // tool buttons in the right 84pt
+                // tool buttons in the right reserve
                 // column below the status stack —
                 // third slot under the shell's city
                 // round button + ellipsis button
-                // (homeSideStackTop + 2*(44+12)),
-                // offset into the column (hosting
-                // content stops at the reserve's
-                // leading edge, trailing pad 16).
-                // Non-Duo: top-right as before.
+                // (homeSideStackTop + 2*(44+12)).
+                // C74 (内屏按钮没对齐): centre the
+                // capsule on the MEASURED sidebar axis
+                // (sideToolEdgeInset + 22) instead of
+                // the fixed trailing-16 + offset-90,
+                // which assumed an 84pt reserve and a
+                // 20pt edge inset and pushed the
+                // capsule off-window in the postures
+                // with no right reserve (unfolded
+                // portrait / folded left-landscape,
+                // where hosting content already ends
+                // at the window edge). The capsule is
+                // ~64pt wide (the width the old offset
+                // math centred), so its trailing edge
+                // sits inset - 10 from the window
+                // edge; ignoring the trailing safe
+                // area means no reserve is stacked
+                // under that padding. Non-Duo:
+                // top-right trailing 16 as before.
                 .padding(.top, DuoLayout.isDuoWindow
                     ? DuoLayout.homeSideStackTop + 112 : 8)
-                .padding(.trailing, 16)
-                .offset(x: DuoLayout.isDuoWindow ? 90 : 0)
+                .padding(.trailing, DuoLayout.isDuoWindow
+                    ? max(0, DuoLayout.sideToolEdgeInset(
+                        for: .trailing) - 10)
+                    : 16)
+                .frame(maxWidth: .infinity,
+                       alignment: .topTrailing)
+                .ignoresSafeArea(.container, edges:
+                    DuoLayout.isDuoWindow
+                        ? Edge.Set.trailing : Edge.Set())
                 .transition(.opacity)
             }
         }

@@ -502,6 +502,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     var tripCancelTopConstraint: NSLayoutConstraint?
     var tripCancelDuoTopConstraint: NSLayoutConstraint?
     var mapExitSizeConstraints: [NSLayoutConstraint] = []
+    // C74: jump-mode exit leading anchor, re-pointed at
+    // the measured leading side-tool axis on Duo in
+    // syncMapToolsLayout (was fixed safe-area + 20,
+    // which double-counted the left reserve in folded
+    // left-landscape). Non-Duo keeps safe-area + 12.
+    var mapExitLeadingConstraint: NSLayoutConstraint?
     var subBackTopConstraint: NSLayoutConstraint?
     var subHeaderGlass: UIVisualEffectView!
     var subDragSolid = false // 26G142: strip glass swapped to solid while a swipe-back drag translates it (see setSubDragOffset).
@@ -2553,6 +2559,25 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             mapToolsFallbackTrailing?.constant =
                 view.safeAreaInsets.right + gapRight
                 - DuoLayout.sideToolEdgeInset(for: .trailing)
+            // C74 leading mirror: the jump-mode exit
+            // button (44pt on Duo, top slot below the
+            // status stack via pillTop) lands on the
+            // measured LEADING axis — in folded
+            // left-landscape that is the sidebar axis
+            // itself; in the right-sidebar postures
+            // the finder rejects the opposite-edge bar
+            // and the fallback inset 20 reproduces the
+            // old safe-area + 20 exactly. The constant
+            // cancels the safe-area left inset plus
+            // any host-frame gap to the window edge,
+            // so no left reserve is double-counted.
+            let gapLeft = view.window.map {
+                view.convert(view.bounds, to: $0).minX
+                    - $0.bounds.minX
+            } ?? 0
+            mapExitLeadingConstraint?.constant =
+                DuoLayout.sideToolEdgeInset(for: .leading)
+                - view.safeAreaInsets.left - gapLeft
             // 26C29: city button right side above 更多，
             // icon only, same axis; 更多 moves down one slot.
             cityPillLeadingConstraint?.isActive = false
@@ -2569,6 +2594,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             tripCancelDuoTopConstraint?.isActive = true
         } else {
             mapToolsFallbackTrailing?.constant = -12
+            mapExitLeadingConstraint?.constant = 12
             cityPillCenterXConstraint?.isActive = false
             cityPillTrailingConstraint?.isActive = false
             cityPillLeadingConstraint?.isActive = true
@@ -3877,10 +3903,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             mapExitPadTop = mapExitButton.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 10)
             mapToolsPadTop = mapToolsPill.topAnchor.constraint(equalTo: padBarBottomAnchor, constant: 56)
         }
+        mapExitLeadingConstraint = mapExitButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: DuoLayout.isDuoWindow ? 20 : 12)
         NSLayoutConstraint.activate([
             cityPillLeadingConstraint!,
             cityPillFallbackTop!,
-            mapExitButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: DuoLayout.isDuoWindow ? 20 : 12),
+            mapExitLeadingConstraint!,
             mapExitFallbackTop!,
             // 26A18: cancel-trip capsule sits under the city pill in
             // the same column (leading follows the pill, incl. its
