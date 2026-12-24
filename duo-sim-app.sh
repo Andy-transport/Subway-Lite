@@ -218,6 +218,19 @@ for i, line in enumerate(lines):
 print("simulator inline metadata checks downgraded x%d" % patched)
 open('build.sh', 'w').write("\n".join(lines))
 PY
+# Simulator-only workaround (26C74): build.sh's new dSYM step leaves
+# .dSYM bundles inside Payload (Subway Tools.app + appex dirs) on the
+# Xcode 27.3 runner, so build.sh's own "IPA contains dSYM" gate fails
+# (official build-ipa job #251 on 26C74 failed the same way). Strip them
+# from the simulator build copy before zip; dSYMs in build/dsyms stay.
+python3 - <<'PY'
+src=open('build.sh').read()
+a='echo "== 4. package IPA =="\ncd build'
+b='echo "== 4. package IPA =="\nfind build/Payload -name "*.dSYM" -type d -prune -exec rm -rf {} + || true\ncd build'
+print("sim patch strip-dsym-from-payload x%d" % src.count(a))
+src=src.replace(a,b,1)
+open('build.sh','w').write(src)
+PY
 # Simulator-only: skip What's New / welcome pages (iPad-verified;
 # run5 shots stuck on welcome page). Branch sources untouched.
 sed -i '' 's/reportWhatsNew() {/reportWhatsNew() { return; \/\/ simulator-screenshots/' web/template.html web/offline/index.html 2>/dev/null || true
