@@ -1846,8 +1846,6 @@ final class RealMapStore: ObservableObject {
         /// part of the December opening. Every other
         /// line path stays solid.
         var dashed: Bool = false
-        /// C70: literal mid-grey solid (珠市口).
-        var grey: Bool = false
     }
 
     /// One thin transfer-channel segment: the pin
@@ -1864,6 +1862,8 @@ final class RealMapStore: ObservableObject {
         /// Construction-map channels are solid
         /// (user 2026-12-22 「用实线」).
         var dashed: Bool = false
+        /// C70: literal mid-grey solid (珠市口).
+        var grey: Bool = false
     }
 
     /// One map line badge （每线挂标识， user 2026-12-20
