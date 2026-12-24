@@ -380,6 +380,7 @@
 			window.CD_TIMETABLE = /*__CD_TIMETABLE__*/{};
 			window.QD_TIMETABLE = /*__QD_TIMETABLE__*/{};
 			window.SJZ_TIMETABLE = /*__SJZ_TIMETABLE__*/{};
+			window.SJZ_TIMETABLE_20261226 = /*__SJZ_TIMETABLE_20261226__*/{};
 			window.TJ_TIMETABLE = /*__TJ_TIMETABLE__*/{};
 			window.WX_TIMETABLE = /*__WX_TIMETABLE__*/{};
 			window.LY_TIMETABLE = /*__LY_TIMETABLE__*/{};
@@ -428,6 +429,50 @@
 			window.CD_LATLNG = /*__CD_LATLNG__*/{};
 			window.QD_LATLNG = /*__QD_LATLNG__*/{};
 			window.SJZ_LATLNG = /*__SJZ_LATLNG__*/{};
+			// 石家庄1号线东洋—槐安西路 2026-12-26 启用 (C73):
+			// Asia/Shanghai date gate, mirrors SjzLine1Dec26.
+			// Before it the 26-station 西王—福泽 data stands;
+			// from it line 1 is 30 stations and the dated
+			// table replaces first/last whole (dual weekday /
+			// weekend-holiday firsts resolved to today).
+			// New-station en/py/ini stay blank (no source);
+			// lat/lng reuse the flagged-estimated construction
+			// coordinates; schematic x/y extend existing spacing.
+			(function () {
+				var t = Date.now() + 8 * 3600 * 1000;
+				if (t < Date.UTC(2026, 11, 26)) return;
+				var d = new Date(t);
+				var wd = d.getUTCDay();
+				var key = d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+				var holidays = ['2026-01-01','2026-01-02','2026-02-16','2026-02-17','2026-02-18','2026-02-19','2026-02-20','2026-02-23','2026-04-06','2026-05-01','2026-05-04','2026-05-05','2026-06-19','2026-09-25','2026-10-01','2026-10-02','2026-10-05','2026-10-06','2026-10-07','2027-01-01','2027-02-05','2027-02-08','2027-02-09','2027-02-10','2027-02-11','2027-02-12','2027-04-05','2027-05-03','2027-05-04','2027-05-05','2027-06-09','2027-09-15','2027-10-01','2027-10-04','2027-10-05','2027-10-06','2027-10-07'];
+				var we = wd === 0 || wd === 6 || holidays.indexOf(key) >= 0;
+				var seq = ['槐安西路','上庄','西王','时光街','长城桥','和平医院','烈士陵园','新百广场','解放广场','平安大街','北国商城','博物院','体育场','北宋','谈固','朝晖桥','白佛','留村','火炬广场','石家庄东站','南村','洨河大道','西庄','东庄','会展中心','商务中心','园博园','福泽','东上泽','东洋'];
+				var fresh = [['槐安西路',-100,0,38.03,114.372],['上庄',-50,0,38.039,114.384],['东上泽',875,-495,38.167,114.616],['东洋',875,-550,38.181,114.617]];
+				var have = {};
+				(window.SJZ_STATIONS || []).forEach(function (st) { have[st.n] = 1; });
+				fresh.forEach(function (f) {
+					if (!have[f[0]]) window.SJZ_STATIONS.push({ n: f[0], py: '', ini: '', x: f[1], y: f[2], en: '' });
+					if (window.SJZ_LATLNG && !window.SJZ_LATLNG[f[0]]) window.SJZ_LATLNG[f[0]] = [f[3], f[4]];
+				});
+				if (window.SJZ_ROUTES && window.SJZ_ROUTES.lines && window.SJZ_ROUTES.lines['1']) {
+					window.SJZ_ROUTES.lines['1'].stations = seq.slice();
+					var edges = window.SJZ_ROUTES.edges || (window.SJZ_ROUTES.edges = []);
+					var haveEdge = {};
+					edges.forEach(function (e) { haveEdge[e[0] + '>' + e[1] + '>' + e[2]] = 1; });
+					for (var i = 0; i + 1 < seq.length; i++) {
+						if (!haveEdge[seq[i] + '>' + seq[i + 1] + '>1'] && !haveEdge[seq[i + 1] + '>' + seq[i] + '>1']) edges.push([seq[i], seq[i + 1], '1']);
+					}
+				}
+				var tt = window.SJZ_TIMETABLE_20261226 || {};
+				Object.keys(tt).forEach(function (name) {
+					var dirs = (tt[name] || {})['1'];
+					if (!dirs) return;
+					if (!window.SJZ_TIMETABLE[name]) window.SJZ_TIMETABLE[name] = {};
+					window.SJZ_TIMETABLE[name]['1'] = dirs.map(function (dir) {
+						return { dir: dir.dir, first: we ? dir.firstWeekendHoliday : dir.firstWeekday, last: dir.last, firstWeekday: dir.firstWeekday, firstWeekendHoliday: dir.firstWeekendHoliday };
+					});
+				});
+			})();
 			window.TJ_LATLNG = /*__TJ_LATLNG__*/{};
 			window.WX_LATLNG = /*__WX_LATLNG__*/{};
 			window.LY_LATLNG = /*__LY_LATLNG__*/{};
