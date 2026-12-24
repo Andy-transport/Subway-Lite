@@ -2000,6 +2000,18 @@ extension TransferEngine {
         return "¥" + fareRangeNum(f)
     }
 
+    /// C70: half fares can land on .5 (¥5 -> ¥2.5).
+    func fareRangeNum(_ f: Double?) -> String {
+        guard let f = f else { return "" }
+        return f == f.rounded() ? String(Int(f))
+            : String(format: "%.1f", f)
+    }
+
+    func fareRangeText(_ f: Double?) -> String {
+        guard let f = f else { return "" }
+        return "¥" + fareRangeNum(f)
+    }
+
     func hasAirportLine(_ r: RouteOption?) -> Bool {
         guard let r = r else { return false }
         return r.segments.contains { $0.line == "AP" || $0.line == "DAX" }
@@ -2032,7 +2044,9 @@ extension TransferEngine {
         return odFare(r.stations[0], r.stations[r.stations.count - 1])
     }
 
-    func fareText(_ r: RouteOption?) -> String {
+    func fareText(_ r: RouteOption?,
+                  displayNum: String? = nil,
+                  offPeakNote: Bool = false) -> String {
         // Walk-only transfer: no ride, no fare to quote —
         // never 「票价连续计费」 over an empty ride.
         if let r = r, !r.segments.isEmpty,
@@ -2058,7 +2072,15 @@ extension TransferEngine {
             ? t("tr.fare.nocont") + " (" + reasons.joined(separator: ", ") + ")"
             : t("tr.fare.cont")
         guard let amt = amt else { return cont }
-        return t("tr.fare.est", ["n": fareRangeNum(amt)]) + " · " + cont
+        var out = t("tr.fare.est",
+                    ["n": displayNum ?? fareRangeNum(amt)])
+        if offPeakNote {
+            out += " · " + li([
+                "低峰5折（一卡通进站，机场线除外；月度累计可叠加，满100元八折/满150元五折/达400元不再打折）",
+                "低峰5折（一卡通進站，機場線除外；月度累計可疊加，滿100元八折/滿150元五折/達400元不再打折）",
+                "Off-peak half fare (Yikatong entry, airport lines excluded; monthly cumulative discounts may stack)"])
+        }
+        return out + " · " + cont
     }
 
     func routeDemoteText(_ r: RouteOption) -> String {

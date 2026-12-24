@@ -1846,6 +1846,8 @@ final class RealMapStore: ObservableObject {
         /// part of the December opening. Every other
         /// line path stays solid.
         var dashed: Bool = false
+        /// C70: literal mid-grey solid (珠市口).
+        var grey: Bool = false
     }
 
     /// One thin transfer-channel segment: the pin
@@ -2377,6 +2379,21 @@ final class RealMapStore: ObservableObject {
                 coords: [edgeA, edgeB],
                 dashed: dec2026Overlay))
         }
+        // C70 珠市口 (user 2026-12-24): connect the two
+        // station-body midpoints with a grey solid line.
+        if city == "bj",
+           let a = structureGeoms["珠市口"]?
+               .first(where: { $0.line == "7" }),
+           let b = structureGeoms["珠市口"]?
+               .first(where: { $0.line == "8" }) {
+            links.removeAll {
+                $0.id == "珠市口|7" || $0.id == "珠市口|8"
+            }
+            links.append(TransferLinkPath(
+                id: "zhushikou|7-8",
+                coords: [a.center, b.center],
+                dashed: false, grey: true))
+        }
         // 北运河东: user reference (2026-12-24) shows the
         // two approaches and the intervening M101 station
         // area, rather than a nearest-edge diagonal. The
@@ -2713,10 +2730,10 @@ final class RealMapStore: ObservableObject {
             if packed.hasPrefix("7号线") { return "7号线" }
             if packed.hasPrefix("15号线") { return "15号线" }
             if packed.hasPrefix("17号线") { return "17号线" }
-            if packed.hasPrefix("28号线") { return "28号线" }
+            if packed.hasPrefix("28号线") || packed.contains("CBD") { return "28号线" }
             if packed.hasPrefix("13号线") { return "13号线" }
             if packed.hasPrefix("18号线") { return "18号线" }
-            if packed.hasPrefix("S6线") { return "S6线" }
+            if packed.hasPrefix("S6线") { return "21号线" }
             if packed.hasPrefix("亦庄线") { return "亦庄线" }
             return packed
         }
@@ -4142,13 +4159,31 @@ final class RealMapStore: ObservableObject {
             ((c.longitude - origin.longitude) * kx,
              (c.latitude - origin.latitude) * 111_320)
         }
-        // Adjacent track per serving line, once.
+        // Adjacent track per serving line, once. C70:
+        // Beijing 22号线 validates against the WHOLE line —
+        // its packed east segments are mis-cut (燕郊>神威
+        // spans three stations, later segments shifted
+        // kilometres east), so adjacent-segment distance
+        // discarded the true 潮白大街/高楼 bodies.
         let tracks: [(key: String,
                       pts: [(x: Double, y: Double)])] =
-            serving.map {
-                ($0.key, adjacentTrackPolyline(
-                    line: $0.key, names: $0.names,
-                    index: $0.index, loop: $0.loop)
+            serving.map { s in
+                if city == "bj", s.key == "22" {
+                    var poly: [CLLocationCoordinate2D] = []
+                    for (a, b) in zip(s.names,
+                                      s.names.dropFirst()) {
+                        guard let seg = displayTrackSegmentCoords(
+                            line: "22", from: a, to: b)
+                        else { continue }
+                        for c in seg where poly.last.map({
+                            Self.metresBetween($0, c) >= 1
+                        }) ?? true { poly.append(c) }
+                    }
+                    return (s.key, poly.map(metres))
+                }
+                return (s.key, adjacentTrackPolyline(
+                    line: s.key, names: s.names,
+                    index: s.index, loop: s.loop)
                     .map(metres))
             }
         struct Assigned {
@@ -4669,8 +4704,8 @@ final class RealMapStore: ObservableObject {
                         for geom in geoms
                         where !(constructionFace
                                 && geom.kind == .estimated
-                                && !(e.city == "bj" && name == "东四"
-                                     && k == "6")) {
+                                && !(e.city == "bj" && (k == "7"
+                                     || (name == "东四" && k == "6")))) {
                             out.append(StationOutline(
                                 id: "structure|\(out.count)|\(name)|\(k)",
                                 name: name, colorHex: l.color,
@@ -5954,7 +5989,7 @@ struct RealMap17View: View {
             // lines, under the route trace / pins.
             ForEach(store.transferLinks()) { link in
                 MapPolyline(coordinates: link.coords)
-                    .stroke(Color.primary.opacity(0.85),
+                    .stroke(link.grey ? Color.gray : Color.primary.opacity(0.85),
                             style: StrokeStyle(
                                 lineWidth: 1.75,
                                 lineCap: .round,
@@ -6532,7 +6567,7 @@ struct RealMap16View: UIViewRepresentable {
             for link in store.transferLinks() {
                 let line = RealMapPolyline(coordinates: link.coords,
                                            count: link.coords.count)
-                line.strokeUIColor = linkColor
+                line.strokeUIColor = link.grey ? .systemGray : linkColor
                 line.lineWidth = 1.75
                 line.dashed = link.dashed
                 line.dashPattern = [6, 5]

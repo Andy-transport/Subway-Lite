@@ -64,7 +64,7 @@ enum BjPlanData {
         for (station, _, _) in cachedInsertions ?? [] {
             names.insert(station)
         }
-        names.subtract(["管庄", "北运河东", "大兴机场", "运河商务区"])
+        names.subtract(["管庄", "北运河东", "大兴机场", "运河商务区", "广渠门外"])
         return names
     }
 

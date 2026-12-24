@@ -59,16 +59,19 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "建设地图标识统一：20号线与M101改101线，延伸线融入既有线名，福寿岭与联络线不挂标识；切换建设地图时搜索同步出现建设线路。",
-            "运河商务区、北运河东、草桥、东四站体与轨道修正；出入口按普通/建设面门控并去重。",
+            "出发/到达去掉清除按钮，点击已选车站重新切换；建设地图标识：S6线改21号线、CBD一期叫28号线、19号线北延南延叫19号线。",
+            "17号线广渠门外加入建设图（暂缓开通）；7号线建设地图补车站结构；珠市口两站体中点灰色实线连接；22号线东段站体恢复真轮廓。",
+            "北京早间低峰半价：工作日7:00前在25座指定站持一卡通进站，路线查询票价按5折显示（机场线除外）。",
         ],
         "zh-Hant": [
-            "建設地圖標識統一：20號線與M101改101線，延伸線融入既有線名，福壽嶺與聯絡線不掛標識；切換建設地圖時搜尋同步出現建設路線。",
-            "運河商務區、北運河東、草橋、東四站體與軌道修正；出入口按普通/建設面門控並去重。",
+            "出發/到達去掉清除按鈕，點擊已選車站重新切換；建設地圖標識：S6線改21號線、CBD一期叫28號線、19號線北延南延叫19號線。",
+            "17號線廣渠門外加入建設圖（暫緩開通）；7號線建設地圖補車站結構；珠市口兩站體中點灰色實線連接；22號線東段站體恢復真輪廓。",
+            "北京早間低峰半價：工作日7:00前在25座指定站持一卡通進站，路線查詢票價按5折顯示（機場線除外）。",
         ],
         "en": [
-            "Construction-map badges unified: Line 20 and M101 now read Line 101, extensions merge into existing line names, and Fushouling and the link line carry no badge; switching to the construction map refreshes Search with construction lines.",
-            "Yunhe Shangwu Qu, Beiyunhe Dong, Caoqiao and Dongsi station boxes and tracks corrected; exits are gated by map face and de-duplicated.",
+            "Clear buttons removed from From/To — tap a chosen station to switch it. Construction-map badges: S6 now reads Line 21, CBD Phase 1 reads Line 28, Line 19 extensions read Line 19.",
+            "Guangqumen Wai (Line 17, deferred) added to the construction diagram; Line 7 station outlines restored on the construction map; Zhushikou bodies joined midpoint to midpoint in solid grey; Line 22 east bodies use their real outlines again.",
+            "Beijing early off-peak half fare: weekday Yikatong entry before 07:00 at 25 designated stations shows half fare in route search (airport lines excluded).",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -80,7 +83,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C69" else { return nil }
+        guard build == "26C70" else { return nil }
         return Self.c35Lines[language]
     }
 

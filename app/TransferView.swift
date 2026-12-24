@@ -69,7 +69,7 @@ final class TransferStore: ObservableObject {
     @Published var searchDate: String? { didSet { engine?.searchDate = searchDate; refreshServiceGate() } }
     var arriveTarget: (date: String?, time: String)?
     var pendingCond: (mode: String, date: String?)?
-    var payMethod: String = "cash"
+    @Published var payMethod: String = "cash"
 
     // Results (web routeList/routeResult/routeError/routeTab)
     @Published var routeList: [RouteOption] = [] {
@@ -1048,6 +1048,41 @@ final class TransferStore: ObservableObject {
     /// Departure label incl. the date when it is not today, so
     /// a future-date condition is visibly applied (2026-12-17
     /// 设置时间失败：只显示 13:34 看不出 12月19日已生效）.
+    /// C70 早间低峰半价 (display layer only, route
+    /// search surface): Beijing + card + designated
+    /// entry station + weekday (not statutory holiday)
+    /// entry by 07:00 + no airport/JXB/tram separately
+    /// priced segment. r.fare itself is untouched, so
+    /// sorting / meeting point / memo keep full fare.
+    func offPeakHalf(_ r: RouteOption) -> Bool {
+        guard city == "bj", payMethod == "card",
+              let e = engine,
+              let entry = r.segments
+                  .first(where: { !$0.virtual })?.from,
+              TransferEngine.bjOffPeakHalfStations
+                  .contains(entry),
+              !r.segments.contains(where: {
+                  ["AP", "DAX", "JXB", "XJ", "T1"]
+                      .contains($0.line)
+              }) else { return false }
+        let base = e.departBase()
+        let c = Calendar.current.dateComponents(
+            [.weekday, .hour, .minute], from: base)
+        guard let wd = c.weekday, (2...6).contains(wd),
+              !TransferEngine.bjHolidayRestDays
+                  .contains(e.fmtDate(base))
+        else { return false }
+        return (c.hour ?? 99) * 60 + (c.minute ?? 99) <= 420
+    }
+
+    func displayFareText(_ r: RouteOption) -> String? {
+        guard let f = r.fare, let e = engine
+        else { return nil }
+        return offPeakHalf(r)
+            ? e.fareRangeText(Double(f) / 2)
+            : e.fareRangeText(f)
+    }
+
     var departLabel: String? {
         guard let dt = departTime else { return nil }
         if let sd = searchDate, !sd.isEmpty,
@@ -3598,40 +3633,43 @@ struct TransferHomeView: View {
             VStack(alignment: .leading,
                    spacing: badgeItems.isEmpty ? 0 : 4) {
                 HStack(spacing: 6) {
-                    // Binding setter (not onChange) so ONLY user typing
-                    // runs onQueryInput — web @input semantics.
-                    // Programmatic query writes (pick / resolve /
-                    // swap) must not clear the just-picked station.
-                    TextField(store.t(isFrom ? "tr.phFrom" : "tr.phTo"),
-                              text: Binding(
-                                get: { isFrom ? store.fromQuery : store.toQuery },
-                                set: { v in
-                                    if isFrom { store.fromQuery = v } else { store.toQuery = v }
-                                    store.onQueryInput(which)
-                                }))
-                        .focused($focused, equals: which)
-                        .font(.system(size: 18))
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .onSubmit { store.doSearch() }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .layoutPriority(1)
-                    if !(isFrom ? store.fromQuery : store.toQuery).isEmpty {
+                    // C70 (user 2026-12-24): no x buttons;
+                    // tapping a chosen station re-opens the
+                    // picker to switch it. Typing still works
+                    // when no station is chosen / editing.
+                    if station != nil && focused != which {
                         Button {
-                            store.clearStation(which)
+                            focused = nil
+                            store.suggestFor = nil
+                            store.bridge?.transferOpenPick(
+                                isFrom ? "from" : "to")
                         } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(.secondary)
-                                // B10: 44x44 touch area around the
-                                // unchanged glyph; the negative
-                                // vertical padding keeps the row
-                                // at its previous layout height.
-                                .frame(width: 44, height: 44)
+                            Text(isFrom ? store.fromQuery
+                                        : store.toQuery)
+                                .font(.system(size: 18))
+                                .foregroundColor(.primary)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity,
+                                       alignment: .leading)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .padding(.vertical, -11)
-                        .accessibilityLabel(store.t(isFrom ? "tr.clearFrom" : "tr.clearTo"))
+                        .layoutPriority(1)
+                    } else {
+                        TextField(store.t(isFrom ? "tr.phFrom" : "tr.phTo"),
+                                  text: Binding(
+                                    get: { isFrom ? store.fromQuery : store.toQuery },
+                                    set: { v in
+                                        if isFrom { store.fromQuery = v } else { store.toQuery = v }
+                                        store.onQueryInput(which)
+                                    }))
+                            .focused($focused, equals: which)
+                            .font(.system(size: 18))
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .onSubmit { store.doSearch() }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .layoutPriority(1)
                     }
                 }
                 // Badge rows: card at original height by
@@ -5126,7 +5164,7 @@ struct RouteCardView: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
                     if let f = route.fare, let e = store.engine {
-                        Text(e.fareRangeText(f))
+                        Text(store.displayFareText(route) ?? e.fareRangeText(f))
                             .font(.title3.weight(.bold))
                             .foregroundColor(.primary)
                     }
@@ -5298,7 +5336,7 @@ struct RouteCardView: View {
     private var metaText: String {
         var s = ""
         if let f = route.fare, let e = store.engine {
-            s += e.fareRangeText(f) + " · "
+            s += (store.displayFareText(route) ?? e.fareRangeText(f)) + " · "
         }
         s += store.t("tr.transfers", ["n": String(route.transfers)])
         if let km = route.km {
@@ -5972,7 +6010,7 @@ struct RouteDetailView: View {
             parts.append(e.li(["约等{w}分钟", "約等{w}分鐘", "~{w} min wait"])
                 .replacingOccurrences(of: "{w}", with: String(tm.waitMin)))
         }
-        if let f = r.fare { parts.append(e.fareRangeText(f)) }
+        if let f = r.fare { parts.append(store.displayFareText(r) ?? e.fareRangeText(f)) }
         parts.append(r.transfers == 0
             ? e.li(["直达", "直達", "Direct"])
             : store.t("tr.transfers", ["n": String(r.transfers)]))
@@ -5982,7 +6020,7 @@ struct RouteDetailView: View {
 
     private func metaText(_ r: RouteOption, _ e: TransferEngine) -> String {
         var s = ""
-        if let f = r.fare { s += e.fareRangeText(f) + " · " }
+        if let f = r.fare { s += (store.displayFareText(r) ?? e.fareRangeText(f)) + " · " }
         s += store.t("tr.transfers", ["n": String(r.transfers)])
         if let km = r.km { s += " · " + store.t("tr.km", ["n": TransferEngine.kmText(km)]) }
         return s
@@ -6272,7 +6310,14 @@ struct RouteDetailView: View {
             }
             HStack(spacing: 6) {
                 FareNoteIcon()
-                Text(e.fareText(r))
+                Text(e.fareText(
+                    r,
+                    displayNum: store.offPeakHalf(r)
+                        ? r.fare.map {
+                            e.fareRangeNum(Double($0) / 2)
+                          }
+                        : nil,
+                    offPeakNote: store.offPeakHalf(r)))
                     .font(.subheadline.weight(.semibold))
             }
             .foregroundColor(e.fareWarn(r)
@@ -6296,7 +6341,7 @@ struct RouteDetailView: View {
             let old = e.walkDistTotal(r)
             if !old.isEmpty { s += " · " + store.t("trd.walk", ["dist": old]) }
         }
-        if let f = r.fare { s += " · " + e.fareRangeText(f) }
+        if let f = r.fare { s += " · " + (store.displayFareText(r) ?? e.fareRangeText(f)) }
         s += " · " + store.t("tr.stops", ["n": String(r.stops)])
         return s
     }

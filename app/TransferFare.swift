@@ -8,6 +8,38 @@ import Foundation
 
 extension TransferEngine {
 
+    /// C70 早间低峰半价指定进站站 (25座: 八通线11 +
+    /// 昌平线5 + 6号线9, 通运门 2026-06-30 加入).
+    /// Judged by entry station name, not line ridden.
+    static let bjOffPeakHalfStations: Set<String> = [
+        "土桥", "临河里", "梨园", "九棵树", "果园",
+        "通州北苑", "八里桥", "管庄", "双桥", "传媒大学",
+        "高碑店", "南邵", "沙河高教园", "沙河", "巩华城",
+        "朱辛庄", "北运河西", "通运门", "通州北关",
+        "物资学院路", "草房", "常营", "黄渠", "褡裢坡",
+        "青年路",
+    ]
+    /// Weekday (Mon-Fri) statutory-holiday rest days,
+    /// State Council notices for 2026 and 2027 (checked
+    /// 2026-12-24). Years beyond the table fall back to
+    /// plain weekday judgement; update yearly.
+    static let bjHolidayRestDays: Set<String> = [
+        "2026-01-01", "2026-01-02",
+        "2026-02-16", "2026-02-17", "2026-02-18",
+        "2026-02-19", "2026-02-20", "2026-02-23",
+        "2026-04-06", "2026-05-01", "2026-05-04",
+        "2026-05-05", "2026-06-19", "2026-09-25",
+        "2026-10-01", "2026-10-02", "2026-10-05",
+        "2026-10-06", "2026-10-07",
+        "2027-01-01",
+        "2027-02-05", "2027-02-08", "2027-02-09",
+        "2027-02-10", "2027-02-11", "2027-02-12",
+        "2027-04-05", "2027-05-03", "2027-05-04",
+        "2027-05-05", "2027-06-09", "2027-09-15",
+        "2027-10-01", "2027-10-04", "2027-10-05",
+        "2027-10-06", "2027-10-07",
+    ]
+
     /// Beijing distance bands (web fareForKm).
     func fareForKm(_ km: Double) -> Int {
         if km <= 6 { return 3 }

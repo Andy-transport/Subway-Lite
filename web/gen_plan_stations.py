@@ -140,6 +140,13 @@ def main():
                 ins.append([line] + nb)
         if ins:
             st['ins'] = ins
+    # C70: 17号线广渠门外 (user 2026-12-24) — source
+    # drawing does not connect it; hand override.
+    if '广渠门外' in stations:
+        g = stations['广渠门外']
+        if '17号线' not in g['lines']:
+            g['lines'].append('17号线')
+        g['ins'] = [['17号线', '永安里', '潘家园西']]
     # 龙泽西/西二旗: the re-sent drawing (2026-12-12) removed the
     # dotted future-split edges （龙泽西-龙泽 on bj13, 西二旗-龙泽西
     # on bj18) and rerouted 13号线 龙泽-上地, so no correction is
