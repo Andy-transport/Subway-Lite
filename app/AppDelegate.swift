@@ -129,6 +129,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     static func applyDec26AlternateIconIfNeeded(
         _ application: UIApplication
     ) {
+        // C71: after the pink window ends, restore the
+        // primary icon — only when the Dec26 alternate is
+        // the one currently set, never overriding an icon
+        // the user picked themselves.
+        if !Dec26PinkTheme.active, Dec2026MapSwitch.active,
+           application.supportsAlternateIcons,
+           application.alternateIconName == "Dec26Icon" {
+            application.setAlternateIconName(nil) { _ in }
+            return
+        }
         guard Dec2026MapSwitch.active,
               application.supportsAlternateIcons,
               application.alternateIconName != "Dec26Icon",
@@ -4123,6 +4133,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         case "nc": name = "NanchangLogo"
         default: name = "BeijingLogo"
         }
+        // C71 pink window: Beijing's Temple-of-Heaven
+        // mark is the supplied pink artwork; every other
+        // city (and Beijing outside the window) unchanged.
+        let resolvedName = (city == "bj" && Dec26PinkTheme.active
+            && UIImage(named: "BeijingLogoDec26Pink") != nil)
+            ? "BeijingLogoDec26Pink" : name
         let size = CGSize(width: 26, height: 26)
         if CityLogoPolicy.useOriginalTextBadges {
             let renderer = UIGraphicsImageRenderer(size: size)
@@ -4140,7 +4156,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                           withAttributes: attrs)
             }
         }
-        guard let img = UIImage(named: name) else { return nil }
+        guard let img = UIImage(named: resolvedName) else { return nil }
         let dark = splashDarkResolved()
         let renderer = UIGraphicsImageRenderer(size: size)
         return renderer.image { ctx in
@@ -4274,6 +4290,26 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if #available(iOS 26.0, *) {
             mapToolsPill.backgroundColor = .clear
             mapToolsPill.clipsToBounds = false
+            // C71 (user 2026-12-24 三按钮玻璃没了，恢复
+            // 玻璃）: re-apply the single-layer native
+            // glass on every refresh. The container's
+            // effect was only set in setupNativePills /
+            // refreshGlassChrome, and refreshGlassChrome
+            // routed it through metroGlassEffect()
+            // (generalGlassOn), so a theme/glass refresh
+            // could leave it as ordinary material / solid
+            // white while the city pill stayed glass.
+            // Glass-off still wins: solid white, no effect.
+            if GlassSettings.enabled {
+                let glass = UIGlassEffect(style: .regular)
+                glass.isInteractive = true
+                mapToolsGlassContainer?.backgroundColor = nil
+                mapToolsGlassContainer?.effect = glass
+            } else {
+                mapToolsGlassContainer?.effect = nil
+                mapToolsGlassContainer?.backgroundColor =
+                    metroWhiteCardColor
+            }
             for d in mapToolsDividers { d.isHidden = mapToolsIsVertical == true }
             for (btn, img) in [(locateButton, locateImg),
                                (resetZoomButton, resetImg),
@@ -6855,14 +6891,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func refreshGlassChrome() {
         applyGlassSettings()
         if cityPill != nil { updateCityPill() }
+        // C71: updateSearchPill owns the tools capsule's
+        // glass (single-layer UIGlassEffect when enabled,
+        // solid white when off) — do not downgrade it to
+        // metroGlassEffect()'s material here afterwards.
         if mapToolsPill != nil { updateSearchPill() }
-        if GlassSettings.enabled {
-            mapToolsGlassContainer?.backgroundColor = nil
-            mapToolsGlassContainer?.effect = metroGlassEffect()
-        } else {
-            mapToolsGlassContainer?.effect = nil
-            mapToolsGlassContainer?.backgroundColor = metroWhiteCardColor
-        }
         updateMapExitButton()
         updateTripCancelButton()
         // One-time-configured glass circles (back / sub-view
@@ -8227,7 +8260,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             && longSide > 0 && shortSide / longSide > 0.58
         let pad = !duo && shortSide >= 600
         let portrait = winSize.height >= winSize.width
-        let name = (pad && portrait)
+        // C71 pink window: the supplied pink light/dark
+        // posters replace every geometry variant for the
+        // day; outside the window the pick below is
+        // exactly as before.
+        let pink = Dec26PinkTheme.active
+        let name = pink
+            ? (dark ? "SplashDec26PinkDark" : "SplashDec26Pink")
+            : (pad && portrait)
             ? (dark ? "SplashIPadPortraitDark" : "SplashIPadPortrait")
             : (duoInner && portrait)
                 ? (dark ? "SplashDuoInnerPortraitDark"
@@ -8245,9 +8285,24 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
         if image == nil { image = UIImage(named: name) }
         iv.image = image
-        iv.backgroundColor = dark
-            ? UIColor(red: 10/255, green: 28/255, blue: 66/255, alpha: 1)
-            : UIColor(red: 48/255, green: 111/255, blue: 224/255, alpha: 1)
+        if pink {
+            // Supplied poster is a portrait phone image:
+            // fill in portrait, fit (never crop the
+            // artwork) on wide windows, letterboxed on
+            // the poster's own sampled ground colour.
+            iv.contentMode = portrait
+                ? .scaleAspectFill : .scaleAspectFit
+            iv.backgroundColor = dark
+                ? UIColor(red: 66/255, green: 18/255,
+                          blue: 30/255, alpha: 1)
+                : UIColor(red: 225/255, green: 112/255,
+                          blue: 140/255, alpha: 1)
+        } else {
+            iv.contentMode = .scaleAspectFill
+            iv.backgroundColor = dark
+                ? UIColor(red: 10/255, green: 28/255, blue: 66/255, alpha: 1)
+                : UIColor(red: 48/255, green: 111/255, blue: 224/255, alpha: 1)
+        }
     }
 
     func splashFinished() {

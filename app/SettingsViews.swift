@@ -87,8 +87,17 @@ struct CityLogoImage: View {
     }
 
     var body: some View {
+        // C71 pink window: Beijing's Temple-of-Heaven
+        // mark swaps to the supplied pink artwork on
+        // every CityLogoImage surface (home capsule,
+        // city-switch lists, Duo side button); outside
+        // the window the original logo returns.
+        let resolvedName = (imageName == "BeijingLogo"
+            && Dec26PinkTheme.active
+            && UIImage(named: "BeijingLogoDec26Pink") != nil)
+            ? "BeijingLogoDec26Pink" : imageName
         if !forceTextBadge && !CityLogoPolicy.useOriginalTextBadges,
-           let img = UIImage(named: imageName) {
+           let img = UIImage(named: resolvedName) {
             if adaptiveCutout {
                 Image(uiImage: img)
                     .resizable().scaledToFit()

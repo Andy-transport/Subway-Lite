@@ -3892,12 +3892,26 @@ struct TransferHomeView: View {
                     }
                 } label: {
                     // Text only, no icon (user 2026-12-17).
+                    // C71 pink window (Beijing only): the
+                    // Search capsule takes the in-app
+                    // 22号线 colour F4C1CA; that pale pink
+                    // carries dark text (same luminance
+                    // rule as the 22 badge), white outside
+                    // the window / in other cities.
                     Text(store.t("tr.search"))
                         .font(.system(size: 19, weight: .semibold))
-                        .foregroundColor(.white)
+                        .foregroundColor(
+                            store.city == "bj"
+                                && Dec26PinkTheme.active
+                                ? .black : .white)
                         .frame(maxWidth: .infinity)
                         .frame(height: rowH)
-                        .modifier(SearchRowGlassCapsule(prominentBlue: true, tint: CityLogoTint.color(for: store.city)))
+                        .modifier(SearchRowGlassCapsule(
+                            prominentBlue: true,
+                            tint: store.city == "bj"
+                                && Dec26PinkTheme.active
+                                ? Color(hex: Dec26PinkTheme.line22Hex)
+                                : CityLogoTint.color(for: store.city)))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

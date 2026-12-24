@@ -868,6 +868,29 @@ final class RealMapStore: ObservableObject {
               !dec2026Overlay,
               let pin = stationDisplayCoord("北运河东")
         else { return nil }
+        let geoms = structureGeoms["北运河东"] ?? []
+        func midpoint(_ a: CLLocationCoordinate2D,
+                      _ b: CLLocationCoordinate2D)
+            -> CLLocationCoordinate2D {
+            CLLocationCoordinate2D(
+                latitude: (a.latitude + b.latitude) / 2,
+                longitude: (a.longitude + b.longitude) / 2)
+        }
+        if lineName == "22号线" || lineName == "22",
+           let body = geoms.first(where: { $0.line == "22" }),
+           body.coords.count == 5 {
+            return (body.center, midpoint(body.coords[2], body.coords[3]),
+                    midpoint(body.coords[0], body.coords[4]))
+        }
+        if lineName == "M101线一期" || lineName == "M101",
+           let body = geoms.first(where: { $0.line == "M101" }),
+           body.coords.count == 13 {
+            // Only the central diagonal station body, not its
+            // northern/southern narrow passage extensions.
+            let start = midpoint(body.coords[2], body.coords[10])
+            let end = midpoint(body.coords[3], body.coords[9])
+            return (midpoint(start, end), start, end)
+        }
         let spec: (center: (Double, Double),
                    halfAxis: (Double, Double))
         switch lineName {
@@ -991,7 +1014,7 @@ final class RealMapStore: ObservableObject {
                     // rounded curve cut 17.5 m inside the
                     // station vertex and the dot floated off
                     // the 19号线二期 path).
-                    let protected = line.stations.compactMap {
+                    var protected = line.stations.compactMap {
                         station -> CLLocationCoordinate2D? in
                         guard let lat = station.lat,
                               let lon = station.lon
@@ -1000,6 +1023,16 @@ final class RealMapStore: ObservableObject {
                             name: station.name,
                             packed: realMapDisplayCoord(lat: lat, lng: lon),
                             lineName: line.line)
+                    }
+                    if city == "bj", line.line.hasPrefix("M101"),
+                       let body = beiyunhedongConstructionGeometry(
+                           lineName: line.line),
+                       let at = coords.firstIndex(where: {
+                           Self.metresBetween($0, body.center) <= 1
+                       }) {
+                        coords.replaceSubrange(at...at, with:
+                            [body.start, body.center, body.end])
+                        protected += [body.start, body.end]
                     }
                     out.append(LinePath(
                         id: "construction-\(index)-road",
@@ -1591,7 +1624,9 @@ final class RealMapStore: ObservableObject {
         guard var coords = trackSegmentCoords(
             line: line, from: from, to: to)
         else { return nil }
-        guard city == "bj", planOverlay, dec2026Overlay, line == "22",
+        // Both Beijing plan faces must use the same corrected
+        // endpoints; the normal map still excludes Line 22.
+        guard city == "bj", planOverlay, line == "22",
               coords.count >= 2 else { return coords }
         let pair = Set([from, to])
         // 管庄: the shared 八通线 pin was packed as the
@@ -1681,9 +1716,7 @@ final class RealMapStore: ObservableObject {
         // back toward the old shared pin.
         func endpoint(_ name: String) -> CLLocationCoordinate2D? {
             if city == "bj", planOverlay, line == "22",
-               name == "运河商务区"
-                   || (dec2026Overlay
-                       && (name == "北运河东" || name == "管庄")),
+               ["运河商务区", "北运河东", "管庄"].contains(name),
                let body = structureGeoms[name]?.first(
                    where: { $0.line == "22" && $0.kind == .face }) {
                 return body.center
@@ -2268,7 +2301,7 @@ final class RealMapStore: ObservableObject {
                .first(where: { $0.line == "22" })?.center {
             return center
         }
-        if city == "bj", planOverlay, dec2026Overlay,
+        if city == "bj", planOverlay,
            name == "北运河东",
            let body = structureGeoms[name]?.first(
                where: { $0.line == "22" && $0.kind == .face }) {
@@ -2538,16 +2571,62 @@ final class RealMapStore: ObservableObject {
                lineName: "M101线一期"),
            let line6 = beiyunhedongConstructionGeometry(
                lineName: "6号线") {
-            out.append(TransferLinkPath(
-                id: "construction-link|北运河东|22-M101",
-                coords: [line22.start, m101.start]))
-            out.append(TransferLinkPath(
-                id: "construction-link|北运河东|M101-6",
-                coords: [m101.end,
-                         CLLocationCoordinate2D(
-                             latitude: line6.center.latitude
-                                 + 8 / 111_320,
-                             longitude: m101.end.longitude)]))
+            let geoms = structureGeoms["北运河东"] ?? []
+            if let a = geoms.first(where: { $0.line == "22" }),
+               let m = geoms.first(where: { $0.line == "M101" }),
+               let b = geoms.first(where: { $0.line == "6" }),
+               m.coords.count == 13 {
+                func midpoint(_ i: Int, _ j: Int) -> CLLocationCoordinate2D {
+                    CLLocationCoordinate2D(
+                        latitude: (m.coords[i].latitude + m.coords[j].latitude) / 2,
+                        longitude: (m.coords[i].longitude + m.coords[j].longitude) / 2)
+                }
+                let north = midpoint(0, 12)
+                let south = midpoint(5, 6)
+                if let (_, entry) = Self.closestEdgePoints(
+                       [north, north], a.coords),
+                   let (_, exit) = Self.closestEdgePoints(
+                       [south, south], b.coords),
+                   Self.metresBetween(entry, north) <= 30,
+                   Self.metresBetween(exit, south) <= 30 {
+                    out.append(TransferLinkPath(
+                        id: "construction-link|北运河东|22-M101",
+                        coords: [entry, m101.start]))
+                    out.append(TransferLinkPath(
+                        id: "construction-link|北运河东|M101-6",
+                        coords: [m101.end, exit]))
+                }
+            } else {
+                out.append(TransferLinkPath(
+                    id: "construction-link|北运河东|22-M101",
+                    coords: [line22.start, m101.start]))
+                out.append(TransferLinkPath(
+                    id: "construction-link|北运河东|M101-6",
+                    coords: [m101.end,
+                             CLLocationCoordinate2D(
+                                 latitude: line6.center.latitude
+                                     + 8 / 111_320,
+                                 longitude: m101.end.longitude)]))
+            }
+        }
+        // C71 inserted stations: solid channel from the
+        // operating pin to the estimated box centre on
+        // the inserted line's track （广渠门外 7↔17,
+        // 望京南 14↔首都机场线）.
+        if city == "bj" {
+            for (station, line, from, to) in [
+                ("广渠门外", "17", "潘家园西", "永安里"),
+                ("望京南", "AP", "三元桥", "3号航站楼"),
+            ] {
+                if let pin = stationDisplayCoord(station),
+                   let g = constructionInsertedStationGeometry(
+                       station: station, line: line,
+                       from: from, to: to) {
+                    out.append(TransferLinkPath(
+                        id: "construction-link|\(station)|\(line)",
+                        coords: [pin, g.center]))
+                }
+            }
         }
         constructionLinkCache = out
         constructionLinkCacheKey = key
@@ -2704,7 +2783,7 @@ final class RealMapStore: ObservableObject {
         // path or station order, snapped like the drawing.
         // C69 badge wording (user 2026-12-24): extension /
         // connecting segments merge into the existing line
-        // name — 20号线 and M101 both read 101线， 19号线
+        // name — M101 reads 101线， 19号线
         //北延/南延 read 19号线， 丽金线 reads 房山线，
         // 1号线支线 reads 1号线， 11号线二期 reads 11号线，
         // 大兴机场线北延 reads 大兴机场线， 京雄快线 reads
@@ -2718,8 +2797,12 @@ final class RealMapStore: ObservableObject {
                 return nil
             }
             if packed.hasPrefix("京雄快线") { return "京雄快线" }
-            if packed.hasPrefix("R4线") || packed.hasPrefix("20号线")
-                || packed.hasPrefix("M101") { return "101线" }
+            // C71 (user 2026-12-24 「20号线应该叫20号线」):
+            // R4线一期（20号线一期）/ 20号线 read 20号线，
+            // only M101 reads 101线. Display text only.
+            if packed.hasPrefix("R4线")
+                || packed.hasPrefix("20号线") { return "20号线" }
+            if packed.hasPrefix("M101") { return "101线" }
             if packed.hasPrefix("19号线") { return "19号线" }
             if packed.contains("丽金线") { return "房山线" }
             if packed.hasPrefix("1号线支线") { return "1号线" }
@@ -3621,7 +3704,16 @@ final class RealMapStore: ObservableObject {
                     flushRun()
                     continue
                 }
+                let correctedJoint = city == "bj" && planOverlay
+                    && k == "22"
+                    && [a, b].contains(where: { name in
+                        ["管庄", "北运河东"].contains(name)
+                        && (structureGeoms[name] ?? []).contains(
+                            where: { $0.line == "22" && $0.kind == .face })
+                    })
+                    && trackSegmentCoords(line: k, from: a, to: b) != nil
                 if city == "bj", planOverlay, !dec2026Overlay, k == "22",
+                   !correctedJoint,
                    let bends = Self.construction22ReferenceBends["\(a)>\(b)"],
                    // C65: 管庄 starts at its 22号线 body
                    // centre (line22DrawCoord), so the
@@ -4476,6 +4568,41 @@ final class RealMapStore: ObservableObject {
     /// their stations are opened, so packed structure still
     /// shows in the current lines' colours; the schematic
     /// fallback keeps skipping them there as before.
+    /// C71 construction-face inserted-station geometry
+    /// （广渠门外 17号线 / 望京南 首都机场线， user
+    /// 2026-12-24): neither station+line exists in the
+    /// operating station order or the packed structure /
+    /// construction files, so no packed ring can draw.
+    /// Derived only from bundled data: the existing
+    /// station pin projected onto the existing line's
+    /// bundled OSM track segment (centre = midpoint of
+    /// the ±95 m outline axis on that segment, ~100 m /
+    /// ~107 m from the respective pins). Estimated
+    /// outline only — never a surveyed body, and no
+    /// coordinate or alignment is invented. Construction
+    /// face only; nil off that face or without track.
+    private func constructionInsertedStationGeometry(
+        station: String, line: String,
+        from: String, to: String
+    ) -> (center: CLLocationCoordinate2D,
+          axis: (CLLocationCoordinate2D,
+                 CLLocationCoordinate2D))? {
+        guard city == "bj", planOverlay, !dec2026Overlay,
+              let pin = stationDisplayCoord(station),
+              let seg = displayTrackSegmentCoords(
+                  line: line, from: from, to: to),
+              let axis = outlineAxis(along: seg, near: pin)
+        else { return nil }
+        let center = CLLocationCoordinate2D(
+            latitude: (axis.0.latitude
+                       + axis.1.latitude) / 2,
+            longitude: (axis.0.longitude
+                        + axis.1.longitude) / 2)
+        guard Self.metresBetween(pin, center) <= 500
+        else { return nil }
+        return (center, axis)
+    }
+
     private func computeStationOutlines() -> [StationOutline] {
         guard let e = engine else { return [] }
         // platformPoints is filled by computeSnappedCoords
@@ -4667,6 +4794,25 @@ final class RealMapStore: ObservableObject {
                     // (real face / edge band / packed est).
                     var geoms = structureByStationLine[
                         "\(name)|\(k)"] ?? []
+                    // C71 望京南 14号线 face downgrade
+                    // (user 2026-12-24 比例错误）: the
+                    // packed face measures PCA
+                    // 134.6x59.9 m at 135.8° (bbox
+                    // 137x138 m, width at the 60 m cap)
+                    // — a merged envelope, not a
+                    // platform-proportioned body, and
+                    // no source geometry is bundled to
+                    // correct it without hand-scaling.
+                    // Drop it here so the synthesis
+                    // below draws the labelled
+                    // 180x28 m estimated outline along
+                    // the 14号线 track instead. Packed
+                    // data untouched; other faces/stations
+                    // keep their real rings.
+                    if e.city == "bj", name == "望京南",
+                       k == "14" {
+                        geoms = []
+                    }
                     if dec22, geoms.isEmpty {
                         // C49 Dec-2026 exception: only a
                         // packed geometry explicitly
@@ -4705,7 +4851,24 @@ final class RealMapStore: ObservableObject {
                         where !(constructionFace
                                 && geom.kind == .estimated
                                 && !(e.city == "bj" && (k == "7"
-                                     || (name == "东四" && k == "6")))) {
+                                     || (name == "东四" && k == "6")
+                                     // C71 望京 (user
+                                     // 2026-12-24 结构消失）:
+                                     // both rings are packed
+                                     // est (14/15号线
+                                     // 180x28 m, centres on
+                                     // their tracks), so this
+                                     // filter hid the whole
+                                     // station body on the
+                                     // construction face and
+                                     // its exits fell back to
+                                     // the shared pin. Release
+                                     // this station only,
+                                     // like 7号线/东四 above;
+                                     // the operating-est
+                                     // suppression otherwise
+                                     // stands.
+                                     || name == "望京"))) {
                             out.append(StationOutline(
                                 id: "structure|\(out.count)|\(name)|\(k)",
                                 name: name, colorHex: l.color,
@@ -4837,6 +5000,45 @@ final class RealMapStore: ObservableObject {
                 }
             }
         }
+        // C71 inserted stations (user 2026-12-24):
+        // 广渠门外 17号线 structure was missing beside
+        // the 7号线 box (deferred station, absent from
+        // the 17号线 station order and the structure
+        // pack — only a 7号线 est ring is packed), and
+        // 首都机场线 gains its 望京南 station
+        // interchanging with 14号线 (no construction
+        // entry exists; adding one would duplicate the
+        // operating line in search/通长/badges/boxes).
+        // Both draw the hollow estimated 180x28 m box
+        // on their existing bundled track (see
+        // constructionInsertedStationGeometry), with a
+        // solid transfer channel pin -> box centre in
+        // constructionTransferLinks. Construction face
+        // only; ordinary / Dec-2026 faces unchanged.
+        if constructionFace, e.city == "bj" {
+            if let g = constructionInsertedStationGeometry(
+                   station: "广渠门外", line: "17",
+                   from: "潘家园西", to: "永安里") {
+                add(name: "广渠门外",
+                    colorHex: e.data.lines["17"]?.color
+                        ?? "00A9A9",
+                    lineKey: "17",
+                    center: g.center, axis: g.axis,
+                    kind: .estimated,
+                    halfLen: 90.0, halfWid: 14.0)
+            }
+            if let g = constructionInsertedStationGeometry(
+                   station: "望京南", line: "AP",
+                   from: "三元桥", to: "3号航站楼") {
+                add(name: "望京南",
+                    colorHex: e.data.lines["AP"]?.color
+                        ?? "A09AB8",
+                    lineKey: "AP",
+                    center: g.center, axis: g.axis,
+                    kind: .estimated,
+                    halfLen: 90.0, halfWid: 14.0)
+            }
+        }
         // 北运河东 three-line complex (user image
         // 2026-12-22): construction face only, solid
         // schematic boxes for the two unopened lines in
@@ -4852,13 +5054,19 @@ final class RealMapStore: ObservableObject {
                lineName: "22号线"),
            let m101 = beiyunhedongConstructionGeometry(
                lineName: "M101线一期") {
-            add(name: "北运河东",
-                colorHex: e.data.lines["22"]?.color
-                    ?? "F4C1CA", lineKey: "22",
-                center: line22.center,
-                axis: (line22.start, line22.end),
-                kind: .estimated,
-                halfLen: 115.0, halfWid: 18.0)
+            let color22 = e.data.lines["22"]?.color ?? "F4C1CA"
+            if let body = structureGeoms["北运河东"]?.first(
+                where: { $0.line == "22" && $0.kind == .face }) {
+                out.append(StationOutline(
+                    id: "structure22|北运河东", name: "北运河东",
+                    colorHex: color22, lineKey: "22",
+                    kind: .face, center: body.center, coords: body.coords))
+            } else {
+                add(name: "北运河东", colorHex: color22, lineKey: "22",
+                    center: line22.center,
+                    axis: (line22.start, line22.end),
+                    kind: .estimated, halfLen: 115.0, halfWid: 18.0)
+            }
             let m101Color = constructionCoordLines?
                 .first { $0.line.hasPrefix("M101") }
                 .map { constructionColorHex(for: $0) }
@@ -5751,35 +5959,10 @@ struct RealMapHomeView: View {
             }
         }
         .animation(.easeInOut(duration: 0.22), value: store.route)
-        // Estimate legend (dot patch 8DD0B4EE, merged
-        // 2026-12-22): the hollow thin boxes are
-        // labelled on the Beijing construction face
-        // itself, per 空心细框标清楚. Core 179-box
-        // drawing was already local (checklist 31);
-        // only this legend + solid thin stroke merged.
-        .overlay(alignment: .topLeading) {
-            if store.city == "bj", store.planOverlay,
-               !store.dec2026Overlay, store.dataReady,
-               store.stationOutlines().contains(
-                   where: { $0.kind == .estimated }) {
-                HStack(spacing: 5) {
-                    RoundedRectangle(cornerRadius: 2)
-                        .strokeBorder(
-                            Color.primary.opacity(0.68),
-                            lineWidth: 1)
-                        .frame(width: 15, height: 7)
-                    Text(store.t(
-                        "native.mapConstructionOutlineEstimate"))
-                }
-                .font(.caption)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(.regularMaterial, in: Capsule())
-                .padding(.top, 8)
-                .padding(.leading, 16)
-                .allowsHitTesting(false)
-            }
-        }
+        // C71 (user 2026-12-24): the 站台估算 legend chip
+        // no longer shows on the map — the wording moves
+        // to 法律政策 (separate subtask). Estimated
+        // outlines themselves are unchanged.
         // 26B13 (user 2026-12-17 「建设地图站卡换新卡」
         // 「普通地图也换新卡」): the real-map station card
         // (ordinary map + 建设地图 alike, same view) is the
