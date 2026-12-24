@@ -1544,6 +1544,31 @@ final class RealMapStore: ObservableObject {
         return nil
     }
 
+    /// The December 2026 face has separate 22 and 6 station bodies at
+    /// 北运河东. The packed 22 track's two endpoints were projected to
+    /// the shared 6号线 station pin, causing a V-shaped detour south.
+    /// Keep the raw track for the existing pin/snapping logic, but draw
+    /// and validate the 22号线 outline against its own supplied body.
+    private func displayTrackSegmentCoords(
+        line: String, from: String, to: String
+    ) -> [CLLocationCoordinate2D]? {
+        guard var coords = trackSegmentCoords(
+            line: line, from: from, to: to)
+        else { return nil }
+        guard city == "bj", planOverlay, dec2026Overlay, line == "22",
+              coords.count >= 2,
+              let body = structureGeoms["北运河东"]?.first(
+                where: { $0.line == "22" && $0.kind == .face })
+        else { return coords }
+        let pair = Set([from, to])
+        guard pair == Set(["芙蓉西路", "北运河东"])
+            || pair == Set(["北运河东", "潞源"])
+        else { return coords }
+        if from == "北运河东" { coords[0] = body.center }
+        if to == "北运河东" { coords[coords.count - 1] = body.center }
+        return coords
+    }
+
     /// Track polyline for one inter-station segment, trimmed
     /// / extended so it starts and ends exactly at the two
     /// station pins (user 2026-12-13: 「这个线的端点一定要
@@ -1575,13 +1600,23 @@ final class RealMapStore: ObservableObject {
     /// slice, as before.
     private func trimmedTrackCoords(line: String, from: String, to: String)
         -> [CLLocationCoordinate2D]? {
-        guard let seg = trackSegmentCoords(line: line,
-                                           from: from, to: to)
+        guard let seg = displayTrackSegmentCoords(
+            line: line, from: from, to: to)
         else { return nil }
-        guard let pinA = linePinCoord(from, line: line)
-                ?? stationDisplayCoord(from),
-              let pinB = linePinCoord(to, line: line)
-                ?? stationDisplayCoord(to),
+        // Never trim the corrected December 22号线 endpoint
+        // back toward the old shared pin.
+        func endpoint(_ name: String) -> CLLocationCoordinate2D? {
+            if city == "bj", planOverlay, dec2026Overlay,
+               line == "22", name == "北运河东",
+               let body = structureGeoms[name]?.first(
+                   where: { $0.line == "22" && $0.kind == .face }) {
+                return body.center
+            }
+            return linePinCoord(name, line: line)
+                ?? stationDisplayCoord(name)
+        }
+        guard let pinA = endpoint(from),
+              let pinB = endpoint(to),
               let head = seg.first else { return seg }
         // Local metres around the slice head.
         let kx = 111_320 * cos(head.latitude * .pi / 180)
@@ -2137,6 +2172,12 @@ final class RealMapStore: ObservableObject {
            let center = structureGeoms["管庄"]?
                .first(where: { $0.line == "22" })?.center {
             return center
+        }
+        if city == "bj", planOverlay, dec2026Overlay,
+           name == "北运河东",
+           let body = structureGeoms[name]?.first(
+               where: { $0.line == "22" && $0.kind == .face }) {
+            return body.center
         }
         if city == "bj", planOverlay, !dec2026Overlay,
            name == "北运河东",
@@ -3693,19 +3734,19 @@ final class RealMapStore: ObservableObject {
         let wraps = loop && names.count > 2
             && names.first != names.last
         if index > 0 {
-            appendSegment(trackSegmentCoords(
+            appendSegment(displayTrackSegmentCoords(
                 line: line, from: names[index - 1],
                 to: names[index]))
         } else if wraps, let last = names.last {
-            appendSegment(trackSegmentCoords(
+            appendSegment(displayTrackSegmentCoords(
                 line: line, from: last, to: names[index]))
         }
         if index + 1 < names.count {
-            appendSegment(trackSegmentCoords(
+            appendSegment(displayTrackSegmentCoords(
                 line: line, from: names[index],
                 to: names[index + 1]))
         } else if wraps, let first = names.first {
-            appendSegment(trackSegmentCoords(
+            appendSegment(displayTrackSegmentCoords(
                 line: line, from: names[index], to: first))
         }
         return polyline

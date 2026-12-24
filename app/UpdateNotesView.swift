@@ -59,22 +59,13 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "修复iOS 26搜车站崩溃：关闭部分液态玻璃时线路徽章改实色，搜索结果去重。",
-            "普通面去掉22号线徽章（管庄、红庙、运河商务区、北运河东）。",
-            "Duo主页右侧按钮对齐。",
-            "东直门轨道折线校正，22号线东段站钉校到粉线上。",
+            "北运河东22号线走向校正：芙蓉西路—北运河东—潞源两段轨道改走22号线站体中心，站体可正常绘制。",
         ],
         "zh-Hant": [
-            "修復iOS 26搜車站崩潰：關閉部分液態玻璃時線路徽章改實色，搜尋結果去重。",
-            "普通面去掉22號線徽章（管莊、紅廟、運河商務區、北運河東）。",
-            "Duo主頁右側按鈕對齊。",
-            "東直門軌道折線校正，22號線東段站釘校到粉線上。",
+            "北運河東22號線走向校正：芙蓉西路—北運河東—潞源兩段軌道改走22號線站體中心，站體可正常繪製。",
         ],
         "en": [
-            "Fixed iOS 26 station-search crash: solid line badges when partial Liquid Glass is off, search results de-duplicated.",
-            "Line 22 badges removed on the ordinary face (Guanzhuang, Hongmiao, Yunhe Shangwuqu, Beiyunhe Dong).",
-            "Duo home right-side buttons aligned.",
-            "Dongzhimen track kink corrected; Line 22 east pins moved onto the pink line.",
+            "Beiyunhe Dong Line 22 alignment corrected: Furong Xilu-Beiyunhe Dong-Luyuan track now passes through the Line 22 station box centre.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -86,7 +77,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C66" else { return nil }
+        guard build == "26C67" else { return nil }
         return Self.c35Lines[language]
     }
 
