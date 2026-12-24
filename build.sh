@@ -103,6 +103,10 @@ make_dsym() {
   rm -rf "$_dsym"
   return 1
 }
+# swiftc -g also drops a .dSYM bundle beside each output binary
+# inside Payload/; the archived copy is build/dsyms/, so remove
+# the beside-binary one before signing seals the bundle.
+remove_beside_dsym() { rm -rf "$1.dSYM"; }
 # strip_with_dsym <binary> <obj-dir> <binary-name>
 strip_with_dsym() {
   if make_dsym "$1" "$2" "$3" "build/dsyms/$3.dSYM"; then
@@ -114,6 +118,7 @@ strip_with_dsym() {
     xcrun strip -S "$1" \
       || echo "WARNING: strip -S failed for $1; shipping it unstripped"
   fi
+  remove_beside_dsym "$1"
   ls -l "$1"
 }
 
