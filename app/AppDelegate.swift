@@ -11282,8 +11282,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             if mapGeoMode {
                 mapGeoMode = false
                 mapPlanGeoMode = false
+                mapDec2026Mode = false
                 UserDefaults.standard.set(false, forKey: "metro-map-geo")
                 UserDefaults.standard.set(false, forKey: "metro-map-plangeo")
+                UserDefaults.standard.set(false, forKey: "metro-map-dec2026")
                 syncMapGeoModeToWeb()
                 if realMapActive { dismissNativeRealMap() }
                 cityPill.menu = cityMenu()

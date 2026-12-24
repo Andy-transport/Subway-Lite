@@ -87,7 +87,11 @@ final class StationsSearchStore: ObservableObject {
     private var loadGeneration = 0
     /// 建设图检索 state the loaded engine was built with;
     /// toggling the plan map / 通用 switch reloads.
-    private var planActive = false
+    /// Data variant the engine was built with
+    /// (ConstructionMap48.searchDataVariant: 0 operating,
+    /// 1 建设图 full, 2 建设地图 packed, 3 December
+    /// 22号线 only); a face switch reloads on change.
+    private var dataVariant = 0
 
     @Published var city: String = "bj"
     @Published var query: String = "" {
@@ -137,7 +141,7 @@ final class StationsSearchStore: ObservableObject {
     func syncFromShell() {
         guard let bridge = bridge else { return }
         let c = bridge.stationsCurrentCity
-        if c != city || engine == nil || ConstructionMap48.searchDataActive(city: c) != planActive {
+        if c != city || engine == nil || ConstructionMap48.searchDataVariant(city: c) != dataVariant {
             cityDidChange(c)
         } else {
             syncEngineLang()
@@ -174,15 +178,22 @@ final class StationsSearchStore: ObservableObject {
             guard let self = self, gen == self.loadGeneration else { return }
             if let data = data {
                 let lang = self.bridge?.stationsSettingsStore?.effectiveLanguage ?? .zhHans
-                self.planActive = ConstructionMap48.searchDataActive(city: c)
+                self.dataVariant = ConstructionMap48.searchDataVariant(city: c)
                 // 建设地图 mode: packed construction lines
                 // join search + 通长 (user 2026-12-20);
                 // Beijing 建设图 schematic keeps the
                 // BjPlanData augmentation alone.
+                // December face: 22号线-only variant, never
+                // the full construction set (C73).
                 self.engine = TransferEngine(
-                    data: ConstructionMap48.isSearchActive(city: c)
+                    data: self.dataVariant == 2
                         ? ConstructionMap48.augmentedForSearch(data)
-                        : (self.planActive ? BjPlanData.augmented(data) : data),
+                        : (self.dataVariant == 3
+                            ? BjPlanData.augmented(
+                                data, dec2026Only: true)
+                            : (self.dataVariant == 1
+                                ? BjPlanData.augmented(data)
+                                : data)),
                     lang: lang)
                 self.dataReady = true
                 self.dataVersion += 1
@@ -779,16 +790,10 @@ struct StationsSearchHomeView: View {
                 }
             }
             .padding(.top, DuoLayout.homeSideStackTop)
-            .padding(.leading, side == .leading ? 20 : 0)
-            // Trailing 20 in every right-column posture
-            // (44pt button centred in the 84pt column /
-            // under the inner-portrait status bar).
-            // C68 (「按钮没对齐」): unfolded-portrait
-            // sidebar capsule is wider, its axis sits
-            // ~7pt left of the trailing-20 button
-            // axis; shift left to share the axis.
-            .padding(.trailing, side == .leading ? 0
-                     : DuoLayout.isUnfoldedPortrait ? 27 : 20)
+            .padding(.leading, side == .leading
+                     ? DuoLayout.sideToolEdgeInset(for: side) : 0)
+            .padding(.trailing, side == .leading
+                     ? 0 : DuoLayout.sideToolEdgeInset(for: side))
             .frame(maxWidth: .infinity,
                    alignment: side == .leading
                        ? .topLeading : .topTrailing)
@@ -1450,38 +1455,12 @@ struct StationsSearchHomeView: View {
                                 .foregroundColor(.red)
                         }
                     }
-                    // C61: construction badges on the
-                    // search row while construction
-                    // search is on (off = no badges,
-                    // row unchanged).
-                    if lineKey == nil, BjPlanData.isActive(city: e.data.city)
-                        || ConstructionMap48.isSearchActive(
-                            city: e.data.city) {
-                        let conBadges = e.stationLines(st.n)
-                            .filter { ln in
-                                ln.key.hasPrefix("CON")
-                                    || ln.key.hasPrefix("BR-")
-                                    || ln.key == "22"
-                                    || ln.key == "JXB"
-                                    || ln.key == "JX"
-                                    || (ln.key == "DAX"
-                                        && !BjPlanData
-                                            .operatingDaxStations
-                                            .contains(st.n))
-                            }
-                        if !conBadges.isEmpty {
-                            HStack(spacing: 6) {
-                                ForEach(conBadges, id: \.key) { ln in
-                                    LineBadgeView(
-                                        parts: e.badgeParts(ln),
-                                        colorHex: ln.color,
-                                        textHex: ln.text)
-                                        .scaleEffect(0.66, anchor: .leading)
-                                        .frame(height: 24, alignment: .leading)
-                                }
-                            }
-                        }
-                    }
+                    // No line badges on station search
+                    // result rows (user 2026-12-24:
+                    // 车站不要带标志, e.g. 运河商务区/
+                    // 北运河东 construction badges).
+                    // Line list / detail / station-card
+                    // badges are unchanged.
                     let sub = e.stSub(st)
                     if !sub.isEmpty {
                         Text(sub)
@@ -2015,7 +1994,10 @@ struct StationsStationDetailView: View {
     /// 22/JXB, and the merged DAX name at
     /// non-operating stations.
     private var constructionDetailLines: [LineBadgeInfo] {
+        // December face included (C73): stationLines
+        // already filters it to 22号线 only there.
         guard BjPlanData.isActive(city: engine.data.city)
+            || BjPlanData.isDec2026Active(city: engine.data.city)
             || ConstructionMap48.isSearchActive(
                 city: engine.data.city)
         else { return [] }
@@ -2821,7 +2803,7 @@ struct StationsDirRow: View {
                     // wraps onto its own line instead
                     // of squeezing the operating badge
                     // (user screenshot 747A6FB0).
-                    Text("\(store.t("tt.first")) \(effDir.first ?? "—")  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
+                    Text("\(effDir.firstText { store.t($0) })  \(store.t("tt.last")) \(effDir.last ?? "—")\(effDir.estimated ? "（\(store.t("tt.est"))）" : "")")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .lineLimit(1)

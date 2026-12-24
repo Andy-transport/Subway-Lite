@@ -282,6 +282,11 @@ final class RealMapStore: ObservableObject {
     private var constructionCoordLoadingCity: String?
     private var constructionCoordGeneration = 0
     private var loadedPlanOverlay = false
+    /// December-face state the engine was built with;
+    /// 建设地图↔12月线网图 keeps planOverlay true, so
+    /// this is what forces the data reload between them
+    /// (full construction vs 22号线-only variant, C73).
+    private var loadedDec2026Overlay = false
     /// Tapped station (card open); nil = no card.
     @Published var selected: String? {
         didSet { bridge?.realMapStationCardDidChange(open: selected != nil) }
@@ -483,7 +488,9 @@ final class RealMapStore: ObservableObject {
         loadTrackData(c)
         loadStationExits(c)
         loadStructureData(c)
-        if c != city || engine == nil || planOverlay != loadedPlanOverlay {
+        if c != city || engine == nil
+            || planOverlay != loadedPlanOverlay
+            || dec2026Overlay != loadedDec2026Overlay {
             city = c
             selected = nil
             loadCity(c)
@@ -737,6 +744,11 @@ final class RealMapStore: ObservableObject {
             return lines.compactMap { line in
                 guard let lineName = line["line"] as? String
                 else { return nil }
+                // 石家庄1号线两端延伸 2026-12-26 转运营
+                // (C73): no longer construction drawing.
+                if c == "sjz", SjzLine1Dec26.active,
+                   SjzLine1Dec26.openedConstructionLines
+                    .contains(lineName) { return nil }
                 let stations = (line["stations"]
                     as? [[Any]] ?? []).compactMap {
                     tuple -> ConstructionCoordLine.Station? in
@@ -1816,12 +1828,19 @@ final class RealMapStore: ObservableObject {
             if let data = data {
                 let lang = self.bridge?.realMapSettingsStore?.effectiveLanguage ?? .zhHans
                 self.loadedPlanOverlay = self.planOverlay
+                self.loadedDec2026Overlay = self.dec2026Overlay
                 if self.planOverlay, c == "bj" {
-                    // Augmented copy carries 22号线/京雄快线;
-                    // give their stations real coordinates so
-                    // the lines/pins plot on the basemap.
-                    let aug = BjPlanData.augmented(data)
-                    for (name, coord) in BjPlanData.geoCoords {
+                    // Augmented copy carries 22号线/京雄快线
+                    // （建设地图） or 22号线 only (December
+                    // face, C73 — no 京雄快线 merge, no
+                    // construction insertions); give their
+                    // stations real coordinates so the
+                    // lines/pins plot on the basemap.
+                    let aug = BjPlanData.augmented(
+                        data, dec2026Only: self.dec2026Overlay)
+                    for (name, coord) in BjPlanData.geoCoords
+                    where !self.dec2026Overlay
+                        || BjPlanData.line22.contains(name) {
                         if var st = aug.stationByName[name] {
                             st.lat = coord.0; st.lng = coord.1
                             aug.stationByName[name] = st
@@ -3099,11 +3118,24 @@ final class RealMapStore: ObservableObject {
         // Same line gating as computeStationPins.
         let planInactive = e.city == "bj"
             && !BjPlanData.isActive(city: e.city)
+            && !dec2026Overlay
+        // December face (C73): even on a stale full
+        // construction engine, 京雄快线 / construction-
+        // insertion stations never snap or pin here.
+        let decExcluded: Set<String> =
+            dec2026Overlay && e.city == "bj"
+            ? BjPlanData.dec2026ExcludedStationNames : []
         var linesByStation: [String: [String]] = [:]
         for k in e.data.lineOrder {
             guard let l = e.data.lines[k] else { continue }
             if k == "JXB" || (planInactive && k == "22") { continue }
+            if dec2026Overlay,
+               k == "JX" || k.hasPrefix("CON")
+                || k.hasPrefix("BR-") { continue }
             for name in l.stations {
+                if decExcluded.contains(name) { continue }
+                if dec2026Overlay, k == "17",
+                   name == "广渠门外" { continue }
                 if k == "DAX",
                    !BjPlanData.displayedDaxStationSet.contains(name) {
                     continue
@@ -5470,6 +5502,12 @@ final class RealMapStore: ObservableObject {
         // rename and display-name dedupe as stationLines.
         let planInactive = e.city == "bj"
             && !BjPlanData.isActive(city: e.city)
+            && !dec2026Overlay
+        // December face exclusion, as in
+        // computeSnappedCoords (C73).
+        let decExcluded: Set<String> =
+            dec2026Overlay && e.city == "bj"
+            ? BjPlanData.dec2026ExcludedStationNames : []
         var badgesByStation: [String: [LineBadgeInfo]] = [:]
         badgesByStation.reserveCapacity(e.data.stations.count)
         // 建设地图 13/18 split (see computeLinePaths):
@@ -5482,12 +5520,18 @@ final class RealMapStore: ObservableObject {
         for k in e.data.lineOrder {
             guard let l = e.data.lines[k] else { continue }
             if k == "JXB" || (planInactive && k == "22") { continue }
+            if dec2026Overlay,
+               k == "JX" || k.hasPrefix("CON")
+                || k.hasPrefix("BR-") { continue }
             if bjSplit, k == "13" || k == "18" { continue }
             let displayName = k == "DAX" ? "大兴机场线" : l.name
             let badge = LineBadgeInfo(
                 key: k, name: displayName, color: l.color,
                 text: e.lineTextColor(l.color, k))
             for name in l.stations {
+                if decExcluded.contains(name) { continue }
+                if dec2026Overlay, k == "17",
+                   name == "广渠门外" { continue }
                 if k == "DAX",
                    !BjPlanData.displayedDaxStationSet.contains(name) {
                     continue
@@ -5527,6 +5571,7 @@ final class RealMapStore: ObservableObject {
             }
         }
         var pins: [StationPin] = e.data.stations.compactMap { st in
+            if decExcluded.contains(st.n) { return nil }
             // stationDisplayCoord applies the track snap, so
             // the dot sits on the alignment (see pin snap).
             guard let coord = stationDisplayCoord(st.n) else { return nil }

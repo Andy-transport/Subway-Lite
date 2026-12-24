@@ -36,12 +36,16 @@ final class TransferStore: ObservableObject {
     @Published var dataVersion = 0
     private var dataCache: [String: TransferCityData] = [:]
     private var loadGeneration = 0
-    /// 建设图检索 state the loaded engine was built with.
-    /// In Beijing plan-map mode (and only there) the transfer
-    /// page uses BjPlanData.augmented data, so 22号线/京雄快线
-    /// stations are selectable endpoints; normal modes keep
-    /// the operating-network data and never offer them.
-    private var planActive = false
+    /// Data variant the engine was built with
+    /// (BjPlanData.dataVariant: 0 operating, 1 full
+    /// construction, 2 December 22号线 only). In Beijing
+    /// plan-map mode the transfer page uses the full
+    /// BjPlanData.augmented data, so 22号线/京雄快线
+    /// stations are selectable endpoints; on the December
+    /// face only the 22号线 variant loads (京雄快线 and
+    /// the construction insertions stay unroutable);
+    /// normal modes keep the operating-network data.
+    private var dataVariant = 0
     private var planReloadPending = false
     private var pendingHistoryRun: SearchHistoryEntry?
 
@@ -250,7 +254,7 @@ final class TransferStore: ObservableObject {
         guard let bridge = bridge else { return }
         let c = bridge.transferCurrentCity
         accentColor = bridge.transferAccentColor()
-        if c != city || engine == nil || BjPlanData.isActive(city: c) != planActive {
+        if c != city || engine == nil || BjPlanData.dataVariant(city: c) != dataVariant {
             cityDidChange(c)
         } else {
             syncEngineLang()
@@ -273,13 +277,13 @@ final class TransferStore: ObservableObject {
             // Same city, but the 建设图 mode / 建设图检索 switch
             // changed since the engine was built: swap the data
             // set without wiping endpoints that remain valid.
-            if BjPlanData.isActive(city: c) != planActive {
+            if BjPlanData.dataVariant(city: c) != dataVariant {
                 reloadPlanMode()
             }
             return
         }
         city = c
-        planActive = BjPlanData.isActive(city: c)
+        dataVariant = BjPlanData.dataVariant(city: c)
         accentColor = bridge?.transferAccentColor() ?? accentColor
         endTrip()
         fromStation = nil; toStation = nil
@@ -305,7 +309,7 @@ final class TransferStore: ObservableObject {
     /// (and any route/trip using plan lines) are cleared when
     /// leaving plan mode, so normal modes cannot keep them.
     private func reloadPlanMode() {
-        planActive = BjPlanData.isActive(city: city)
+        dataVariant = BjPlanData.dataVariant(city: city)
         planReloadPending = true
         if let cached = dataCache[city] {
             installEngine(data: cached)
@@ -398,7 +402,10 @@ final class TransferStore: ObservableObject {
     private func installEngine(data: TransferCityData) {
         let lang = bridge?.transferSettingsStore?.effectiveLanguage ?? .zhHans
         let e = TransferEngine(
-            data: planActive ? BjPlanData.augmented(data) : data,
+            data: dataVariant == 2
+                ? BjPlanData.augmented(data, dec2026Only: true)
+                : (dataVariant == 1
+                    ? BjPlanData.augmented(data) : data),
             lang: lang)
         e.fromLineKey = fromLineKey
         e.toLineKey = toLineKey
@@ -621,7 +628,7 @@ final class TransferStore: ObservableObject {
         // Plan data also carries other construction-map names
         // with no routable line yet; endpoints must be served
         // by a line (22号线/京雄快线 included), never isolated.
-        return planActive ? list.filter { !$0.lines.isEmpty } : list
+        return dataVariant != 0 ? list.filter { !$0.lines.isEmpty } : list
     }
 
     /// Whether the suggestion panel should show for a field. Hidden
@@ -3345,8 +3352,10 @@ struct TransferHomeView: View {
             // label must not shift buttons off sidebar axis.
             .frame(width: 44)
             .padding(.top, DuoLayout.homeSideStackTop)
-            .padding(.leading, side == .leading ? 20 : 0)
-            .padding(.trailing, side == .leading ? 0 : 20)
+            .padding(.leading, side == .leading
+                     ? DuoLayout.sideToolEdgeInset(for: side) : 0)
+            .padding(.trailing, side == .leading
+                     ? 0 : DuoLayout.sideToolEdgeInset(for: side))
             .frame(maxWidth: .infinity,
                    alignment: side == .leading
                        ? .topLeading : .topTrailing)
