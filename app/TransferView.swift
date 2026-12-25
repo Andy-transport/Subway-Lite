@@ -3354,7 +3354,7 @@ struct TransferHomeView: View {
             // posture stacks the round buttons
             // vertically in its reserve column (left 20
             // / right 84 spec, 44pt button centred in
-            // the column = 20pt from the edge). Order
+            // the column axis). Order
             // city / walk / history keeps the walk
             // (query-time) button in its pre-history
             // second slot in every posture.
@@ -4479,10 +4479,9 @@ struct RouteResultsView: View {
                             .padding(.leading, 20)
                             // Tiled: 16pt trailing inside
                             // the 84pt reserve so the exit
-                            // button's +80 shift lands its
-                            // trailing edge 20pt from the
-                            // window edge, centred in the
-                            // reserve column (user
+                            // button's measured-axis shift
+                            // (tiledExitTrailingShift) lands it
+                            // on the sidebar axis (user
                             // 2026-12-19 spec; was 20, which
                             // left it 4pt off-axis). Non-
                             // tiled wide keeps 20; full-page
@@ -4576,7 +4575,7 @@ struct RouteResultsView: View {
                     // the detail pane carries its own ×;
                     // two × on one screen (landscape hid
                     // this one past the pane edge via the
-                    // +80 reserve shift). Keep only the
+                    // reserve-column shift). Keep only the
                     // detail's ×, which returns here.
                     if !store.detailOpen,
                        !DuoLayout.hasRightReserveColumn {
@@ -5778,8 +5777,8 @@ struct RouteDetailView: View {
         // C65: reserve-column exit button, out of flow
         // (see the header note above) — same settled
         // position as before (below the time / Wi-Fi
-        // stack, trailing edge 20pt from the window
-        // edge via the +80 shift), beside the raised
+        // stack, on the measured sidebar axis via
+        // tiledExitTrailingShift), beside the raised
         // summary card instead of above it. The card
         // stops at the reserve's leading edge, so the
         // button never covers card content.

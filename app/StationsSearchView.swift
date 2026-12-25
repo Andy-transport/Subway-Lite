@@ -773,7 +773,7 @@ struct StationsSearchHomeView: View {
     // chevron under it) vertically in the 84pt
     // reserve column, below the status stack and
     // above the sidebar capsule; a 44pt round button
-    // at trailing 20 sits centred in the column.
+    // on the measured sidebar axis sits centred.
     // Folded left-landscape mirrors to the left
     // column; inner portrait sits top-right below
     // the top status bar.
@@ -1029,8 +1029,8 @@ struct StationsSearchHomeView: View {
                     // centred in the right 84pt reserve
                     // column (row pads 16pt inside
                     // content stopping at the reserve
-                    // edge, +80 lands the trailing edge
-                    // 20pt from the window edge), below
+                    // edge, the measured-axis shift lands it
+                    // on the sidebar axis), below
                     // the status stack via the row's
                     // tiled top inset below — same as
                     // the detail / timetable headers.
@@ -1737,14 +1737,14 @@ struct StationsStationDetailView: View {
                                 .frame(width: DuoLayout.toolButtonSize,
                                        height: DuoLayout.toolButtonSize)
                                 // Reserve-column shift in
-                                // landscape (+80 into the
-                                // 84pt column, trailing 20);
+                                // landscape (measured-axis shift
+                                // into the reserve column);
                                 // tiled portrait has no right
-                                // column, so the shift is -4
+                                // column, so the shift is 16 - inset
                                 // there (row pads 16, landing
                                 // the 44pt button's trailing
-                                // edge 20pt from the window
-                                // edge, below the status bar).
+                                // edge on the top-trailing axis,
+                                // below the status bar).
                                 // iPad tiling: shift 0.
                                 .offset(x: DuoLayout.tiledExitTrailingShift)
                                 .accessibilityLabel(store.t("search.cancel"))
@@ -3322,8 +3322,8 @@ struct StationsFullDayTimetableView: View {
             // and the right sidebar/status strip.
             .padding(.leading, DuoLayout.isDuoWindow ? 20 : 16)
             // Trailing 16 (not 20) so the tiled exit
-            // button's +80 shift lands its trailing
-            // edge 20pt from the window edge, centred
+            // button's measured-axis shift lands it
+            // on the sidebar axis, centred
             // in the right 84pt column like the other
             // tiled headers (user 2026-12-19 spec).
             .padding(.trailing, 16)
