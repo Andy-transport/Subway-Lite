@@ -3224,9 +3224,20 @@ struct TransferHomeView: View {
     /// touching it). Unfolded / inner-portrait /
     /// left-landscape Duo and iPhone/iPad keep 16.
     private var homeTopTrailingPadding: CGFloat {
+        // C74 (user 2026-12-25 「主页卡片右边缘和
+        // 右边北京按钮对齐」): supersedes the
+        // reserve-leading-edge flush above — the
+        // card's right edge now aligns with the
+        // Beijing side button's right edge
+        // (sideToolEdgeInset from the window edge),
+        // extending into the 84pt reserve by
+        // 84 - inset. The card row sits above the
+        // side stack, so nothing overlaps.
         DuoLayout.homeSideStack == .trailing
             && !DuoLayout.isUnfolded(contentWidth: pageWidth)
-            ? 0 : 16
+            ? -(DuoLayout.reserveColumnWidth
+                - DuoLayout.sideToolEdgeInset(for: .trailing))
+            : 16
     }
 
     private var homeColumn: some View {
