@@ -4415,17 +4415,29 @@ struct TrainDetailView: View {
                     .listRowBackground(Color.clear)
             }
             Section {
-                HStack(spacing: 10) {
-                    if TrainFrontIcon.hasIcon(train) {
-                        TrainFrontIcon(entry: train, size: 96)
-                    }
-                    TrainLineBadge(entry: train, cityKey: cityKey, lang: store.effectiveLanguage).scaleEffect(0.72).frame(width: 84, height: 34, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(train.model).font(.title3.bold())
-                        if let cityName {
-                            Text(cityName).font(.subheadline).foregroundColor(.secondary)
+                // C75: long named-line badges (Innovia
+                // APM100/300R 珠江新城…旅客自动输送系统）
+                // overflowed the fixed 84pt frame and
+                // overlapped the model name. Badge now sits
+                // on its own row under icon+model, scaled
+                // down further the longer the line name is.
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        if TrainFrontIcon.hasIcon(train) {
+                            TrainFrontIcon(entry: train, size: 96)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(train.model).font(.title3.bold())
+                            if let cityName {
+                                Text(cityName).font(.subheadline).foregroundColor(.secondary)
+                            }
                         }
                     }
+                    let badgeScale: CGFloat = train.line.count > 14 ? 0.45 : 0.72
+                    TrainLineBadge(entry: train, cityKey: cityKey, lang: store.effectiveLanguage)
+                        .scaleEffect(badgeScale, anchor: .leading)
+                        .frame(height: 34 * badgeScale, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.vertical, 4)
             }
