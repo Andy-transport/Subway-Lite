@@ -161,16 +161,18 @@ rm -rf "$BUILD_DIR"; mkdir -p "$BUILD_DIR"
 # duo-sim-test (snapshot pushes made the branches conflict). Fetch
 # native-26h and archive it into the build copy; fall back to the
 # duo-sim-test tree only if the fetch fails (logged, version noted).
-PIN_SHA=299df0755eb808fbe5dffc41764a8eda877f0b79
+PIN_SHA=430aa3f42be1b6e2c3bd1127ade2ad4ee6072507
 if git fetch --depth 1 origin "$PIN_SHA" >> "$ART/fetch-native.log" 2>&1 \
    && git archive FETCH_HEAD | tar -x -C "$BUILD_DIR"; then
-  log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26C74"
-  grep -A1 MetroTrainBuild "$BUILD_DIR/app/Info.plist" | tail -1 >> "$SUMMARY" || true
-  if ! grep -q "26C74" "$BUILD_DIR/app/Info.plist"; then
-    log "FAIL pinned code is not 26C74; stopping, not testing another build as C59"
+  log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26C75"
+  TB=$(grep -A1 MetroTrainBuild "$BUILD_DIR/app/Info.plist" | tail -1 | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/' | tr -d '[:space:]')
+  log "MetroTrainBuild_in_plist=$TB (430aa3f is 26C75 splash reload skip: template.html web half only; Info.plist 26C75 bump lands in the next commit ed00dec)"
+  echo "MetroTrainBuild=$TB" >> "$SUMMARY"
+  if ! grep -q "MetroTrainBuild" "$BUILD_DIR/app/Info.plist"; then
+    log "FAIL pinned code has no MetroTrainBuild; stopping"
     exit 10
   fi
-  log "version_pinned=26C74 verified in Info.plist"
+  log "version_pinned=26C75 pinned_sha=$(git rev-parse --short FETCH_HEAD)"
 else
   log "FAIL fetch pinned C34 commit failed; stopping (no fallback build)"
   exit 10
@@ -218,7 +220,7 @@ for i, line in enumerate(lines):
 print("simulator inline metadata checks downgraded x%d" % patched)
 open('build.sh', 'w').write("\n".join(lines))
 PY
-# Simulator-only workaround (26C74): build.sh's new dSYM step leaves
+# Simulator-only workaround (26C74+, kept for 26C75): build.sh's new dSYM step leaves
 # .dSYM bundles inside Payload (Subway Tools.app + appex dirs) on the
 # Xcode 27.3 runner, so build.sh's own "IPA contains dSYM" gate fails
 # (official build-ipa job #251 on 26C74 failed the same way). Strip them
@@ -229,12 +231,13 @@ a='echo "== 4. package IPA =="\ncd build'
 b='echo "== 4. package IPA =="\nfind build/Payload -name "*.dSYM" -type d -prune -exec rm -rf {} + || true\ncd build'
 print("sim patch strip-dsym-from-payload x%d" % src.count(a))
 src=src.replace(a,b,1)
-# 26C74 gate also counts the zip directory entry timetable/ as an extra
+# 26C74 gate also counted the zip directory entry timetable/ as an extra (upstream 241e8a7 fixed it)
 # file; ignore directory entries when checking index.json-only.
 a2='appex_tt = sorted(n for n in names\n                  if n.startswith(app + "PlugIns/LiveActivityWidget.appex/timetable/"))'
-b2=a2+'\nappex_tt = [n for n in appex_tt if not n.endswith("/")]'
-print("sim patch timetable-gate-dir x%d" % src.count(a2))
-src=src.replace(a2,b2,1)
+n2=src.count(a2)
+if n2:
+    src=src.replace(a2,a2+'\nappex_tt = [n for n in appex_tt if not n.endswith("/")]',1)
+print("sim patch timetable-gate-dir old_pattern=%d (0 = upstream 241e8a7 dir-entry filter already present)" % n2)
 open('build.sh','w').write(src)
 PY
 # Simulator-only: skip What's New / welcome pages (iPad-verified;
@@ -640,14 +643,14 @@ sleep 10; shot main-home
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found in launchctl list"
 
-# == Core batch matrix (iter15, user 2026-12-18): 26C74 pinned ==
+# == Core batch matrix (iter15, user 2026-12-18): 26C75 pinned ==
 # 6 reachable forms x core items. half-landscape-split NOT reached
 # in gate batch: that column is unverified, no shots faked.
 # Inner-screen orient mapping is SWAPPED vs hinge names (gate
 # evidence): landscape-left -> portrait picture, portrait ->
 # landscape picture. Forms below use the swapped mapping and each
 # form first re-shoots ride home + pixel dims before its matrix.
-echo "== Core batch: 26C74, 6 forms x core items =="
+echo "== Core batch: 26C75, 6 forms x core items =="
 # iter16: run19 brew install hinge hit 240s timeout, hinge never
 # installed, all six forms silently stayed folded-portrait.
 # Retry with longer timeout; if hinge is still missing, FAIL the
