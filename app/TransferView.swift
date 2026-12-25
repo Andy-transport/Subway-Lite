@@ -3774,8 +3774,8 @@ struct TransferHomeView: View {
                     Group {
                         if !suggestions.isEmpty {
                             TransferSuggestionPanelView(
-                                list: suggestions,
-                                focused: $focused)
+                                focused: $focused,
+                                list: suggestions)
                         } else if suggestPending {
                             Color.clear.frame(height: 1)
                         } else {
