@@ -4335,10 +4335,13 @@ final class RealMapStore: ObservableObject {
             }
             flushRun()
         }
-        // Draw the deferred western section in both Beijing plan faces.
-        // Reuse existing station pins; solid stroke (C75);
-        // do not add it to the ordinary map or the routing graph.
-        if city == "bj", planOverlay,
+        // C77 (user 2026-12-25 红庙以西去掉，建设地图留):
+        // deferred western section only on the 建设地图
+        // face (planOverlay, not dec2026Overlay); the
+        // 地图 face (Dec-2026 variant) drops it. Solid
+        // stroke (C75); never on the ordinary map or in
+        // the routing graph.
+        if city == "bj", planOverlay, !dec2026Overlay,
            let west = line22WestPath() {
             out.append(west)
         }
@@ -5309,13 +5312,13 @@ final class RealMapStore: ObservableObject {
             }
             let splitSuppressed = bjSplit
                 && (k == "13" || k == "18")
-            // Dec-2026 face: the full 22-station order
-            // 东大桥—金台夕照—红庙—…—平谷， so the
-            // west stations get boxes and every box's
-            // neighbour chord runs along the real line.
+            // C77: Dec-2026/地图 face drops the west
+            // 暂缓段 stations （东大桥/金台夕照） — no
+            // 22号线 boxes west of 红庙 there; the
+            // 建设地图 keeps them via the construction
+            // estimated-outline block below.
             let names = dec22
-                ? Self.dec2026Line22WestStations
-                    + l.stations
+                ? l.stations
                 : l.stations.filter {
                     k != "DAX"
                         || BjPlanData.displayedDaxStationSet
