@@ -59,13 +59,13 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "安装包体积优化。",
+            "庆祝北京地铁22号线开通运营。",
         ],
         "zh-Hant": [
-            "安裝包體積優化。",
+            "慶祝北京地鐵22號線開通營運。",
         ],
         "en": [
-            "Smaller install size.",
+            "Celebrating the opening of Beijing Subway Line 22.",
         ],
     ]
     private static let c35Confirm: [String: String] = [

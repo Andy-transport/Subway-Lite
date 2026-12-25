@@ -124,27 +124,28 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
-    /// 2026-12-26 alternate icon (user 2026-12-23):
-    /// from that system date the app switches itself
-    /// to the Dec26 alternate icon. Mechanism only
-    /// until the artwork lands: it fires solely when
-    /// CFBundleAlternateIcons declares Dec26Icon, so
-    /// a build without the artwork is a no-op and no
-    /// placeholder image is invented.
+    /// Pink Line-22 commemorative alternate icon
+    /// (Dec26Icon artwork, user 2026-12-23). C81
+    /// (user 2026-12-25): switch to it immediately on
+    /// launch, not waiting for 2026-12-26 00:00; after
+    /// the pink window ends (2026-12-27) restore the
+    /// primary icon. Fires solely when
+    /// CFBundleAlternateIcons declares Dec26Icon, so a
+    /// build without the artwork is a no-op.
     static func applyDec26AlternateIconIfNeeded(
         _ application: UIApplication
     ) {
-        // C71: after the pink window ends, restore the
-        // primary icon — only when the Dec26 alternate is
-        // the one currently set, never overriding an icon
-        // the user picked themselves.
-        if !Dec26PinkTheme.active, Dec2026MapSwitch.active,
+        // After the pink window ends, restore the primary
+        // icon — only when the Dec26 alternate is the one
+        // currently set, never overriding an icon the
+        // user picked themselves.
+        if Dec26PinkTheme.ended,
            application.supportsAlternateIcons,
            application.alternateIconName == "Dec26Icon" {
             application.setAlternateIconName(nil) { _ in }
             return
         }
-        guard Dec2026MapSwitch.active,
+        guard !Dec26PinkTheme.ended,
               application.supportsAlternateIcons,
               application.alternateIconName != "Dec26Icon",
               let icons = Bundle.main.infoDictionary?[

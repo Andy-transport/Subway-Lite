@@ -816,6 +816,15 @@ enum Dec26PinkTheme {
         let now = Date()
         return now >= start && now < end
     }
+    /// Pink window over (2026-12-27 00:00 Asia/Shanghai):
+    /// the Dec26 alternate icon restores to primary then.
+    static var ended: Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let end = cal.date(from: DateComponents(
+                year: 2026, month: 12, day: 27)) else { return false }
+        return Date() >= end
+    }
     /// Beijing 22号线 colour as already carried in-app
     /// (PlanData / TransferEngine "F4C1CA").
     static let line22Hex = "F4C1CA"
