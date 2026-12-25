@@ -8603,11 +8603,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             && longSide > 0 && shortSide / longSide > 0.58
         let pad = !duo && shortSide >= 600
         let portrait = winSize.height >= winSize.width
-        // C71 pink window: the supplied pink light/dark
-        // posters replace every geometry variant for the
-        // day; outside the window the pick below is
-        // exactly as before.
-        let pink = Dec26PinkTheme.active
+        // Pink Line-22 posters replace every geometry
+        // variant. C81 (user 2026-12-25): effective
+        // immediately, not waiting for 2026-12-26 00:00;
+        // from 2026-12-27 the pick below is exactly as
+        // before.
+        let pink = !Dec26PinkTheme.ended
         let name = pink
             ? (dark ? "SplashDec26PinkDark" : "SplashDec26Pink")
             : (pad && portrait)
