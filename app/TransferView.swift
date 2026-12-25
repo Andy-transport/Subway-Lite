@@ -4745,6 +4745,29 @@ struct RouteResultsView: View {
 // switch or on open (first-launch zero-download rule intact:
 // every download here is a tap).
 
+/// C74 Duo切换城市高度 (user 2026-12-25 screenshot):
+/// in the tiled pane the navigation bar is hidden, so
+/// the .navigationBarDrawer searchable field rendered
+/// as a tall blank strip between the title row and
+/// the first city row (search field itself invisible).
+/// Tiled uses an in-content search field instead (see
+/// header below); push layout keeps the drawer.
+private struct CitySearchableModifier: ViewModifier {
+    let enabled: Bool
+    @Binding var query: String
+    let prompt: String
+    func body(content: Content) -> some View {
+        if enabled {
+            content.searchable(
+                text: $query,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: prompt)
+        } else {
+            content
+        }
+    }
+}
+
 struct TransferCityPickerView: View {
     @EnvironmentObject var store: TransferStore
     @EnvironmentObject var settings: SettingsStore
@@ -4788,12 +4811,46 @@ struct TransferCityPickerView: View {
                         .foregroundColor(.primary)
                         .frame(width: DuoLayout.toolButtonSize,
                                height: DuoLayout.toolButtonSize)
-                        .offset(x: DuoLayout.tiledExitTrailingShift)
+                        // C74 height fix (user 2026-12-25
+                        // Duo screenshot): title row no
+                        // longer drops 104pt with the
+                        // exit button — title/search/list
+                        // start at the pane top like the
+                        // left column; only the exit
+                        // button offsets down into the
+                        // reserve column below the
+                        // time / Wi-Fi stack.
+                        .offset(x: DuoLayout.tiledExitTrailingShift,
+                                y: DuoLayout.tiledHeaderTopInset)
                         .accessibilityLabel(settings.t("search.cancel"))
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 10 + DuoLayout.tiledHeaderTopInset)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
+                .background(Color(uiColor: .systemGroupedBackground))
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(.secondary)
+                    TextField(settings.t("city.searchPh"),
+                              text: $cityQuery)
+                        .textFieldStyle(.plain)
+                        .autocorrectionDisabled()
+                    if !cityQuery.isEmpty {
+                        Button {
+                            cityQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundColor(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color(uiColor: .tertiarySystemFill),
+                            in: RoundedRectangle(cornerRadius: 10))
+                .padding(.horizontal, 16)
                 .padding(.bottom, 6)
                 .background(Color(uiColor: .systemGroupedBackground))
             }
@@ -4906,7 +4963,9 @@ struct TransferCityPickerView: View {
         // this capsule path never had the field Settings got in
         // 26A60; .always keeps the drawer open under the inline
         // title instead of hiding until pull-down.
-        .searchable(text: $cityQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: settings.t("city.searchPh"))
+        .modifier(CitySearchableModifier(
+            enabled: !tiledPane, query: $cityQuery,
+            prompt: settings.t("city.searchPh")))
         .onChange(of: store.city) { _ in cityQuery = "" }
         .onAppear {
             settings.fetchMapState()

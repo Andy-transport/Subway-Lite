@@ -1746,13 +1746,22 @@ struct StationsStationDetailView: View {
                                 // edge on the top-trailing axis,
                                 // below the status bar).
                                 // iPad tiling: shift 0.
-                                .offset(x: DuoLayout.tiledExitTrailingShift)
+                                // C74 height fix (user
+                                // 2026-12-25 Duo screenshot):
+                                // title/content start at
+                                // the pane top; only the
+                                // exit button offsets down
+                                // below the time / Wi-Fi
+                                // stack in the reserve
+                                // column.
+                                .offset(x: DuoLayout.tiledExitTrailingShift,
+                                        y: DuoLayout.tiledHeaderTopInset)
                                 .accessibilityLabel(store.t("search.cancel"))
                             }
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 16)
-                        .padding(.top, 14 + DuoLayout.tiledHeaderTopInset)
+                        .padding(.top, 14)
                         if let en = engine.stationEnglishName(station),
                            en != engine.stNameStr(station) {
                             StationEnglishSubtitle(engine: engine, station: station,
