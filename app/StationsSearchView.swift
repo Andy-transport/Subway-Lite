@@ -390,7 +390,7 @@ struct StationsSearchRootView: View {
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageWidth = g.size.width }
-                .onChange(of: g.size.width) { pageWidth = $0 }
+                .onChange(of: g.size.width) { if abs($0 - pageWidth) > 0.5 { pageWidth = $0 } }
         })
         // Re-presenting the page can land straight on a
         // sub-page the store still holds (dismiss resets
@@ -579,7 +579,7 @@ struct StationsSearchHomeView: View {
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageWidth = g.size.width }
-                .onChange(of: g.size.width) { pageWidth = $0 }
+                .onChange(of: g.size.width) { if abs($0 - pageWidth) > 0.5 { pageWidth = $0 } }
         })
         .background(pageBackground)
         .overlay(alignment: .top) { duoSearchSideStack }
@@ -1197,7 +1197,7 @@ struct StationsSearchHomeView: View {
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { if !tiled { pageWidth = g.size.width } }
-                .onChange(of: g.size.width) { if !tiled { pageWidth = $0 } }
+                .onChange(of: g.size.width) { if !tiled, abs($0 - pageWidth) > 0.5 { pageWidth = $0 } }
         })
         .background(pageBackground)
         .ignoresSafeArea(.container, edges: .bottom)
@@ -1854,7 +1854,7 @@ struct StationsStationDetailView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .onAppear { pageWidth = geo.size.width }
-        .onChange(of: geo.size.width) { pageWidth = $0 }
+        .onChange(of: geo.size.width) { if abs($0 - pageWidth) > 0.5 { pageWidth = $0 } }
         .onChange(of: station) { _ in featuredExpanded = false }
         }
         // System back button + swipe-back (pushed page); the

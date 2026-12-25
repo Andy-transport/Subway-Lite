@@ -310,7 +310,7 @@ struct SettingsRootView: View {
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageWidth = g.size.width }
-                .onChange(of: g.size.width) { pageWidth = $0 }
+                .onChange(of: g.size.width) { if abs($0 - pageWidth) > 0.5 { pageWidth = $0 } }
         })
         .onChange(of: path.count) { count in
             if !tiledLayout {

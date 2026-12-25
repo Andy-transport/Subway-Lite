@@ -75,6 +75,7 @@ final class TransferHostingController: UIViewController {
         let root = AnyView(
             NavigationStack { TransferHomeView() }
                 .environmentObject(store)
+                .environmentObject(store.suggestStore)
                 .environmentObject(settingsStore)
         )
         let hc = UIHostingController(rootView: root)
@@ -399,6 +400,10 @@ extension MapViewController: TransferBridge {
         // Park every piece of web transfer chrome: the native page
         // replaces it all (card / search / actions / depart circle /
         // sort tabs / detail buttons).
+        // C82: web chrome back buttons never ride over the
+        // native transfer page (city-pill overlap).
+        backButton?.isHidden = true
+        if subChromeOpen { setSubChromeVisible(false) }
         transferCard.isHidden = true
         transferSearchButton.isHidden = true
         hideActionButtons()

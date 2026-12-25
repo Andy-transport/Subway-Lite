@@ -124,37 +124,20 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
-    /// Pink Line-22 commemorative alternate icon
-    /// (Dec26Icon artwork, user 2026-12-23). C81
-    /// (user 2026-12-25): switch to it immediately on
-    /// launch, not waiting for 2026-12-26 00:00; after
-    /// the pink window ends (2026-12-27) restore the
-    /// primary icon. Fires solely when
-    /// CFBundleAlternateIcons declares Dec26Icon, so a
-    /// build without the artwork is a no-op.
+    /// 26C82: the pink Line-22 artwork IS the primary
+    /// AppIcon (make_iconset.py / build.sh), so there is
+    /// no Dec26Icon alternate any more. Clear a stale
+    /// Dec26 alternate left set by C81 so it can never
+    /// override the primary (e.g. after a later build
+    /// restores the blue primary); any other alternate
+    /// the user picked themselves is untouched.
     static func applyDec26AlternateIconIfNeeded(
         _ application: UIApplication
     ) {
-        // After the pink window ends, restore the primary
-        // icon — only when the Dec26 alternate is the one
-        // currently set, never overriding an icon the
-        // user picked themselves.
-        if Dec26PinkTheme.ended,
-           application.supportsAlternateIcons,
+        if application.supportsAlternateIcons,
            application.alternateIconName == "Dec26Icon" {
             application.setAlternateIconName(nil) { _ in }
-            return
         }
-        guard !Dec26PinkTheme.ended,
-              application.supportsAlternateIcons,
-              application.alternateIconName != "Dec26Icon",
-              let icons = Bundle.main.infoDictionary?[
-                  "CFBundleIcons"] as? [String: Any],
-              let alternates = icons[
-                  "CFBundleAlternateIcons"] as? [String: Any],
-              alternates["Dec26Icon"] != nil
-        else { return }
-        application.setAlternateIconName("Dec26Icon") { _ in }
     }
 
     // Explicitly hand the system the scene configuration (build 42):
@@ -3275,8 +3258,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // 1. Hide: fade to 0, then hide for real and restore alpha 1 so
     // the next show starts clean. A re-open during the fade-out
     // cancels it (subChromeClosing flag + removing the animations).
-    func setSubChromeVisible(_ visible: Bool) {
+    func setSubChromeVisible(_ visibleIn: Bool) {
         guard let glass = subHeaderGlass, let button = subViewBackButton else { return }
+        // C82: sub-view chrome belongs to web pages (more /
+        // map timetable). A late web post must never raise
+        // its back chevron over a native tab page (the
+        // transfer city-pill overlap screenshot).
+        let visible = visibleIn
+            && currentTab != "transfer"
+            && currentTab != "stations"
+            && currentTab != "notes"
         // 26E127 fix 12: track the real subview-open state here
         // (the subView handler's setTopChromeHidden(false) after a
         // close must not re-show a back button with no subview
@@ -8608,19 +8599,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // immediately, not waiting for 2026-12-26 00:00;
         // from 2026-12-27 the pick below is exactly as
         // before.
-        let pink = !Dec26PinkTheme.ended
-        let name = pink
-            ? (dark ? "SplashDec26PinkDark" : "SplashDec26Pink")
-            : (pad && portrait)
-            ? (dark ? "SplashIPadPortraitDark" : "SplashIPadPortrait")
-            : (duoInner && portrait)
-                ? (dark ? "SplashDuoInnerPortraitDark"
-                        : "SplashDuoInnerPortrait")
-                : (pad || duoInner)
-                    ? (dark ? "SplashIPadDark" : "SplashIPad")
-                    : duoOuter
-                        ? (dark ? "SplashDuoOuterDark" : "SplashDuoOuter")
-                        : (dark ? "SplashSTDark" : "SplashST")
+        // C82 (user 2026-12-26 隐藏原来蓝色启动图，只粉色):
+        // pink poster on every geometry, no date window;
+        // the blue posters no longer ship in the bundle.
+        _ = (pad, duoInner, duoOuter)
+        let pink = true
+        let name = dark ? "SplashDec26PinkDark" : "SplashDec26Pink"
         // Loose .jpg in the bundle: UIImage(named:) can miss a
         // bare .jpg, so load by explicit path first.
         var image: UIImage?
@@ -10119,6 +10103,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // down with it (the mode itself stays remembered).
         if key != "map" && realMapActive { dismissNativeRealMap() }
         currentTab = key
+        refreshWebBackButtonVisibility()
         // Bar visibility folds in currentTab (sub-page flags
         // only hide their own tab's bar) — recompute on every
         // tab change or a sub-page flag cleared/set on the
@@ -11846,9 +11831,31 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
     }
 
+    /// Web-history back button visibility (C82 screenshot
+    /// bug: the chevron sat over the transfer page's city
+    /// pill, hiding 北京). canGoBack alone showed it on
+    /// every tab, including the native pages that cover
+    /// the web view. It belongs to the web map page only;
+    /// native tabs (transfer/stations/notes/more) and the
+    /// launch gates never show it, and it never doubles
+    /// the sub-view back button in the same corner.
+    func refreshWebBackButtonVisibility() {
+        guard backButton != nil else { return }
+        let subUp = subViewBackButton != nil
+            && !subViewBackButton.isHidden
+        backButton.isHidden = !(webView.canGoBack
+            && currentTab == "map"
+            && !splashShowing && !whatsNewShowing
+            && !PrivacyGate.shared.isShowing
+            && !subUp)
+        if !backButton.isHidden {
+            view.bringSubviewToFront(backButton)
+        }
+    }
+
     override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
         if keyPath == "canGoBack" {
-            backButton.isHidden = !webView.canGoBack
+            refreshWebBackButtonVisibility()
         }
     }
 

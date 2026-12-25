@@ -17,7 +17,7 @@
 			// C81 (user 2026-12-25): splash poster turns pink
 			// immediately, not waiting for midnight; restores
 			// 2026-12-27. Other pink surfaces keep the window.
-			window.__dec26PinkSplashActive = function () { var t = Date.now() + 8 * 3600 * 1000; return t < Date.UTC(2026, 11, 27); };
+			window.__dec26PinkSplashActive = function () { return true; }; // C82 pink splash only, blue hidden, no date window
 			window.XIONGAN_LOGO = "data:image/png;base64,/*__XIONGAN_LOGO__*/";
 			window.METRO_ROUTES = /*__METRO_ROUTES__*/null;
 			window.BJ_LINE_MAP = /*__BJ_LINE_MAP__*/"";

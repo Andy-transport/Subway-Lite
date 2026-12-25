@@ -77,7 +77,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C81" else { return nil }
+        guard build == "26C82" else { return nil }
         return Self.c35Lines[language]
     }
 

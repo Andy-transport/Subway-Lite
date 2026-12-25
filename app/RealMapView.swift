@@ -8638,7 +8638,11 @@ struct CardScrollArea<Content: View>: View {
         }
         .frame(height: min(contentHeight, cap))
         .animation(.easeInOut(duration: 0.22), value: contentHeight)
-        .onPreferenceChange(CardContentHeightKey.self) { contentHeight = $0 }
+        .onPreferenceChange(CardContentHeightKey.self) {
+            // C82 half-pixel gate: sub-pixel jitter must not
+            // re-layout + restart the height animation.
+            if abs($0 - contentHeight) > 0.5 { contentHeight = $0 }
+        }
     }
 }
 

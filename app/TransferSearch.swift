@@ -56,6 +56,49 @@ extension TransferEngine {
         return out
     }
 
+    /// C82 prebuilt index (built once per engine in init):
+    /// per-station match fields + line-order presort.
+    /// Guard switches are not baked in (see entry doc).
+    func buildSuggestIndex() {
+        var rank: [String: Int] = [:]
+        var pos: [String: Int] = [:]
+        for (li, key) in data.lineOrder.enumerated() {
+            for (si, name) in (data.lines[key]?.stations ?? [])
+                .enumerated() where rank[name] == nil {
+                rank[name] = li
+                pos[name] = si
+            }
+        }
+        if lineRankCache == nil {
+            lineRankCache = (rank, pos)
+        }
+        suggestIndex = data.stations.enumerated().map { i, st in
+            var fields = [st.n, transferToHant(st.n), st.py, st.ini]
+            for a in st.aliases {
+                fields += [a.n, transferToHant(a.n), a.py, a.ini,
+                           a.en.lowercased()]
+            }
+            return TransferSuggestIndexEntry(
+                station: st, fields: fields, originalIndex: i)
+        }.sorted { a, b in
+            let ra = rank[a.station.n] ?? 9999
+            let rb = rank[b.station.n] ?? 9999
+            if ra != rb { return ra < rb }
+            let pa = pos[a.station.n] ?? 9999
+            let pb = pos[b.station.n] ?? 9999
+            if pa != pb { return pa < pb }
+            return a.originalIndex < b.originalIndex
+        }
+    }
+
+    /// Names passing the current construction/December
+    /// guard, evaluated fresh per query (switch flips do
+    /// not rebuild the engine). planGuarded filters purely
+    /// by name predicates, so a name set is equivalent.
+    private func guardedNames() -> Set<String> {
+        Set(planGuarded(data.stations).map { $0.n })
+    }
+
     func resolveStation(_ q0: String?) -> TransferStation? {
         guard var q = q0 else { return nil }
         q = q.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -116,18 +159,22 @@ extension TransferEngine {
             .map { String($0) }.joined()
         q = q.filter { !$0.isWhitespace }.lowercased()
         if q.isEmpty { return [] }
-        var matched: [TransferStation] = []
-        for st in planGuarded(data.stations) {
-            if st.n.contains(q) || transferToHant(st.n).contains(q)
-                || st.py.contains(q) || st.ini.contains(q) || st.matchesAlias(q) {
-                matched.append(st)
-            }
-        }
+        // C82: scan the prebuilt, line-order-presorted
+        // index; dedupe by name and stop at 8 (equivalent
+        // to the old match-all + sort + cap — see
+        // TransferSuggestIndexEntry). Guard re-evaluated
+        // per query, never baked into the index.
+        let guarded = guardedNames()
         var seenNames = Set<String>()
-        matched = sortByLineOrder(matched).filter { seenNames.insert($0.n).inserted }
         var out: [Suggestion] = []
-        for st in matched where out.count < 8 {
-            out.append(Suggestion(st: st, lines: searchStationLines(st.n)))
+        for entry in suggestIndex where out.count < 8 {
+            let st = entry.station
+            guard guarded.contains(st.n),
+                  entry.fields.contains(where: { $0.contains(q) }),
+                  seenNames.insert(st.n).inserted
+            else { continue }
+            out.append(Suggestion(st: st,
+                                  lines: searchStationLines(st.n)))
         }
         return out
     }
@@ -148,10 +195,20 @@ extension TransferEngine {
         if q.isEmpty {
             list = planGuarded(data.stations)
         } else {
-            list = Array(planGuarded(data.stations).filter {
-                $0.n.contains(q) || transferToHant($0.n).contains(q)
-                    || $0.py.contains(q) || $0.ini.contains(q) || $0.matchesAlias(q)
-            }.prefix(40))
+            // C82: same original-order match + prefix(40)
+            // semantics, over the prebuilt index fields
+            // (no per-key Traditional conversion).
+            let guarded = guardedNames()
+            list = Array(suggestIndex
+                .filter {
+                    guarded.contains($0.station.n)
+                        && $0.fields.contains(where: {
+                            $0.contains(q)
+                        })
+                }
+                .sorted { $0.originalIndex < $1.originalIndex }
+                .prefix(40)
+                .map { $0.station })
         }
         var seen = Set<String>()
         return sortByLineOrder(list).filter { seen.insert($0.n).inserted }

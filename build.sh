@@ -819,7 +819,7 @@ echo "PrivacyInfo.xcprivacy verified in app, both appex and Watch bundles"
 # Per-app language (iOS Settings > Subway tools > Language): the .lproj
 # folders make iOS offer the language choice; CFBundleLocalizations lists them.
 for _l in en zh-Hans zh-Hant es-MX ja de pt-BR; do cp -r "app/${_l}.lproj" "build/Payload/Subway Tools.app/"; done
-xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26B66.storyboardc" --sdk iphoneos app/LaunchScreen26B66.storyboard
+xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26C82.storyboardc" --sdk iphoneos app/LaunchScreen26C82.storyboard
 cp web/offline/index.html "build/Payload/Subway Tools.app/web/index.html"
 # C81: inline base64 images externalised by build_offline.py to
 # web/offline/img/<sha256-16>.<ext>; index.html references them
@@ -911,32 +911,22 @@ test -s "build/Payload/Subway Tools.app/TrainSpecIcon.png" || { echo "ERROR: Tra
 # user-supplied 'Subway Tools' posters, picked by dark/light only.
 # C81: the unreferenced per-city posters (SY..WX) no longer ride
 # in the bundle, native or web-inline; sources stay in the repo.
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashST.jpg','wb').write(base64.b64decode(open('app/splash-st.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSTDark.jpg','wb').write(base64.b64decode(open('app/splash-st-dark.b64').read()))"
 # iPad launch posters (26A78, user-supplied landscape pair; light
 # edited 城轨通->轻地铁 + nose logo->A): native/web splash on iPad
 # LANDSCAPE only, aspect-fill; iPad portrait uses the SplashST
 # (iPhone) pair above enlarged aspect-fill (2026-12-16).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPad.jpg','wb').write(base64.b64decode(open('app/splash-ipad.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPadDark.jpg','wb').write(base64.b64decode(open('app/splash-ipad-dark.b64').read()))"
 # iPad portrait launch posters (2026-12-18, user pair 1206x1609):
 # iPad portrait only, picked in refreshSplashImage; iPad landscape
 # keeps the SplashIPad pair above.
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPadPortrait.jpg','wb').write(base64.b64decode(open('app/splash-ipad-portrait.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPadPortraitDark.jpg','wb').write(base64.b64decode(open('app/splash-ipad-portrait-dark.b64').read()))"
 # iPhone Duo inner-screen portrait posters (2026-12-18, user pair
 # 1206x1714): unfolded Duo portrait only; inner landscape keeps
 # the SplashIPad pair, folded outer keeps SplashDuoOuter below.
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoInnerPortrait.jpg','wb').write(base64.b64decode(open('app/splash-duo-inner-portrait.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoInnerPortraitDark.jpg','wb').write(base64.b64decode(open('app/splash-duo-inner-portrait-dark.b64').read()))"
 # iPhone Duo outer-screen launch posters (2026-12-17, user pair,
 # 1206x1755): folded Duo only, picked in refreshSplashImage by
 # window size (short side 445-600pt, squarish aspect — regular
 # iPhones stay <=440pt short side, unfolded Duo inner is 600pt+).
 # Unfolded Duo (inner screen) reuses the SplashIPad pair above
 # (user 2026-12-17: 内屏同iPad), no extra files.
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoOuter.jpg','wb').write(base64.b64decode(open('app/splash-duo-outer.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoOuterDark.jpg','wb').write(base64.b64decode(open('app/splash-duo-outer-dark.b64').read()))"
 # C71 pink window (2026-12-26): supplied pink splash pair +
 # Beijing Temple-of-Heaven pink mark, picked at runtime only
 # inside the window (Dec26PinkTheme); originals untouched.
@@ -958,19 +948,21 @@ dead = ["Splash.jpg", "SplashDark.jpg"] + [
     for c in ("SY", "SH", "HB", "DL", "JH", "CZ", "CQ", "CC",
               "SZ", "CD", "QD", "SJZ", "TJ", "WX")
     for d in ("", "Dark")]
-live = ["SplashST.jpg", "SplashSTDark.jpg", "SplashIPad.jpg",
-        "SplashIPadDark.jpg", "SplashIPadPortrait.jpg",
-        "SplashIPadPortraitDark.jpg", "SplashDuoInnerPortrait.jpg",
-        "SplashDuoInnerPortraitDark.jpg", "SplashDuoOuter.jpg",
-        "SplashDuoOuterDark.jpg", "SplashDec26Pink.jpg",
-        "SplashDec26PinkDark.jpg"]
+# C82: pink splash only — every blue poster is dead.
+dead += ["SplashST.jpg", "SplashSTDark.jpg", "SplashIPad.jpg",
+         "SplashIPadDark.jpg", "SplashIPadPortrait.jpg",
+         "SplashIPadPortraitDark.jpg",
+         "SplashDuoInnerPortrait.jpg",
+         "SplashDuoInnerPortraitDark.jpg",
+         "SplashDuoOuter.jpg", "SplashDuoOuterDark.jpg"]
+live = ["SplashDec26Pink.jpg", "SplashDec26PinkDark.jpg"]
 bad = [n for n in dead if (app / n).exists()]
 missing = [n for n in live if not (app / n).exists()]
 if bad or missing:
     print("ERROR: splash set wrong, dead present=%s live missing=%s"
           % (bad, missing), file=sys.stderr)
     sys.exit(1)
-print("splash set verified: 12 live posters, 30 dead copies absent")
+print("splash set verified: pink pair only, blue posters absent")
 PYEOF
 echo "== 3b. Siri data resources (26E113: same sources as the web pages) =="
 # The query intents in AppIntents.swift answer from the app's own
@@ -1489,7 +1481,6 @@ fi
   --minimum-deployment-target 16.0 \
   --target-device iphone --target-device ipad \
   --app-icon AppIcon \
-  --alternate-app-icon Dec26Icon \
   --output-partial-info-plist "$ICON_PARTIAL" \
   "$ICON_XCASSETS"
 if [ ! -f "$APP_DIR/Assets.car" ]; then
@@ -1553,13 +1544,52 @@ with open(app_plist_path, "wb") as f:
 print("merged icon keys into the bundle Info.plist:", ", ".join(sorted(merged)))
 PYEOF
 
+# 26C82: pink Line-22 artwork is the PRIMARY icon. actool
+# compiled it into Assets.car above; overwrite every loose
+# AppIcon*.png fallback (decoded blue from icons.json in
+# step 3 / regenerated by actool) with the same pink art,
+# resized with sips, so no surface (TestFlight list,
+# Settings, fallback) can show the blue icon. Dark loose
+# variants come from the dark pink master.
+python3 -c "import base64; open('build/dec26-icon.png','wb').write(base64.b64decode(open('app/dec26-icon.b64').read())); open('build/dec26-icon-dark.png','wb').write(base64.b64decode(open('app/dec26-icon-dark.b64').read()))"
+cp build/dec26-icon.png "$APP_DIR/AppIcon1024.png"
+cp build/dec26-icon-dark.png "$APP_DIR/AppIcon1024~dark.png"
+for spec in "180 AppIcon60x60@3x.png" "167 AppIcon83.5x83.5@2x.png" "152 AppIcon76x76@2x.png" "120 AppIcon60x60@2x.png" "87 AppIcon29x29@3x.png" "80 AppIcon40x40@2x.png"; do
+  set -- $spec
+  sips -z "$1" "$1" build/dec26-icon.png --out "$APP_DIR/$2" >/dev/null
+  sips -z "$1" "$1" build/dec26-icon-dark.png --out "$APP_DIR/${2%.png}~dark.png" >/dev/null
+done
+python3 - <<'PYEOF'
+import base64, hashlib, pathlib, struct, sys
+app = pathlib.Path("build/Payload/Subway Tools.app")
+for name, src in (("AppIcon1024.png", "app/dec26-icon.b64"),
+                  ("AppIcon1024~dark.png", "app/dec26-icon-dark.b64")):
+    want = hashlib.sha256(base64.b64decode(
+        pathlib.Path(src).read_text().strip())).hexdigest()
+    got = hashlib.sha256((app / name).read_bytes()).hexdigest()
+    if want != got:
+        sys.exit("ERROR: loose %s is not the pink master" % name)
+for name, px in (("AppIcon60x60@3x.png", 180),
+                 ("AppIcon83.5x83.5@2x.png", 167),
+                 ("AppIcon76x76@2x.png", 152),
+                 ("AppIcon60x60@2x.png", 120),
+                 ("AppIcon29x29@3x.png", 87),
+                 ("AppIcon40x40@2x.png", 80)):
+    for variant in (name, name[:-4] + "~dark.png"):
+        raw = (app / variant).read_bytes()
+        w, h = struct.unpack(">II", raw[16:24])
+        if (w, h) != (px, px):
+            sys.exit("ERROR: %s is %dx%d, expected %d" % (variant, w, h, px))
+print("verified: loose primary icons are the pink artwork, all sizes")
+PYEOF
+
 # Watch icon catalog: same 1024 master (app/icons.json), single-
 # size watchOS entry, compiled into the Watch bundle. Unlike
 # the iPhone icon above this is warn-only: the watch packaging
 # is new and unverified on device, and a missing watch icon
 # must not take the whole IPA down with it — the loose master
 # PNG rides along as fallback either way.
-python3 -c "import base64,json; open('$WATCH_DIR/AppIcon1024.png','wb').write(base64.b64decode(json.load(open('app/icons.json'))['AppIcon1024.png']))"
+python3 -c "import base64; open('$WATCH_DIR/AppIcon1024.png','wb').write(base64.b64decode(open('app/dec26-icon.b64').read()))"  # C82 pink primary
 WATCH_XCASSETS="build/WatchAssets.xcassets"
 WATCH_PARTIAL="$PWD/build/watch-icon-partial.plist"
 rm -rf "$WATCH_XCASSETS" "$WATCH_PARTIAL"

@@ -27,8 +27,67 @@ enum TransferField {
     case from, to
 }
 
+/// C82 small suggestion store (葳蕤方案 1d+2): owns ONLY
+/// the suggestion domain — debounced query snapshot,
+/// published results, generation token. Query/station
+/// truth stays in TransferStore (many writers); this
+/// store receives snapshots and publishes results, so a
+/// result publish re-renders only observers of this
+/// store, not via the big store's objectWillChange.
+/// 80 ms debounce: rapid keys cancel the pending task;
+/// the generation check drops any stale publish (field
+/// switch / pick / clear / city change clear instantly
+/// through clear(), never waiting out the debounce).
+final class TransferSuggestStore: ObservableObject {
+    @Published private(set) var field: TransferField?
+    @Published private(set) var query: String = ""
+    @Published private(set) var results:
+        [TransferEngine.Suggestion] = []
+    /// True when results correspond to field+query.
+    @Published private(set) var settled = false
+    private var task: Task<Void, Never>?
+    private var generation = 0
+
+    func schedule(field: TransferField?, query: String,
+                  compute: @escaping ()
+                      -> [TransferEngine.Suggestion]) {
+        generation += 1
+        let gen = generation
+        task?.cancel()
+        guard let field = field, !query.isEmpty else {
+            clear()
+            return
+        }
+        settled = false
+        task = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 80_000_000)
+            guard let self = self, !Task.isCancelled,
+                  gen == self.generation else { return }
+            self.results = compute()
+            self.field = field
+            self.query = query
+            self.settled = true
+        }
+    }
+
+    func clear() {
+        generation += 1
+        task?.cancel()
+        task = nil
+        field = nil
+        query = ""
+        results = []
+        settled = false
+    }
+}
+
 final class TransferStore: ObservableObject {
     weak var bridge: TransferBridge?
+    /// C82 suggestion sub-store (see TransferSuggestStore).
+    /// A child object: its publishes do NOT forward through
+    /// this store, which is the isolation wanted; views
+    /// observe it directly via the environment.
+    let suggestStore = TransferSuggestStore()
 
     // Engine + data
     private(set) var engine: TransferEngine?
@@ -298,6 +357,7 @@ final class TransferStore: ObservableObject {
         nearbyList = []; smartList = []; nearbyMsg = ""; nearbyLoading = false; nearbyNote = ""
         userLat = nil; userLng = nil
         suggestFor = nil
+        suggestStore.clear()
         pageTripIdx = nil
         transferFocus = -1; editAltFor = -1; editMsg = ""
         loadCity(c)
@@ -413,6 +473,7 @@ final class TransferStore: ObservableObject {
         e.searchDate = searchDate
         e.avoidOutTransfers = avoidOut
         engine = e
+        suggestStore.clear()
         dataReady = true
         dataVersion += 1
         if planReloadPending {
@@ -474,6 +535,7 @@ final class TransferStore: ObservableObject {
         }
         if changed {
             suggestFor = nil
+            suggestStore.clear()
             endTripIfRouteInvalidated()
             routeResult = nil; routeResultIdx = -1; routeList = []; routeError = ""
         }
@@ -571,6 +633,7 @@ final class TransferStore: ObservableObject {
         // cannot resurface from stale state.
         bridge?.transferEvaluateJS("window.metroApp && (window.metroApp.smartList = [], window.metroApp.nearbyList = [], window.metroApp.nearbyMsg = '', window.metroApp.nearbyNote = '', window.metroApp.nearbyLoading = false, window.metroApp.userLat = null, window.metroApp.userLng = null)", completion: nil)
         suggestFor = nil
+        suggestStore.clear()
         pushEndpointsToWeb()
     }
 
@@ -612,6 +675,7 @@ final class TransferStore: ObservableObject {
 
     func swapStations() {
         viaStations = []
+        suggestStore.clear()
         let st = fromStation; fromStation = toStation; toStation = st
         let q = fromQuery; fromQuery = toQuery; toQuery = q
         let ln = fromLineKey; fromLineKey = toLineKey; toLineKey = ln
@@ -665,6 +729,7 @@ final class TransferStore: ObservableObject {
             toStation = sug.st; toQuery = e.stName(sug.st); toLineKey = lineKey
         }
         suggestFor = nil
+        suggestStore.clear()
         endTripIfRouteInvalidated()
         routeResult = nil; routeResultIdx = -1; routeList = []; routeError = ""
         pushEndpointsToWeb()
@@ -683,6 +748,7 @@ final class TransferStore: ObservableObject {
         fromQuery = item.st.n
         fromLineKey = nil
         suggestFor = nil
+        suggestStore.clear()
         endTripIfRouteInvalidated()
         routeResult = nil; routeResultIdx = -1; routeList = []; routeError = ""
         nearbyList = []
@@ -2776,8 +2842,11 @@ struct TransferSolidButtonStyle: ViewModifier {
     }
 }
 
-/// No scroll bounce/drag while content fits (iOS 16.4+;
-/// below that the page keeps its old bounce).
+/// scrollBounceBehavior(.basedOnSize): no bounce while
+/// content fits. The wrapper is the iOS 16.0 deployment
+/// target's availability shim for the 16.4+ API (C82
+/// 方案 1a — inlining it would not compile below 16.4);
+/// applied to home / history / results / detail.
 private struct NoBounceWhenFits: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 16.4, *) {
@@ -2785,6 +2854,334 @@ private struct NoBounceWhenFits: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// C82 input card as its own subview (葳蕤方案 1d): typing
+/// re-renders this card + the suggestion panel, not the
+/// whole home column. Layout switches and focus arrive as
+/// parameters/Binding; it never reads home @State.
+struct TransferInputCardView: View {
+    @EnvironmentObject var store: TransferStore
+    @EnvironmentObject var settings: SettingsStore
+    @FocusState.Binding var focused: TransferField?
+    let foldChrome: Bool
+    let duoTiledSecondary: Bool
+
+    var body: some View {
+        #if DEBUG
+        let _ = Self._printChanges()
+        #endif
+        return fieldsCard
+    }
+
+    // From/to fields card (web .tr-fields).
+    private var fieldsCard: some View {
+        ZStack(alignment: .trailing) {
+            VStack(spacing: 0) {
+                fieldRow(.from)
+                Divider().padding(.leading, 66)
+                fieldRow(.to)
+            }
+            .padding(.vertical, 8)
+            .modifier(TransferFieldsGlassCard(cornerRadius: 26, liquidGlass: true))
+            // Nothing inside the card may paint outside
+            // its rounded rect (2026-12-18 取消 badge
+            // residue over Search/Cancel). The swap
+            // button is a ZStack sibling, unaffected.
+            .clipShape(RoundedRectangle(cornerRadius: 26,
+                                        style: .continuous))
+            Button {
+                store.swapStations()
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.footnote.weight(.semibold))
+                    .frame(width: 22, height: 22)
+            }
+            .modifier(TransferActionButtonStyle(nativeGlass: true, nativeCircle: true))
+            .modifier(CircleButtonShape())
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+            .padding(.trailing, 12)
+            .accessibilityLabel(store.t("tr.swap"))
+        }
+    }
+
+    private func fieldRow(_ which: TransferField) -> some View {
+        let isFrom = which == .from
+        let station = isFrom ? store.fromStation : store.toStation
+        let pinned = isFrom ? store.fromLineKey : store.toLineKey
+        let badgeItems: [TransferBadgeRows.Item] = {
+            // B09: folded landscape results state drops the
+            // badge rows (pinning stays available in portrait
+            // / before searching); the endpoints stay editable.
+            // Duo tiled layout does the same in the left
+            // column (2026-12-18 mockup: station names only,
+            // tight card); badge pinning remains available
+            // whenever the secondary pane is closed.
+            if foldChrome || duoTiledSecondary { return [] }
+            guard let st = station, let e = store.engine else { return [] }
+            return e.searchStationLines(st.n).map { ln in
+                TransferBadgeRows.Item(key: ln.key, parts: e.badgeParts(ln),
+                                       colorHex: ln.color, textHex: ln.text,
+                                       locked: pinned == ln.key)
+            }
+        }()
+        return HStack(alignment: .top, spacing: 10) {
+            // 出发/到达点改玻璃 (user 2026-12-23): single-layer
+            // native glass tinted green/red; solid fallback
+            // pre-26 / glass off.
+            TransferEndpointDot(isFrom: isFrom)
+                .frame(width: 16, height: 16)
+                // Dot centre on the 18pt text centre: the label
+                // and the field share the same top (no top
+                // padding on either), so their baselines match
+                // (user 2026-12-15: 选择出发站/选择到达站与
+                // 出发/到达不在一条线上 — the label's old 3pt
+                // top padding pushed it 3pt below the field).
+                .padding(.top, 4)
+            Button {
+                store.bridge?.transferOpenPick(isFrom ? "from" : "to")
+            } label: {
+                // Label at the SAME 18pt size as the input text
+                // beside it (user 2026-12-02 "让他俩字体一样大");
+                // semibold keeps the label role distinct. Column
+                // sized to fit (From/To in English).
+                // 26B03 (user 2026-12-15 "大小不一"): 出发 rendered
+                // at ~2/3 size while 到达 was full 18pt — the
+                // label was being compressed to its
+                // minimumScaleFactor floor. No scale factor now,
+                // the column is wide enough for the longest
+                // label (Abfahrt/Ankunft), and fixedSize +
+                // layoutPriority keep the HStack from squeezing
+                // either row's label, so both stay 18pt.
+                Text(store.t(isFrom ? "tr.depart" : "tr.arrive"))
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(width: settings.effectiveLanguage.usesLatinNames ? 80 : 48, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .layoutPriority(1)
+            VStack(alignment: .leading,
+                   spacing: badgeItems.isEmpty ? 0 : 4) {
+                HStack(spacing: 6) {
+                    // C70 (user 2026-12-24): no x buttons;
+                    // tapping a chosen station re-opens the
+                    // picker to switch it. Typing still works
+                    // when no station is chosen / editing.
+                    if station != nil && focused != which {
+                        Button {
+                            focused = nil
+                            store.suggestFor = nil
+                            store.bridge?.transferOpenPick(
+                                isFrom ? "from" : "to")
+                        } label: {
+                            Text(isFrom ? store.fromQuery
+                                        : store.toQuery)
+                                .font(.system(size: 18))
+                                .foregroundColor(.primary)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity,
+                                       alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .layoutPriority(1)
+                    } else {
+                        TextField(store.t(isFrom ? "tr.phFrom" : "tr.phTo"),
+                                  text: Binding(
+                                    get: { isFrom ? store.fromQuery : store.toQuery },
+                                    set: { v in
+                                        if isFrom { store.fromQuery = v } else { store.toQuery = v }
+                                        store.onQueryInput(which)
+                                    }))
+                            .focused($focused, equals: which)
+                            .font(.system(size: 18))
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .onSubmit { store.doSearch() }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .layoutPriority(1)
+                    }
+                }
+                // Badge rows: card at original height by
+                // default, expanding only when badges need a
+                // second row (2026-12-07 user 「卡片恢复原高，
+                // 徽章不溢出就行」/「能不能改展开卡片」;
+                // supersedes the always-tall two-row card).
+                // TransferBadgeRows packs rows itself and its
+                // height follows the packed row count, so
+                // 东直门's 首都机场线 expands the card and
+                // sits inside it, never over the search button.
+                TransferBadgeRows(items: badgeItems, minRows: 1) { key in
+                    store.fieldBadgeTapped(which, key: key)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 44)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, foldChrome ? 6 : 14)
+    }
+}
+
+/// C82 suggestion panel as its own subview (1d): renders
+/// the small store's published results; focus is a
+/// Binding so picks resign through the home's FocusState.
+struct TransferSuggestionPanelView: View {
+    @EnvironmentObject var store: TransferStore
+    @FocusState.Binding var focused: TransferField?
+    let list: [TransferEngine.Suggestion]
+
+    var body: some View {
+        #if DEBUG
+        let _ = Self._printChanges()
+        #endif
+        return suggestionPanel(list)
+    }
+
+    private func suggestionName(_ sug: TransferEngine.Suggestion,
+                                width: CGFloat) -> some View {
+        HStack(spacing: 5) {
+            Text(store.engine?.stName(sug.st) ?? sug.st.n)
+                .font(.body)
+                .foregroundColor(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(width: width, alignment: .leading)
+    }
+
+    private func suggestionSubtitle(_ sug: TransferEngine.Suggestion) -> some View {
+        Text(store.engine?.stSub(sug.st) ?? "")
+            .font(.caption)
+            .foregroundColor(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .minimumScaleFactor(0.7)
+            .multilineTextAlignment(.trailing)
+    }
+
+    @ViewBuilder
+    private func suggestionBadges(_ sug: TransferEngine.Suggestion) -> some View {
+        if let e = store.engine {
+            // Same self-packed badge rows as the fields card
+            // (2026-12-07): wraps to a second row inside the
+            // suggestion row instead of drawing outside it;
+            // height follows the packed row count.
+            TransferBadgeRows(
+                items: sug.lines.map { ln in
+                    TransferBadgeRows.Item(
+                        key: ln.key,
+                        parts: e.badgeParts(ln),
+                        colorHex: ln.color,
+                        textHex: ln.text,
+                        locked: store.sugLineLocked(sug, lineKey: ln.key))
+                },
+                minRows: 1
+            ) { key in
+                store.pickSuggest(sug, lineKey: key)
+                focused = nil
+            }
+        }
+    }
+
+    // One suggestion row. A wide badge group (merged
+    // 大兴机场线-京雄快线 ≈196pt) cannot share the row with
+    // the station name and English subtitle — the old single
+    // HStack overflowed both screen edges, clipping the name
+    // on the left and the subtitle on the right (user
+    // 2026-12-13 screenshot). Wide rows stack: name +
+    // subtitle on line 1, badges full-width on line 2.
+    // Ordinary rows keep the one-line layout, with the
+    // subtitle capped so it truncates instead of pushing
+    // the badges out.
+    private func suggestionRow(_ sug: TransferEngine.Suggestion,
+                               nameColWidth: CGFloat) -> some View {
+        let widths = store.engine.map { e in
+            sug.lines.map { TransferBadgeRows.estimatedWidth(e.badgeParts($0)) }
+        } ?? []
+        let widest = widths.max() ?? 0
+        let total = widths.reduce(0, +)
+            + CGFloat(max(0, widths.count - 1)) * 6
+        // Run #21 选站竖屏徽章竖排: a two-badge group
+        // (~186pt estimated, e.g. 西单 1+4号线） stayed
+        // in the one-line row, where the badge column
+        // was squeezed to one badge wide and packed
+        // vertically. Groups over 170pt stack (badges
+        // full-width on line 2, horizontal); narrower
+        // groups get their estimated width pinned so
+        // the column can never squeeze below one row.
+        let stacked = widest > 150 || total > 170
+        return Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        suggestionName(sug, width: nameColWidth)
+                        Spacer(minLength: 4)
+                        suggestionSubtitle(sug)
+                            .frame(maxWidth: 240,
+                                   alignment: .trailing)
+                    }
+                    suggestionBadges(sug)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    suggestionName(sug, width: nameColWidth)
+                    suggestionBadges(sug)
+                        .frame(width: total + 8,
+                               alignment: .leading)
+                    Spacer(minLength: 4)
+                    // English subtitle: was capped at
+                    // 120pt (run #21 英文截断, e.g.
+                    // Zhongguo Meishuguan (Na...); the
+                    // widened panel + pinned badge width
+                    // leave it up to 240pt, truncating
+                    // only when the row truly runs out.
+                    suggestionSubtitle(sug)
+                        .frame(maxWidth: 240, alignment: .trailing)
+                        .layoutPriority(1)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            store.pickSuggest(sug, lineKey: nil)
+            focused = nil
+        }
+    }
+
+    // In-flow card: the page scroller owns its viewport, rather
+    // than positioning another scroll view outside the fields card.
+    private func suggestionPanel(_ list: [TransferEngine.Suggestion]) -> some View {
+        // Fixed station-name column (user 2026-12-04: 徽章不齐 —
+        // badges followed each row's name length): the column
+        // takes the widest displayed name in this list (capped),
+        // so every row's badge group starts at the same x. Long
+        // names shrink via minimumScaleFactor instead of
+        // truncating; the English subtitle stays right-aligned.
+        let nameFont = UIFont.preferredFont(forTextStyle: .body)
+        let nameColWidth = min(148, list.map {
+            ((store.engine?.stName($0.st) ?? $0.st.n) as NSString)
+                .size(withAttributes: [.font: nameFont]).width
+        }.max() ?? 0) + 2
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(list, id: \.st.n) { sug in
+                // Row taps choose the station; badge taps pin a line.
+                suggestionRow(sug, nameColWidth: nameColWidth)
+                if sug.st.n != list.last?.st.n {
+                    Divider().padding(.leading, 14)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .modifier(TransferFieldsGlassCard(cornerRadius: 26))
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: Color.black.opacity(0.18), radius: 12, y: 4)
     }
 }
 
@@ -2802,6 +3199,7 @@ struct TransferHomeView: View {
     @Namespace private var searchRowGlassNS
     @EnvironmentObject var store: TransferStore
     @EnvironmentObject var settings: SettingsStore
+    @EnvironmentObject var suggestStore: TransferSuggestStore
     @FocusState private var focused: TransferField?
     @State private var hideSuggestToken = 0
     // Measured home top-block height (fields card +
@@ -3003,8 +3401,23 @@ struct TransferHomeView: View {
         }
     }
 
+    /// C82: feed the small store a snapshot; it debounces
+    /// 80 ms and publishes. Compute reads the big store at
+    /// publish time (generation-guarded, so the query is
+    /// still the snapshot's).
+    private func scheduleSuggestions() {
+        let field = suggestionField
+        let query = suggestionQuery
+        suggestStore.schedule(field: field, query: query) {
+            field.map { store.suggestions(for: $0) } ?? []
+        }
+    }
+
     var body: some View {
-        Group {
+        #if DEBUG
+        let _ = Self._printChanges()
+        #endif
+        return Group {
             if tiledLayout && store.resultsOpen
                 && !store.detailOpen
                 && !store.meetingOpen
@@ -3110,8 +3523,12 @@ struct TransferHomeView: View {
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { pageHeight = g.size.height; pageWidth = g.size.width }
-                .onChange(of: g.size.height) { pageHeight = $0 }
-                .onChange(of: g.size.width) { pageWidth = $0 }
+                .onChange(of: g.size.height) {
+                    if abs($0 - pageHeight) > 0.5 { pageHeight = $0 }
+                }
+                .onChange(of: g.size.width) {
+                    if abs($0 - pageWidth) > 0.5 { pageWidth = $0 }
+                }
         })
         .background(transferPageBackground)
         .overlay(alignment: .top) { duoHomeSideStack }
@@ -3142,6 +3559,16 @@ struct TransferHomeView: View {
         .sheet(isPresented: $historyOpen) {
             historySheet
         }
+        .onChange(of: suggestionField) { _ in
+            scheduleSuggestions()
+        }
+        .onChange(of: suggestionQuery) { _ in
+            scheduleSuggestions()
+        }
+        .onChange(of: store.dataVersion) { _ in
+            scheduleSuggestions()
+        }
+        .onAppear { scheduleSuggestions() }
         .onChange(of: store.invalidToken) { _ in
             // B11: put the cursor back in the failing field
             // (the search button resigns focus first).
@@ -3182,32 +3609,14 @@ struct TransferHomeView: View {
     /// card top at the side stack's top (186pt),
     /// clear of the status/punch-hole column, and the
     /// right-column buttons do not move. Only with no
-    /// secondary pane open, except full-landscape which
-    /// keeps its 24pt time-aligned drop beside the pane
-    /// (C75); iPhone/iPad unchanged. The scroll area
-    /// below shrinks by the drop and still scrolls.
+    /// secondary pane open (tiled left column keeps
+    /// its settled top alignment beside the pane);
+    /// iPhone/iPad unchanged. The scroll area below
+    /// shrinks by the drop and still scrolls.
     private var homeTopDrop: CGFloat {
-        guard DuoLayout.isDuoWindow, homeTopBlockHeight > 0
+        guard DuoLayout.isDuoWindow, !secondaryOpen,
+              homeTopBlockHeight > 0
         else { return 0 }
-        // C75 (user 2026-12-25 Duo screenshot 「左边
-        // 太高了」): full/half-landscape (right 84pt
-        // reserve column present) keeps the time-aligned
-        // 24pt drop even while a secondary pane is open —
-        // the former !secondaryOpen guard returned 0 there,
-        // leaving the left home card stuck at the top edge
-        // above the right status time. Only the
-        // folded-portrait and centring branches below stay
-        // gated on !secondaryOpen.
-        if DuoLayout.hasRightReserveColumn {
-            // C74 (user 2026-12-25 「卡片高度和右边
-            // 时间对齐」, supersedes C68 signal-circle
-            // alignment): drop 24 + 12pt column
-            // padding puts the card top at ~36pt,
-            // level with the time glyphs' top in the
-            // right status column.
-            return 24
-        }
-        guard !secondaryOpen else { return 0 }
         // C74 (user 2026-12-25 screenshot, suggestions
         // open): the time-aligned drop below applies
         // while typing too — the focused/suggestion
@@ -3249,6 +3658,15 @@ struct TransferHomeView: View {
         // (folded portrait above already aligns with
         // its time; unfolded portrait / folded
         // landscape keep centring).
+        if DuoLayout.hasRightReserveColumn {
+            // C74 (user 2026-12-25 「卡片高度和右边
+            // 时间对齐」, supersedes C68 signal-circle
+            // alignment): drop 24 + 12pt column
+            // padding puts the card top at ~36pt,
+            // level with the time glyphs' top in the
+            // right status column.
+            return 24
+        }
         guard focused == nil, suggestionField == nil
         else { return 0 }
         let fullHeight = max(pageHeight,
@@ -3274,23 +3692,36 @@ struct TransferHomeView: View {
     /// touching it). Unfolded / inner-portrait /
     /// left-landscape Duo and iPhone/iPad keep 16.
     private var homeTopTrailingPadding: CGFloat {
-        // C75 (user 2026-12-25 design spec): supersedes
-        // the C74 「主页卡片右边缘和右边北京按钮
-        // 对齐」 experiment — the right 84pt reserve
-        // column (camera / time / Wi-Fi, side buttons)
-        // is strictly off-limits to scrollable content,
-        // so the card's right edge stops at the reserve's
-        // leading edge again (0, the pre-a5142de value)
-        // instead of extending under the time / Wi-Fi /
-        // Beijing button. Unfolded / inner-portrait /
-        // left-landscape Duo and iPhone/iPad keep 16.
+        // C74 (user 2026-12-25 「主页卡片右边缘和
+        // 右边北京按钮对齐」): supersedes the
+        // reserve-leading-edge flush above — the
+        // card's right edge now aligns with the
+        // Beijing side button's right edge
+        // (sideToolEdgeInset from the window edge),
+        // extending into the 84pt reserve by
+        // 84 - inset. The card row sits above the
+        // side stack, so nothing overlaps.
         DuoLayout.homeSideStack == .trailing
             && !DuoLayout.isUnfolded(contentWidth: pageWidth)
-            ? 0 : 16
+            ? -(DuoLayout.reserveColumnWidth
+                - DuoLayout.sideToolEdgeInset(for: .trailing))
+            : 16
     }
 
     private var homeColumn: some View {
-        let suggestions = suggestionField.map { store.suggestions(for: $0) } ?? []
+        // C82: results come from the debounced small store,
+        // never computed synchronously in body. Stale-field
+        // results are dropped; while a query is pending the
+        // search/actions rows stay down (no 80 ms flicker)
+        // and 无车站 waits for the settled publish.
+        let suggestions = (suggestionField != nil
+            && suggestStore.field == suggestionField)
+            ? suggestStore.results : []
+        let suggestSettled = suggestStore.settled
+            && suggestStore.field == suggestionField
+            && suggestStore.query == suggestionQuery
+        let suggestPending = suggestionField != nil
+            && !suggestSettled
         return VStack(spacing: 0) {
             // Keep the text fields outside the scroller so typing and
             // keyboard changes do not rebuild or scroll them away.
@@ -3299,12 +3730,15 @@ struct TransferHomeView: View {
                    !foldChrome || store.cityPickerOpen {
                     header
                 }
-                fieldsCard
+                TransferInputCardView(
+                    focused: $focused,
+                    foldChrome: foldChrome,
+                    duoTiledSecondary: duoTiledSecondary)
                     .navigationDestination(isPresented: gated(\.cityPickerOpen)) {
                         TransferCityPickerView()
                     }
-                if suggestions.isEmpty {
-                    if !suggestionQuery.isEmpty {
+                if suggestions.isEmpty, !suggestPending {
+                    if suggestSettled, !suggestionQuery.isEmpty {
                         Text(store.t("tr.noStation"))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
@@ -3315,7 +3749,8 @@ struct TransferHomeView: View {
                     }
                     searchButton
                 }
-                if suggestions.isEmpty, !foldChrome || store.meetingOpen {
+                if suggestions.isEmpty, !suggestPending,
+                   !foldChrome || store.meetingOpen {
                     actionsRow
                 }
             }
@@ -3327,7 +3762,9 @@ struct TransferHomeView: View {
                 Color.clear
                     .onAppear { homeTopBlockHeight = g.size.height }
                     .onChange(of: g.size.height) {
-                        homeTopBlockHeight = $0
+                        if abs($0 - homeTopBlockHeight) > 0.5 {
+                            homeTopBlockHeight = $0
+                        }
                     }
             })
             .padding(.top, homeTopDrop)
@@ -3336,13 +3773,25 @@ struct TransferHomeView: View {
                 ScrollView {
                     Group {
                         if !suggestions.isEmpty {
-                            suggestionPanel(suggestions)
+                            TransferSuggestionPanelView(
+                                list: suggestions,
+                                focused: $focused)
+                        } else if suggestPending {
+                            Color.clear.frame(height: 1)
                         } else {
                             scrollContent
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.bottom, compactHeight ? 12 : 24)
+                    // C82 keyboard compensation: with
+                    // ignoresSafeArea(.keyboard) below the
+                    // viewport no longer shrinks, so the
+                    // suggestion list gets a scroll tail
+                    // that lets its last rows rise above
+                    // the keyboard.
+                    .padding(.bottom, !suggestions.isEmpty
+                             ? 340
+                             : (compactHeight ? 12 : 24))
                     .id("transferTop")
                 }
                 // The root already reserves the actual floating bar.
@@ -3384,6 +3833,11 @@ struct TransferHomeView: View {
         .frame(maxWidth: .infinity,
                maxHeight: .infinity,
                alignment: .top)
+        // C82 (葳蕤方案 1c): keyboard no longer compresses
+        // the home column — pageHeight / compact / drop
+        // stay put while typing. Scoped to homeColumn so
+        // the tiled secondary pane keeps its avoidance.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
     }
 
     private var transferPageBackground: Color {
@@ -3624,300 +4078,6 @@ struct TransferHomeView: View {
             .accessibilityLabel(store.t("tr.departNow"))
         }
     }
-
-    // From/to fields card (web .tr-fields).
-    private var fieldsCard: some View {
-        ZStack(alignment: .trailing) {
-            VStack(spacing: 0) {
-                fieldRow(.from)
-                Divider().padding(.leading, 66)
-                fieldRow(.to)
-            }
-            .padding(.vertical, 8)
-            .modifier(TransferFieldsGlassCard(cornerRadius: 26, liquidGlass: true))
-            // Nothing inside the card may paint outside
-            // its rounded rect (2026-12-18 取消 badge
-            // residue over Search/Cancel). The swap
-            // button is a ZStack sibling, unaffected.
-            .clipShape(RoundedRectangle(cornerRadius: 26,
-                                        style: .continuous))
-            Button {
-                store.swapStations()
-            } label: {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.footnote.weight(.semibold))
-                    .frame(width: 22, height: 22)
-            }
-            .modifier(TransferActionButtonStyle(nativeGlass: true, nativeCircle: true))
-            .modifier(CircleButtonShape())
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
-            .padding(.trailing, 12)
-            .accessibilityLabel(store.t("tr.swap"))
-        }
-    }
-
-    private func fieldRow(_ which: TransferField) -> some View {
-        let isFrom = which == .from
-        let station = isFrom ? store.fromStation : store.toStation
-        let pinned = isFrom ? store.fromLineKey : store.toLineKey
-        let badgeItems: [TransferBadgeRows.Item] = {
-            // B09: folded landscape results state drops the
-            // badge rows (pinning stays available in portrait
-            // / before searching); the endpoints stay editable.
-            // Duo tiled layout does the same in the left
-            // column (2026-12-18 mockup: station names only,
-            // tight card); badge pinning remains available
-            // whenever the secondary pane is closed.
-            if foldChrome || duoTiledSecondary { return [] }
-            guard let st = station, let e = store.engine else { return [] }
-            return e.searchStationLines(st.n).map { ln in
-                TransferBadgeRows.Item(key: ln.key, parts: e.badgeParts(ln),
-                                       colorHex: ln.color, textHex: ln.text,
-                                       locked: pinned == ln.key)
-            }
-        }()
-        return HStack(alignment: .top, spacing: 10) {
-            // 出发/到达点改玻璃 (user 2026-12-23): single-layer
-            // native glass tinted green/red; solid fallback
-            // pre-26 / glass off.
-            TransferEndpointDot(isFrom: isFrom)
-                .frame(width: 16, height: 16)
-                // Dot centre on the 18pt text centre: the label
-                // and the field share the same top (no top
-                // padding on either), so their baselines match
-                // (user 2026-12-15: 选择出发站/选择到达站与
-                // 出发/到达不在一条线上 — the label's old 3pt
-                // top padding pushed it 3pt below the field).
-                .padding(.top, 4)
-            Button {
-                store.bridge?.transferOpenPick(isFrom ? "from" : "to")
-            } label: {
-                // Label at the SAME 18pt size as the input text
-                // beside it (user 2026-12-02 "让他俩字体一样大");
-                // semibold keeps the label role distinct. Column
-                // sized to fit (From/To in English).
-                // 26B03 (user 2026-12-15 "大小不一"): 出发 rendered
-                // at ~2/3 size while 到达 was full 18pt — the
-                // label was being compressed to its
-                // minimumScaleFactor floor. No scale factor now,
-                // the column is wide enough for the longest
-                // label (Abfahrt/Ankunft), and fixedSize +
-                // layoutPriority keep the HStack from squeezing
-                // either row's label, so both stay 18pt.
-                Text(store.t(isFrom ? "tr.depart" : "tr.arrive"))
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .frame(width: settings.effectiveLanguage.usesLatinNames ? 80 : 48, alignment: .leading)
-            }
-            .buttonStyle(.plain)
-            .layoutPriority(1)
-            VStack(alignment: .leading,
-                   spacing: badgeItems.isEmpty ? 0 : 4) {
-                HStack(spacing: 6) {
-                    // C70 (user 2026-12-24): no x buttons;
-                    // tapping a chosen station re-opens the
-                    // picker to switch it. Typing still works
-                    // when no station is chosen / editing.
-                    if station != nil && focused != which {
-                        Button {
-                            focused = nil
-                            store.suggestFor = nil
-                            store.bridge?.transferOpenPick(
-                                isFrom ? "from" : "to")
-                        } label: {
-                            Text(isFrom ? store.fromQuery
-                                        : store.toQuery)
-                                .font(.system(size: 18))
-                                .foregroundColor(.primary)
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity,
-                                       alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .layoutPriority(1)
-                    } else {
-                        TextField(store.t(isFrom ? "tr.phFrom" : "tr.phTo"),
-                                  text: Binding(
-                                    get: { isFrom ? store.fromQuery : store.toQuery },
-                                    set: { v in
-                                        if isFrom { store.fromQuery = v } else { store.toQuery = v }
-                                        store.onQueryInput(which)
-                                    }))
-                            .focused($focused, equals: which)
-                            .font(.system(size: 18))
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                            .onSubmit { store.doSearch() }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .layoutPriority(1)
-                    }
-                }
-                // Badge rows: card at original height by
-                // default, expanding only when badges need a
-                // second row (2026-12-07 user 「卡片恢复原高，
-                // 徽章不溢出就行」/「能不能改展开卡片」;
-                // supersedes the always-tall two-row card).
-                // TransferBadgeRows packs rows itself and its
-                // height follows the packed row count, so
-                // 东直门's 首都机场线 expands the card and
-                // sits inside it, never over the search button.
-                TransferBadgeRows(items: badgeItems, minRows: 1) { key in
-                    store.fieldBadgeTapped(which, key: key)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Spacer(minLength: 44)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, foldChrome ? 6 : 14)
-    }
-
-    private func suggestionName(_ sug: TransferEngine.Suggestion,
-                                width: CGFloat) -> some View {
-        HStack(spacing: 5) {
-            Text(store.engine?.stName(sug.st) ?? sug.st.n)
-                .font(.body)
-                .foregroundColor(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .frame(width: width, alignment: .leading)
-    }
-
-    private func suggestionSubtitle(_ sug: TransferEngine.Suggestion) -> some View {
-        Text(store.engine?.stSub(sug.st) ?? "")
-            .font(.caption)
-            .foregroundColor(.secondary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .minimumScaleFactor(0.7)
-            .multilineTextAlignment(.trailing)
-    }
-
-    @ViewBuilder
-    private func suggestionBadges(_ sug: TransferEngine.Suggestion) -> some View {
-        if let e = store.engine {
-            // Same self-packed badge rows as the fields card
-            // (2026-12-07): wraps to a second row inside the
-            // suggestion row instead of drawing outside it;
-            // height follows the packed row count.
-            TransferBadgeRows(
-                items: sug.lines.map { ln in
-                    TransferBadgeRows.Item(
-                        key: ln.key,
-                        parts: e.badgeParts(ln),
-                        colorHex: ln.color,
-                        textHex: ln.text,
-                        locked: store.sugLineLocked(sug, lineKey: ln.key))
-                },
-                minRows: 1
-            ) { key in
-                store.pickSuggest(sug, lineKey: key)
-                focused = nil
-            }
-        }
-    }
-
-    // One suggestion row. A wide badge group (merged
-    // 大兴机场线-京雄快线 ≈196pt) cannot share the row with
-    // the station name and English subtitle — the old single
-    // HStack overflowed both screen edges, clipping the name
-    // on the left and the subtitle on the right (user
-    // 2026-12-13 screenshot). Wide rows stack: name +
-    // subtitle on line 1, badges full-width on line 2.
-    // Ordinary rows keep the one-line layout, with the
-    // subtitle capped so it truncates instead of pushing
-    // the badges out.
-    private func suggestionRow(_ sug: TransferEngine.Suggestion,
-                               nameColWidth: CGFloat) -> some View {
-        let widths = store.engine.map { e in
-            sug.lines.map { TransferBadgeRows.estimatedWidth(e.badgeParts($0)) }
-        } ?? []
-        let widest = widths.max() ?? 0
-        let total = widths.reduce(0, +)
-            + CGFloat(max(0, widths.count - 1)) * 6
-        // Run #21 选站竖屏徽章竖排: a two-badge group
-        // (~186pt estimated, e.g. 西单 1+4号线） stayed
-        // in the one-line row, where the badge column
-        // was squeezed to one badge wide and packed
-        // vertically. Groups over 170pt stack (badges
-        // full-width on line 2, horizontal); narrower
-        // groups get their estimated width pinned so
-        // the column can never squeeze below one row.
-        let stacked = widest > 150 || total > 170
-        return Group {
-            if stacked {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        suggestionName(sug, width: nameColWidth)
-                        Spacer(minLength: 4)
-                        suggestionSubtitle(sug)
-                            .frame(maxWidth: 240,
-                                   alignment: .trailing)
-                    }
-                    suggestionBadges(sug)
-                }
-            } else {
-                HStack(spacing: 8) {
-                    suggestionName(sug, width: nameColWidth)
-                    suggestionBadges(sug)
-                        .frame(width: total + 8,
-                               alignment: .leading)
-                    Spacer(minLength: 4)
-                    // English subtitle: was capped at
-                    // 120pt (run #21 英文截断, e.g.
-                    // Zhongguo Meishuguan (Na...); the
-                    // widened panel + pinned badge width
-                    // leave it up to 240pt, truncating
-                    // only when the row truly runs out.
-                    suggestionSubtitle(sug)
-                        .frame(maxWidth: 240, alignment: .trailing)
-                        .layoutPriority(1)
-                }
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            store.pickSuggest(sug, lineKey: nil)
-            focused = nil
-        }
-    }
-
-    // In-flow card: the page scroller owns its viewport, rather
-    // than positioning another scroll view outside the fields card.
-    private func suggestionPanel(_ list: [TransferEngine.Suggestion]) -> some View {
-        // Fixed station-name column (user 2026-12-04: 徽章不齐 —
-        // badges followed each row's name length): the column
-        // takes the widest displayed name in this list (capped),
-        // so every row's badge group starts at the same x. Long
-        // names shrink via minimumScaleFactor instead of
-        // truncating; the English subtitle stays right-aligned.
-        let nameFont = UIFont.preferredFont(forTextStyle: .body)
-        let nameColWidth = min(148, list.map {
-            ((store.engine?.stName($0.st) ?? $0.st.n) as NSString)
-                .size(withAttributes: [.font: nameFont]).width
-        }.max() ?? 0) + 2
-        return VStack(alignment: .leading, spacing: 0) {
-            ForEach(list, id: \.st.n) { sug in
-                // Row taps choose the station; badge taps pin a line.
-                suggestionRow(sug, nameColWidth: nameColWidth)
-                if sug.st.n != list.last?.st.n {
-                    Divider().padding(.leading, 14)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .modifier(TransferFieldsGlassCard(cornerRadius: 26))
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: Color.black.opacity(0.18), radius: 12, y: 4)
-    }
-
 
     // Search + Cancel row (user 2026-12-05; system native
     // glass 2026-12-13): left = Search (blue tinted glass),
@@ -4389,6 +4549,7 @@ struct TransferHomeView: View {
                         .padding(.top, 12)
                 }
             }
+            .modifier(NoBounceWhenFits())
             .background(transferPageBackground)
             .navigationTitle(store.t("tr.history"))
             .navigationBarTitleDisplayMode(.inline)
@@ -4546,10 +4707,12 @@ struct RouteResultsView: View {
                                      : duo ? 88 : 20)
                             .frame(maxWidth: .infinity, alignment: .center)
                     }
+                    .modifier(NoBounceWhenFits())
                 } else {
                     ScrollView {
                         resultsContent(wide: false)
                     }
+                    .modifier(NoBounceWhenFits())
                     .padContentColumn(background: nil)
                 }
             }
@@ -4844,20 +5007,35 @@ struct TransferCityPickerView: View {
                         .font(.headline)
                         .lineLimit(1)
                         .padding(.horizontal, 56)
+                    HStack {
+                        Spacer()
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                store.cityPickerOpen = false
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.body.weight(.semibold))
+                                .frame(width: 30, height: 30)
+                        }
+                        .modifier(NativeGlassCircleButtonStyle())
+                        .foregroundColor(.primary)
+                        .frame(width: DuoLayout.toolButtonSize,
+                               height: DuoLayout.toolButtonSize)
+                        // C74 height fix (user 2026-12-25
+                        // Duo screenshot): title row no
+                        // longer drops 104pt with the
+                        // exit button — title/search/list
+                        // start at the pane top like the
+                        // left column; only the exit
+                        // button offsets down into the
+                        // reserve column below the
+                        // time / Wi-Fi stack.
+                        .offset(x: DuoLayout.tiledExitTrailingShift,
+                                y: DuoLayout.tiledHeaderTopInset)
+                        .accessibilityLabel(settings.t("search.cancel"))
+                    }
                 }
-                .frame(maxWidth: .infinity)
-                // C79 Duo full/half-portrait regression (user
-                // 2026-12-25 26C79 test): since C75 moved the
-                // exit button out into the page overlay, this
-                // row lost the 44pt button that used to set its
-                // height, so the title row shrank ~24pt and the
-                // overlaid × overlapped the search field's
-                // top-right corner. Keep the row at the button
-                // height so title/search/list settle exactly
-                // where they did in 26C75 (portrait: × sits in
-                // the row; landscape: × stays in the 84pt
-                // reserve column below the status stack).
-                .frame(minHeight: DuoLayout.toolButtonSize)
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 6)
@@ -5022,53 +5200,6 @@ struct TransferCityPickerView: View {
         // 切换城市也铺满 (2026-12-18): full width on
         // Duo and iPad, sidebar/top bar floats over.
         .padContentColumn(fullBleed: true)
-        // C75 (user 2026-12-25 Duo screenshot 「切换
-        // 城市右上角×不见了」): the tiled exit button
-        // used to sit in the title row offset down into
-        // the 84pt reserve column, but the title row is
-        // drawn before the opaque search-bar row and the
-        // List, which covered the offset button
-        // completely in full/half-landscape. As a
-        // top-trailing overlay on the page container it
-        // renders above both, at the same settled spot
-        // (10 + tiledHeaderTopInset from the pane top,
-        // 16pt inside the reserve, then the measured-
-        // axis tiledExitTrailingShift). Tiled portrait /
-        // iPad tiling: both insets are 0, so it stays at
-        // the header's top-trailing corner as before.
-        // Push layout keeps the system back button and
-        // shows no extra button.
-        .overlay(alignment: .topTrailing) {
-            if tiledPane {
-                cityPickerExitButton
-                    .padding(.top, 10 + DuoLayout.tiledHeaderTopInset)
-                    .padding(.trailing, 16)
-            }
-        }
-    }
-
-    /// C75: tiled-pane close button (see body overlay).
-    private var cityPickerExitButton: some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.25)) {
-                store.cityPickerOpen = false
-            }
-        } label: {
-            Image(systemName: "xmark")
-                .font(.body.weight(.semibold))
-                .frame(width: 30, height: 30)
-        }
-        .modifier(NativeGlassCircleButtonStyle())
-        .foregroundColor(.primary)
-        .frame(width: DuoLayout.toolButtonSize,
-               height: DuoLayout.toolButtonSize)
-        // C74 height fix (user 2026-12-25 Duo screenshot):
-        // the title/search/list start at the pane top like
-        // the left column; only the exit button offsets
-        // down into the reserve column below the time /
-        // Wi-Fi stack (via the overlay's top padding).
-        .offset(x: DuoLayout.tiledExitTrailingShift)
-        .accessibilityLabel(settings.t("search.cancel"))
     }
 
     /// Per-city map button, identical to Settings → Switch City
@@ -5912,6 +6043,7 @@ struct RouteDetailView: View {
                 .padding(.bottom, 28)
             }
         }
+        .modifier(NoBounceWhenFits())
         }
         // C65: reserve-column exit button, out of flow
         // (see the header note above) — same settled

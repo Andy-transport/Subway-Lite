@@ -55,6 +55,23 @@ struct RouteOption: Equatable {
     var sameStationToLine: String?
 }
 
+/// C82 prebuilt suggestion index entry: haystack fields
+/// (name / Traditional / pinyin / initials / aliases,
+/// exactly the fields suggestList matched per keystroke
+/// before, Traditional conversion included) computed once
+/// per engine instead of per key. Entries are presorted
+/// by line rank / position / original order, so a query
+/// scan that dedupes by name and stops at 8 yields the
+/// same list as match-all + sortByLineOrder + cap 8.
+/// The construction/December guard is NOT baked in: it is
+/// re-evaluated per query (switches flip without an
+/// engine rebuild).
+struct TransferSuggestIndexEntry {
+    var station: TransferStation
+    var fields: [String]
+    var originalIndex: Int
+}
+
 struct LineBadgeInfo: Equatable {
     var key: String
     var name: String
@@ -88,10 +105,13 @@ final class TransferEngine {
     private var odFareCache: (key: String, fare: Int?)?
     private var rideMinCache: [String: Int] = [:]
     var lineRankCache: (rank: [String: Int], pos: [String: Int])?
+    /// C82: built once in init (see TransferSearch).
+    var suggestIndex: [TransferSuggestIndexEntry] = []
 
     init(data: TransferCityData, lang: SettingsLanguage) {
         self.data = data
         self.lang = lang
+        buildSuggestIndex()
     }
 
     var city: String { data.city }

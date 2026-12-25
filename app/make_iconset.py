@@ -34,10 +34,16 @@ def png_size(raw, filename):
 # variant files use Xcode's hyphen naming: AppIcon-Dark.png.)
 # No tinted entry: with none declared the system generates the
 # tinted variant itself (Apple-documented behaviour).
-# (icons.json source key, output filename, appearances or None)
+# 26C82 (user 2026-12-26): the pink Line-22 artwork
+# (Dec26Icon, user 2026-12-23, not redrawn) IS the primary
+# AppIcon now — TestFlight list and home screen alike —
+# not an alternate. The blue icons.json masters stay in
+# the repo for a later restore; no Dec26Icon alternate
+# set is generated, so nothing can conflict with the
+# primary. (.b64 source file, output, appearances)
 VARIANTS = [
-    ("AppIcon1024.png", "AppIcon.png", None),
-    ("AppIcon1024~dark.png", "AppIcon-Dark.png",
+    ("dec26-icon.b64", "AppIcon.png", None),
+    ("dec26-icon-dark.b64", "AppIcon-Dark.png",
      [{"appearance": "luminosity", "value": "dark"}]),
 ]
 
@@ -49,9 +55,9 @@ iconset.mkdir(parents=True, exist_ok=True)
 
 images = []
 for src, filename, appearances in VARIANTS:
-    if src not in DATA:
-        sys.exit("ERROR: %s missing from icons.json" % src)
-    raw = base64.b64decode(DATA[src])
+    raw = base64.b64decode(
+        (pathlib.Path(__file__).resolve().parent / src)
+        .read_text(encoding="utf-8").strip())
     # Self-check: the decoded PNG must be exactly 1024x1024 pixels.
     w, h = png_size(raw, src)
     if (w, h) != (1024, 1024):
@@ -88,54 +94,25 @@ for src, filename, appearances in VARIANTS:
 # Renamed 26A78 -> 26B08 -> 26B66 -> 26B66 (2026-12-18 iPad
 # portrait pair) to bust the launch cache.
 
-# Dec26 alternate icon (user artwork 2026-12-23, light
-# pink/black A + dark plum/light-pink A, not redrawn):
-# single-size set with dark luminosity appearance,
-# compiled as the Dec26Icon alternate app icon.
-altset = OUT / "Dec26Icon.appiconset"
-altset.mkdir(parents=True, exist_ok=True)
-alt_images = []
-for src, filename, appearances in (
-        ("dec26-icon.b64", "Dec26Icon.png", None),
-        ("dec26-icon-dark.b64", "Dec26Icon-Dark.png",
-         [{"appearance": "luminosity", "value": "dark"}])):
-    raw = base64.b64decode(
-        (pathlib.Path(__file__).resolve().parent / src)
-        .read_text(encoding="utf-8").strip())
-    w, h = png_size(raw, src)
-    if (w, h) != (1024, 1024):
-        sys.exit("ERROR: %s is %dx%d, expected 1024x1024"
-                 % (src, w, h))
-    (altset / filename).write_bytes(raw)
-    entry = {"filename": filename, "idiom": "universal",
-             "platform": "ios", "size": "1024x1024"}
-    if appearances:
-        entry["appearances"] = appearances
-    alt_images.append(entry)
-    print("wrote", altset / filename, len(raw))
-(altset / "Contents.json").write_text(
-    json.dumps({"images": alt_images,
-                "info": {"author": "xcode", "version": 1}},
-               indent=2) + "\n",
-    encoding="utf-8")
+# (26C82: no Dec26Icon alternate set — pink is primary, above.)
 
-splashset = OUT / "LaunchSplash26B66.imageset"
+splashset = OUT / "LaunchSplash26C82.imageset"
 splashset.mkdir(parents=True, exist_ok=True)
 splash_images = []
 for src, filename, idiom, orientation, appearances in (
-        ("splash-st.b64", "LaunchSplash26B66.jpg", "iphone", None, None),
-        ("splash-st-dark.b64", "LaunchSplash26B66-dark.jpg", "iphone",
+        ("splash-dec26-pink.b64", "LaunchSplash26C82.jpg", "iphone", None, None),
+        ("splash-dec26-pink-dark.b64", "LaunchSplash26C82-dark.jpg", "iphone",
          None, [{"appearance": "luminosity", "value": "dark"}]),
-        ("splash-ipad-portrait.b64",
-         "LaunchSplash26B66-ipad-portrait.jpg", "ipad",
+        ("splash-dec26-pink.b64",
+         "LaunchSplash26C82-ipad-portrait.jpg", "ipad",
          "portrait", None),
-        ("splash-ipad-portrait-dark.b64",
-         "LaunchSplash26B66-ipad-portrait-dark.jpg", "ipad",
+        ("splash-dec26-pink-dark.b64",
+         "LaunchSplash26C82-ipad-portrait-dark.jpg", "ipad",
          "portrait", [{"appearance": "luminosity", "value": "dark"}]),
-        ("splash-ipad.b64", "LaunchSplash26B66-ipad-landscape.jpg",
+        ("splash-dec26-pink.b64", "LaunchSplash26C82-ipad-landscape.jpg",
          "ipad", "landscape", None),
-        ("splash-ipad-dark.b64",
-         "LaunchSplash26B66-ipad-landscape-dark.jpg", "ipad",
+        ("splash-dec26-pink-dark.b64",
+         "LaunchSplash26C82-ipad-landscape-dark.jpg", "ipad",
          "landscape", [{"appearance": "luminosity", "value": "dark"}])):
     raw = base64.b64decode((pathlib.Path(__file__).resolve().parent / src).read_text(encoding="utf-8").strip())
     if raw[:2] != b"\xff\xd8":

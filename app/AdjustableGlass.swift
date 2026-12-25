@@ -673,7 +673,9 @@ private struct DuoScreenCentered: ViewModifier {
             .background(GeometryReader { g in
                 Color.clear
                     .onAppear { width = g.size.width }
-                    .onChange(of: g.size.width) { width = $0 }
+                    .onChange(of: g.size.width) {
+                        if abs($0 - width) > 0.5 { width = $0 }
+                    }
             })
     }
 }
@@ -771,7 +773,9 @@ private struct PadContentColumn: ViewModifier {
             .background(GeometryReader { g in
                 Color.clear
                     .onAppear { width = g.size.width }
-                    .onChange(of: g.size.width) { width = $0 }
+                    .onChange(of: g.size.width) {
+                        if abs($0 - width) > 0.5 { width = $0 }
+                    }
             })
     }
 }
