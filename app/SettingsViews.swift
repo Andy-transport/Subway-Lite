@@ -5094,6 +5094,25 @@ struct SiriView: View {
                     Text(store.t("siri.shortcuts.desc")).font(.footnote).textCase(nil)
                 }
             }
+            // C75: 上海地铁次卡快捷指令 (user 2026-12-25):
+            // only when the current city is Shanghai, in the
+            // shortcuts area; install page lists the five
+            // iCloud shortcuts in install order (subroutines,
+            // main, NFC).
+            if store.city == "sh" {
+                Section {
+                    NavigationLink {
+                        ShanghaiPassShortcutsView()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("上海地铁次卡快捷指令").font(.headline)
+                            Text("共 5 个，请按顺序逐个安装").font(.subheadline)
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
             Section {
                 Text(store.t("siri.help.outro")).font(.body).foregroundColor(.secondary)
             }
@@ -5156,6 +5175,52 @@ struct SiriView: View {
                                               lineName: chip.key.isEmpty ? name : nil),
                           colorHex: chip.color, textHex: chip.text)
         }
+    }
+}
+
+/// 上海地铁次卡快捷指令安装页 (C75): five iCloud shortcuts,
+/// install order subroutines -> main -> NFC. Do not rename
+/// them, do not change the payment card, and enable the
+/// automation afterwards (user instructions verbatim).
+struct ShanghaiPassShortcutsView: View {
+    private let items: [(name: String, id: String)] = [
+        ("查询（子程序）", "1429511c88aa4d5aabe65f15ee329012"),
+        ("续购（子程序）", "ccfa73439eaf4783b789ccbc9566f8e8"),
+        ("校准（子程序）", "99ffd41b9c89422eaf814d8fb76ab8fc"),
+        ("主程序", "61c289a1991742298bc1d4c0a00efae4"),
+        ("NFC", "73a1eb27ddac450b88f2054c03c48864"),
+    ]
+
+    var body: some View {
+        List {
+            Section {
+                Text("请按下面顺序逐个点开安装：先装三个子程序，再装主程序，最后装 NFC。")
+                    .font(.body).foregroundColor(.secondary)
+                Text("安装后不要改名，不要改付款卡，并启用自动化。")
+                    .font(.body).foregroundColor(.secondary)
+            }
+            Section {
+                ForEach(Array(items.enumerated()), id: \.offset) { idx, item in
+                    if let url = URL(string: "https://www.icloud.com/shortcuts/\(item.id)") {
+                        Link(destination: url) {
+                            HStack(spacing: 8) {
+                                Text("\(idx + 1). \(item.name)")
+                                    .font(.headline).foregroundColor(.primary)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundColor(.secondary)
+                            }
+                            .padding(.vertical, 2)
+                            .contentShape(Rectangle())
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("上海地铁次卡快捷指令")
+        .navigationBarTitleDisplayMode(.inline)
+        .padContentColumn()
     }
 }
 
