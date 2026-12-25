@@ -120,9 +120,10 @@ let realMapLabelSpanThreshold: CLLocationDegrees = 0.16
 
 /// Network line stroke width, solid and dashed alike
 /// (C65, user 2026-12-23: 22号线虚线宽度 = 实线宽度）:
-/// the dashed 22号线红庙以西暂缓段 strokes at exactly
-/// the solid lines' width on both render paths — one
-/// shared constant, so the two can never drift apart.
+/// every network line strokes at exactly this width on
+/// both render paths — one shared constant, so the two
+/// can never drift apart. (C75, user 2026-12-25: the
+/// 22号线红庙以西暂缓段 is solid now, no dash.)
 let realMapLineWidth: CGFloat = 3
 
 /// Tap-to-select tolerance for the real map, in metres: the web
@@ -150,8 +151,13 @@ func realMapTapThresholdMeters(spanLatitudeDelta: CLLocationDegrees,
 /// capsules on every map face (ordinary / 建设地图 /
 /// 2026年12月线网图） and, via NativeGlassCardBackground,
 /// the station-name label chips.
+/// C75 (user 2026-12-25 地图标识玻璃太透、颜色变浅）:
+/// floor raised to 0.85 (0.85 at 0% … 1.0 at 100%) —
+/// opacity only, the line-colour tint is unchanged at
+/// full strength, and the slider still moves the plate
+/// (default 0.45 now reads 0.9175 instead of 0.824).
 func realMapBadgePlateAlpha() -> Double {
-    0.68 + 0.32 * Double(GlassSettings.badgeMapTransparency)
+    0.85 + 0.15 * Double(GlassSettings.badgeMapTransparency)
 }
 
 /// Readable text colour on a solid line-colour badge
@@ -474,8 +480,23 @@ final class RealMapStore: ObservableObject {
             && (planSearch || Dec2026MapSwitch.active)
         let dec = newPlan && c == "bj" && d.bool(forKey: "metro-map-dec2026")
             && (planSearch || Dec2026MapSwitch.active)
+        // C75: a planOverlay flip must bump modelVersion
+        // in the same sync, like dec2026Overlay already
+        // did. transferLinks() keys its cache on the face
+        // flags and recomputes immediately, but
+        // stationOutlines() keys only on modelVersion —
+        // without this bump the channel normalisation
+        // paired new-face channels with old-face bodies
+        // (endpoints on the previous face's centres)
+        // until loadCity landed and bumped. The MKMapView
+        // path likewise reloads on modelVersion, so the
+        // two drawing paths disagreed for that window.
+        let planChanged = newPlan != planOverlay
         planOverlay = newPlan
-        if dec != dec2026Overlay { dec2026Overlay = dec; modelVersion += 1 }
+        if dec != dec2026Overlay || planChanged {
+            dec2026Overlay = dec
+            modelVersion += 1
+        }
         if planOverlay {
             loadConstructionEntries(city: c)
             loadConstructionCoords(city: c)
@@ -1622,6 +1643,36 @@ final class RealMapStore: ObservableObject {
                 return Array(pts.reversed())
             }
         }
+        // C75: 红庙 is inserted into 14号线 only on the
+        // plan faces, but the packed 14号线 track still
+        // carries the pre-insertion segment name
+        // 大望路>金台路 — there is no 金台路>红庙 or
+        // 红庙>大望路 slice. Without an alias 红庙
+        // failed computeSnappedCoords' complete gate
+        // (no pin snap, no platform point, no transfer
+        // channel), its packed 14号线 face was dropped
+        // by validatedStructureGeoms for want of adjacent
+        // track, and 大望路's single-sided 14号线
+        // platform point manufactured a spurious channel
+        // on the 12月面. The station's bundled coordinate
+        // sits on that segment (0 m) and its 14号线 face
+        // centre 19 m from it, so the whole segment is
+        // the correct adjacent track for both halves:
+        // platform-point projection, body validation and
+        // outline axis all read it correctly, and
+        // trimmedTrackCoords clips the drawn halves to
+        // the station pins. Only reachable where 红庙 is
+        // in the 14号线 order — the plan faces; the
+        // ordinary face never asks. The explicit
+        // 红庙 14↔22 channel pair in transferLinks()
+        // stays as the guarantee, alias or not.
+        if city == "bj", line == "14",
+           from == "红庙" || to == "红庙",
+           let pts = trackSegs[line]?["大望路>金台路"] {
+            // Stored 大望路 -> 金台路; orient to travel.
+            return to == "金台路" || from == "大望路"
+                ? pts : Array(pts.reversed())
+        }
         return nil
     }
 
@@ -1932,12 +1983,25 @@ final class RealMapStore: ObservableObject {
         /// Line key of the far body (the coords.last end).
         var lineKey: String = ""
         /// Line key of the near body (the coords.first
-        /// end) where the pair is explicit （管庄 1↔22,
-        /// 珠市口 7↔8, 北运河东 22↔M101↔6); empty means
-        /// the drawn body of this station nearest the
-        /// first endpoint, excluding the far body — the
-        /// main pin's own cluster body for operating and
-        /// packed-point channels.
+        /// end). C75: every constructor records it
+        /// explicitly — the explicit pairs （管庄 1↔22,
+        /// 珠市口 7↔8, 北运河东 22↔M101↔6, 12月面
+        /// 红庙 14↔22 / 运河商务区 6↔22), operating
+        /// channels (the non-far line whose station
+        /// body centre sits nearest the main pin — the
+        /// main pin's own cluster body, see
+        /// nearBodyLineKey), packed-point
+        /// channels (the operating-side line likewise)
+        /// and the inserted stations （广渠门外 7,
+        /// 望京南 14). Empty keeps the constructor
+        /// endpoint: normalisation never substitutes
+        /// another line's body. The old nearest-body
+        /// fallback did exactly that when the near
+        /// body's estimated ring was suppressed on the
+        /// 建设地图 (up to 198 m away at 大望路）, which
+        /// read as the channel connecting to the wrong
+        /// station body; a suppressed near body now
+        /// falls back to the station pin instead.
         var otherLineKey: String = ""
     }
 
@@ -2018,6 +2082,61 @@ final class RealMapStore: ObservableObject {
         var kind: Kind = .schematic
         var center: CLLocationCoordinate2D
         var coords: [CLLocationCoordinate2D]
+
+        /// Midpoint of the drawn ring's PCA extents —
+        /// the endpoint a transfer channel joins (C72
+        /// 两车站中点相连接）. Deliberately NOT `center`:
+        /// a packed face ring's center is its vertex
+        /// average, which sits up to ~69 m off the
+        /// body's visual midpoint where vertices cluster
+        /// at one end (C75 audit: 37 of 559 packed rings
+        /// off by >5 m), so channels ended visibly
+        /// off-centre. `center` itself is unchanged —
+        /// it also feeds the 22号线 alignment/pin
+        /// placement (line22DrawCoord, trimmed track
+        /// endpoints), per-line pin projection and
+        /// outline culling, none of which this fix may
+        /// move. For the symmetric schematic/estimated
+        /// boxes the PCA midpoint equals center, so only
+        /// multi-vertex face/edge rings shift, and only
+        /// their channel endpoints.
+        var channelCentre: CLLocationCoordinate2D {
+            guard coords.count >= 3 else { return center }
+            let kx = 111_320
+                * cos(center.latitude * .pi / 180)
+            let pts = coords.map {
+                (x: ($0.longitude - center.longitude) * kx,
+                 y: ($0.latitude - center.latitude) * 111_320)
+            }
+            let n = Double(pts.count)
+            let mx = pts.reduce(0) { $0 + $1.x } / n
+            let my = pts.reduce(0) { $0 + $1.y } / n
+            var sxx = 0.0, sxy = 0.0, syy = 0.0
+            for pt in pts {
+                let dx = pt.x - mx, dy = pt.y - my
+                sxx += dx * dx; sxy += dx * dy
+                syy += dy * dy
+            }
+            let angle = 0.5 * atan2(2 * sxy, sxx - syy)
+            let ux = cos(angle), uy = sin(angle)
+            var loU = Double.greatestFiniteMagnitude
+            var hiU = -Double.greatestFiniteMagnitude
+            var loV = Double.greatestFiniteMagnitude
+            var hiV = -Double.greatestFiniteMagnitude
+            for pt in pts {
+                let u = (pt.x - mx) * ux + (pt.y - my) * uy
+                let v = -(pt.x - mx) * uy + (pt.y - my) * ux
+                loU = min(loU, u); hiU = max(hiU, u)
+                loV = min(loV, v); hiV = max(hiV, v)
+            }
+            let midU = (loU + hiU) / 2
+            let midV = (loV + hiV) / 2
+            return CLLocationCoordinate2D(
+                latitude: center.latitude
+                    + (my + midU * uy + midV * ux) / 111_320,
+                longitude: center.longitude
+                    + (mx + midU * ux - midV * uy) / kx)
+        }
     }
 
     struct StationPin: Identifiable {
@@ -2177,6 +2296,77 @@ final class RealMapStore: ObservableObject {
         let c = realMapDisplayCoord(lat: la, lng: lo)
         displayCoordCache[name] = c
         return c
+    }
+
+    /// The station's bundled coordinate in display
+    /// terms, WITHOUT the track snap / cluster move
+    /// stationDisplayCoord applies (and without the
+    /// construction-face reference-pin overrides above).
+    /// Packed construction points are anchored on this
+    /// coordinate at pack time, so construction-channel
+    /// gating must measure against it, not against the
+    /// snapped pin (see constructionTransferLinks, C75).
+    private func bundledDisplayCoord(
+        _ name: String
+    ) -> CLLocationCoordinate2D? {
+        if let hit = displayCoordCache[name] { return hit }
+        guard let st = engine?.data.stationByName[name],
+              let la = st.lat, let lo = st.lng else { return nil }
+        let c = realMapDisplayCoord(lat: la, lng: lo)
+        displayCoordCache[name] = c
+        return c
+    }
+
+    /// Near-body line key for a transfer channel
+    /// (C75): among the candidate lines, the one whose
+    /// station BODY centre sits nearest the pin — the
+    /// main pin's own cluster body. Body centre, not
+    /// platform point: a face/edge ring's centre can
+    /// sit a platform-length along its track from its
+    /// platform point, so platform-point proximity
+    /// picks the wrong body where the cluster lines'
+    /// tracks cross near the pin but their bodies do
+    /// not （草桥： platform-nearest is 大兴机场线，
+    /// whose face centre is ~135 m from the pin,
+    /// while the 19号线 estimated body the channel
+    /// has always joined sits at the pin; 望京西：
+    /// platform-nearest 13号线 vs the 15号线 body).
+    /// With the body-centre rule those near bodies are
+    /// the estimated rings the 建设地图 suppresses,
+    /// so on that face the channel falls back to the
+    /// pin instead of substituting the neighbouring
+    /// line's body. Centre source: the packed
+    /// structure ring tagged for that line where one
+    /// exists, else the line's platform point (the
+    /// schematic/estimated box centre outside Beijing
+    /// and where no ring is packed). Candidates are
+    /// scored in the order given, strict <, so ties
+    /// keep the earlier line deterministically. The
+    /// structure pack loads asynchronously and bumps
+    /// modelVersion when it lands, so a channel
+    /// computed before it arrives is recomputed with
+    /// ring centres. Empty only with no candidates.
+    private func nearBodyLineKey(
+        station: String,
+        candidates: [(key: String,
+                      platform: CLLocationCoordinate2D?)],
+        pin: CLLocationCoordinate2D
+    ) -> String {
+        var best = ""
+        var bestDist = Double.greatestFiniteMagnitude
+        for candidate in candidates {
+            let centre = structureGeoms[station]?
+                .first(where: { $0.line == candidate.key })?
+                .center ?? candidate.platform
+            guard let centre else { continue }
+            let d = Self.metresBetween(centre, pin)
+            if d < bestDist {
+                bestDist = d
+                best = candidate.key
+            }
+        }
+        return best.isEmpty
+            ? (candidates.first?.key ?? "") : best
     }
 
     // MARK: Pin snap to track (user 2026-12-13: 金台夕照 /
@@ -2542,21 +2732,70 @@ final class RealMapStore: ObservableObject {
                 }
             }
         }
+        // C75 12月面 explicit pairs. 红庙 (inserted
+        // into 14号线 only on the plan faces) and
+        // 运河商务区 (6号线 renamed from 通州北关，
+        // bodies ~107 m apart along their tracks) get
+        // no operating channel from computeSnappedCoords
+        // — their lines cross at the pin while their
+        // bodies sit apart along the tracks — so, like
+        // 管庄， the pair is recorded explicitly and
+        // normalised onto the drawn bodies below. (The
+        // trackSegmentCoords alias for 红庙's 14号线
+        // halves root-fixes its pin snap / platform
+        // point / face validation and 大望路's formerly
+        // single-sided platform point, which had
+        // manufactured a spurious 大望路 14号线 channel
+        // on this face; the removal below stays as a
+        // safeguard so that channel can never reappear
+        // here, per-line pin untouched.) Any operating
+        // channel the snap pass did emit for these two
+        // stations is likewise replaced, so each pair
+        // draws once.
+        if city == "bj", planOverlay, dec2026Overlay {
+            links.removeAll {
+                $0.id == "大望路|14"
+                    || $0.id == "红庙|14" || $0.id == "红庙|22"
+                    || $0.id == "运河商务区|6"
+                    || $0.id == "运河商务区|22"
+            }
+            for (station, nearKey, farKey) in [
+                ("红庙", "14", "22"),
+                ("运河商务区", "6", "22"),
+            ] {
+                let geoms = structureGeoms[station] ?? []
+                if let a = geoms.first(
+                       where: { $0.line == nearKey }),
+                   let b = geoms.first(
+                       where: { $0.line == farKey }) {
+                    links.append(TransferLinkPath(
+                        id: "\(station)|\(nearKey)-\(farKey)",
+                        coords: [a.center, b.center],
+                        station: station, lineKey: farKey,
+                        otherLineKey: nearKey))
+                }
+            }
+        }
         // C72 midpoint normalisation: replace each
-        // channel's first/last coord with the centre of
-        // the station body actually drawn on this face
-        // for that end (stationOutlines — validated
-        // packed rings, synthesised estimated boxes,
-        // schematic boxes and the 建设地图 construction
-        // boxes all carry their drawn centre there).
-        // Intermediate waypoints （北运河东 M101
-        // approaches) are kept. An end whose body does
-        // not draw on this face keeps its constructor
-        // coord (pin / packed point / raw centre), so
-        // no channel disappears or streaks to a body
-        // that is not there; the 700 m guard likewise
-        // refuses a same-named body far from the
-        // endpoint it would replace (bad geometry).
+        // channel's first/last coord with the midpoint
+        // of the station body actually drawn on this
+        // face for that end (stationOutlines —
+        // validated packed rings, synthesised estimated
+        // boxes, schematic boxes and the 建设地图
+        // construction boxes; StationOutline
+        // .channelCentre, the drawn ring's PCA-extent
+        // midpoint, C75). Intermediate waypoints
+        // （北运河东 M101 approaches) are kept. An end
+        // whose body does not draw on this face keeps
+        // its constructor coord (pin / packed point /
+        // raw centre), so no channel disappears or
+        // streaks to a body that is not there — and,
+        // C75, the near end never substitutes another
+        // line's body when its own is suppressed (see
+        // TransferLinkPath.otherLineKey); the 700 m
+        // guard likewise refuses a same-named body far
+        // from the endpoint it would replace (bad
+        // geometry).
         var bodiesByStation: [String: [StationOutline]] = [:]
         for outline in stationOutlines() {
             bodiesByStation[outline.name, default: []]
@@ -2566,22 +2805,33 @@ final class RealMapStore: ObservableObject {
             _ bodies: [StationOutline], lineKey: String,
             near endpoint: CLLocationCoordinate2D
         ) -> CLLocationCoordinate2D? {
-            // The dedicated 北运河东 M101 body carries
-            // lineKey "M101" while the generic packed
-            // channel names its line "M101线一期".
-            let key = lineKey.hasPrefix("M101")
-                ? "M101" : lineKey
-            let match = bodies
-                .filter { $0.lineKey == key }
-                .min {
-                    Self.metresBetween($0.center, endpoint)
-                        < Self.metresBetween($1.center, endpoint)
+            // Exact key first: a generic packed M101
+            // channel's far body is the construction box
+            // keyed "M101线一期", while the dedicated
+            // 北运河东 M101 body carries lineKey "M101".
+            // The old unconditional M101-prefix rewrite
+            // matched only the dedicated body, so a
+            // generic M101 channel could never land on
+            // its own box (C75); it remains as the
+            // fallback for the dedicated pair.
+            var candidates = bodies.filter {
+                $0.lineKey == lineKey
+            }
+            if candidates.isEmpty, lineKey.hasPrefix("M101") {
+                candidates = bodies.filter {
+                    $0.lineKey == "M101"
                 }
+            }
+            let match = candidates.min {
+                Self.metresBetween($0.channelCentre, endpoint)
+                    < Self.metresBetween($1.channelCentre,
+                                         endpoint)
+            }
             guard let match,
-                  Self.metresBetween(match.center, endpoint)
-                      <= 700
+                  Self.metresBetween(match.channelCentre,
+                                     endpoint) <= 700
             else { return nil }
-            return match.center
+            return match.channelCentre
         }
         links = links.map { link in
             guard link.coords.count >= 2,
@@ -2597,24 +2847,15 @@ final class RealMapStore: ObservableObject {
                    bodies, lineKey: link.lineKey, near: last) {
                 out.coords[out.coords.count - 1] = centre
             }
-            if !link.otherLineKey.isEmpty {
-                if let centre = drawnCentre(
-                       bodies, lineKey: link.otherLineKey,
-                       near: first) {
-                    out.coords[0] = centre
-                }
-            } else if let near = bodies
-                .filter({
-                    $0.lineKey != (link.lineKey
-                        .hasPrefix("M101")
-                        ? "M101" : link.lineKey)
-                })
-                .min(by: {
-                    Self.metresBetween($0.center, first)
-                        < Self.metresBetween($1.center, first)
-                }),
-                Self.metresBetween(near.center, first) <= 700 {
-                out.coords[0] = near.center
+            // Near end: explicit key only (C75). No key
+            // or no drawn body for it keeps the
+            // constructor endpoint (the station pin) —
+            // never another line's body.
+            if !link.otherLineKey.isEmpty,
+               let centre = drawnCentre(
+                   bodies, lineKey: link.otherLineKey,
+                   near: first) {
+                out.coords[0] = centre
             }
             return out
         }
@@ -2629,27 +2870,37 @@ final class RealMapStore: ObservableObject {
     /// 建设地图换乘通道 (user 2026-12-20 「建设地图的
     /// 换乘通道处理好」): where a packed construction
     /// station is an interchange but its packed point
-    /// sits away from the dot — an operating station
-    /// whose pin snapped onto another box of the
-    /// complex, or two construction lines whose
-    /// harvested points differ — draw the same thin
-    /// channel as operating interchanges, pin ->
-    /// packed point, instead of leaving the lines
-    /// visually disconnected or bending them into a
-    /// rectangle around the station. Grey solid
+    /// sits genuinely away from the operating station
+    /// — the 28号线 independent pins, or two
+    /// construction lines whose harvested points
+    /// differ — draw the same thin channel as
+    /// operating interchanges, pin -> packed point,
+    /// instead of leaving the lines visually
+    /// disconnected or bending them into a rectangle
+    /// around the station. Grey solid
     /// (user 2026-12-22 「用实线」, C72 grey +
     /// body-midpoint endpoints normalised in
     /// transferLinks — the pin / packed point here
     /// only decide coverage and act as fallbacks).
-    /// Within 120 m the
-    /// line itself snaps onto the pin
-    /// (constructionDrawCoord, 延长线接上既有） and no
-    /// channel is needed; beyond 500 m it is a
-    /// same-name different station / bad coordinate
-    /// (offline audit: 8 operating + 16 construction
-    /// pairs) and no connector streaks across the map.
-    /// Construction-only interchanges pin at the first
-    /// packed point (the constructionStationPins dot).
+    /// C75 gating: the >15 m test measures the packed
+    /// point against the station's BUNDLED coordinate
+    /// (bundledDisplayCoord), which is what packed
+    /// points are anchored on at pack time — not
+    /// against the snapped/cluster-moved pin. The old
+    /// pin-based test manufactured a channel wherever
+    /// the pin had snapped 16–240 m away from a
+    /// same-point packed interchange (Beijing 23 of
+    /// 26 construction channels, ~69 of ~130 across
+    /// 48 cities): a short grey stub from the near
+    /// body onto the pin, reading as a misconnected
+    /// channel. The ≤500 m streak guard still
+    /// measures against the pin (beyond that it is a
+    /// same-name different station / bad coordinate,
+    /// offline audit: 8 operating + 16 construction
+    /// pairs). Construction-only interchanges pin at
+    /// the first packed point (the
+    /// constructionStationPins dot) and, having no
+    /// bundled coordinate, gate against that pin.
     private func constructionTransferLinks()
         -> [TransferLinkPath] {
         guard planOverlay, !dec2026Overlay,
@@ -2688,22 +2939,73 @@ final class RealMapStore: ObservableObject {
                Set(occ.map { $0.line }).count < 2 {
                 continue
             }
+            // C75 anchor: packed points are anchored on
+            // the bundled coordinate at pack time, so a
+            // same-point interchange measures ~0 m here
+            // however far the pin snapped (see the doc
+            // comment above). No bundled coordinate
+            // (construction-only) anchors on the pin,
+            // i.e. the first packed point.
+            let anchor = bundledDisplayCoord(name) ?? pin
+            // Near body (C75 explicit otherLineKey): the
+            // operating-side line whose body centre
+            // sits nearest the pin — the main pin's own
+            // cluster body, as for operating channels
+            // (nearBodyLineKey; 大望路 28号线's near body
+            // is the suppressed 14号线 estimated ring,
+            // so that channel falls back to the pin on
+            // this face instead of joining the 1号线
+            // body ~198 m away). platformPoints is
+            // filled by computeSnappedCoords; make sure
+            // it has run for this model version
+            // (stationDisplayCoord above already
+            // triggered it via the snap table, but do
+            // not rely on that ordering). Candidates are
+            // the serving lines in line order; no scored
+            // candidate (incomplete track, no ring)
+            // keeps the first serving line. A
+            // construction-only interchange's near body
+            // is the first packed line's box.
+            if snappedModelVersion != modelVersion {
+                computeSnappedCoords()
+                snappedModelVersion = modelVersion
+            }
+            var nearKey = ""
+            if operatingPin != nil, let e = engine {
+                nearKey = nearBodyLineKey(
+                    station: name,
+                    candidates: e.data.lineOrder
+                        .filter {
+                            $0 != "JXB"
+                                && (e.data.lines[$0]?.stations
+                                    .contains(name) ?? false)
+                        }
+                        .map { (key: $0,
+                                platform: platformPoints[name]?[$0]) },
+                    pin: pin)
+            } else if operatingPin == nil {
+                nearKey = occ[0].line
+            }
             var kept: [CLLocationCoordinate2D] = []
             for o in occ {
-                let d = Self.metresBetween(pin, o.coord)
                 // User 2026-12-22: an unopened station
                 // and its existing namesake get a solid
                 // transfer channel whenever their points
                 // are visibly apart (>15 m — 28号线
                 // independent pins sit 83-116 m from the
-                // operating pin, under the old 120 m
-                // floor, so they had none). Same-point
-                // interchanges (packed point anchored on
-                // the operating pin) need no channel.
-                // Construction-only: the pin is one
+                // operating station, under the old 120 m
+                // floor, so they had none). C75: "apart"
+                // is packed-vs-bundled (anchor), so a
+                // same-point interchange whose pin merely
+                // snapped away needs — and gets — no
+                // channel. The ≤500 m guard stays
+                // pin-based: no connector streaks across
+                // the map to a bad coordinate.
+                // Construction-only: the anchor is one
                 // line's own point, channel from >15 m.
-                let floor = 15.0
-                guard d > floor, d <= 500,
+                let apart = Self.metresBetween(anchor, o.coord)
+                let fromPin = Self.metresBetween(pin, o.coord)
+                guard apart > 15, fromPin <= 500,
                       !kept.contains(where: {
                           Self.metresBetween($0, o.coord) <= 15
                       }) else { continue }
@@ -2711,7 +3013,8 @@ final class RealMapStore: ObservableObject {
                 out.append(TransferLinkPath(
                     id: "construction-link|\(name)|\(o.line)",
                     coords: [pin, o.coord],
-                    station: name, lineKey: o.line))
+                    station: name, lineKey: o.line,
+                    otherLineKey: nearKey))
             }
         }
         // 北运河东 (user image 2026-12-22): the long
@@ -2782,9 +3085,13 @@ final class RealMapStore: ObservableObject {
         // endpoints normalised to the two drawn bodies'
         // midpoints in transferLinks.
         if city == "bj" {
-            for (station, line, from, to) in [
-                ("广渠门外", "17", "潘家园西", "永安里"),
-                ("望京南", "AP", "三元桥", "3号航站楼"),
+            // Near body explicit (C75): 广渠门外's
+            // operating body is 7号线， 望京南's is
+            // 14号线 — never a nearest-body substitute
+            // if that ring is suppressed on this face.
+            for (station, line, nearLine, from, to) in [
+                ("广渠门外", "17", "7", "潘家园西", "永安里"),
+                ("望京南", "AP", "14", "三元桥", "3号航站楼"),
             ] {
                 if let pin = stationDisplayCoord(station),
                    let g = constructionInsertedStationGeometry(
@@ -2793,7 +3100,8 @@ final class RealMapStore: ObservableObject {
                     out.append(TransferLinkPath(
                         id: "construction-link|\(station)|\(line)",
                         coords: [pin, g.center],
-                        station: station, lineKey: line))
+                        station: station, lineKey: line,
+                        otherLineKey: nearLine))
                 }
             }
         }
@@ -3554,10 +3862,37 @@ final class RealMapStore: ObservableObject {
                     longitude: base.longitude + pinPt.x / kx)
                 linePinCoords[st.n, default: [:]][line] =
                     pinCoord
+                // Near body explicit (C75): the non-far
+                // line whose body centre sits nearest
+                // the main pin — the main pin's own
+                // cluster body (草桥 19号线， 十里河
+                // 10号线， 望京西 15号线； see
+                // nearBodyLineKey for why body centre,
+                // not platform point). Recorded here,
+                // where the platform points are known,
+                // so normalisation never has to guess —
+                // and never substitutes another line's
+                // body when this one's estimated ring is
+                // suppressed on the 建设地图 (it falls
+                // back to the main pin instead).
+                let nearKey = nearBodyLineKey(
+                    station: st.n,
+                    candidates: lines.enumerated()
+                        .filter { $0.element != line }
+                        .map { (key: $0.element,
+                                platform: CLLocationCoordinate2D(
+                                    latitude: base.latitude
+                                        + platform[$0.offset]
+                                            .pt.y / ky,
+                                    longitude: base.longitude
+                                        + platform[$0.offset]
+                                            .pt.x / kx)) },
+                    pin: mainPinCoord)
                 transferLinkPaths.append(TransferLinkPath(
                     id: "\(st.n)|\(line)",
                     coords: [mainPinCoord, pinCoord],
-                    station: st.n, lineKey: line))
+                    station: st.n, lineKey: line,
+                    otherLineKey: nearKey))
             }
         }
     }
@@ -3745,8 +4080,10 @@ final class RealMapStore: ObservableObject {
         return coords
     }
 
-    /// Retain the dashed 暂缓 styling on both plan faces.
-    /// The December face keeps its original curve.
+    /// Solid 暂缓段 on both plan faces (C75, user
+    /// 2026-12-25 去掉22号线虚线； supersedes the dashed
+    /// styling). The December face keeps its original
+    /// curve; only the dash is gone.
     private func line22WestPath() -> LinePath? {
         let names = Self.dec2026Line22WestStations + ["红庙"]
         var pts: [CLLocationCoordinate2D] = []
@@ -3760,7 +4097,7 @@ final class RealMapStore: ObservableObject {
             return LinePath(
                 id: "22-west", colorHex: color,
                 coords: Self.line22WestReferenceCoords(pts),
-                plan: true, dashed: true)
+                plan: true, dashed: false)
         }
         let origin = pts[0]
         let kx = 111_320 * cos(origin.latitude * .pi / 180)
@@ -3804,7 +4141,7 @@ final class RealMapStore: ObservableObject {
         }
         return LinePath(
             id: "22-west",
-            colorHex: color, coords: coords, plan: true, dashed: true)
+            colorHex: color, coords: coords, plan: true, dashed: false)
     }
 
     private func computeLinePaths() -> [LinePath] {
@@ -3985,7 +4322,7 @@ final class RealMapStore: ObservableObject {
             flushRun()
         }
         // Draw the deferred western section in both Beijing plan faces.
-        // Reuse existing station pins and keep the segment dashed;
+        // Reuse existing station pins; solid stroke (C75);
         // do not add it to the ordinary map or the routing graph.
         if city == "bj", planOverlay,
            let west = line22WestPath() {
@@ -6311,15 +6648,16 @@ struct RealMap17View: View {
                 MapPolyline(coordinates: path.coords)
                     .stroke(transferColor(fromHex: path.colorHex),
                             style: StrokeStyle(
-                                // C65: dashed 22号线暂缓段
-                                // at the solid lines' width
-                                // (realMapLineWidth).
+                                // C65: one shared width
+                                // (realMapLineWidth) for
+                                // every network line.
                                 lineWidth: realMapLineWidth,
                                 lineCap: .round,
                                 lineJoin: .round,
-                                // C49: 22号线红庙以西暂缓段
-                                // dashed on the Dec-2026
-                                // face; all else solid.
+                                // C75: 22号线暂缓段 solid
+                                // (user 2026-12-25); the
+                                // dash mechanism stays for
+                                // any future dashed path.
                                 dash: path.dashed ? [8, 6] : []))
             }
             // Station structure outlines （车站结构， user
@@ -6848,6 +7186,7 @@ struct RealMap16View: UIViewRepresentable {
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
         map.delegate = context.coordinator
+        context.coordinator.mapView = map
         map.showsUserLocation = true
         // Same as the iOS 17 path: hide Apple's transit POIs so
         // they don't duplicate our station dots/labels.
@@ -6877,6 +7216,7 @@ struct RealMap16View: UIViewRepresentable {
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
+        context.coordinator.mapView = map
         if context.coordinator.seenCenterVersion != store.centerVersion {
             context.coordinator.seenCenterVersion = store.centerVersion
             if let c = store.consumePendingCameraFocus()
@@ -6898,6 +7238,12 @@ struct RealMap16View: UIViewRepresentable {
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         let store: RealMapStore
+        /// Weak: the representable owns the map view; the
+        /// snapshot observer below needs it to re-apply
+        /// badge/chip styles synchronously on resign-active
+        /// (a SwiftUI updateUIView may not land before the
+        /// app-switcher capture).
+        weak var mapView: MKMapView?
         private var loadedVersion = -1
         private var loadedModelVersion = -1
         private var loadedRouteVersion = -1
@@ -6918,6 +7264,17 @@ struct RealMap16View: UIViewRepresentable {
             // reload(force:) in makeUIView itself.
             seenCenterVersion = store.centerVersion
             seenFitVersion = store.fitVersion
+            // C75: tinted badge capsules / station-name
+            // chips swap to solid/material for the
+            // app-switcher snapshot and back on return.
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(snapshotChanged),
+                name: .glassSnapshotInactiveChanged, object: nil)
+        }
+
+        @objc private func snapshotChanged() {
+            guard let mapView else { return }
+            applyPinVisibility(mapView, force: true)
         }
 
         func reload(_ map: MKMapView, force: Bool) {
@@ -6938,13 +7295,12 @@ struct RealMap16View: UIViewRepresentable {
             var overlays: [MKOverlay] = store.linePaths().map { path in
                 let line = RealMapPolyline(coordinates: path.coords, count: path.coords.count)
                 line.colorHex = path.colorHex
-                // C65: dashed 22号线暂缓段 at the solid
-                // lines' width (realMapLineWidth, same
-                // constant as the SwiftUI path).
+                // C65: one shared width (realMapLineWidth,
+                // same constant as the SwiftUI path).
                 line.lineWidth = realMapLineWidth
-                // C49: 22号线红庙以西暂缓段 dashed
-                // (Dec-2026 face only); dashPattern
-                // default [8, 6] matches the SwiftUI path.
+                // C75: 22号线暂缓段 solid (user
+                // 2026-12-25); dashPattern default [8, 6]
+                // stays for any future dashed path.
                 line.dashed = path.dashed
                 return line
             }
@@ -7095,7 +7451,11 @@ struct RealMap16View: UIViewRepresentable {
             // effect on every visibility pass.
             if #available(iOS 26.0, *) {
                 let isGlass = chip.effect is UIGlassEffect
-                if isGlass != GlassSettings.enabled {
+                // C75: snapshot-inactive wants the material
+                // fallback metroLabelGlassEffect returns.
+                let wantGlass = GlassSettings.enabled
+                    && !GlassSnapshotState.isInactive
+                if isGlass != wantGlass {
                     chip.effect = metroLabelGlassEffect()
                 }
             }
@@ -7180,7 +7540,10 @@ struct RealMap16View: UIViewRepresentable {
             }
             let useGlass: Bool = {
                 if #available(iOS 26.0, *) {
+                    // C75: solid line-colour plate in the
+                    // app-switcher snapshot.
                     return GlassSettings.enabled
+                        && !GlassSnapshotState.isInactive
                 }
                 return false
             }()
@@ -7188,8 +7551,9 @@ struct RealMap16View: UIViewRepresentable {
             label.alpha = 1
             if useGlass, #available(iOS 26.0, *) {
                 let glass = UIGlassEffect(style: .regular)
-                // Neutral glass: explicitly clear any tint
-                // a reused view may still carry.
+                // Line-colour tint at full strength (C75:
+                // colour preserved; only the plate alpha
+                // below moves with the slider).
                 glass.tintColor = tint
                 chip.effect = glass
                 chip.backgroundColor = nil
@@ -7226,7 +7590,7 @@ struct RealMap16View: UIViewRepresentable {
             let span = map.region.span.latitudeDelta
             let epKey = (store.fromStationName ?? "") + "|"
                 + (store.toStationName ?? "")
-            let badgeStyleKey = "\(realMapBadgePlateAlpha())|\(GlassSettings.enabled)"
+            let badgeStyleKey = "\(realMapBadgePlateAlpha())|\(GlassSettings.enabled)|\(GlassSnapshotState.isInactive)"
             if !force, lastPinSpan == span,
                lastPinSelected == store.selected,
                lastPinEndpoints == epKey,
@@ -7616,9 +7980,10 @@ final class RealMapRingView: UIView {
 
 /// Map line badge (user 2026-12-20 「每线挂标识液态玻璃」,
 /// 2026-12-21 ordinary map too, 2026-12-22 「所有点去掉」
-/// + 「染色玻璃不要」): single-layer NEUTRAL system
-/// liquid glass — no line-colour tint, no leading dot,
-/// adaptive label-colour text; the 地图标识透明度 slider
+/// + 「染色玻璃不要」): single-layer system liquid
+/// glass tinted with the line colour at full strength
+/// (code below; older NEUTRAL wording superseded), no
+/// leading dot; the 地图标识透明度 slider
 /// (地图标识透明度) moves only the plate alpha. No
 /// hand-built backing/border/shadow under the glass.
 /// Glass off / pre-26: solid line-colour capsule （关玻璃
@@ -7633,13 +7998,12 @@ struct MapLineBadgeView: View {
     var body: some View {
         let tint = transferColor(fromHex: badge.colorHex)
         let useGlass: Bool = {
-            if #available(iOS 26.0, *) { return glass.enabled }
+            if #available(iOS 26.0, *) { return glass.enabled && !glass.isSnapshotInactive }
             return false
         }()
-        // Neutral glass: adaptive label colour. Only the
-        // solid line-colour fallback (glass off / pre-26)
-        // keeps the white/dark contrast pick by line
-        // colour lightness.
+        // Contrast text pick by line-colour lightness,
+        // shared by the tinted glass and the solid
+        // fallback (glass off / pre-26 / snapshot).
         let fg: Color = realMapBadgeSolidTextIsWhite(
                 hex: badge.colorHex) ? .white : .black
         // Text only, centred — no leading dot (user
@@ -7652,8 +8016,8 @@ struct MapLineBadgeView: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
         if useGlass, #available(iOS 26.0, *) {
-            // Plate-only alpha (C45): neutral glass, no
-            // tint, opaque text; the 地图标识透明度
+            // Plate-only alpha (C45/C75): full-strength
+            // line-colour tint, opaque text; the 地图标识透明度
             // slider moves only the glass plate behind
             // the text — never the whole capsule.
             label.background {
@@ -7863,7 +8227,13 @@ struct NativeGlassCardBackground: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius,
                                      style: .continuous)
-        if liquidGlass, #available(iOS 26.0, *), glass.enabled {
+        // C75: the tinted station-name chips (and the
+        // notes card sharing this modifier) render the
+        // solid white card in the app-switcher snapshot;
+        // the plain untinted station card keeps its
+        // native glass.
+        if liquidGlass, #available(iOS 26.0, *), glass.enabled,
+           stationCard || !glass.isSnapshotInactive {
             // Plate-only alpha (C45, same reading as
             // LineBadgeGlassPlate): the station-name label
             // chips (and the station card sharing this

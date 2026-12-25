@@ -2062,7 +2062,7 @@ struct LineBadgeGlassPlate: ViewModifier {
         // solid official plate below. General buttons
         // no longer follow it (see generalGlassOn).
         if #available(iOS 26.0, *), glassOn,
-           glass.badgeGlassEnabled, !glass.partialOff {
+           glass.badgeGlassEnabled, !glass.partialOff, !glass.isSnapshotInactive {
             // C66: iOS 26 partial-off must also cover the numerous
             // search/list badges; minute circles alone left search crashing.
             // C45 (user 2026-12-21 11:27 「是改透明度
@@ -2089,8 +2089,17 @@ struct LineBadgeGlassPlate: ViewModifier {
             // so the colour depth and the opaque text
             // stay readable at 0/50/100 — only the
             // see-through feel changes.
+            // C75 (user 2026-12-25 地图标识玻璃太透、
+            // 颜色变浅）: the MAP scope's floor rises to
+            // 0.85 (0.85 at 0% … 1.0 at 100%, matching
+            // realMapBadgePlateAlpha) — opacity only,
+            // tint strength/hue unchanged, slider still
+            // moves the plate. 查询/主页 scopes keep
+            // the shipped 0.68 floor.
             let value = glass.badgeTransparency(scope: scope)
-            let plateAlpha = 0.68 + 0.32 * Double(value)
+            let plateAlpha = scope == .map
+                ? 0.85 + 0.15 * Double(value)
+                : 0.68 + 0.32 * Double(value)
             let shape = RoundedRectangle(
                 cornerRadius: radius, style: .continuous)
             content.background {
@@ -2417,7 +2426,7 @@ struct TransferFieldsGlassCard: ViewModifier {
             // 关玻璃白卡 ruling unchanged). Single
             // system glass layer, no backing fill.
             let value = glass.badgeHomeTransparency
-            if !glass.enabled || !glass.homeEnabled || value >= 0.999 {
+            if !glass.enabled || !glass.homeEnabled || glass.isSnapshotInactive || value >= 0.999 {
                 content.background(Color.metroWhiteCard, in: shape)
             } else if #available(iOS 26.0, *) {
                 content.glassEffect(
@@ -2550,7 +2559,7 @@ private struct SearchRowGlassCapsule: ViewModifier {
     var tint: Color = TransferActionButtonStyle.deepBlue
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        if #available(iOS 26.0, *), glass.enabled, !glass.isSnapshotInactive {
             if prominentBlue {
                 // No .interactive(): its press morph made
                 // Search/Cancel jump/misalign on tap
@@ -2642,11 +2651,30 @@ private struct SearchRowGlassID: ViewModifier {
 private struct SortThumbGlass: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        if #available(iOS 26.0, *), glass.enabled, !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(.blue).interactive(),
                                 in: Capsule())
         } else {
             content.background(Color.blue, in: Capsule())
+        }
+    }
+}
+
+/// The departure/arrival dot shares the snapshot fallback without
+/// rebuilding the home page or its station picker.
+private struct TransferEndpointDot: View {
+    let isFrom: Bool
+    @ObservedObject private var glass = GlassTintModel.shared
+
+    var body: some View {
+        let color = isFrom
+            ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255)
+            : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255)
+        if #available(iOS 26.0, *), glass.enabled, !glass.isSnapshotInactive {
+            Circle().fill(Color.clear)
+                .glassEffect(.regular.tint(color.opacity(0.55)), in: Circle())
+        } else {
+            Circle().fill(color)
         }
     }
 }
@@ -2684,7 +2712,13 @@ struct TransferActionButtonStyle: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        // C75: the tinted .glassProminent primary button
+        // falls back to solid .borderedProminent (below)
+        // in the app-switcher snapshot so its colour
+        // survives; plain untinted .glass buttons keep
+        // system glass.
+        if #available(iOS 26.0, *), glass.enabled,
+           !(prominentBlue && glass.isSnapshotInactive) {
             if prominentBlue {
                 content
                     .buttonStyle(.glassProminent)
@@ -3639,19 +3673,7 @@ struct TransferHomeView: View {
             // 出发/到达点改玻璃 (user 2026-12-23): single-layer
             // native glass tinted green/red; solid fallback
             // pre-26 / glass off.
-            Group {
-                if #available(iOS 26.0, *), GlassSettings.enabled {
-                    Circle().fill(Color.clear)
-                        .glassEffect(.regular.tint(
-                            isFrom ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255).opacity(0.55)
-                                   : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255).opacity(0.55)),
-                            in: Circle())
-                } else {
-                    Circle()
-                        .fill(isFrom ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255)
-                                     : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255))
-                }
-            }
+            TransferEndpointDot(isFrom: isFrom)
                 .frame(width: 16, height: 16)
                 // Dot centre on the 18pt text centre: the label
                 // and the field share the same top (no top
