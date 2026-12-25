@@ -247,41 +247,24 @@ enum BjPlanData {
         return nil
     }
 
-    /// 22号线 mileage estimate for fare bands (user
-    /// 2026-12-17: the fare-info pile — Hebei section priced
-    /// like the Beijing network, cross-region rides billed
-    /// on continuous mileage with no repeated starting fare
-    /// — moves into the construction-map fare calculation).
-    /// No official inter-station distance table is published
-    /// here, and the construction drawing is compressed on
-    /// the east side (pixel km under-reads 北运河东->平谷 by
-    /// ~half), so mileage is the haversine chain over the
-    /// real station coordinates above plus the operating
-    /// interchanges from latlng-bj.json. Checked against the
-    /// verified 北运河东 row: 17 of 19 stations land in the
-    /// same fare band (马坊物流港/国农港/平谷 read one band
-    /// low — track is longer than the straight line), so
-    /// this stays an estimate, exactly like every other
-    /// schematic fare in the app.
+    /// 22号线 mileage for fare bands: official
+    /// inter-station distances (bjmoa metroLineList
+    /// sline=31, fetched 2026-12-25; total 76.871 km).
+    /// 22号线 is priced like the Beijing network with
+    /// continuous mileage across the Hebei section and no
+    /// repeated starting fare (交通委 announcement
+    /// 2026-12-24). The official spacing reproduces the
+    /// verified 北运河东 fare board row at all 20
+    /// stations. Web twin: l22Km in template.html.
     static func line22Km(from: String, to: String) -> Double? {
-        var coords = geoCoords
-        coords["管庄"] = (39.90808, 116.593139)
-        coords["北运河东"] = (39.902119, 116.701809)
-        coords["运河商务区"] = (39.917474, 116.655596)
+        let spacing = [825, 2661, 3843, 3274, 3405, 1821,
+                       2161, 2366, 1785, 948, 7818, 4239,
+                       2218, 5328, 8095, 8896, 10509, 4586, 2093]
         guard let a = line22.firstIndex(of: from),
               let b = line22.firstIndex(of: to) else { return nil }
-        var km = 0.0
-        for i in min(a, b)..<max(a, b) {
-            guard let p1 = coords[line22[i]],
-                  let p2 = coords[line22[i + 1]] else { return nil }
-            let dLat = (p2.0 - p1.0) * .pi / 180
-            let dLng = (p2.1 - p1.1) * .pi / 180
-            let h = sin(dLat / 2) * sin(dLat / 2)
-                + cos(p1.0 * .pi / 180) * cos(p2.0 * .pi / 180)
-                * sin(dLng / 2) * sin(dLng / 2)
-            km += 6371 * 2 * asin(min(1, sqrt(h)))
-        }
-        return km
+        var m = 0
+        for i in min(a, b)..<max(a, b) { m += spacing[i] }
+        return Double(m) / 1000
     }
 
     private static var cachedPlanStations: [TransferStation]?
