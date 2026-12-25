@@ -28,6 +28,10 @@ final class GlassTintModel: ObservableObject {
     /// foreground post re-rendered nothing, so they stayed
     /// washed out. A fresh identity rebuilds the glass.
     @Published var refreshTick: Int = 0
+    /// UIKit snapshots an inactive app for the app switcher. Tinted
+    /// system glass may lose its colour there; coloured surfaces use
+    /// their solid fallback temporarily, without changing settings.
+    @Published private(set) var isSnapshotInactive = false
     @Published var timetableTransparency: CGFloat =
         GlassSettings.timetableTransparency
     /// Legacy alias of the map scope, kept for the map
@@ -74,6 +78,37 @@ final class GlassTintModel: ObservableObject {
     private var bag = Set<AnyCancellable>()
 
     private init() {
+        // UIKit scene/application lifecycle notifications arrive on the main
+        // thread. Do not defer resign-active: update before iOS captures
+        // its background preview. Cold activation stays a no-op.
+        NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)
+            .merge(with: NotificationCenter.default.publisher(for: UIScene.willDeactivateNotification))
+            .sink { [weak self] _ in
+                self?.setSnapshotInactive(true)
+            }
+            .store(in: &bag)
+        NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+            .merge(with: NotificationCenter.default.publisher(for: UIScene.didEnterBackgroundNotification))
+            .sink { [weak self] _ in
+                self?.setSnapshotInactive(true)
+            }
+            .store(in: &bag)
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .merge(with: NotificationCenter.default.publisher(for: UIScene.didActivateNotification))
+            .sink { [weak self] _ in
+                guard let self, self.isSnapshotInactive else { return }
+                // Restore after scene activation rather than re-entering
+                // SwiftUI layout synchronously on this notification.
+                DispatchQueue.main.async { [weak self] in
+                    guard UIApplication.shared.applicationState == .active
+                        || UIApplication.shared.connectedScenes.contains(where: {
+                            $0.activationState == .foregroundActive
+                        }) else { return }
+                    self?.setSnapshotInactive(false)
+                }
+            }
+            .store(in: &bag)
+
         NotificationCenter.default.publisher(for: .glassTintChanged)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -122,6 +157,18 @@ final class GlassTintModel: ObservableObject {
                 self.refreshTick &+= 1
             }
             .store(in: &bag)
+    }
+
+    private func setSnapshotInactive(_ inactive: Bool) {
+        guard isSnapshotInactive != inactive else { return }
+        // UIKit tinted surfaces first (synchronous swap
+        // before the snapshot), then the SwiftUI publish.
+        GlassSnapshotState.setInactive(inactive)
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            isSnapshotInactive = inactive
+        }
     }
 }
 

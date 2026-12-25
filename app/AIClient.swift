@@ -1,6 +1,7 @@
 import Foundation
 import Security
 import SwiftUI
+import UIKit
 
 // MARK: - 人工智能 (user 2026-12-19)
 //
@@ -336,6 +337,8 @@ enum MetroAIClient {
         }
     }
 
+    /// 只发固定句「只回复两个字：可用」验证 Key 与模型，
+    /// 不带城市/提问/备忘录等任何用户内容。
     static func testConnection(provider: MetroAIProvider, key: String,
                                model: String) async throws -> String {
         let key = MetroAIKeychain.clean(key)
@@ -354,6 +357,8 @@ enum MetroAIClient {
         return "\(provider.displayName) 连接可用：Key 与模型 \(m) 验证通过。"
     }
 
+    /// 内部直发重载：testConnection 的固定句与
+    /// generate(prompt:) 都经这里按服务商分发。
     static func generate(prompt: String, provider: MetroAIProvider,
                          key: String, model: String,
                          maxTokens: Int? = nil) async throws -> String {
@@ -1010,8 +1015,11 @@ struct NotesAIButton: View {
 private struct NotesAIButtonTint: ViewModifier {
     var tint: Color
     var glassOn: Bool
+    @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glassOn {
+        // C75: solid tint wash in the app-switcher snapshot.
+        if #available(iOS 26.0, *), glassOn,
+           !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(tint.opacity(0.35)).interactive(),
                                 in: Circle())
         } else {

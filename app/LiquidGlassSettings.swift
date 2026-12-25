@@ -6,6 +6,74 @@ import PhotosUI
 extension Notification.Name {
     static let glassTintChanged = Notification.Name("glassTintChanged")
     static let glassEnabledChanged = Notification.Name("glassEnabledChanged")
+    /// Posted synchronously AFTER GlassSnapshotState.isInactive
+    /// has changed, so UIKit tinted-glass surfaces can swap to
+    /// their solid fallback before iOS captures the app-switcher
+    /// snapshot (and back on return). Main thread only.
+    static let glassSnapshotInactiveChanged =
+        Notification.Name("glassSnapshotInactiveChanged")
+}
+
+/// UIKit-readable mirror of GlassTintModel.isSnapshotInactive
+/// (C75): tinted system glass can lose its colour in the
+/// app-switcher snapshot, so coloured surfaces render their
+/// solid fallback while the app is resigning active /
+/// backgrounded, without touching any glass setting.
+/// GlassTintModel drives this from its lifecycle observers;
+/// the bootstrap observers here cover UIKit-only screens
+/// reached before any SwiftUI glass surface created the
+/// model. setInactive dedupes, so both paths firing is a
+/// no-op. Restore is deferred to the next runloop after
+/// activation, mirroring GlassTintModel, so no layout
+/// re-enters synchronously inside the activation
+/// notification. Main-thread only (lifecycle notifications
+/// and every reader are on the main thread).
+enum GlassSnapshotState {
+    private static var inactiveStorage = false
+    private static var lifecycleTokens: [NSObjectProtocol] = []
+    private static let lifecycleBootstrap: Void = {
+        let center = NotificationCenter.default
+        for name in [UIApplication.willResignActiveNotification,
+                     UIScene.willDeactivateNotification,
+                     UIApplication.didEnterBackgroundNotification,
+                     UIScene.didEnterBackgroundNotification] {
+            GlassSnapshotState.lifecycleTokens.append(
+                center.addObserver(
+                    forName: name, object: nil, queue: nil) { _ in
+                    GlassSnapshotState.setInactive(true)
+                })
+        }
+        for name in [UIApplication.didBecomeActiveNotification,
+                     UIScene.didActivateNotification] {
+            GlassSnapshotState.lifecycleTokens.append(
+                center.addObserver(
+                    forName: name, object: nil, queue: nil) { _ in
+                    DispatchQueue.main.async {
+                        guard UIApplication.shared.applicationState
+                                == .active
+                            || UIApplication.shared.connectedScenes
+                                .contains(where: {
+                                    $0.activationState
+                                        == .foregroundActive
+                                }) else { return }
+                        GlassSnapshotState.setInactive(false)
+                    }
+                })
+        }
+    }()
+
+    static var isInactive: Bool {
+        _ = lifecycleBootstrap
+        return inactiveStorage
+    }
+
+    static func setInactive(_ inactive: Bool) {
+        _ = lifecycleBootstrap
+        guard inactiveStorage != inactive else { return }
+        inactiveStorage = inactive
+        NotificationCenter.default.post(
+            name: .glassSnapshotInactiveChanged, object: nil)
+    }
 }
 
 /// Which Liquid Glass transparency slider drives a line
@@ -202,7 +270,7 @@ enum GlassSettings {
     /// file's scope (RealMapView capsule, AppDelegate
     /// station label) still apply the old
     /// 1 - 0.5 * value alpha — they need the same
-    /// inversion (plate alpha 0.68 + 0.32 * value)
+    /// inversion (plate alpha 0.85 + 0.15 * value (C75))
     /// in their own batch.
     private static func badgeTransparency(
         forKey key: String
@@ -403,7 +471,13 @@ func metroGlassButtonConfiguration() -> UIButton.Configuration {
 /// with a light tint (B97/B99 — untinted/heavy tint both
 /// read as a solid plate over the dark map).
 func metroLabelGlassEffect() -> UIVisualEffect {
-    if #available(iOS 26.0, *), GlassSettings.enabled {
+    // C75: snapshot-inactive returns the same thick material
+    // as glass-off, so the station-name chip keeps its light
+    // tint colour in the app-switcher preview instead of
+    // washing out. Callers re-apply on
+    // .glassSnapshotInactiveChanged.
+    if #available(iOS 26.0, *), GlassSettings.enabled,
+       !GlassSnapshotState.isInactive {
         let glass = UIGlassEffect(style: .regular)
         glass.tintColor = UIColor {
             $0.userInterfaceStyle == .dark
@@ -437,7 +511,8 @@ func metroConstructionBadgeGlassEffect(
     // Badge glass follows the 标识玻璃 switch (C72),
     // like LineBadgeGlassPlate; general buttons do not.
     if #available(iOS 26.0, *), GlassSettings.enabled,
-       GlassSettings.generalEnabled {
+       GlassSettings.generalEnabled,
+       !GlassSnapshotState.isInactive {
         let glass = UIGlassEffect(style: .regular)
         // Tint strength FIXED at the shipped 0.55 (user
         // 2026-12-21 09:23 「改的是透明度，你不应该改
@@ -447,9 +522,10 @@ func metroConstructionBadgeGlassEffect(
         // outside the C45 file scope — it still applies
         // the old inverted 1 - 0.5 * badgeMapTransparency;
         // C45 reading is 0% = most transparent, so the
-        // caller should apply 0.68 + 0.32 * value to
-        // the chip plate only (text opaque), matching
-        // LineBadgeGlassPlate.
+        // caller applies the plate alpha to the chip
+        // plate only (text opaque), matching
+        // LineBadgeGlassPlate's map scope (C75:
+        // 0.85 + 0.15 * value).
         glass.tintColor = tint.withAlphaComponent(1)
         return glass
     }
@@ -491,6 +567,11 @@ final class GlassBackgroundView: UIVisualEffectView {
         NotificationCenter.default.addObserver(
             self, selector: #selector(refresh),
             name: .glassTintChanged, object: nil)
+        // C75: tinted preview glass swaps to the solid
+        // white card for the app-switcher snapshot.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(snapshotChanged),
+            name: .glassSnapshotInactiveChanged, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -509,8 +590,13 @@ final class GlassBackgroundView: UIVisualEffectView {
 
     @objc private func refresh() { apply(animated: window != nil) }
 
+    // Non-animated: the swap must land before iOS captures
+    // the background preview.
+    @objc private func snapshotChanged() { apply(animated: false) }
+
     private func apply(animated: Bool) {
-        if !GlassSettings.generalGlassOn {
+        if !GlassSettings.generalGlassOn
+            || GlassSnapshotState.isInactive {
             // Glass off: white card (user 2026-12-19),
             // no grey material.
             effect = nil

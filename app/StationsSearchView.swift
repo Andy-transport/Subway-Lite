@@ -2423,7 +2423,9 @@ private struct OpStatusGlass: ViewModifier {
     var tint: Color
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        // C75: solid tint in the app-switcher snapshot.
+        if #available(iOS 26.0, *), glass.enabled,
+           !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(tint), in: Capsule())
         } else {
             content.background(tint, in: Capsule())
@@ -2435,7 +2437,9 @@ private struct DetailEndpointGlass: ViewModifier {
     var tint: Color
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        // C75: solid tint in the app-switcher snapshot.
+        if #available(iOS 26.0, *), glass.enabled,
+           !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(tint).interactive(),
                                 in: Capsule())
         } else {
@@ -2658,8 +2662,9 @@ struct TintedGlassCircle: View {
 
     var body: some View {
         let dark = colorScheme == .dark
-        if !glass.enabled {
-            // Glass off (user 2026-12-19): solid tinted disc
+        if !glass.enabled || glass.isSnapshotInactive {
+            // Glass off (user 2026-12-19) / app-switcher
+            // snapshot (C75): solid tinted disc
             // in the same palette/alpha as the tinted glass,
             // NOT a hollow ring. Only the origin annotation
             // (hollow) keeps its ring, over a whisper fill
@@ -2741,7 +2746,8 @@ struct TintedGlassSquare: View {
         let dark = colorScheme == .dark
         let shape = RoundedRectangle(cornerRadius: cornerRadius,
                                      style: .continuous)
-        if !glass.enabled {
+        if !glass.enabled || glass.isSnapshotInactive {
+            // C75: solid tint in the app-switcher snapshot.
             shape.fill(color.opacity(
                 TintedGlassCircle.tintAlpha(dark: dark,
                                             hollow: false)))
@@ -3031,7 +3037,9 @@ private struct BlueGreyGlassCapsule: ViewModifier {
         Color(red: 0x3A / 255, green: 0x48 / 255, blue: 0x58 / 255)
     }
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        // C75: solid blue-grey in the app-switcher snapshot.
+        if #available(iOS 26.0, *), glass.enabled,
+           !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(blueGrey).interactive(),
                                 in: Capsule())
         } else {
@@ -3066,7 +3074,9 @@ private struct ClearSegmentGlass: ViewModifier {
 private struct DayTypeThumbGlass: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        // C75: solid blue in the app-switcher snapshot.
+        if #available(iOS 26.0, *), glass.enabled,
+           !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(.blue).interactive(),
                                 in: Capsule())
         } else {

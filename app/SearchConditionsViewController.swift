@@ -77,9 +77,32 @@ final class SearchConditionsViewController: UIViewController {
     // while the total switch was on).
     static var glassActive: Bool {
         if #available(iOS 26.0, *) {
+            // C75: snapshot-inactive renders the solid
+            // fallbacks (selected card / payment / 完成
+            // keep their accent colour in the preview).
             return GlassSettings.enabled
+                && !GlassSnapshotState.isInactive
         }
         return false
+    }
+    // Button configuration honouring the snapshot fallback:
+    // metroGlassButtonConfiguration() itself stays glass
+    // (AppDelegate callers cannot re-apply on restore), so
+    // this page swaps to a filled white-card configuration
+    // while snapshot-inactive and re-applies on
+    // .glassSnapshotInactiveChanged. Tinted callers then
+    // overwrite baseBackgroundColor with the solid accent
+    // (buttonTintColor returns it un-diluted when
+    // glassActive is false).
+    private func glassOrSnapshotSolidConfiguration()
+        -> UIButton.Configuration {
+        if GlassSnapshotState.isInactive {
+            var cfg = UIButton.Configuration.filled()
+            cfg.baseBackgroundColor = metroWhiteCardColor
+            cfg.baseForegroundColor = .label
+            return cfg
+        }
+        return metroGlassButtonConfiguration()
     }
     // C71 (user 2026-12-24 screenshot: 交通卡/现金/现在出发/
     // 完成 read as solid plates): a full-strength accent in
@@ -140,7 +163,8 @@ final class SearchConditionsViewController: UIViewController {
     // ordinary material when glass is off / below iOS 26.
     static func buttonGlassEffect(tint: UIColor?) -> UIVisualEffect {
         if #available(iOS 26.0, *),
-           GlassSettings.enabled {
+           GlassSettings.enabled,
+           !GlassSnapshotState.isInactive {
             let glass = UIGlassEffect(style: .regular)
             glass.isInteractive = true
             glass.tintColor = tint
@@ -208,6 +232,9 @@ final class SearchConditionsViewController: UIViewController {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(glassSettingChanged),
                 name: .glassTintChanged, object: nil)
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(glassSettingChanged),
+                name: .glassSnapshotInactiveChanged, object: nil)
         }
         required init?(coder: NSCoder) { fatalError() }
         @objc private func glassSettingChanged() { applyStyle() }
@@ -491,7 +518,7 @@ final class SearchConditionsViewController: UIViewController {
         for (key, title, icon) in [("card", L("search.card"), "creditcard.fill"),
                                    ("cash", L("search.cash"), "banknote")] {
             let b = UIButton(type: .system)
-            var cfg = metroGlassButtonConfiguration()
+            var cfg = glassOrSnapshotSolidConfiguration()
             cfg.title = title
             cfg.image = UIImage(systemName: icon)
             cfg.imagePadding = 8
@@ -619,6 +646,11 @@ final class SearchConditionsViewController: UIViewController {
         NotificationCenter.default.addObserver(
             self, selector: #selector(glassSettingChanged),
             name: .glassTintChanged, object: nil)
+        // C75: re-apply solid/glass button styles around
+        // the app-switcher snapshot.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(glassSettingChanged),
+            name: .glassSnapshotInactiveChanged, object: nil)
     }
 
     @objc private func glassSettingChanged() {
@@ -633,7 +665,7 @@ final class SearchConditionsViewController: UIViewController {
     // fallback, 完成 still solid accent.
     private func applyBottomStyles() {
         guard nowButton != nil, doneButton != nil else { return }
-        var nowCfg = metroGlassButtonConfiguration()
+        var nowCfg = glassOrSnapshotSolidConfiguration()
         nowCfg.image = UIImage(systemName: "bolt.fill")
         nowCfg.title = L("tr.departNow")
         nowCfg.subtitle = L("search.nowSub")
@@ -647,7 +679,7 @@ final class SearchConditionsViewController: UIViewController {
             return a
         }
         nowButton.configuration = nowCfg
-        var doneCfg = metroGlassButtonConfiguration()
+        var doneCfg = glassOrSnapshotSolidConfiguration()
         doneCfg.title = L("time.done")
         doneCfg.baseBackgroundColor = buttonTintColor()
         doneCfg.baseForegroundColor = dynamicOnAccentColor()
@@ -667,7 +699,7 @@ final class SearchConditionsViewController: UIViewController {
             // the glass switch / appearance is honoured; title
             // and image carry over. Selected = accent-tinted
             // glass, unselected = untinted glass, label text.
-            var cfg = metroGlassButtonConfiguration()
+            var cfg = glassOrSnapshotSolidConfiguration()
             cfg.title = b.configuration?.title
             cfg.image = b.configuration?.image
             cfg.imagePadding = 8
