@@ -1,29 +1,30 @@
 version: 2.1
 jobs:
-  duo-core:
+  ipad-core:
     macos:
       xcode: 27.3.0
     steps:
       - checkout
       - run:
-          name: Duo probe Xcode runtime hinge
+          name: iPad probe Xcode runtime devicetypes
           command: |
+            sw_vers
             xcodebuild -version
             ls -d /Applications/Xcode*.app
             xcrun simctl list runtimes
-            xcrun simctl list devicetypes | grep -i duo || true
-            xcrun simctl list devices available | grep -i duo || true
-            command -v brew && brew --version | head -1 || echo "no brew"
+            xcrun simctl list devicetypes | grep -i "ipad pro 13" || true
+            xcrun simctl list devices available | head -20
+            xcrun devicectl --version || true
       - run:
-          name: Duo core six forms pinned 26C74
+          name: iPad Pro 13 portrait + landscape pinned 26C74
           command: |
-            chmod +x ./duo-sim-app.sh
-            bash ./duo-sim-app.sh
+            chmod +x ./ipad-sim-app.sh
+            bash ./ipad-sim-app.sh
           no_output_timeout: 60m
       - store_artifacts:
-          path: duo-artifacts
-          destination: duo-artifacts
+          path: ipad-artifacts
+          destination: ipad-artifacts
 workflows:
-  duo-core-c74:
+  ipad-c74:
     jobs:
-      - duo-core
+      - ipad-core
