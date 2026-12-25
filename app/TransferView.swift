@@ -4846,6 +4846,18 @@ struct TransferCityPickerView: View {
                         .padding(.horizontal, 56)
                 }
                 .frame(maxWidth: .infinity)
+                // C79 Duo full/half-portrait regression (user
+                // 2026-12-25 26C79 test): since C75 moved the
+                // exit button out into the page overlay, this
+                // row lost the 44pt button that used to set its
+                // height, so the title row shrank ~24pt and the
+                // overlaid × overlapped the search field's
+                // top-right corner. Keep the row at the button
+                // height so title/search/list settle exactly
+                // where they did in 26C75 (portrait: × sits in
+                // the row; landscape: × stays in the 84pt
+                // reserve column below the status stack).
+                .frame(minHeight: DuoLayout.toolButtonSize)
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 6)
