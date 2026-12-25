@@ -7,7 +7,12 @@
 	<key>CFBundleDisplayName</key>
 	<string>轻地铁</string>
 	<key>CFBundleExecutable</key>
-	<string>Subway Tools</string>
+	<!-- 26C81: process name SubwayLite (crash-log header follows
+	     the executable name). Bundle folder, Bundle ID, display
+	     name and URL scheme are unchanged, so signing, Watch /
+	     Widget embedding, deep links and TestFlight identity
+	     are unaffected. -->
+	<string>SubwayLite</string>
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundlePrimaryIcon</key>

@@ -178,8 +178,16 @@ for src in $SWIFT_SOURCES; do SWIFT_SOURCES_ABS="$SWIFT_SOURCES_ABS $ROOT/$src";
 (cd build/obj-main && xcrun -sdk iphoneos swiftc -target arm64-apple-ios16.0 -O -gline-tables-only -save-temps -parse-as-library -emit-const-values \
   -module-name Metro \
   -framework UIKit -framework WebKit -framework AppIntents -framework CoreSpotlight -framework StoreKit -framework UserNotifications -framework SwiftUI -framework PDFKit -framework Photos -framework PhotosUI -framework WidgetKit -framework LinkPresentation -Xlinker -weak_framework -Xlinker ActivityKit \
-  $SWIFT_SOURCES_ABS -o "$ROOT/build/Payload/Subway Tools.app/Subway Tools")
-strip_with_dsym "build/Payload/Subway Tools.app/Subway Tools" build/obj-main "Subway Tools"
+  $SWIFT_SOURCES_ABS -o "$ROOT/build/Payload/Subway Tools.app/SubwayLite")
+# 26C81: executable renamed Subway Tools -> SubwayLite (process
+# name / crash-log header). The .app folder and IPA artifact
+# name stay "Subway Tools" so CircleCI artifact paths, nested
+# Watch/Widget embedding and the signing pipeline are unchanged;
+# Bundle ID (com.SubwayLite.Au) and the subwaymotion:// scheme
+# are untouched, so TestFlight upgrades in place.
+strip_with_dsym "build/Payload/Subway Tools.app/SubwayLite" build/obj-main "SubwayLite"
+test -x "build/Payload/Subway Tools.app/SubwayLite" || { echo "ERROR: SubwayLite executable missing" >&2; exit 1; }
+test ! -e "build/Payload/Subway Tools.app/Subway Tools" || { echo "ERROR: old Subway Tools executable still present" >&2; exit 1; }
 # The metadata processor locates the module's const values beside the
 # binary (Xcode leaves them in the products dir during its run); copy
 # any harvested file in for the extraction step; it is removed again
@@ -1631,7 +1639,7 @@ codesign -f -s - --entitlements app/SubwayTools.entitlements "$INTENTS_APPEX_DIR
 # signing tool preserves/signs the Watch bundle at all is
 # unverified — see the 2e notes.)
 codesign -f -s - --entitlements app/SubwayTools.entitlements "$WATCH_DIR/Subway Lite Watch"
-codesign -f -s - --entitlements app/SubwayTools.entitlements "$APP_DIR/Subway Tools"
+codesign -f -s - --entitlements app/SubwayTools.entitlements "$APP_DIR/SubwayLite"
 # Guard the ordering above: if the outer seal exists, its
 # recorded SHA-256 for the Watch binary must match the file
 # on disk. (Unsigned/ad-hoc test package: empty CMS payload
@@ -1662,7 +1670,7 @@ if actual != recorded:
     sys.exit(1)
 print("outer CodeResources Watch-binary SHA-256 verified fresh")
 PYEOF
-for bin in "$APPEX_DIR/LiveActivityWidget" "$APP_DIR/Subway Tools" "$WATCH_DIR/Subway Lite Watch"; do
+for bin in "$APPEX_DIR/LiveActivityWidget" "$APP_DIR/SubwayLite" "$WATCH_DIR/Subway Lite Watch"; do
   codesign -d --entitlements - "$bin" 2>/dev/null | grep -q "group.com.SubwayLite.Au" || { echo "ERROR: $bin lacks the App Group entitlement after ad-hoc signing" >&2; exit 1; }
   echo "verified App Group entitlement embedded in: $bin"
 done
@@ -1692,6 +1700,7 @@ import sys, zipfile
 names = set(zipfile.ZipFile("Subway Tools.ipa").namelist())
 app = "Payload/Subway Tools.app/"
 required = [
+    app + "SubwayLite",
     app + "PlugIns/LiveActivityWidget.appex/LiveActivityWidget",
     app + "PlugIns/LiveActivityWidget.appex/Info.plist",
     app + "PlugIns/WidgetIntents.appex/WidgetIntents",
@@ -1700,6 +1709,10 @@ required = [
     app + "Watch/Subway Lite Watch.app/Info.plist",
 ]
 missing = [r for r in required if r not in names]
+if app + "Subway Tools" in names:
+    print("ERROR: IPA still contains the old Subway Tools executable",
+          file=sys.stderr)
+    sys.exit(1)
 # 26C74 gates: dSYMs live in build/dsyms and must never enter
 # the IPA; the widget appex carries timetable/index.json only
 # (per-city tables come from the App Group sync at runtime).
