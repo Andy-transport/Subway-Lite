@@ -3154,9 +3154,13 @@ struct TransferHomeView: View {
     /// shrinks by the drop and still scrolls.
     private var homeTopDrop: CGFloat {
         guard DuoLayout.isDuoWindow, !secondaryOpen,
-              focused == nil, suggestionField == nil,
               homeTopBlockHeight > 0
         else { return 0 }
+        // C74 (user 2026-12-25 screenshot, suggestions
+        // open): the time-aligned drop below applies
+        // while typing too — the focused/suggestion
+        // exclusion only guards the folded-portrait
+        // and centring branches (keyboard space).
         // 2026-12-21 主页外内屏按图: outer folded
         // portrait and inner landscape sat in the
         // upper half with the lower half blank —
@@ -3178,7 +3182,7 @@ struct TransferHomeView: View {
         // column already pads 12pt).
         if DuoLayout.windowSize.height > DuoLayout.windowSize.width,
            !DuoLayout.isUnfolded(contentWidth: pageWidth) {
-            return 72
+            return focused == nil && suggestionField == nil ? 72 : 0
         }
         // C65 (user 2026-12-23 Duo screenshot BCCBE1D6
         // 「主页卡片和时间对齐」): unfolded landscape
@@ -3194,13 +3198,16 @@ struct TransferHomeView: View {
         // its time; unfolded portrait / folded
         // landscape keep centring).
         if DuoLayout.hasRightReserveColumn {
-            // C68 (user 2026-12-24 「和信号圈顶端
-            // 对齐」): C65 aligned the card top with
-            // the time (~28pt); the signal circle
-            // below it starts ~50pt down, so drop
-            // 38 + 12pt column padding = ~50pt.
-            return 38
+            // C74 (user 2026-12-25 「卡片高度和右边
+            // 时间对齐」, supersedes C68 signal-circle
+            // alignment): drop 24 + 12pt column
+            // padding puts the card top at ~36pt,
+            // level with the time glyphs' top in the
+            // right status column.
+            return 24
         }
+        guard focused == nil, suggestionField == nil
+        else { return 0 }
         let fullHeight = max(pageHeight,
             DuoLayout.windowSize.height
                 - DuoLayout.bottomTabBarClearance)
