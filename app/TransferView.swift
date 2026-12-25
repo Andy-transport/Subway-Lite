@@ -3182,14 +3182,32 @@ struct TransferHomeView: View {
     /// card top at the side stack's top (186pt),
     /// clear of the status/punch-hole column, and the
     /// right-column buttons do not move. Only with no
-    /// secondary pane open (tiled left column keeps
-    /// its settled top alignment beside the pane);
-    /// iPhone/iPad unchanged. The scroll area below
-    /// shrinks by the drop and still scrolls.
+    /// secondary pane open, except full-landscape which
+    /// keeps its 24pt time-aligned drop beside the pane
+    /// (C75); iPhone/iPad unchanged. The scroll area
+    /// below shrinks by the drop and still scrolls.
     private var homeTopDrop: CGFloat {
-        guard DuoLayout.isDuoWindow, !secondaryOpen,
-              homeTopBlockHeight > 0
+        guard DuoLayout.isDuoWindow, homeTopBlockHeight > 0
         else { return 0 }
+        // C75 (user 2026-12-25 Duo screenshot 「左边
+        // 太高了」): full/half-landscape (right 84pt
+        // reserve column present) keeps the time-aligned
+        // 24pt drop even while a secondary pane is open —
+        // the former !secondaryOpen guard returned 0 there,
+        // leaving the left home card stuck at the top edge
+        // above the right status time. Only the
+        // folded-portrait and centring branches below stay
+        // gated on !secondaryOpen.
+        if DuoLayout.hasRightReserveColumn {
+            // C74 (user 2026-12-25 「卡片高度和右边
+            // 时间对齐」, supersedes C68 signal-circle
+            // alignment): drop 24 + 12pt column
+            // padding puts the card top at ~36pt,
+            // level with the time glyphs' top in the
+            // right status column.
+            return 24
+        }
+        guard !secondaryOpen else { return 0 }
         // C74 (user 2026-12-25 screenshot, suggestions
         // open): the time-aligned drop below applies
         // while typing too — the focused/suggestion
@@ -3231,15 +3249,6 @@ struct TransferHomeView: View {
         // (folded portrait above already aligns with
         // its time; unfolded portrait / folded
         // landscape keep centring).
-        if DuoLayout.hasRightReserveColumn {
-            // C74 (user 2026-12-25 「卡片高度和右边
-            // 时间对齐」, supersedes C68 signal-circle
-            // alignment): drop 24 + 12pt column
-            // padding puts the card top at ~36pt,
-            // level with the time glyphs' top in the
-            // right status column.
-            return 24
-        }
         guard focused == nil, suggestionField == nil
         else { return 0 }
         let fullHeight = max(pageHeight,
@@ -3265,20 +3274,19 @@ struct TransferHomeView: View {
     /// touching it). Unfolded / inner-portrait /
     /// left-landscape Duo and iPhone/iPad keep 16.
     private var homeTopTrailingPadding: CGFloat {
-        // C74 (user 2026-12-25 「主页卡片右边缘和
-        // 右边北京按钮对齐」): supersedes the
-        // reserve-leading-edge flush above — the
-        // card's right edge now aligns with the
-        // Beijing side button's right edge
-        // (sideToolEdgeInset from the window edge),
-        // extending into the 84pt reserve by
-        // 84 - inset. The card row sits above the
-        // side stack, so nothing overlaps.
+        // C75 (user 2026-12-25 design spec): supersedes
+        // the C74 「主页卡片右边缘和右边北京按钮
+        // 对齐」 experiment — the right 84pt reserve
+        // column (camera / time / Wi-Fi, side buttons)
+        // is strictly off-limits to scrollable content,
+        // so the card's right edge stops at the reserve's
+        // leading edge again (0, the pre-a5142de value)
+        // instead of extending under the time / Wi-Fi /
+        // Beijing button. Unfolded / inner-portrait /
+        // left-landscape Duo and iPhone/iPad keep 16.
         DuoLayout.homeSideStack == .trailing
             && !DuoLayout.isUnfolded(contentWidth: pageWidth)
-            ? -(DuoLayout.reserveColumnWidth
-                - DuoLayout.sideToolEdgeInset(for: .trailing))
-            : 16
+            ? 0 : 16
     }
 
     private var homeColumn: some View {
@@ -4836,35 +4844,8 @@ struct TransferCityPickerView: View {
                         .font(.headline)
                         .lineLimit(1)
                         .padding(.horizontal, 56)
-                    HStack {
-                        Spacer()
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.25)) {
-                                store.cityPickerOpen = false
-                            }
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.body.weight(.semibold))
-                                .frame(width: 30, height: 30)
-                        }
-                        .modifier(NativeGlassCircleButtonStyle())
-                        .foregroundColor(.primary)
-                        .frame(width: DuoLayout.toolButtonSize,
-                               height: DuoLayout.toolButtonSize)
-                        // C74 height fix (user 2026-12-25
-                        // Duo screenshot): title row no
-                        // longer drops 104pt with the
-                        // exit button — title/search/list
-                        // start at the pane top like the
-                        // left column; only the exit
-                        // button offsets down into the
-                        // reserve column below the
-                        // time / Wi-Fi stack.
-                        .offset(x: DuoLayout.tiledExitTrailingShift,
-                                y: DuoLayout.tiledHeaderTopInset)
-                        .accessibilityLabel(settings.t("search.cancel"))
-                    }
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 6)
@@ -5029,6 +5010,53 @@ struct TransferCityPickerView: View {
         // 切换城市也铺满 (2026-12-18): full width on
         // Duo and iPad, sidebar/top bar floats over.
         .padContentColumn(fullBleed: true)
+        // C75 (user 2026-12-25 Duo screenshot 「切换
+        // 城市右上角×不见了」): the tiled exit button
+        // used to sit in the title row offset down into
+        // the 84pt reserve column, but the title row is
+        // drawn before the opaque search-bar row and the
+        // List, which covered the offset button
+        // completely in full/half-landscape. As a
+        // top-trailing overlay on the page container it
+        // renders above both, at the same settled spot
+        // (10 + tiledHeaderTopInset from the pane top,
+        // 16pt inside the reserve, then the measured-
+        // axis tiledExitTrailingShift). Tiled portrait /
+        // iPad tiling: both insets are 0, so it stays at
+        // the header's top-trailing corner as before.
+        // Push layout keeps the system back button and
+        // shows no extra button.
+        .overlay(alignment: .topTrailing) {
+            if tiledPane {
+                cityPickerExitButton
+                    .padding(.top, 10 + DuoLayout.tiledHeaderTopInset)
+                    .padding(.trailing, 16)
+            }
+        }
+    }
+
+    /// C75: tiled-pane close button (see body overlay).
+    private var cityPickerExitButton: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                store.cityPickerOpen = false
+            }
+        } label: {
+            Image(systemName: "xmark")
+                .font(.body.weight(.semibold))
+                .frame(width: 30, height: 30)
+        }
+        .modifier(NativeGlassCircleButtonStyle())
+        .foregroundColor(.primary)
+        .frame(width: DuoLayout.toolButtonSize,
+               height: DuoLayout.toolButtonSize)
+        // C74 height fix (user 2026-12-25 Duo screenshot):
+        // the title/search/list start at the pane top like
+        // the left column; only the exit button offsets
+        // down into the reserve column below the time /
+        // Wi-Fi stack (via the overlay's top padding).
+        .offset(x: DuoLayout.tiledExitTrailingShift)
+        .accessibilityLabel(settings.t("search.cancel"))
     }
 
     /// Per-city map button, identical to Settings → Switch City
