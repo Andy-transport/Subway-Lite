@@ -7142,7 +7142,34 @@ function titlePy(py) {
 					toggleInfoRefresh() {
 						this.setInfoRefresh(!this.infoRefresh);
 					},
-					bjPlanRoutes() {
+					// C82: 22号线 opened 2026-12-26. Root cause of
+				// 「交通函数没有22」: web operating dataset
+				// (METRO_STATIONS/METRO_ROUTES) never contained
+				// 22 — it lived only in the construction dataset
+				// gated by 建设图检索/plan face, and web had no
+				// December variant like native. Fix: ordinary
+				// Beijing data = operating + 22 only (no 京雄/
+				// construction insertions except 红庙→14).
+				bjLine22Opened() { return Date.now() >= Date.UTC(2026, 11, 25, 16, 0, 0); },
+				bjDec2026Data() {
+					if (this._bjDec2026Data) return this._bjDec2026Data;
+					var l22 = ['红庙','慈云寺','甘露园','定福庄','管庄','永顺','运河商务区','芙蓉西路','北运河东','潞源','潞源东','燕郊','神威大街','潮白大街','高楼','齐心庄','马坊物流港','马昌营','国农港','平谷'];
+					var rename = function(n) { return n === '通州北关' ? '运河商务区' : n; };
+					var stations = (window.METRO_STATIONS || []).map(function(st) { var c = Object.assign({}, st); c.n = rename(c.n); return c; });
+					var have = {}; stations.forEach(function(st) { have[st.n] = 1; });
+					(this.bjPlanStations || []).forEach(function(st) { if (l22.indexOf(st.n) >= 0 && !have[st.n]) { stations.push(st); have[st.n] = 1; } });
+					var base = window.METRO_ROUTES || { lines: {}, edges: [] };
+					var lines = {};
+					for (var k in base.lines) { var bl = base.lines[k]; lines[k] = { name: bl.name, color: bl.color, stations: bl.stations.map(rename), loop: bl.loop }; }
+					lines['22'] = { name: '22号线', color: 'F4C1CA', stations: l22 };
+					var edges = (base.edges || []).map(function(e) { return [rename(e[0]), rename(e[1]), e[2]]; });
+					for (var i = 0; i + 1 < l22.length; i++) edges.push([l22[i], l22[i + 1], '22']);
+					// 红庙 on 14号线 between 金台路/大望路
+					for (var k2 in lines) { if (lines[k2].name === '14号线' && lines[k2].stations.indexOf('红庙') < 0) { var ix = lines[k2].stations.indexOf('金台路'); if (ix >= 0) { lines[k2].stations.splice(ix + 1, 0, '红庙'); edges = edges.filter(function(e) { return !(e[2] === k2 && ((e[0] === '金台路' && e[1] === '大望路') || (e[0] === '大望路' && e[1] === '金台路'))); }); edges.push(['红庙', '金台路', k2]); edges.push(['红庙', '大望路', k2]); } } }
+					this._bjDec2026Data = { stations: stations, routes: { lines: lines, edges: edges } };
+					return this._bjDec2026Data;
+				},
+				bjPlanRoutes() {
 					if (this._bjPlanRoutes) return this._bjPlanRoutes;
 					var base = window.METRO_ROUTES || { lines: {}, edges: [] };
 					var lines = {};
@@ -7244,6 +7271,11 @@ function titlePy(py) {
 						this.stations = this.bjPlanStations;
 						this.routes = this.bjPlanRoutes();
 						this.transfers = {};
+					} else if (this.bjLine22Opened()) {
+						var dec2 = this.bjDec2026Data();
+						this.stations = dec2.stations;
+						this.routes = dec2.routes;
+						this.transfers = (window.METRO_TRANSFERS || {});
 					} else {
 						this.stations = (window.METRO_STATIONS || []);
 						this.routes = (window.METRO_ROUTES || null);
@@ -8456,6 +8488,11 @@ function titlePy(py) {
 									this.stations = this.bjPlanStations;
 									this.routes = this.bjPlanRoutes();
 									this.transfers = {};
+								} else if (this.bjLine22Opened()) {
+										var dec = this.bjDec2026Data();
+										this.stations = dec.stations;
+										this.routes = dec.routes;
+										this.transfers = (window.METRO_TRANSFERS || {});
 								} else {
 									this.stations = (window.METRO_STATIONS || []);
 									this.routes = (window.METRO_ROUTES || null);
@@ -8467,12 +8504,17 @@ function titlePy(py) {
 								this.routes = (window.METRO_ROUTES || null);
 								this.transfers = (window.METRO_TRANSFERS || {});
 								this.curr = { svgUrl: "", svgDom: this.bjLineMap, pdfUrl: "", success: true, json: null, verName: "BJ-LINE", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.bj'), d: '2026-07', l: 27, s: 417}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
+							} else if (this.bjLine22Opened()) {
+									var dec = this.bjDec2026Data();
+									this.stations = dec.stations;
+									this.routes = dec.routes;
+									this.transfers = (window.METRO_TRANSFERS || {});
 							} else {
 								this.stations = (window.METRO_STATIONS || []);
 								this.routes = (window.METRO_ROUTES || null);
 								this.transfers = (window.METRO_TRANSFERS || {});
-								this.curr = env.prod;
 							}
+							this.curr = env.prod;
 						}
 						// 26E126 J: the new city's map loads from cache
 						// only (2026-12-01 user: first open / city switch
@@ -10387,7 +10429,7 @@ function titlePy(py) {
 						for (var k in R.lines) {
 							var L = R.lines[k];
 							if (L.stations && L.stations.indexOf(name) >= 0) {
-								if (planInactive && (k === '22' || k === 'JXB')) continue;
+								if (planInactive && (k === 'JXB' || (k === '22' && !this.bjLine22Opened()))) continue;
 								if (planInactive && k === 'DAX' && ['草桥', '大兴新城', '大兴机场'].indexOf(name) < 0) continue;
 								var dispName = (planInactive && k === 'DAX') ? '大兴机场线' : L.name;
 								if (out.some(function(x) { return x.name === dispName; })) continue; // merged branch （昝岗 JXB) one badge
@@ -17914,7 +17956,7 @@ function titlePy(py) {
 						// switch off), guard them out; normal modes
 						// install the operating station set anyway.
 						var planGuard = (this.city === 'bj' && !planActive)
-							? (window.METRO_STATIONS || []) : null;
+							? (this.bjLine22Opened() ? this.bjDec2026Data().stations : (window.METRO_STATIONS || [])) : null;
 						for (var i = 0; i < this.stations.length; i++) {
 							var st0 = this.stations[i];
 							if (planGuard && !planGuard.some(function (x) { return x.n === st0.n; })) continue;

@@ -673,6 +673,11 @@ final class RealMapStore: ObservableObject {
         var mine = order.compactMap { byKey[$0] }.filter {
             ($0.city ?? "bj") == c
         }
+        // C82 (user 2026-12-26): 22号线 opened — no
+        // construction face lists/draws it any more.
+        if c == "bj", Dec2026MapSwitch.active {
+            mine.removeAll { $0.line.contains("22号线") }
+        }
         if c == "bj" {
             // Phase-3 approved projects not yet in the
             // cloud set: no invented stage/date beyond

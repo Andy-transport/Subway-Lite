@@ -4692,7 +4692,13 @@ struct ConstructionProgressView: View {
                 byKey[k] = e; order.append(k)
             }
         }
-        return order.compactMap { byKey[$0] }
+        // C82: opened Beijing 22号线 leaves every
+        // construction face (建设进度/建设地图 list).
+        return order.compactMap { byKey[$0] }.filter {
+            !(Dec2026MapSwitch.active
+              && ($0.city ?? "bj") == "bj"
+              && $0.line.contains("22号线"))
+        }
     }
     /// Shenyang Line 6 construction map is gated by the
     /// 建设图检索 switch (26C35): normal mode shows no
