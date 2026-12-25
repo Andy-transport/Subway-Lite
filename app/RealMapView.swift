@@ -7264,6 +7264,7 @@ struct RealMap16View: UIViewRepresentable {
             // reload(force:) in makeUIView itself.
             seenCenterVersion = store.centerVersion
             seenFitVersion = store.fitVersion
+            super.init()
             // C75: tinted badge capsules / station-name
             // chips swap to solid/material for the
             // app-switcher snapshot and back on return.
