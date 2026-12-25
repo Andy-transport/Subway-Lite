@@ -169,6 +169,17 @@ enum GlassSettings {
               NotificationCenter.default.post(name: .glassEnabledChanged, object: nil)
               NotificationCenter.default.post(name: .glassTintChanged, object: nil) }
     }
+    /// Effective 标识玻璃 (26C81 crash mitigation): forced OFF
+    /// on exactly iOS 26, where the C65/C79 watchdog ips show
+    /// the main thread stuck in SwiftUI Stack layout with the
+    /// numerous tinted-glass badge plates in the search/list
+    /// surfaces. The stored switch value is untouched, so
+    /// iOS 27+ (and pre-26, which never had the glass) keep
+    /// exactly the user's setting — only iOS 26 devices lose
+    /// badge glass, falling back to solid official plates.
+    static var badgeGlassEffective: Bool {
+        generalEnabled && !isIOS26
+    }
     static var queryEnabled: Bool {
         get { (UserDefaults.standard.object(forKey: "metro-glass-query-enabled") as? Bool) ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "metro-glass-query-enabled")
@@ -511,7 +522,7 @@ func metroConstructionBadgeGlassEffect(
     // Badge glass follows the 标识玻璃 switch (C72),
     // like LineBadgeGlassPlate; general buttons do not.
     if #available(iOS 26.0, *), GlassSettings.enabled,
-       GlassSettings.generalEnabled,
+       GlassSettings.badgeGlassEffective,
        !GlassSnapshotState.isInactive {
         let glass = UIGlassEffect(style: .regular)
         // Tint strength FIXED at the shipped 0.55 (user

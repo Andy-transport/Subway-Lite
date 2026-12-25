@@ -63,8 +63,11 @@ final class GlassTintModel: ObservableObject {
     /// re-renders every badge at once (previously the
     /// switch gated general buttons instead and badges
     /// never reacted — user 2026-12-24 无反应）.
+    /// Effective value: forced off on exactly iOS 26
+    /// (26C81, see GlassSettings.badgeGlassEffective);
+    /// other versions follow the stored switch.
     @Published var badgeGlassEnabled: Bool =
-        GlassSettings.generalEnabled
+        GlassSettings.badgeGlassEffective
 
     func badgeTransparency(
         scope: LineBadgeScope
@@ -150,7 +153,7 @@ final class GlassTintModel: ObservableObject {
                 }
                 let he = GlassSettings.homeEnabled
                 if self.homeEnabled != he { self.homeEnabled = he }
-                let bg = GlassSettings.generalEnabled
+                let bg = GlassSettings.badgeGlassEffective
                 if self.badgeGlassEnabled != bg {
                     self.badgeGlassEnabled = bg
                 }

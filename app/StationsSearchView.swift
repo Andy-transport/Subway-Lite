@@ -1474,23 +1474,20 @@ struct StationsSearchHomeView: View {
                     if let lineKey = lineKey {
                         let parts = firstLastParts(engine: e, station: st.n, lineKey: lineKey)
                         if !parts.isEmpty {
-                            // 首/末缩写后一行放得下就一行，放不下
-                            // 两方向分两行，不要截断 (user
-                            // 2026-12-19).
-                            ViewThatFits(in: .horizontal) {
-                                Text(parts.joined(separator: " · "))
-                                    .font(.footnote)
-                                    .foregroundColor(.secondary)
-                                    .lineLimit(1)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    ForEach(parts, id: \.self) { part in
-                                        Text(part)
-                                            .font(.footnote)
-                                            .foregroundColor(.secondary)
-                                            .lineLimit(1)
-                                    }
-                                }
-                            }
+                            // 首/末缩写一行放得下就一行，放不下
+                            // 自然换行、不要截断 (user
+                            // 2026-12-19). 26C81 watchdog
+                            // mitigation: no ViewThatFits here —
+                            // it measures every alternative on
+                            // every layout pass, and this row
+                            // repeats down the whole station
+                            // list; a wrapping Text lays out once.
+                            Text(parts.joined(separator: " · "))
+                                .font(.footnote)
+                                .foregroundColor(.secondary)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false,
+                                           vertical: true)
                         }
                     }
                 }
@@ -1522,6 +1519,12 @@ struct StationsSearchHomeView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        // 26C81: stable row height floor so LazyVStack
+        // size estimation does not re-measure every row
+        // stack on scroll/layout passes (watchdog ips:
+        // StackLayout sizeThatFits churn). Content can
+        // still grow past it (Dynamic Type, wrapping).
+        .frame(minHeight: 56)
         Divider().padding(.leading, 16)
     }
 
