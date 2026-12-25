@@ -813,6 +813,27 @@ echo "PrivacyInfo.xcprivacy verified in app, both appex and Watch bundles"
 for _l in en zh-Hans zh-Hant es-MX ja de pt-BR; do cp -r "app/${_l}.lproj" "build/Payload/Subway Tools.app/"; done
 xcrun ibtool --compile "build/Payload/Subway Tools.app/LaunchScreen26B66.storyboardc" --sdk iphoneos app/LaunchScreen26B66.storyboard
 cp web/offline/index.html "build/Payload/Subway Tools.app/web/index.html"
+# C81: inline base64 images externalised by build_offline.py to
+# web/offline/img/<sha256-16>.<ext>; index.html references them
+# as img/... (bundle web/img/). Copy the whole set and verify
+# every reference resolves and no unreferenced file rides along.
+mkdir -p "build/Payload/Subway Tools.app/web/img"
+cp web/offline/img/* "build/Payload/Subway Tools.app/web/img/"
+python3 - <<'PYEOF'
+import pathlib, re, sys
+app = pathlib.Path("build/Payload/Subway Tools.app/web")
+html = (app / "index.html").read_text(encoding="utf-8")
+refs = set(re.findall(r"img/[0-9a-f]{16}\.(?:png|jpg|gif|webp|svg)", html))
+files = {"img/" + f.name for f in (app / "img").iterdir() if f.is_file()}
+empty = [r for r in refs if (app / r).stat().st_size == 0] if refs <= files else []
+if not refs or refs != files or empty:
+    print("ERROR: web/img mismatch refs=%d files=%d missing=%s extra=%s empty=%s"
+          % (len(refs), len(files), sorted(refs - files)[:5],
+             sorted(files - refs)[:5], empty[:5]), file=sys.stderr)
+    sys.exit(1)
+print("web/img verified:", len(files), "files,",
+      sum((app / r).stat().st_size for r in refs), "bytes")
+PYEOF
 cp web/offline/vue.global.prod.js web/offline/hammer.min.js web/offline/svg-pan-zoom.js "build/Payload/Subway Tools.app/web/"
 # Full MIT/BSD licence texts for the three bundled JS libs
 # (2026-12-13, 26A71 report: only Hammer's banner shipped
@@ -839,9 +860,11 @@ python3 -c "import base64,json,pathlib; app=pathlib.Path('build/Payload/Subway T
 # 中国铁路 button icon is user-supplied artwork, 2026-12-17,
 # decoded below as ChinaRailIcon.png — allowed by user request.)
 python3 -c "import pathlib,sys; app=pathlib.Path('build/Payload/Subway Tools.app'); bad=[p.name for p in app.glob('air-*.png')]; print('ERROR: third-party airline icons in bundle: '+', '.join(bad), file=sys.stderr) or sys.exit(1) if bad else None"
-# app/splash.b64 is JPEG data — ship it as Splash.jpg so the suffix
-# matches the format (was Splash.png holding JPEG bytes).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/Splash.jpg','wb').write(base64.b64decode(open('app/splash.b64').read()))"
+# C81: the Beijing Splash.jpg/SplashDark.jpg loose copies are no
+# longer decoded into the bundle — refreshSplashImage never picks
+# them (universal/iPad/Duo/pink pairs below are the live set) and
+# the web BJ fallback now loads web/img. app/splash*.b64 sources
+# stay in the repo.
 # 26H06: Liquid Glass settings preview photo (user's train photo).
 python3 -c "import base64; open('build/Payload/Subway Tools.app/GlassPreview.jpg','wb').write(base64.b64decode(open('app/glass-preview.b64').read()))"
 # Welcome-page hero (user 2026-12-17): user's Beijing track-layout
@@ -876,11 +899,10 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/TrainIconC30_bdk
 python3 -c "import base64; open('build/Payload/Subway Tools.app/TrainSpecIcon.png','wb').write(base64.b64decode(open('app/train-spec-icon.b64').read()))"
 test -s "build/Payload/Subway Tools.app/TrainIconC30_bdk07.png" || { echo "ERROR: TrainIconC30_bdk07.png missing/empty" >&2; exit 1; }
 test -s "build/Payload/Subway Tools.app/TrainSpecIcon.png" || { echo "ERROR: TrainSpecIcon.png missing/empty" >&2; exit 1; }
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDark.jpg','wb').write(base64.b64decode(open('app/splash-dark.b64').read()))"
 # Universal launch splash (26D100): ONE pair for the whole app —
 # user-supplied 'Subway Tools' posters, picked by dark/light only.
-# The per-city posters below stay in the bundle, unreferenced, for a
-# possible later re-enable.
+# C81: the unreferenced per-city posters (SY..WX) no longer ride
+# in the bundle, native or web-inline; sources stay in the repo.
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashST.jpg','wb').write(base64.b64decode(open('app/splash-st.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSTDark.jpg','wb').write(base64.b64decode(open('app/splash-st-dark.b64').read()))"
 # iPad launch posters (26A78, user-supplied landscape pair; light
@@ -918,48 +940,30 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/BeijingLogoDec26
 # the .jpg pair on device (26D104), but both loaders (AppDelegate splash,
 # AppearanceView preview) fall back to an explicit .jpg bundle path, so
 # the single .jpg pair is sufficient and suffix matches format.
-# Native launch splash (build 53): the Shenyang + Shanghai per-city splash
-# images, so the native splash view can show the right city's splash from
-# launch (same images as the web per-city splash, inlined from these .b64).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSY.jpg','wb').write(base64.b64decode(open('web/shenyang/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSYDark.jpg','wb').write(base64.b64decode(open('web/shenyang/splash-dark.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSH.jpg','wb').write(base64.b64decode(open('web/shanghai/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSHDark.jpg','wb').write(base64.b64decode(open('web/shanghai/splash-dark.b64').read()))"
-# Harbin splash (user-supplied 哈尔滨/配线查询 image, web/harbin/splash.b64).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashHB.jpg','wb').write(base64.b64decode(open('web/harbin/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashHBDark.jpg','wb').write(base64.b64decode(open('web/harbin/splash-dark.b64').read()))"
-# Dalian splash (user-supplied 大连/配线查询 image, web/dalian/splash.b64).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDL.jpg','wb').write(base64.b64decode(open('web/dalian/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDLDark.jpg','wb').write(base64.b64decode(open('web/dalian/splash-dark.b64').read()))"
-# Jinhua splash (user-supplied real splash, web/jinhua/splash.b64).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashJH.jpg','wb').write(base64.b64decode(open('web/jinhua/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashJHDark.jpg','wb').write(base64.b64decode(open('web/jinhua/splash-dark.b64').read()))"
-# Changzhou splash (user-supplied real splash, web/changzhou/splash.b64).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashCZ.jpg','wb').write(base64.b64decode(open('web/changzhou/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashCZDark.jpg','wb').write(base64.b64decode(open('web/changzhou/splash-dark.b64').read()))"
-# Chongqing splash (user-supplied real splash, edited — TRACK LAYOUT LOOKUP removed).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashCQ.jpg','wb').write(base64.b64decode(open('web/chongqing/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashCQDark.jpg','wb').write(base64.b64decode(open('web/chongqing/splash-dark.b64').read()))"
-# Changchun splash (real user splash, web/changchun/splash.b64).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashCC.jpg','wb').write(base64.b64decode(open('web/changchun/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashCCDark.jpg','wb').write(base64.b64decode(open('web/changchun/splash-dark.b64').read()))"
-# Shenzhen splash (user-supplied real splash, web/shenzhen/splash.b64).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSZ.jpg','wb').write(base64.b64decode(open('web/shenzhen/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSZDark.jpg','wb').write(base64.b64decode(open('web/shenzhen/splash-dark.b64').read()))"
-# Chengdu splash (user-supplied real splash, web/chengdu/splash.b64).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashCD.jpg','wb').write(base64.b64decode(open('web/chengdu/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashCDDark.jpg','wb').write(base64.b64decode(open('web/chengdu/splash-dark.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashQD.jpg','wb').write(base64.b64decode(open('web/qingdao/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashQDDark.jpg','wb').write(base64.b64decode(open('web/qingdao/splash-dark.b64').read()))"
-# Shijiazhuang splash (user-supplied real splash, web/shijiazhuang/splash.b64).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSJZ.jpg','wb').write(base64.b64decode(open('web/shijiazhuang/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSJZDark.jpg','wb').write(base64.b64decode(open('web/shijiazhuang/splash-dark.b64').read()))"
-# Tianjin / Wuxi splash posters (26E116, composed in the existing
-# cities' poster style: city name + official logo + theme colour).
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashTJ.jpg','wb').write(base64.b64decode(open('web/tianjin/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashTJDark.jpg','wb').write(base64.b64decode(open('web/tianjin/splash-dark.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashWX.jpg','wb').write(base64.b64decode(open('web/wuxi/splash.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashWXDark.jpg','wb').write(base64.b64decode(open('web/wuxi/splash-dark.b64').read()))"
+# C81 guard: no unreferenced per-city splash may re-enter the
+# bundle; the live universal/iPad/Duo/pink pairs must be present.
+python3 - <<'PYEOF'
+import pathlib, sys
+app = pathlib.Path("build/Payload/Subway Tools.app")
+dead = ["Splash.jpg", "SplashDark.jpg"] + [
+    "Splash%s%s.jpg" % (c, d)
+    for c in ("SY", "SH", "HB", "DL", "JH", "CZ", "CQ", "CC",
+              "SZ", "CD", "QD", "SJZ", "TJ", "WX")
+    for d in ("", "Dark")]
+live = ["SplashST.jpg", "SplashSTDark.jpg", "SplashIPad.jpg",
+        "SplashIPadDark.jpg", "SplashIPadPortrait.jpg",
+        "SplashIPadPortraitDark.jpg", "SplashDuoInnerPortrait.jpg",
+        "SplashDuoInnerPortraitDark.jpg", "SplashDuoOuter.jpg",
+        "SplashDuoOuterDark.jpg", "SplashDec26Pink.jpg",
+        "SplashDec26PinkDark.jpg"]
+bad = [n for n in dead if (app / n).exists()]
+missing = [n for n in live if not (app / n).exists()]
+if bad or missing:
+    print("ERROR: splash set wrong, dead present=%s live missing=%s"
+          % (bad, missing), file=sys.stderr)
+    sys.exit(1)
+print("splash set verified: 12 live posters, 30 dead copies absent")
+PYEOF
 echo "== 3b. Siri data resources (26E113: same sources as the web pages) =="
 # The query intents in AppIntents.swift answer from the app's own
 # data. Bundle the SAME files the web pages inline — web/timetable/
@@ -978,6 +982,47 @@ rm -f "$APP_ROOT"/timetable/kh.json "$APP_ROOT"/timetable/tp.json "$APP_ROOT"/ti
 # (WidgetTimetableSync), so it still answers from real
 # departures without bundling a second copy in the appex.
 test -f "$APP_ROOT/timetable/bj-full.json" || { echo "ERROR: timetable/bj-full.json missing - Beijing next-train would fall back to estimates" >&2; exit 1; }
+# C81 timetable SQLite shadow: audit found a full JSON->SQLite
+# migration has no IPA gain (JSON already minified, zip closes
+# the gap), so the database is built ONLY as a build-time
+# equivalence check and never enters the bundle. Every bundled
+# timetable JSON is stored byte-for-byte, read back, hash- and
+# JSON-validated, and integrity-checked; sizes are printed so
+# the no-gain call stays measured, not assumed.
+python3 - <<'PYEOF'
+import hashlib, json, pathlib, sqlite3, sys
+src = pathlib.Path("build/Payload/Subway Tools.app/timetable")
+files = sorted(f for f in src.glob("*.json")
+               if not f.name.endswith(".draft.json"))
+assert files, "no timetable JSON to shadow"
+db_path = pathlib.Path("build/timetable-shadow.sqlite")
+db_path.unlink(missing_ok=True)
+db = sqlite3.connect(db_path)
+db.execute("CREATE TABLE timetable_file ("
+           "name TEXT PRIMARY KEY, sha256 TEXT NOT NULL, "
+           "bytes INTEGER NOT NULL, payload BLOB NOT NULL)")
+total = 0
+for f in files:
+    raw = f.read_bytes()
+    total += len(raw)
+    db.execute("INSERT INTO timetable_file VALUES (?, ?, ?, ?)",
+               (f.name, hashlib.sha256(raw).hexdigest(), len(raw), raw))
+db.commit()
+assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+rows = db.execute("SELECT name, sha256, bytes, payload "
+                  "FROM timetable_file ORDER BY name").fetchall()
+assert len(rows) == len(files), "shadow row count mismatch"
+for name, sha, size, payload in rows:
+    raw = (src / name).read_bytes()
+    assert payload == raw and size == len(raw), name
+    assert hashlib.sha256(payload).hexdigest() == sha, name
+    json.loads(payload.decode("utf-8"))
+db.close()
+print("timetable SQLite shadow verified:", len(files), "files,",
+      "JSON", total, "bytes, shadow DB", db_path.stat().st_size,
+      "bytes (build-time only, not bundled)")
+PYEOF
+test ! -e "$APP_ROOT/timetable-shadow.sqlite" || { echo "ERROR: timetable shadow DB must not enter the bundle" >&2; exit 1; }
 # Station exits/facilities for the 车站地图 card (RealMapView
 # reads station-info/<city>.json; Beijing only for now).
 mkdir -p "$APP_ROOT/station-info"
@@ -1275,11 +1320,15 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/TransitIconCS.pn
 python3 -c "import base64; open('build/Payload/Subway Tools.app/TransitIconKM.png','wb').write(base64.b64decode(open('web/kmmetro-icon.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/TransitIconNC.png','wb').write(base64.b64decode(open('web/ncmetro-icon.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/TransitIconHK.png','wb').write(base64.b64decode(open('web/mtrmobile-icon.b64').read()))"
-# B71: the shortcut widget shows the same per-city transit
-# artwork （标识按之前） — extensions read their own bundle,
-# so mirror the icons into the widget appex.
-cp "build/Payload/Subway Tools.app"/TransitIcon*.png "$APPEX_DIR/"
-test -f "$APPEX_DIR/TransitIconBJ.png" || { echo "ERROR: widget appex TransitIconBJ.png missing - shortcut tile would lose its identifier" >&2; exit 1; }
+# C81 multi-target dedup: the shortcut widget shows the same
+# per-city transit artwork, but the appex no longer bundles its
+# own TransitIcon*.png copies. The main app syncs them into the
+# App Group container (icons/, WidgetTimetableSync) on launch
+# and the widget loads from there, falling back to the tram
+# symbol before the first sync / if the group was stripped —
+# the same pattern as the 26C74 widget timetable dedup.
+test ! -e "$APPEX_DIR/TransitIconBJ.png" || { echo "ERROR: appex TransitIconBJ.png present - C81 dedup regressed (widget must read the App Group copy)" >&2; exit 1; }
+ls "build/Payload/Subway Tools.app"/TransitIcon*.png > /dev/null || { echo "ERROR: main bundle TransitIcon*.png missing - widget sync would have nothing to copy" >&2; exit 1; }
 python3 -c "import base64; open('build/Payload/Subway Tools.app/HarbinLogo.png','wb').write(base64.b64decode(open('web/harbin/logo.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/DalianLogo.png','wb').write(base64.b64decode(open('web/dalian/logo.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/JinhuaLogo.png','wb').write(base64.b64decode(open('web/jinhua/logo.b64').read()))"

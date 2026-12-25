@@ -7870,16 +7870,30 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
     }
 
-    // Decode a "data:image/png;base64,..." icon the web posted and
-    // render it at the web row's icon size: 22x22pt with the 5pt
-    // corner radius of .tr-action-btn img. A straight resize of the
-    // same artwork (never redrawn). An empty or invalid string —
-    // cities whose icon the web itself renders label-only — yields
-    // nil, so the pill shows just its title, like the web row.
+    // Decode an icon the web posted and render it at the web
+    // row's icon size: 22x22pt with the 5pt corner radius of
+    // .tr-action-btn img. A straight resize of the same artwork
+    // (never redrawn). Since 26C81 the web icons are external
+    // files, so the posted string is normally an "img/<hash>.png"
+    // path relative to the bundled web/ folder; the older
+    // "data:image/png;base64,..." form is still accepted. An
+    // empty or invalid string — cities whose icon the web itself
+    // renders label-only — yields nil, so the pill shows just
+    // its title, like the web row.
     func decodeActionIcon(_ dataURL: String) -> UIImage? {
-        guard let comma = dataURL.firstIndex(of: ",") else { return nil }
-        let b64 = String(dataURL[dataURL.index(after: comma)...])
-        guard let data = Data(base64Encoded: b64), let src = UIImage(data: data) else { return nil }
+        let src: UIImage?
+        if dataURL.hasPrefix("img/"), !dataURL.contains("..") {
+            let name = String(dataURL.dropFirst(4))
+            src = Bundle.main.url(forResource: name, withExtension: nil,
+                                  subdirectory: "web/img")
+                .flatMap { UIImage(contentsOfFile: $0.path) }
+        } else if let comma = dataURL.firstIndex(of: ",") {
+            let b64 = String(dataURL[dataURL.index(after: comma)...])
+            src = Data(base64Encoded: b64).flatMap { UIImage(data: $0) }
+        } else {
+            src = nil
+        }
+        guard let src else { return nil }
         let size = CGSize(width: 22, height: 22)
         let renderer = UIGraphicsImageRenderer(size: size)
         return renderer.image { _ in

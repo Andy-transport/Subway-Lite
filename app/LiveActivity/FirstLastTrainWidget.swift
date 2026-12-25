@@ -297,8 +297,9 @@ func widgetLineBadge(name: String, colorHex: String) -> some View {
 
 /// The four Ride-page entries （一卡通 / 附近车站 / Apple Pay /
 /// 集结点）, identifiers as before: the per-city transit-app
-/// artwork (TransitIcon<CITY>.png, copied into the appex by
-/// build.sh — the same file the Ride page shows), then
+/// artwork (TransitIcon<CITY>.png — since 26C81 synced into the
+/// App Group container by the main app instead of a second copy
+/// in the appex; the same file the Ride page shows), then
 /// mappin.and.ellipse, creditcard.fill and person.2.fill in
 /// the accent blue. Each tile is a Link into the app
 /// (subwaymotion:// hosts handled in AppDelegate); the city
@@ -337,6 +338,23 @@ struct WidgetShortcutGrid: View {
         }
     }
 
+    /// App Group copy first (26C81 dedup), then any bundled
+    /// copy, then nil -> tram symbol (pre-first-sync / stripped
+    /// group), matching the timetable fallback policy.
+    private static func transitIcon(cityKey: String) -> UIImage? {
+        let name = "TransitIcon" + cityKey.uppercased() + ".png"
+        if let group = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier:
+                "group.com.SubwayLite.Au") {
+            let url = group.appendingPathComponent("icons")
+                .appendingPathComponent(name)
+            if let img = UIImage(contentsOfFile: url.path) {
+                return img
+            }
+        }
+        return UIImage(named: "TransitIcon" + cityKey.uppercased())
+    }
+
     private func tile(_ item: (host: String, label: String)) -> some View {
         Link(destination: url(item.host)) {
             VStack(spacing: 7) {
@@ -361,7 +379,7 @@ struct WidgetShortcutGrid: View {
     private func icon(_ host: String) -> some View {
         switch host {
         case "transit-card":
-            if let img = UIImage(named: "TransitIcon" + cityKey.uppercased()) {
+            if let img = Self.transitIcon(cityKey: cityKey) {
                 Image(uiImage: img)
                     .resizable().scaledToFit()
                     .frame(width: 30, height: 30)

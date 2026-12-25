@@ -1,7 +1,8 @@
 import Foundation
 import WidgetKit
 
-// Widget timetable dedup (26C74): the LiveActivityWidget appex no
+// Widget timetable + transit-icon dedup (26C74 / 26C81): the
+// LiveActivityWidget appex no
 // longer bundles its own copy of timetable/*.json (only
 // timetable/index.json stays as the fallback). Instead the main
 // app copies its bundled timetable into the App Group container
@@ -99,11 +100,68 @@ enum WidgetTimetableSync {
         // missing/truncated files on its own).
         try? stamp.write(
             to: stampURL, atomically: true, encoding: .utf8)
+        // 26C81: the widget's per-city transit artwork rides the
+        // same sync (icons/ subfolder) instead of a second copy
+        // inside the appex. Same stamp/size policy; the widget
+        // falls back to the tram symbol until the first sync.
+        if syncTransitIcons(fm: fm, group: group,
+                            stampMatches: stampMatches) {
+            changed = true
+        }
         if changed {
             DispatchQueue.main.async {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
+    }
+
+    private static func syncTransitIcons(
+        fm: FileManager, group: URL, stampMatches: Bool) -> Bool {
+        guard let resourceURL = Bundle.main.resourceURL,
+              let names = try? fm.contentsOfDirectory(
+                atPath: resourceURL.path) else { return false }
+        let iconNames = names.filter {
+            $0.hasPrefix("TransitIcon") && $0.hasSuffix(".png")
+        }.sorted()
+        guard !iconNames.isEmpty else { return false }
+        let destDir = group.appendingPathComponent(
+            "icons", isDirectory: true)
+        try? fm.createDirectory(
+            at: destDir, withIntermediateDirectories: true)
+        var changed = false
+        for name in iconNames {
+            let src = resourceURL.appendingPathComponent(name)
+            let dest = destDir.appendingPathComponent(name)
+            if stampMatches, fm.fileExists(atPath: dest.path),
+               fileSize(src) == fileSize(dest) {
+                continue
+            }
+            let tmp = destDir.appendingPathComponent(".tmp-" + name)
+            try? fm.removeItem(at: tmp)
+            do {
+                try fm.copyItem(at: src, to: tmp)
+                if fm.fileExists(atPath: dest.path) {
+                    _ = try fm.replaceItemAt(dest, withItemAt: tmp)
+                } else {
+                    try fm.moveItem(at: tmp, to: dest)
+                }
+                changed = true
+            } catch {
+                try? fm.removeItem(at: tmp)
+            }
+        }
+        if let existing = try? fm.contentsOfDirectory(
+            atPath: destDir.path) {
+            for name in existing
+            where name.hasPrefix("TransitIcon")
+                && name.hasSuffix(".png")
+                && !iconNames.contains(name) {
+                try? fm.removeItem(
+                    at: destDir.appendingPathComponent(name))
+                changed = true
+            }
+        }
+        return changed
     }
 
     private static func fileSize(_ url: URL) -> Int64? {

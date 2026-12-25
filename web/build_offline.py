@@ -2091,6 +2091,78 @@ assert "</script" not in station_elevation, "station elevation json must not con
 html = sub_once(r'/\*__STATION_ELEVATION__\*/\{\}', lambda _: station_elevation, html, "station elevation json")
 
 
+# C81 IPA size pass. Two safe cuts, no artwork change:
+# 1. Per-city splash posters (SY..WX pairs, ~4.0M base64 chars)
+#    are unreferenced since the universal splash (26D100):
+#    splashImg() only picks DEC26_PINK / IPAD* / DUO* / ST, with
+#    BJ as the last-resort fallback. Blank those window vars in
+#    the built page; every .b64 source stays in the repo and
+#    template.html is untouched, so re-enabling is one revert.
+#    build.sh likewise stops decoding the native loose copies.
+# 2. Remaining inline data:image/...;base64 images move to
+#    offline/img/<sha256-16>.<ext> (bundle: web/img/, referenced
+#    from index.html as img/...) and identical bytes share one
+#    file. The Beijing diagram SVG inside #svgData is excluded:
+#    map export serialises that SVG, so its embedded rasters
+#    must stay inline. Placeholder icons (/*__CDM_ICON__*/ etc.,
+#    cities with no transit icon) and JS-built data URIs do not
+#    match the pattern and stay as they are. The native shell
+#    resolves the posted transit/pin icon img/ paths from the
+#    bundle (decodeActionIcon), and build.sh copies + verifies
+#    web/img against the references in index.html.
+for _city in ("SY", "SH", "HB", "DL", "JH", "CZ", "CQ", "CC",
+              "SZ", "CD", "QD", "SJZ", "TJ", "WX"):
+    for _suffix in ("", "_DARK"):
+        _name = _city + "_SPLASH" + _suffix
+        html, _n = re.subn(
+            r"window\." + _name +
+            r" = (?:\"data:image/[^\"]*\"|'data:image/[^']*');",
+            "window." + _name + " = '';", html)
+        assert _n == 1, f"unreferenced splash not blanked once: {_name}"
+import base64 as _b64mod
+import hashlib as _hashlib
+_img_dir = OUT / "img"
+shutil.rmtree(_img_dir, ignore_errors=True)
+_img_dir.mkdir(parents=True)
+_svg_start = html.index('<script type="text/plain" id="svgData">')
+_svg_end = html.index("</script>", _svg_start)
+_img_files = {}
+_img_ext = {"png": "png", "jpeg": "jpg", "jpg": "jpg",
+            "gif": "gif", "webp": "webp", "svg+xml": "svg"}
+def _externalise(m):
+    raw = _b64mod.b64decode(m.group(2))
+    # Extension from the bytes, not the declared mime: several
+    # splash posters are JPEG bytes under a data:image/png label.
+    if raw[:3] == b"\xff\xd8\xff":
+        ext = "jpg"
+    elif raw[:8] == b"\x89PNG\r\n\x1a\n":
+        ext = "png"
+    elif raw[:4] == b"GIF8":
+        ext = "gif"
+    elif raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        ext = "webp"
+    else:
+        ext = _img_ext[m.group(1)]
+    name = _hashlib.sha256(raw).hexdigest()[:16] + "." + ext
+    _img_files.setdefault(name, raw)
+    assert _img_files[name] == raw, f"img hash collision: {name}"
+    return "img/" + name
+_img_pat = re.compile(
+    r"data:image/(png|jpeg|jpg|gif|webp|svg\+xml);base64,"
+    r"([A-Za-z0-9+/=]{100,})")
+_head, _n_head = _img_pat.subn(_externalise, html[:_svg_start])
+_tail, _n_tail = _img_pat.subn(_externalise, html[_svg_end:])
+html = _head + html[_svg_start:_svg_end] + _tail
+for _name, _raw in _img_files.items():
+    (_img_dir / _name).write_bytes(_raw)
+_img_refs = re.findall(r"img/[0-9a-f]{16}\.(?:png|jpg|gif|webp|svg)", html)
+assert len(_img_refs) == _n_head + _n_tail, "img ref count mismatch"
+assert set(_img_refs) == {"img/" + n for n in _img_files}, \
+    "img refs and files diverge"
+print("C81 img externalise:", _n_head + _n_tail, "refs,",
+      len(_img_files), "unique files,",
+      sum(len(v) for v in _img_files.values()), "bytes")
+
 # Guard (2026-12-12, user: 线路图/配线图/建设图都打不开): a
 # backslash-escaped quote inside the Vue template markup
 # ({{ t(\'tt.deferred\') }}) is invalid JS once Vue compiles
@@ -2111,4 +2183,7 @@ for name in ["vue.global.prod.js", "hammer.min.js", "svg-pan-zoom.js", "MTR2.8.0
 
 print("wrote", out, out.stat().st_size, "bytes")
 for p in sorted(OUT.iterdir()):
-    print(" ", p.name, p.stat().st_size)
+    if p.is_dir():
+        print(" ", p.name + "/", len(list(p.iterdir())), "files")
+    else:
+        print(" ", p.name, p.stat().st_size)
