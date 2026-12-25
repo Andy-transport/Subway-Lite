@@ -23,7 +23,7 @@
 		<string>WatchOS</string>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>26.3.78</string>
+	<string>26.3.79</string>
 	<key>DTPlatformName</key>
 	<string>watchos</string>
 	<key>MinimumOSVersion</key>

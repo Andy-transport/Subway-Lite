@@ -181,7 +181,7 @@ enum BjPlanData {
     /// 大兴机场） keep their bundled coordinates; 运河商务区
     /// takes 通州北关's.
     static let geoCoords: [String: (Double, Double)] = [
-        "红庙": (39.9145709, 116.4720611),
+        "红庙": (39.91420, 116.47184),  // C79: on 14/22 body crossing, track no longer folds up
         "慈云寺": (39.91426, 116.48381),
         "甘露园": (39.91569, 116.51524),
         "定福庄": (39.91491, 116.55805),
