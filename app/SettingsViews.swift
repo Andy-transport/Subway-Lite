@@ -5183,6 +5183,12 @@ struct SiriView: View {
 /// them, do not change the payment card, and enable the
 /// automation afterwards (user instructions verbatim).
 struct ShanghaiPassShortcutsView: View {
+    @Environment(\.colorScheme) var colorScheme
+    /// 轻地铁 app icon for every row (user 2026-12-25).
+    private var appIcon: UIImage? {
+        if colorScheme == .dark, let dark = UIImage(named: "AppIcon60x60@3x~dark") { return dark }
+        return UIImage(named: "AppIcon60x60@3x")
+    }
     private let items: [(name: String, id: String)] = [
         ("查询（子程序）", "1429511c88aa4d5aabe65f15ee329012"),
         ("续购（子程序）", "ccfa73439eaf4783b789ccbc9566f8e8"),
@@ -5203,7 +5209,12 @@ struct ShanghaiPassShortcutsView: View {
                 ForEach(Array(items.enumerated()), id: \.offset) { idx, item in
                     if let url = URL(string: "https://www.icloud.com/shortcuts/\(item.id)") {
                         Link(destination: url) {
-                            HStack(spacing: 8) {
+                            HStack(spacing: 10) {
+                                if let icon = appIcon {
+                                    Image(uiImage: icon).resizable().scaledToFit()
+                                        .frame(width: 36, height: 36)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                }
                                 Text("\(idx + 1). \(item.name)")
                                     .font(.headline).foregroundColor(.primary)
                                 Spacer()
