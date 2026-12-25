@@ -59,19 +59,19 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "减小安装体积：去除符号表，组件时刻表改共享数据。",
-            "Duo外屏：配线图取消按钮收回、实时通知弹窗缩小放左侧、出发卡片与时间列对齐。",
-            "北京线路图并入22号线与红庙换乘，石家庄线路图延伸4站，12月26日起显示。",
+            "22号线首末班按官方表更新，地图虚线改实线；运河商务区出入口更正为A/B/C/F。",
+            "换乘通道逐条校正到站体中心，地图标识降低透明度、颜色不变。",
+            "后台回来不再跳启动图；多任务预览标识保色。",
         ],
         "zh-Hant": [
-            "減小安裝體積：去除符號表，組件時刻表改共享數據。",
-            "Duo外屏：配線圖取消按鈕收回、即時通知彈窗縮小放左側、出發卡片與時間列對齊。",
-            "北京線路圖併入22號線與紅廟換乘，石家莊線路圖延伸4站，12月26日起顯示。",
+            "22號線首末班按官方表更新，地圖虛線改實線；運河商務區出入口更正為A/B/C/F。",
+            "換乘通道逐條校正到站體中心，地圖標識降低透明度、顏色不變。",
+            "後台回來不再跳啟動圖；多工預覽標識保色。",
         ],
         "en": [
-            "Smaller install: symbol tables stripped, widget timetables now shared.",
-            "Duo outer screen: track-diagram Cancel pulled back, service notice shrunk to the left, departure card aligned with the time column.",
-            "Beijing line map gains Line 22 and Hongmiao interchange; Shijiazhuang map extends by 4 stations, shown from 26 December.",
+            "Line 22 first/last trains updated to the official table, dashed map line now solid; Yunhe Shangwuqu exits corrected to A/B/C/F.",
+            "Transfer channels re-centred on station bodies; map badges less transparent, colours unchanged.",
+            "No more splash flash after backgrounding; badges keep colour in the app switcher.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -83,7 +83,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C74" else { return nil }
+        guard build == "26C75" else { return nil }
         return Self.c35Lines[language]
     }
 

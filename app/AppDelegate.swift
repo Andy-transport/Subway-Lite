@@ -1149,6 +1149,23 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // webView(_:didFinish:) once window.metroApp exists.
     var pendingDeepLinkURL: URL?
     var webPageReady = false
+    // C75 （后台跳启动图）: the WKWebView's WebContent process
+    // can be killed by the system under memory pressure while
+    // the app sits in the background. The page then re-mounts
+    // on the next evaluateJavaScript (e.g. switching to the
+    // 线路图 tab) and flashed the web splash poster for 2s.
+    // webContentTerminated is set by
+    // webViewWebContentProcessDidTerminate and consumed by a
+    // proactive reload (on didBecomeActive, or before a tab
+    // switch) that re-injects FRESH shell state with
+    // _metroSkipSplash so no poster shows. While that reload
+    // mounts, webReloadSuppressMountPosts swallows the
+    // mount-time posts that must not replay mid-session
+    // (tabChanged / whatsNew / glassSettings — see the
+    // handlers); didFinish clears it and re-asserts the map
+    // tab if the user landed there during the reload.
+    var webContentTerminated = false
+    var webReloadSuppressMountPosts = false
     // Beijing Subway blue (Beijing theme, unchanged); Shenyang gold,
     // sampled from the user's gold image: #D4B686 (champagne gold);
     // Shanghai brand red #E60012 (user has not chosen a Shanghai color
@@ -1890,32 +1907,25 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         setupRootTabBarController()
 
         let config = WKWebViewConfiguration()
-        // What's New seen-marker (user 2026-12-02 "每次更新都弹"):
-        // hand the web the REAL train build string (MetroTrainBuild,
-        // e.g. "26A40"; CFBundleVersion is digits/dots only and
-        // carries the numeric form 26.1.40 — A=1, future B=2, ...) at
-        // document start, so reportWhatsNew compares the stored
-        // marker against the running build instead of a hard-coded
-        // string that silently stops matching after a version bump
-        // (the '26H06' hard-code is why 1.1.1 never popped).
-        let buildVersion = Bundle.main.infoDictionary?["MetroTrainBuild"] as? String ?? SettingsData.fallbackBuild
-        let buildEscaped = buildVersion.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
-        config.userContentController.addUserScript(WKUserScript(source: "window._metroBuildVersion = '\(buildEscaped)';", injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        // Welcome page only on first install (user 2026-12-17:
-        // 开屏第一个页面仅在初次下载时弹，更新不弹). The flag
-        // lives in UserDefaults (web localStorage does not reliably
-        // survive); existing installs updating to a build that
-        // introduces the flag have no flag yet, so any earlier
-        // first-flow marker (privacy consent / browse choice /
-        // location ask / saved city or theme) also counts as
-        // "not a first install" and suppresses the welcome page.
-        let _welcomeSeen = UserDefaults.standard.bool(forKey: "metro-welcomeSeen")
-            || UserDefaults.standard.object(forKey: "metro-privacyPolicyVersion") != nil
-            || UserDefaults.standard.object(forKey: "metro-privacyBrowseOnlyVersion") != nil
-            || UserDefaults.standard.object(forKey: "metro-locAsked") != nil
-            || UserDefaults.standard.object(forKey: "metro-city") != nil
-            || UserDefaults.standard.object(forKey: "metro-theme") != nil
-        config.userContentController.addUserScript(WKUserScript(source: "window._metroWelcomeSeen = \(_welcomeSeen ? "true" : "false");", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // C75: ONE document-start state script, built by
+        // webInitStateScript from the shell's CURRENT values
+        // (build version for the What's New seen-marker,
+        // welcome-seen, system language, iPad idiom, city,
+        // theme + schedule times, language preference,
+        // effective dark, cellular, map geo modes, current
+        // tab, Beijing map type, 建设图检索 switch). It used
+        // to be three scripts capturing viewDidLoad values
+        // once — after a WebContent-process-death reload the
+        // page re-mounted with the LAUNCH city/theme/language
+        // even if the user had changed them since. The reload
+        // path (reloadWebAfterTermination) swaps this script
+        // for a freshly built one via removeAllUserScripts;
+        // message handlers below are unaffected by that.
+        // Cold launch: splash poster shows (skipSplash false)
+        // and the dark flag is the launch resolution.
+        config.userContentController.addUserScript(WKUserScript(
+            source: webInitStateScript(skipSplash: false, dark: splashDarkResolved()),
+            injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.add(self, name: "tabChanged")
         config.userContentController.add(self, name: "mapJumpMode")
         config.userContentController.add(self, name: "tabsFrame")
@@ -1968,27 +1978,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         config.userContentController.add(self, name: "mapProgress")
         config.userContentController.add(self, name: "openAppearance")
         config.userContentController.add(self, name: "openLanguage")
-        // Inject the iOS per-app language + device idiom before the page's
-        // scripts run, so the web's savedLang() can follow the system
-        // language when the user has no explicit in-app choice (see
-        // systemLang()), and the web can clear the top tab bar on iPad.
-        // Splash state injection (2026-11-20, second fix for "每个城市都
-        // 显示北京 / 没有深色模式"): the web's file:// localStorage did
-        // not survive on the user's device — the launch restore read
-        // nothing back, so the web overlay stayed on Beijing + light
-        // even though the native side held the right values.
-        // UserDefaults is now the single source of truth: inject the
-        // persisted city + theme + effective dark flag at document
-        // start and let the web prefer them over localStorage.
-        let _isPadStr = DuoLayout.usesTopBarChrome(traitCollection) ? "true" : "false"
-        let _initCity = currentCity
-        let _initTheme = UserDefaults.standard.string(forKey: "metro-theme") ?? "system"
-        let _initLightAt = UserDefaults.standard.string(forKey: "metro-theme-light-at") ?? "07:00"
-        let _initDarkAt = UserDefaults.standard.string(forKey: "metro-theme-dark-at") ?? "19:00"
-        let _initLangPref = UserDefaults.standard.bool(forKey: "metro-lang-explicit") ? (UserDefaults.standard.string(forKey: "metro-lang") ?? "system") : "system"
-        let _initDark = splashDarkResolved()
-        let _langScript = WKUserScript(source: "window._metroSystemLang = '\(Self.systemLang())'; window._metroIsPad = \(_isPadStr); window._metroInitCity = '\(_initCity)'; window._metroInitTheme = '\(_initTheme)'; window._metroInitLightAt = '\(_initLightAt)'; window._metroInitDarkAt = '\(_initDarkAt)'; window._metroInitLangPref = '\(_initLangPref)'; window._metroInitDark = \(_initDark); window._metroIsCellular = false; window._metroMapGeoMode = \(mapGeoMode); window._metroMapPlanGeoMode = \(mapPlanGeoMode);", injectionTime: .atDocumentStart, forMainFrameOnly: true)
-        config.userContentController.addUserScript(_langScript)
+        // The document-start state injection (iOS per-app
+        // language + device idiom, persisted city/theme/dark —
+        // UserDefaults is the single source of truth because
+        // the web's file:// localStorage did not reliably
+        // survive, 2026-11-20) is the webInitStateScript
+        // registered above; see its builder for the full list.
         webView = WKWebView(frame: view.bounds, configuration: config)
         webView.navigationDelegate = self
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -2352,6 +2347,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         glassGeneral = glassTintNow
         glassQuery = glassTintNow
         NotificationCenter.default.addObserver(self, selector: #selector(glassTintDidChange), name: .glassTintChanged, object: nil)
+        // C75: snapshot-inactive solid fallback for the
+        // tinted general/query glass + station-label chip
+        // (applyGlassSettings); the same notification on
+        // return re-applies the glass, so the solid state
+        // can never stick after activation.
+        NotificationCenter.default.addObserver(self, selector: #selector(glassSnapshotInactiveDidChange), name: .glassSnapshotInactiveChanged, object: nil)
         // 26H05: apply persisted Liquid Glass opacities (tab bar
         // tint + registered glass surfaces) once everything exists.
         applyGlassSettings()
@@ -2425,6 +2426,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // background, so the first activation never runs it.
         NotificationCenter.default.addObserver(self, selector: #selector(armGlassRefreshAfterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshGlassAfterBackground), name: UIApplication.didBecomeActiveNotification, object: nil)
+        // C75: if the WebContent process died in the
+        // background, reload proactively on return instead of
+        // letting the next tab switch discover a dead page
+        // (and flash the splash). No-op on cold launch and
+        // whenever the process survived.
+        NotificationCenter.default.addObserver(self, selector: #selector(reloadWebIfTerminatedOnActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         loadMap()
         // iPhone Duo sidebar (build 63): pick sidebar vs bottom tab
         // bar for the launch width; viewDidLayoutSubviews re-picks it
@@ -2755,6 +2762,134 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
     }
 
+    // MARK: - C75 WebContent process death: fresh-state reload
+    //
+    // The document-start script below is the ONLY shell->web
+    // state injection. It is built from CURRENT values every
+    // time it is registered: once at cold launch
+    // (viewDidLoad) and again, freshly, before a
+    // process-death reload — the old scripts captured
+    // viewDidLoad values, so a re-mounted page came back on
+    // the launch city/theme/language/map mode even after the
+    // user changed them. Every string is validated against
+    // its known value set before interpolation (UserDefaults
+    // contents must never break out of the JS string).
+
+    // Welcome page only on first install (user 2026-12-17:
+    // 开屏第一个页面仅在初次下载时弹，更新不弹). The flag
+    // lives in UserDefaults (web localStorage does not
+    // reliably survive); existing installs updating to a
+    // build that introduces the flag have no flag yet, so any
+    // earlier first-flow marker (privacy consent / browse
+    // choice / location ask / saved city or theme) also
+    // counts as "not a first install".
+    func welcomeSeenResolved() -> Bool {
+        UserDefaults.standard.bool(forKey: "metro-welcomeSeen")
+            || UserDefaults.standard.object(forKey: "metro-privacyPolicyVersion") != nil
+            || UserDefaults.standard.object(forKey: "metro-privacyBrowseOnlyVersion") != nil
+            || UserDefaults.standard.object(forKey: "metro-locAsked") != nil
+            || UserDefaults.standard.object(forKey: "metro-city") != nil
+            || UserDefaults.standard.object(forKey: "metro-theme") != nil
+    }
+
+    func webInitStateScript(skipSplash: Bool, dark: Bool) -> String {
+        let d = UserDefaults.standard
+        // What's New seen-marker (user 2026-12-02 "每次更新都
+        // 弹"): the REAL train build string (MetroTrainBuild,
+        // e.g. "26A40"), so reportWhatsNew compares the stored
+        // marker against the running build instead of a
+        // hard-coded string (the '26H06' hard-code is why
+        // 1.1.1 never popped).
+        let buildVersion = Bundle.main.infoDictionary?["MetroTrainBuild"] as? String ?? SettingsData.fallbackBuild
+        let buildEscaped = buildVersion.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+        let city = Self.allCityKeys.contains(currentCity) ? currentCity : "bj"
+        let themeRaw = d.string(forKey: "metro-theme") ?? "system"
+        let theme = ["light", "dark", "system", "schedule"].contains(themeRaw) ? themeRaw : "system"
+        func clock(_ key: String, _ fallback: String) -> String {
+            guard let v = d.string(forKey: key) else { return fallback }
+            let p = v.split(separator: ":")
+            guard p.count == 2, p[0].count <= 2, p[1].count == 2,
+                  p.allSatisfy({ part in part.allSatisfy({ $0.isNumber }) })
+            else { return fallback }
+            return v
+        }
+        let langPrefRaw = d.bool(forKey: "metro-lang-explicit")
+            ? (d.string(forKey: "metro-lang") ?? "system") : "system"
+        let langPref = ["system", "zh-Hans", "zh-Hant", "en", "es-MX", "ja", "de", "pt-BR"]
+            .contains(langPrefRaw) ? langPrefRaw : "system"
+        let tab = tabKeys.contains(currentTab) ? currentTab : "transfer"
+        let bjTypeRaw = settingsStore?.bjMapType
+            ?? d.string(forKey: "metro-bj-maptype") ?? "track"
+        let bjType = ["track", "line", "plan"].contains(bjTypeRaw) ? bjTypeRaw : "track"
+        return """
+        window._metroBuildVersion = '\(buildEscaped)'; \
+        window._metroWelcomeSeen = \(welcomeSeenResolved()); \
+        window._metroSkipSplash = \(skipSplash); \
+        window._metroSystemLang = '\(Self.systemLang())'; \
+        window._metroIsPad = \(DuoLayout.usesTopBarChrome(traitCollection)); \
+        window._metroInitCity = '\(city)'; \
+        window._metroInitTheme = '\(theme)'; \
+        window._metroInitLightAt = '\(clock("metro-theme-light-at", "07:00"))'; \
+        window._metroInitDarkAt = '\(clock("metro-theme-dark-at", "19:00"))'; \
+        window._metroInitLangPref = '\(langPref)'; \
+        window._metroInitDark = \(dark); \
+        window._metroIsCellular = \(lastKnownCellular); \
+        window._metroMapGeoMode = \(mapGeoMode); \
+        window._metroMapPlanGeoMode = \(mapPlanGeoMode); \
+        window._metroInitTab = '\(tab)'; \
+        window._metroInitBjMapType = '\(bjType)'; \
+        window._metroInitPlanSearch = \(planSearchOn);
+        """
+    }
+
+    // WebContent process terminated (memory pressure in the
+    // background, or a foreground crash). Mark the page dead;
+    // reload at once if the app is active, otherwise the
+    // didBecomeActive observer / next tab switch reloads
+    // before the user can tap into the dead page.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webContentTerminated = true
+        webPageReady = false
+        if UIApplication.shared.applicationState == .active {
+            reloadWebAfterTermination()
+        }
+    }
+
+    @objc func reloadWebIfTerminatedOnActive() {
+        if webContentTerminated { reloadWebAfterTermination() }
+    }
+
+    // Proactive reload after process death. Swaps the
+    // document-start script for a freshly built one carrying
+    // the CURRENT city/theme/language/tab/map mode plus
+    // _metroSkipSplash, so the re-mounted page neither
+    // flashes the splash poster nor resurrects launch-time
+    // state. removeAllUserScripts drops only user scripts —
+    // the message handlers stay registered. While the
+    // reload mounts, mount-time tabChanged/whatsNew/
+    // glassSettings posts are suppressed (handlers check
+    // webReloadSuppressMountPosts): the page re-posts its
+    // mount defaults, which must not yank the native tab,
+    // re-pop What's New, or clobber the native glass tint.
+    // Exception: if the native splash is still up, this is
+    // still effectively the launch — reload unsuppressed
+    // with the poster, exactly like a cold start.
+    func reloadWebAfterTermination() {
+        guard webContentTerminated, webView != nil else { return }
+        webContentTerminated = false
+        webPageReady = false
+        let suppress = !splashShowing
+        webReloadSuppressMountPosts = suppress
+        let controller = webView.configuration.userContentController
+        controller.removeAllUserScripts()
+        controller.addUserScript(WKUserScript(
+            source: webInitStateScript(
+                skipSplash: suppress,
+                dark: suppress ? effectiveDarkResolved() : splashDarkResolved()),
+            injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        loadMap()
+    }
+
     @objc func goBack() {
         if webView.canGoBack { webView.goBack() }
     }
@@ -3003,6 +3138,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // driven by the web containers' synchronous scroll
             // signal (posted on flip, no rAF lag) into this native
             // rendering — the documented fallback.
+            // C75: while snapshot-inactive the strip is the
+            // solid white card (applyGlassSettings), but
+            // only once scrolled — at the scroll top the
+            // active strip is transparent (title only), so
+            // the snapshot must not gain a solid band there.
+            // Glass-off keeps its existing solid band.
+            if GlassSnapshotState.isInactive && GlassSettings.generalGlassOn {
+                glass.backgroundColor = subScrolled ? metroWhiteCardColor : nil
+            }
             let targetEffect: UIVisualEffect? = subScrolled ? subHeaderEffect : nil
             if animated && glass.effect !== targetEffect {
                 UIView.transition(with: glass, duration: 0.25, options: [.transitionCrossDissolve, .allowUserInteraction], animations: {
@@ -3093,7 +3237,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         } else if subDragSolid {
             subDragSolid = false
             if let glass = subHeaderGlass {
-                glass.backgroundColor = nil
+                // C75: a drag ending while snapshot-inactive
+                // restores the solid strip, not transparency
+                // (subHeaderEffect is nil in that state).
+                glass.backgroundColor = GlassSnapshotState.isInactive
+                    && GlassSettings.generalGlassOn && subScrolled
+                    ? metroWhiteCardColor : nil
                 glass.effect = subScrolled ? subHeaderEffect : nil
             }
         }
@@ -4842,11 +4991,17 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // prompt is gone — the web's Settings > General switch
     // (metro-allow-cellular, default on) is the control now.
     var networkMonitor: NWPathMonitor?
+    // C75: last path verdict, so a process-death reload
+    // re-injects the real cellular state instead of the old
+    // hard-coded false (which silently opened the download
+    // gate on cellular until the next path change).
+    var lastKnownCellular = false
     func startNetworkMonitor() {
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             let cellular = path.usesInterfaceType(.cellular)
             DispatchQueue.main.async {
+                self?.lastKnownCellular = cellular
                 self?.webView?.evaluateJavaScript("window._metroIsCellular = \(cellular ? "true" : "false");", completionHandler: nil)
             }
         }
@@ -6501,7 +6656,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     }
 
     func mapLabelGlassEffect() -> UIVisualEffect {
-        if #available(iOS 26.0, *), GlassSettings.enabled {
+        // C75: snapshot-inactive never returns tinted
+        // glass (its colour washes out of the app-switcher
+        // preview) — thick material here, and the
+        // registered chip itself is solidified by
+        // applyGlassSettings / placeMapLabel. Same
+        // fallback as metroLabelGlassEffect.
+        if #available(iOS 26.0, *), GlassSettings.enabled,
+           !GlassSnapshotState.isInactive {
             // B97: single-layer system glass, light tint only —
             // the old 0.55 black tint read as a solid black plate.
             // C44: tint fixed at the shipped 0.22/0.30;
@@ -6583,10 +6745,22 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         glass.frame = CGRect(x: x + (w - cw) / 2,
                              y: y + h - ch, width: cw, height: ch)
         glass.layer.cornerRadius = min(14, ch / 2)
-        // C45 地图标识透明度: slider value up = more
-        // opaque (0% most transparent); high alpha floor
-        // keeps the station name readable, tint fixed.
-        glass.alpha = 0.68 + 0.32 * GlassSettings.badgeMapTransparency
+        // C75: a frame landing while snapshot-inactive
+        // (resign transition, or a chip first created
+        // then) keeps the solid fallback + full alpha;
+        // the restore notification re-applies the glass.
+        if GlassSnapshotState.isInactive {
+            glass.effect = nil
+            glass.backgroundColor = metroWhiteCardColor
+        }
+        // 地图标识透明度: slider value up = more opaque
+        // (0% most transparent); tint fixed, only the
+        // chip alpha moves. C75 floor raised to match
+        // the map badges (realMapBadgePlateAlpha):
+        // 0.85 at 0% … 1.0 at 100%.
+        glass.alpha = GlassSnapshotState.isInactive
+            ? 1
+            : 0.85 + 0.15 * GlassSettings.badgeMapTransparency
         let en = dict["en"] as? String ?? ""
         zhLabel.text = dict["zh"] as? String ?? ""
         enLabel.text = en
@@ -6839,6 +7013,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // style applies with the tint. Same mapping as the
     // AppearanceView preview and the web CSS vars.
     func tintedGlassEffect(clear: Bool, opacity: Double) -> UIVisualEffect {
+        // C75: snapshot-inactive returns opaque thick
+        // material, never tinted glass — the neutral
+        // tint washes out of the app-switcher preview.
+        // Registered general/query views are solidified
+        // outright by applyGlassSettings; this covers
+        // any unregistered caller. Restore re-applies
+        // through .glassSnapshotInactiveChanged.
+        if GlassSnapshotState.isInactive {
+            return UIBlurEffect(style: .systemThickMaterial)
+        }
         // 2026-12-20 user re-added the sliders: tint the
         // single system glass layer itself (no backing
         // overlay). opacity 0 = untinted native glass.
@@ -6877,8 +7061,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
         // Glass off = white card (user 2026-12-19): solid
         // white / dark card colour, no grey material.
+        // C75: snapshot-inactive takes the same solid
+        // fallback for the tinted general/query surfaces
+        // (neutral tint washes out of the app-switcher
+        // preview); the restore notification re-runs this
+        // with isInactive false, re-applying the glass so
+        // the solid state never sticks. The station card
+        // is untinted plain glass (C64, no colour to
+        // lose) and stays owned by refreshMapCardGlass.
+        let snapshotInactive = GlassSnapshotState.isInactive
         for v in generalGlassViews {
-            if GlassSettings.generalGlassOn {
+            if v === mapCardGlassView { continue }
+            if GlassSettings.generalGlassOn && !snapshotInactive {
                 v.backgroundColor = nil
             } else {
                 v.effect = nil
@@ -6886,14 +7080,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
         }
         for v in queryGlassViews {
-            if GlassSettings.queryGlassOn {
+            if GlassSettings.queryGlassOn && !snapshotInactive {
                 v.backgroundColor = nil
             } else {
                 v.effect = nil
                 v.backgroundColor = metroWhiteCardColor
             }
         }
-        if GlassSettings.generalGlassOn {
+        if GlassSettings.generalGlassOn && !snapshotInactive {
             for v in generalGlassViews {
                 // Selected-station label keeps its more-solid
                 // tinted glass (mapLabelGlassEffect), not plain.
@@ -6904,8 +7098,19 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                         : tintedGlassEffect(clear: false, opacity: glassGeneral)
             }
         }
-        if GlassSettings.queryGlassOn {
+        if GlassSettings.queryGlassOn && !snapshotInactive {
             for v in queryGlassViews { v.effect = tintedGlassEffect(clear: true, opacity: glassQuery) }
+        }
+        // C75: station-label chip alpha — full while
+        // snapshot-inactive (solid fallback above), the
+        // 地图标识透明度 plate alpha (0.85 + 0.15 * value,
+        // matching placeMapLabel) once restored. Synced
+        // here because the web reports no label frames
+        // while inactive to re-place it.
+        if let label = mapLabelGlass {
+            label.alpha = snapshotInactive
+                ? 1
+                : 0.85 + 0.15 * GlassSettings.badgeMapTransparency
         }
         // Line-map station card: plate alpha follows the
         // 地图站卡透明度 slider (and resets to solid
@@ -6957,6 +7162,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             NotificationCenter.default.post(
                 name: .glassTintChanged, object: nil)
         }
+    }
+
+    /// C75: snapshot-inactive flipped — swap the tinted
+    /// general/query glass + station-label chip to the
+    /// solid fallback before the app-switcher capture,
+    /// and re-apply the glass on return (the restore
+    /// post is already deferred past activation by
+    /// GlassSnapshotState, so this never re-enters
+    /// layout inside the activation notification).
+    @objc private func glassSnapshotInactiveDidChange() {
+        guard isViewLoaded else { return }
+        applyGlassSettings()
     }
 
     @objc private func glassTintDidChange() {
@@ -7020,6 +7237,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func makeGlassEffectView() -> UIVisualEffectView {
         let v = UIVisualEffectView(effect: tintedGlassEffect(clear: false, opacity: glassGeneral))
         generalGlassViews.append(v)
+        // C75: created while snapshot-inactive = solid
+        // from the first frame; restore re-applies glass
+        // to every registered view (applyGlassSettings).
+        if GlassSnapshotState.isInactive {
+            v.effect = nil
+            v.backgroundColor = metroWhiteCardColor
+        }
         return v
     }
 
@@ -7031,6 +7255,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func makeClearGlassEffectView() -> UIVisualEffectView {
         let v = UIVisualEffectView(effect: tintedGlassEffect(clear: true, opacity: glassQuery))
         queryGlassViews.append(v)
+        // C75: created while snapshot-inactive = solid
+        // from the first frame; restore re-applies glass
+        // to every registered view (applyGlassSettings).
+        if GlassSnapshotState.isInactive {
+            v.effect = nil
+            v.backgroundColor = metroWhiteCardColor
+        }
         return v
     }
 
@@ -9840,6 +10071,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func setWebTab(index: Int) {
         guard index >= 0 && index < tabKeys.count else { return }
+        // C75: page died in the background and the reload has
+        // not run yet (termination callback can land after
+        // didBecomeActive) — reload BEFORE the setTab
+        // evaluate below, which would otherwise be the call
+        // that re-mounts the dead page and flashes the
+        // splash. The evaluate itself is lost on the loading
+        // page; didFinish re-asserts the map tab, and the
+        // native tabs present their own pages regardless.
+        if webContentTerminated { reloadWebAfterTermination() }
         rootTabBarController?.selectedIndex = index
         let key = tabKeys[index]
         // Leaving the Settings tab: take the native Settings page down
@@ -10761,6 +11001,19 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     // native bar stays selected on the tab the page is actually showing
     // (e.g. when the user opens station search from the search pill).
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        // C75: during a process-death reload the re-mounting
+        // page posts its mount-time defaults. A tabChanged
+        // that disagrees with the shell's current tab is that
+        // mount post (e.g. 'transfer' while the user sits on
+        // the native 备忘录 tab, which the web cannot
+        // represent) — swallow it instead of switching the
+        // user away. A post matching currentTab is harmless
+        // and runs normally. Genuine user tab switches go
+        // through setWebTab, which sets currentTab first.
+        if webReloadSuppressMountPosts, message.name == "tabChanged",
+           let tab = message.body as? String, tab != currentTab {
+            return
+        }
         if message.name == "tabChanged",
            let tab = message.body as? String,
            let idx = tabKeys.firstIndex(of: tab) {
@@ -10820,6 +11073,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // from mounted() when the stored build differs. Hold it
             // until the splash ends; if the splash is already done
             // (late post), show it at once.
+            // C75: a process-death reload re-mounts and re-posts
+            // this if the web store lost the seen marker — never
+            // re-pop What's New mid-session. (If it was genuinely
+            // still pending/showing, that native state is
+            // untouched; a never-shown entry re-posts on the
+            // next cold launch, whose seen marker is unwritten.)
+            if webReloadSuppressMountPosts {
+                return
+            }
             if let dict = message.body as? [String: Any] {
                 pendingWhatsNew = dict
                 if !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing { showWhatsNewPage() }
@@ -11153,6 +11415,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
         } else if message.name == "glassSettings",
                   let dict = message.body as? [String: Any] {
+            // C75: mounted() re-posts the web store's glass
+            // values on a process-death reload; if that store
+            // is stale/lost it would clobber the native tint.
+            // Swallow the mount post — didFinish pushes the
+            // native values back into the fresh page instead.
+            if webReloadSuppressMountPosts { return }
             // 26H05: the web fallback 外观 page's Liquid Glass
             // sliders post opacities (0...1) per scope; apply
             // natively without echoing back to the web.
@@ -11333,12 +11601,48 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         webPageReady = true
-        // of truth, push into the web on every load.
         // Fresh page: force a bar-frame report even if the value
         // has not changed since the last page (26E115).
         lastBarClearance = -1
         reportBarFrame()
+        // C75: a process-death reload just mounted. End the
+        // mount-post suppression, push the native glass values
+        // into the fresh page (its mount post was swallowed),
+        // and re-assert the map tab if that is where the user
+        // is — their tab switch during the reload evaluated
+        // setTab on a page with no metroApp yet, and the
+        // mount landed on the tab captured at reload start.
+        // Endpoint/route re-sync mirrors setWebTab's map entry.
+        if webReloadSuppressMountPosts {
+            webReloadSuppressMountPosts = false
+            webView.evaluateJavaScript("window.__setGlass && window.__setGlass(\(glassTab), \(glassGeneral), \(glassQuery))", completionHandler: nil)
+            webView.evaluateJavaScript("window.__setGlassEnabled && window.__setGlassEnabled(\(GlassSettings.enabled))", completionHandler: nil)
+            if currentTab == "map" {
+                webView.evaluateJavaScript("window.metroApp && window.metroApp.setTab('map')", completionHandler: nil)
+                if transferStore?.fromStation != nil || transferStore?.toStation != nil {
+                    transferStore?.pushEndpointsToWeb(clearMissing: false)
+                }
+                if transferStore?.mapSelectedRoute != nil {
+                    transferSyncSelectedRoute()
+                }
+                if mapGeoMode && !mapJumpMode { presentNativeRealMap() }
+            }
+        }
         flushPendingDeepLink()
+    }
+
+    // C75: a failed (re)load must not leave mount-post
+    // suppression latched — tabChanged/whatsNew/glass posts
+    // would be swallowed for the rest of the session. The
+    // next didBecomeActive/tab switch retries only if the
+    // process actually terminated again (flag re-armed by
+    // webViewWebContentProcessDidTerminate).
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        webReloadSuppressMountPosts = false
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        webReloadSuppressMountPosts = false
     }
 
     // 26H05: App Intent deep link delivered in-process; clear
