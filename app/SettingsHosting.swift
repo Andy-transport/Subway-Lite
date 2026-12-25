@@ -718,7 +718,21 @@ extension MapViewController: SettingsBridge {
     func settingsPickCity(_ key: String) { pickCity(key) }
 
     func settingsPlanSearchChanged(_ on: Bool) {
-        if !on && mapPlanGeoMode {
+        // C76: from 2026-12-26 Beijing's 地图 is the
+        // December (22-only) face, so closing the
+        // 建设图检索 switch there lands on that face,
+        // never back on the cancelled old map. Every
+        // other state clears the construction overlay
+        // as before.
+        let bjDecMap = !on && mapGeoMode
+            && currentCity == "bj" && Dec2026MapSwitch.active
+        if bjDecMap {
+            mapPlanGeoMode = true
+            mapDec2026Mode = true
+            UserDefaults.standard.set(true, forKey: "metro-map-plangeo")
+            UserDefaults.standard.set(true, forKey: "metro-map-dec2026")
+            syncMapGeoModeToWeb()
+        } else if !on && mapPlanGeoMode {
             mapPlanGeoMode = false
             mapDec2026Mode = false
             UserDefaults.standard.set(false, forKey: "metro-map-plangeo")

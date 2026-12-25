@@ -167,6 +167,7 @@ enum SettingsData {
             ["线路图下载存文件：线路图与配线图可生成图片文件保存，在设置「通用」「规划图」下载。", "路線圖下載存檔案：路線圖與配線圖可生成圖片檔案儲存，在設定「通用」「規劃圖」下載。", "Save line maps as files: Line maps and track-layout diagrams can be saved as image files from Settings > General > Planning maps."],
             ["搜索时间修复：修复搜索条件设置日期时间不生效；选择非今天日期时，页眉会显示完整日期与时间。", "搜尋時間修復：修復搜尋條件設定日期時間不生效；選擇非今天日期時，頁首會顯示完整日期與時間。", "Search time fix: Fixed date/time choices in search conditions not taking effect; non-today dates now show in full in the header."],
             ["权限页补齐：获取权限页补齐相册（仅写入），定位、通知、灵动岛与相册四项一次看清；选中站名玻璃标签也更清晰。", "權限頁補齊：取得權限頁補齊相簿（僅寫入），定位、通知、靈動島與相簿四項一次看清；選中站名玻璃標籤也更清晰。", "Permissions completed: The permissions page now includes Photos (add only) alongside location, notifications and the Dynamic Island; the selected-station glass label is clearer too."],
+            ["北京22号线开通切换：2026年12月26日0时起，22号线在普通模式下可搜索、可规划路线、可加入备忘录，地图显示22号线站钉；原地图取消，2026年12月线网图改为地图。建设地图仍需打开建设图检索后查看。", "北京22號線開通切換：2026年12月26日0時起，22號線在普通模式下可搜尋、可規劃路線、可加入備忘錄，地圖顯示22號線站釘；原地圖取消，2026年12月線網圖改為地圖。建設地圖仍需開啟建設圖檢索後查看。", "Beijing Line 22 opening switch: from 00:00 on 26 December 2026, Line 22 is searchable, routable and available in Notes in ordinary mode, with its station pins on the map; the old map is retired and the December 2026 network map becomes the Map. The construction map still requires the construction-search switch."],
             ["感谢测试者干什么的反馈。", "感謝測試者干什麼的反饋。", "Thanks to tester 干什么 for the feedback."],
         ]),
     ]
@@ -175,5 +176,5 @@ enum SettingsData {
     /// Train string matching MetroTrainBuild in Info.plist
     /// (CFBundleVersion is its numeric form: 26A57 -> 26.1.57,
     /// A=1, future B=2, ...). Keep in step at each bump.
-    static let fallbackBuild = "26C75"
+    static let fallbackBuild = "26C76"
 }

@@ -476,10 +476,24 @@ final class RealMapStore: ObservableObject {
         let c = bridge.realMapCurrentCity
         let d = UserDefaults.standard
         let planSearch = (d.object(forKey: "metro-plan-search") as? Bool) ?? false
-        let newPlan = d.bool(forKey: "metro-map-plangeo")
-            && (planSearch || Dec2026MapSwitch.active)
-        let dec = newPlan && c == "bj" && d.bool(forKey: "metro-map-dec2026")
-            && (planSearch || Dec2026MapSwitch.active)
+        // C76: from 2026-12-26 00:00 Asia/Shanghai the
+        // December face IS Beijing's 地图 (old map
+        // cancelled): a stored old-map state (geo on,
+        // plangeo/dec2026 off) migrates to the 22-only
+        // overlay on sync, switch or no switch. Only a
+        // live 建设地图 selection (switch on, plangeo
+        // on, dec2026 off) keeps the full construction
+        // overlay. Other cities keep the switch gate —
+        // the date never opens their construction map.
+        let bjDecMap = c == "bj" && Dec2026MapSwitch.active
+            && d.bool(forKey: "metro-map-geo")
+            && !(planSearch && d.bool(forKey: "metro-map-plangeo")
+                 && !d.bool(forKey: "metro-map-dec2026"))
+        let newPlan = bjDecMap
+            || (d.bool(forKey: "metro-map-plangeo") && planSearch)
+        let dec = bjDecMap
+            || (newPlan && c == "bj"
+                && d.bool(forKey: "metro-map-dec2026") && planSearch)
         // C75: a planOverlay flip must bump modelVersion
         // in the same sync, like dec2026Overlay already
         // did. transferLinks() keys its cache on the face

@@ -4615,9 +4615,17 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             // 48城建设地图 (2026-12-20, user): the geographic
             // construction map exists for every city while
             // the 建设图检索 switch is on, not Beijing only.
-            if mapDec2026Mode && currentCity == "bj"
-                && (planSearchOn || Dec2026MapSwitch.active) {
-                return Dec2026MapSwitch.active ? "geo" : "dec2026"
+            // C76: from 2026-12-26 the December face is
+            // Beijing's 地图 and the old map is cancelled,
+            // so every Beijing geo state that is not a
+            // live 建设地图 selection reads as "geo" (the
+            // 22-only overlay migrates in RealMapStore).
+            if currentCity == "bj" && Dec2026MapSwitch.active {
+                return (planSearchOn && mapPlanGeoMode
+                        && !mapDec2026Mode) ? "planmap" : "geo"
+            }
+            if mapDec2026Mode && currentCity == "bj" && planSearchOn {
+                return "dec2026"
             }
             return (mapPlanGeoMode && planSearchOn)
                 ? "planmap" : "geo"

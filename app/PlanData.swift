@@ -108,13 +108,27 @@ enum BjPlanData {
     /// 22号线 interchange, 暂缓开通 on 14号线）.
     static func isDec2026Active(city: String) -> Bool {
         guard city == "bj" else { return false }
+        // C76 (user 2026-12-25, effective 2026-12-26
+        // 00:00 Asia/Shanghai): 22号线 is an operating
+        // line from that instant, so the 22-only variant
+        // is the ordinary Beijing data set on every face
+        // （线路图/配线图/地图/搜索/路线/备忘录）, with no
+        // 建设图检索 switch needed and 京雄快线 still
+        // hidden. The one exception is a live full
+        // construction face （建设图 schematic or
+        // 建设地图 selected with the switch on), which
+        // keeps the full construction data. Before the
+        // date this stays the selected December face.
+        if Dec2026MapSwitch.active {
+            return !isActive(city: city)
+        }
         let d = UserDefaults.standard
         guard d.bool(forKey: "metro-map-geo"),
               d.bool(forKey: "metro-map-plangeo"),
               d.bool(forKey: "metro-map-dec2026") else {
             return false
         }
-        return switchOn || Dec2026MapSwitch.active
+        return switchOn
     }
 
     /// Full construction data is live: 建设图 schematic or
