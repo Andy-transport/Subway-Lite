@@ -161,12 +161,12 @@ rm -rf "$BUILD_DIR"; mkdir -p "$BUILD_DIR"
 # duo-sim-test (snapshot pushes made the branches conflict). Fetch
 # native-26h and archive it into the build copy; fall back to the
 # duo-sim-test tree only if the fetch fails (logged, version noted).
-PIN_SHA=533c41c1af29b86891d05f5e2ece75d404067adf
+PIN_SHA=8807bbfb15b9a9ad5e6c85b3298b30cf638e30e2
 if git fetch --depth 1 origin "$PIN_SHA" >> "$ART/fetch-native.log" 2>&1 \
    && git archive FETCH_HEAD | tar -x -C "$BUILD_DIR"; then
   log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26C75"
   TB=$(grep -A1 MetroTrainBuild "$BUILD_DIR/app/Info.plist" | tail -1 | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/' | tr -d '[:space:]')
-  log "MetroTrainBuild_in_plist=$TB (full 26C75: 430aa3f splash reload skip + ed00dec web process reload and version + 2f2e4f4 transfer channels badges line22 solid + 533c41c preview tint all surfaces official timetable exits)"
+  log "MetroTrainBuild_in_plist=$TB (26C75 head 8807bbf: 430aa3f splash reload skip + ed00dec web process reload and version + 2f2e4f4 transfer channels badges line22 solid + 533c41c preview tint ... + 0da3140 fix coordinator super init + cc616a9 line14 timetable Hongmiao + cd59219/8807bbf Shanghai pass shortcuts)"
   echo "MetroTrainBuild=$TB" >> "$SUMMARY"
   if [ "$TB" != "26C75" ]; then
     log "FAIL pinned code is not 26C75 (MetroTrainBuild=$TB); stopping"
