@@ -6488,7 +6488,7 @@ function titlePy(py) {
 					// _metroInitBjMapType is the fallback when the
 					// web store is gone, and the 建设图 gate reads
 					// the injected plan-search switch when present.
-					bjMapType: (function() { try { var m = window.localStorage.getItem('metro-bj-maptype') || window._metroInitBjMapType; var planOn = (typeof window._metroInitPlanSearch === 'boolean') ? window._metroInitPlanSearch : window.localStorage.getItem('metro-plan-search') === '1'; if (m === 'plan' && !planOn) m = 'track'; return (m === 'line' || m === 'plan') ? m : 'track'; } catch (e) { return 'track'; } })(),
+					bjMapType: (function() { try { var m = window.localStorage.getItem('metro-bj-maptype') || window._metroInitBjMapType; var planOn = (typeof window._metroInitPlanSearch === 'boolean') ? window._metroInitPlanSearch : window.localStorage.getItem('metro-plan-search') === '1'; if (m === 'line') m = 'plan'; return (m === 'plan') ? m : 'track'; } catch (e) { return 'track'; } })(),
 					bjMapExpanded: false,
 					showLangSub: false,
 					showWhatsNewSub: false,
@@ -6884,7 +6884,7 @@ function titlePy(py) {
 						// otherwise switches to Beijing with the new type.
 						// 建设图 unreachable while the 建设图检索
 					// switch is off (menu entry hidden natively).
-					if (t !== 'line' && !(t === 'plan' && this.planSearchOn)) t = 'track';
+					if (t === 'line') t = 'plan'; if (t !== 'plan') t = 'track';
 						// 26E126 J: no fallback to 'track' when the line map
 						// is not downloaded yet — switchCity kicks off the
 						// download and the pane fills in when it lands.
@@ -7211,11 +7211,10 @@ function titlePy(py) {
 					// Off also closes the 建设图 itself (the
 					// line-map menu entry hides with the switch):
 					// leave plan mode for 配线图 at once.
+					// C82: 线路图 is the former 建设图 artwork;
+					// closing 建设图检索 no longer leaves the
+					// artwork, it only restores operating data.
 					var wasPlan = (this.bjMapType === 'plan');
-					if (!this.planSearchOn && wasPlan) {
-						this.bjMapType = 'track';
-						try { window.localStorage.setItem('metro-bj-maptype', 'track'); } catch (e) {}
-					}
 					// Restore the operating data set whenever plan
 					// routes/stations are installed, not only when the
 					// map type is 'plan' — via 建设地图 (geo overlay) the

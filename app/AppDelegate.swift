@@ -4624,12 +4624,17 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
         if currentCity != "bj" { return "line" }
         if let t = settingsStore?.bjMapType {
-            if t == "plan" && !planSearchOn { return "track" }
-            return (t == "line" || t == "plan") ? t : "track"
+            // C82 (user 2026-12-26 「把原建设图换成线路图，
+            // 原线路图内容去掉」): Beijing's 线路图 IS the
+            // former 建设图 artwork ('plan'); the old line
+            // map is gone, a stored 'line' reads as 'plan',
+            // and the artwork no longer hides with the
+            // 建设图检索 switch (that switch still gates
+            // construction search/data only).
+            return (t == "line" || t == "plan") ? "plan" : "track"
         }
         let t = UserDefaults.standard.string(forKey: "metro-bj-maptype")
-        if t == "plan" && !planSearchOn { return "track" }
-        return (t == "line" || t == "plan") ? t! : "track"
+        return (t == "line" || t == "plan") ? "plan" : "track"
     }
 
     // Keep the web's auto-download gate in sync: remembered
@@ -4694,9 +4699,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                 completionHandler: nil)
         }
         if currentCity == "bj" {
-            // 建设图 entry hidden while the switch is off; a
-            // stale menu action must not enter plan mode.
-            let t = (type == "line" || (type == "plan" && planSearchOn)) ? type : "track"
+            // C82: 线路图 ('plan', former 建设图) always
+            // reachable; a stale 'line' pick lands there too.
+            let t = (type == "line" || type == "plan")
+                ? "plan" : "track"
             if let store = settingsStore {
                 store.setBjMapType(t)
             } else {
@@ -4724,10 +4730,16 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func cityMenuActions() -> [UIAction] {
         let type = currentMapType()
         var actions: [UIAction] = []
+        // C82: Beijing 线路图 = former 建设图 ('plan');
+        // other cities keep their own 线路图 ('line').
         let line = UIAction(title: L("map.type.line"),
                             image: UIImage(systemName: "map.fill"),
-                            state: type == "line" ? .on : .off) { [weak self] _ in
-            self?.pickMapType("line")
+                            state: (currentCity == "bj"
+                                    ? type == "plan"
+                                    : type == "line") ? .on : .off) { [weak self] _ in
+            guard let self else { return }
+            self.pickMapType(self.currentCity == "bj"
+                             ? "plan" : "line")
         }
         actions.append(line)
         // 配线图 Beijing only (2026-12-21 user: cancel the
@@ -4750,20 +4762,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             self?.pickMapType("geo")
         }
         actions.append(geo)
-        if currentCity == "bj" {
-            // 建设图 (2026-12-06, user): Beijing construction
-            // map on this same map page. Hidden while the
-            // 通用 建设图检索 switch is off (2026-12-10, user:
-            // the menu entry follows the Settings switch).
-            if planSearchOn {
-                let plan = UIAction(title: L("map.type.plan"),
-                                    image: UIImage(systemName: "map"),
-                                    state: type == "plan" ? .on : .off) { [weak self] _ in
-                    self?.pickMapType("plan")
-                }
-                actions.append(plan)
-            }
-        }
+        // C82: no separate 建设图 entry — it became the
+        // 线路图 entry above; 建设地图/12月线网图 unchanged.
         // 建设地图 (2026-12-12 Beijing; 48城 2026-12-20,
         // user): MapKit basemap, operating lines from the
         // bundled OSM track geometry, this city's
