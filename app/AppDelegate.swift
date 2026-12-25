@@ -5937,11 +5937,33 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         default: field = timetableSearchField
         }
         guard let f = field else { return }
-        // Native Timetable / Search pages own their search fields
-        // now: the web panels' native fields must never float over
-        // them (the web can still post frames on web-initiated
-        // setTab('stations'/'timetable') entries).
-        if (id == "stations" && stationsSearchActive) || (id == "timetable" && timetableActive) {
+        // C82 screenshot bug: a full-width search field sat
+        // over the status bar on the native transfer page.
+        // These overlay fields belong to WEB panels; native
+        // tab switches skip the web setTab, so the web's
+        // show* flags go stale and it keeps posting live
+        // frames for a panel that is no longer on screen.
+        // Gate every id on the native tab state: the field
+        // shows only while its own web panel is the visible
+        // page and no native page owns that surface.
+        let panelVisible: Bool
+        switch id {
+        case "stations":
+            panelVisible = currentTab == "stations"
+                && !stationsSearchActive
+        case "timetable":
+            panelVisible = currentTab == "more"
+                && !timetableActive && !settingsActive
+        case "trains", "reserved":
+            panelVisible = currentTab == "more"
+                && !settingsActive
+        case "transferSuggest":
+            panelVisible = currentTab == "transfer"
+                && !transferActive
+        default:
+            panelVisible = false
+        }
+        if !panelVisible {
             if f.isFirstResponder { f.resignFirstResponder() }
             f.isHidden = true
             searchFieldGlass[f]?.isHidden = true
@@ -5958,7 +5980,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let y = ((dict["y"] as? Double) ?? 0) + webOffset.y
         let w = (dict["width"] as? Double) ?? 0
         let h = (dict["height"] as? Double) ?? 0
-        if w > 0 && h > 0 && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing {
+        // Never over the status bar (C82): a frame starting
+        // inside the top safe area is a stale web layout.
+        if w > 0 && h > 0 && CGFloat(y) >= view.safeAreaInsets.top - 2
+            && !splashShowing && !whatsNewShowing && !PrivacyGate.shared.isShowing {
             f.frame = CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h))
             if let glass = searchFieldGlass[f] {
                 glass.frame = f.frame
@@ -10104,6 +10129,18 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if key != "map" && realMapActive { dismissNativeRealMap() }
         currentTab = key
         refreshWebBackButtonVisibility()
+        // C82: overlay web search fields belong to the
+        // previous tab's web panel; hide them all on switch
+        // (placeSearchField re-shows only its own panel's).
+        for f in [stationsSearchField, timetableSearchField,
+                  trainsSearchField, suggestSearchField,
+                  reservedSearchField] {
+            if let f = f {
+                if f.isFirstResponder { f.resignFirstResponder() }
+                f.isHidden = true
+                searchFieldGlass[f]?.isHidden = true
+            }
+        }
         // Bar visibility folds in currentTab (sub-page flags
         // only hide their own tab's bar) — recompute on every
         // tab change or a sub-page flag cleared/set on the

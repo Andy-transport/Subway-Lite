@@ -4030,6 +4030,13 @@ struct TransferHomeView: View {
                     Text(settings.t("city." + store.city))
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundColor(.primary)
+                        .lineLimit(1)
+                        // C82 screenshot: 北京 truncated to …
+                        // inside the pill — the header HStack
+                        // squeezed the label; never compress
+                        // the city name.
+                        .fixedSize(horizontal: true,
+                                   vertical: false)
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.secondary)
