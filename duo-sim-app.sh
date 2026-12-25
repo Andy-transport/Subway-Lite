@@ -161,18 +161,18 @@ rm -rf "$BUILD_DIR"; mkdir -p "$BUILD_DIR"
 # duo-sim-test (snapshot pushes made the branches conflict). Fetch
 # native-26h and archive it into the build copy; fall back to the
 # duo-sim-test tree only if the fetch fails (logged, version noted).
-PIN_SHA=8807bbfb15b9a9ad5e6c85b3298b30cf638e30e2
+PIN_SHA=5e63cfdbd6c4211c510fd2f6b25aadb6440bc0cf
 if git fetch --depth 1 origin "$PIN_SHA" >> "$ART/fetch-native.log" 2>&1 \
    && git archive FETCH_HEAD | tar -x -C "$BUILD_DIR"; then
-  log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26C75"
+  log "code_source=native-26h $(git rev-parse --short FETCH_HEAD) pinned=26C79"
   TB=$(grep -A1 MetroTrainBuild "$BUILD_DIR/app/Info.plist" | tail -1 | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/' | tr -d '[:space:]')
-  log "MetroTrainBuild_in_plist=$TB (26C75 head 8807bbf: 430aa3f splash reload skip + ed00dec web process reload and version + 2f2e4f4 transfer channels badges line22 solid + 533c41c preview tint ... + 0da3140 fix coordinator super init + cc616a9 line14 timetable Hongmiao + cd59219/8807bbf Shanghai pass shortcuts)"
+  log "MetroTrainBuild_in_plist=$TB (26C79 head 5e63cfdb: c5c05cfa duo fix home drop city close 84pt safe zone + 6bc0066a/0151c5d9 line22 dec26 gating west of hongmiao + 5dafc715 hongmiao station body shift west quarter + 06a670d3/5e63cfdb hongmiao pin on track template coord)"
   echo "MetroTrainBuild=$TB" >> "$SUMMARY"
-  if [ "$TB" != "26C75" ]; then
-    log "FAIL pinned code is not 26C75 (MetroTrainBuild=$TB); stopping"
+  if [ "$TB" != "26C79" ]; then
+    log "FAIL pinned code is not 26C79 (MetroTrainBuild=$TB); stopping"
     exit 10
   fi
-  log "version_pinned=26C75 verified MetroTrainBuild=$TB pinned_sha=$(git rev-parse --short FETCH_HEAD)"
+  log "version_pinned=26C79 verified MetroTrainBuild=$TB pinned_sha=$(git rev-parse --short FETCH_HEAD)"
 else
   log "FAIL fetch pinned C34 commit failed; stopping (no fallback build)"
   exit 10
@@ -220,7 +220,7 @@ for i, line in enumerate(lines):
 print("simulator inline metadata checks downgraded x%d" % patched)
 open('build.sh', 'w').write("\n".join(lines))
 PY
-# Simulator-only workaround (26C74+, kept for 26C75): build.sh's new dSYM step leaves
+# Simulator-only workaround (26C74+, kept for 26C79): build.sh's new dSYM step leaves
 # .dSYM bundles inside Payload (Subway Tools.app + appex dirs) on the
 # Xcode 27.3 runner, so build.sh's own "IPA contains dSYM" gate fails
 # (official build-ipa job #251 on 26C74 failed the same way). Strip them
@@ -643,14 +643,14 @@ sleep 10; shot main-home
 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i -E "subway|SubwayLite" >> "$SUMMARY" \
   || log "WARN app process not found in launchctl list"
 
-# == Core batch matrix (iter15, user 2026-12-18): 26C75 pinned ==
+# == Core batch matrix (iter15, user 2026-12-18): 26C79 pinned ==
 # 6 reachable forms x core items. half-landscape-split NOT reached
 # in gate batch: that column is unverified, no shots faked.
 # Inner-screen orient mapping is SWAPPED vs hinge names (gate
 # evidence): landscape-left -> portrait picture, portrait ->
 # landscape picture. Forms below use the swapped mapping and each
 # form first re-shoots ride home + pixel dims before its matrix.
-echo "== Core batch: 26C75, 6 forms x core items =="
+echo "== Core batch: 26C79, 6 forms x core items =="
 # iter16: run19 brew install hinge hit 240s timeout, hinge never
 # installed, all six forms silently stayed folded-portrait.
 # Retry with longer timeout; if hinge is still missing, FAIL the
