@@ -848,7 +848,7 @@ cp web/offline/vue.global.prod.js web/offline/hammer.min.js web/offline/svg-pan-
 # before; Vue/svg-pan-zoom had no licence text in the bundle).
 cp web/offline/THIRD-PARTY-LICENSES.txt "build/Payload/Subway Tools.app/web/THIRD-PARTY-LICENSES.txt"
 test -s "build/Payload/Subway Tools.app/web/THIRD-PARTY-LICENSES.txt" || { echo "ERROR: web/THIRD-PARTY-LICENSES.txt missing/empty" >&2; exit 1; }
-cp web/offline/MTR2.8.0.pdf "build/Payload/Subway Tools.app/web/MTR2.8.0.pdf"
+cp web/offline/MTR2.9.0.pdf "build/Payload/Subway Tools.app/web/MTR2.9.0.pdf"
 # Open-source component library only (user 2026-12-07): the
 # Central Go designer package was removed for copyright reasons;
 # web/mainsign/ now contains only cgoui/ (@centralgo/cgo-ui,

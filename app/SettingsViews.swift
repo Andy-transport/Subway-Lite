@@ -914,7 +914,7 @@ enum PlanMapStore {
                 titleHans: "北京地铁配线图",
                 titleHant: "北京地鐵配線圖",
                 titleEn: "Beijing Metro track layout",
-                updated: "2026-07-14", author: "SierraQin",
+                updated: "2026-12-26", author: "SierraQin",
                 team: "SierraQin/metro",
                 lines: 0, stations: 0, size: 0,
                 path: "web/vendor/MTR2.8.0.svg", ref: ref))

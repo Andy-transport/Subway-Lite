@@ -13,8 +13,8 @@ VENDOR.mkdir(exist_ok=True)
 OUT.mkdir(exist_ok=True)
 
 URLS = {
-    "MTR2.8.0.svg": "https://metro-1252278458.cos.ap-beijing.myqcloud.com/svg/MTR2.8.0.svg",
-    "MTR2.8.0.pdf": "https://metro-1252278458.cos.ap-beijing.myqcloud.com/MTR/MTR2.8.0.pdf",
+    "MTR2.9.0.svg": "https://metro-1252278458.cos.ap-beijing.myqcloud.com/svg/MTR2.9.0.svg",
+    "MTR2.9.0.pdf": "https://metro-1252278458.cos.ap-beijing.myqcloud.com/MTR/MTR2.9.0.pdf",
     "vue.global.prod.js": "https://unpkg.com/vue@3.2.29/dist/vue.global.prod.js",
     # Bundled hammer.min.js header reads "Hammer.JS - v2.0.7"
     # (2026-12-13, 26A71 report): the third-party list names
@@ -66,7 +66,7 @@ for name, url in URLS.items():
 
 html = (BASE / "template.html").read_text(encoding="utf-8")
 assert "var I18N_EXTRA = " in html, "I18N_EXTRA definition missing from template.html (B84 raw mustache bug)"
-svg = (VENDOR / "MTR2.8.0.svg").read_text(encoding="utf-8")
+svg = (VENDOR / "MTR2.9.0.svg").read_text(encoding="utf-8")
 assert "</script" not in svg, "SVG must not contain </script"
 assert "id=\"svg8\"" in svg
 
@@ -103,10 +103,10 @@ html = sub_once(r'\n\t\t\tvar uList = \{.*?\n\t\t\t\};\n', '\n', html, "uList", 
 # E. replace loadProd + loadDev with a local loader reading the inlined SVG
 new_loader = '''\t\t\tfunction loadProd() {
 \t\t\t\tvar raw = document.getElementById("svgData").textContent;
-\t\t\t\tenv.prod.json = { mtrVer: "2.8.0", mtrDate: "2026-07-14" };
-\t\t\t\tenv.prod.verName = "MTR2.8.0";
-\t\t\t\tenv.prod.verInfo = "{ MTR2.8.0.svg , 2026-07-14 , SierraQin , CC0 1.0 }";
-\t\t\t\tenv.prod.pdfUrl = "MTR2.8.0.pdf";
+\t\t\t\tenv.prod.json = { mtrVer: "2.9.0", mtrDate: "2026-12-26" };
+\t\t\t\tenv.prod.verName = "MTR2.9.0";
+\t\t\t\tenv.prod.verInfo = "{ MTR2.9.0.svg , 2026-12-26 , SierraQin , CC0 1.0 }";
+\t\t\t\tenv.prod.pdfUrl = "MTR2.9.0.pdf";
 \t\t\t\t// Strip operator logos (user 2026-12-13): the
 \t\t\t\t// inlined SVG is the raw upstream file, and this
 \t\t\t\t// local loader replaces the template loadProd
@@ -2178,7 +2178,7 @@ assert "\\'" not in html[_tpl_start:_tpl_end], "escaped quote in Vue template ma
 out = OUT / "index.html"
 out.write_text(html, encoding="utf-8")
 
-for name in ["vue.global.prod.js", "hammer.min.js", "svg-pan-zoom.js", "MTR2.8.0.pdf", "THIRD-PARTY-LICENSES.txt"]:
+for name in ["vue.global.prod.js", "hammer.min.js", "svg-pan-zoom.js", "MTR2.9.0.pdf", "THIRD-PARTY-LICENSES.txt"]:
     shutil.copy2(VENDOR / name, OUT / name)
 
 print("wrote", out, out.stat().st_size, "bytes")
