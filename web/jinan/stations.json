@@ -240,12 +240,12 @@
   "en": "Jiangshuiquan Lu"
  },
  {
-  "n": "机场南",
-  "py": "jichangnan",
-  "ini": "jcn",
+  "n": "遥墙机场南",
+  "py": "yaoqiangjichangnan",
+  "ini": "yqjcn",
   "x": 175,
   "y": -220,
-  "en": "Jinan International (Airport South)"
+  "en": "Yaoqiang Jichangnan"
  },
  {
   "n": "济泺路",
@@ -814,5 +814,93 @@
   "x": -510,
   "y": 235,
   "en": "Ziweilu"
+ },
+ {
+  "n": "遥墙机场",
+  "py": "yaoqiangjichang",
+  "ini": "yqjc",
+  "x": 175,
+  "y": -250,
+  "en": "Yaoqiang Jichang"
+ },
+ {
+  "n": "第一医科大学西门",
+  "py": "diyiyikedaxueximen",
+  "ini": "dyykdxxm",
+  "x": -450,
+  "y": 75,
+  "en": "Diyiyikedaxue Ximen"
+ },
+ {
+  "n": "孟王庄",
+  "py": "mengwangzhuang",
+  "ini": "mwz",
+  "x": -435,
+  "y": 85,
+  "en": "Mengwangzhuang"
+ },
+ {
+  "n": "医学中心",
+  "py": "yixuezhongxin",
+  "ini": "yxzx",
+  "x": -415,
+  "y": 90,
+  "en": "Yixue Zhongxin"
+ },
+ {
+  "n": "省会大剧院",
+  "py": "shenghuidajuyuan",
+  "ini": "shdjy",
+  "x": -365,
+  "y": 90,
+  "en": "Shenghui Dajuyuan"
+ },
+ {
+  "n": "中央公园",
+  "py": "zhongyanggongyuan",
+  "ini": "zygy",
+  "x": -345,
+  "y": 95,
+  "en": "Zhongyang Gongyuan"
+ },
+ {
+  "n": "山东会展中心",
+  "py": "shandonghuizhanzhongxin",
+  "ini": "sdhzzx",
+  "x": -320,
+  "y": 100,
+  "en": "Shandong Huizhan Zhongxin"
+ },
+ {
+  "n": "西市场",
+  "py": "xishichang",
+  "ini": "xsc",
+  "x": -265,
+  "y": 85,
+  "en": "Xishichang"
+ },
+ {
+  "n": "经一纬六",
+  "py": "jingyiweiliu",
+  "ini": "jywl",
+  "x": -250,
+  "y": 70,
+  "en": "Jingyi Weiliu"
+ },
+ {
+  "n": "济南站",
+  "py": "jinanzhan",
+  "ini": "jnz",
+  "x": -235,
+  "y": 55,
+  "en": "Jinanzhan"
+ },
+ {
+  "n": "北坦",
+  "py": "beitan",
+  "ini": "bt",
+  "x": -215,
+  "y": 35,
+  "en": "Beitan"
  }
 ]

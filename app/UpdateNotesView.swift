@@ -59,13 +59,13 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "粉色主题12月27日零点自动恢复蓝色，更新石家庄线路图，接入广州、青岛、福州、长春新开通段（广州12月30日12时生效），地图换乘站只显示一个站名，修复济南地铁图无法滑动。",
+            "接入济南3号线遥墙机场站（机场南更名遥墙机场南）、合肥S1线五里墩站，济南6号线西段预计12月27日10时开通（中段未通，西东段不贯通）。",
         ],
         "zh-Hant": [
-            "粉色主題12月27日零點自動恢復藍色，更新石家莊線路圖，接入廣州、青島、福州、長春新開通段（廣州12月30日12時生效），地圖換乘站只顯示一個站名，修復濟南地鐵圖無法滑動。",
+            "接入濟南3號線遙牆機場站（機場南更名遙牆機場南）、合肥S1線五里墩站，濟南6號線西段預計12月27日10時開通（中段未通，西東段不貫通）。",
         ],
         "en": [
-            "Pink theme reverts to blue at midnight on Dec 27; updated Shijiazhuang map and new Guangzhou (from Dec 30, 12:00), Qingdao, Fuzhou and Changchun sections; interchange stations show one name label on the map; fixed the Jinan map not panning.",
+            "Jinan Line 3 now reaches Yaoqiang Jichang (Jichangnan renamed Yaoqiang Jichangnan) and Hefei Line S1 reaches Wulidun; Jinan Line 6 west section expected Dec 27, 10:00 (middle section not yet open, west and east not through-connected).",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -77,7 +77,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C86" else { return nil }
+        guard build == "26C87" else { return nil }
         return Self.c35Lines[language]
     }
 

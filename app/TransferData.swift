@@ -870,6 +870,13 @@ enum TransferDataLoader {
             GzDec30.revert(to: d)
         }
 
+        // 济南6号线西段 2026-12-27 10:00（上海）预计开通
+        // 门控：数据按开通后写入，开通前回退；中段未通，
+        // 西段与东段 edges 本就不相连（不贯通规划）。
+        if city == "jn", !JnDec27.active {
+            JnDec27.revert(to: d)
+        }
+
         return d
     }
 }
@@ -1050,6 +1057,48 @@ enum GzDec30 {
             d.timetable[n]?["12"] = nil
             d.timetable[n]?["13"] = nil
         }
+    }
+}
+
+/// 济南6号线西段（第一医科大学西门—北坦，12站）
+/// 开通门控 (2026-12-27 10:00 Asia/Shanghai, 预计)。
+/// Bundled data is post-opening; before the moment
+/// revert() strips the west segment so its new stations
+/// are unsearchable/unroutable and 济南西站/老屯 keep
+/// only their pre-existing lines. The middle section
+/// （北坦—山东大学） is not in the data at all, so west
+/// and east segments never route through each other.
+enum JnDec27 {
+    static var active: Bool { active(now: Date()) }
+    static func active(now: Date) -> Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let t = cal.date(from: DateComponents(
+            year: 2026, month: 12, day: 27, hour: 10)) else { return false }
+        return now >= t
+    }
+    static var stamp: String { active ? "jn27-on" : "jn27-off" }
+    private static let seg: Set<String> = [
+        "第一医科大学西门", "孟王庄", "医学中心", "济南西站",
+        "省会大剧院", "中央公园", "山东会展中心", "老屯",
+        "西市场", "经一纬六", "济南站", "北坦",
+    ]
+    private static let fresh: Set<String> = [
+        "第一医科大学西门", "孟王庄", "医学中心", "省会大剧院",
+        "中央公园", "山东会展中心", "西市场", "经一纬六",
+        "济南站", "北坦",
+    ]
+    static func revert(to d: TransferCityData) {
+        if var l = d.lines["6"] {
+            l.stations.removeAll { seg.contains($0) }
+            d.lines["6"] = l
+        }
+        d.edges.removeAll {
+            $0.2 == "6" && (seg.contains($0.0) || seg.contains($0.1))
+        }
+        d.stations.removeAll { fresh.contains($0.n) }
+        for n in fresh { d.stationByName[n] = nil }
+        for n in seg { d.timetable[n]?["6"] = nil }
     }
 }
 

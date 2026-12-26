@@ -78,6 +78,7 @@ enum SettingsData {
         UpcomingLine(key: "sh22", cityKey: "sh", badge: "22", colorHex: "401AA6", dateKey: "2027y", km: "42.9", stations: "8", interchanges: "", approx: true),
         UpcomingLine(key: "gz12", cityKey: "gz", badge: "12", colorHex: "59621D", dateKey: "2026", km: "8.8", stations: "7", interchanges: "", approx: false),
         UpcomingLine(key: "gz13", cityKey: "gz", badge: "13", colorHex: "888600", dateKey: "2026", km: "25.3", stations: "19", interchanges: "", approx: false),
+        UpcomingLine(key: "jn6", cityKey: "jn", badge: "6", colorHex: "41B6E6", dateKey: "2026", km: "14.8", stations: "12", interchanges: "", approx: false),
         // 26C36: colour sampled from the 大南边门 station
         // sign photo (~#F5B921); 34.51 km / 29 stations
         // verified against public sources 2026-12-20.
@@ -94,7 +95,7 @@ enum SettingsData {
         UpcomingLine(key: "sjz5", cityKey: "sjz", badge: "5", colorHex: "FF8C00", dateKey: "2027end", km: "", stations: "", interchanges: "", approx: false),
         UpcomingLine(key: "sjz6", cityKey: "sjz", badge: "6", colorHex: "00CED1", dateKey: "2027end", km: "", stations: "", interchanges: "", approx: false),
     ]
-    static func upcoming(for cityKey: String) -> [UpcomingLine] { upcomingLines.filter { $0.cityKey == cityKey && !(($0.key == "gz12" || $0.key == "gz13") && GzDec30.active) } }
+    static func upcoming(for cityKey: String) -> [UpcomingLine] { upcomingLines.filter { $0.cityKey == cityKey && !(($0.key == "gz12" || $0.key == "gz13") && GzDec30.active) && !($0.key == "jn6" && JnDec27.active) } }
 
     struct RankingRow { let rank: Int; let name: String; let km: String; let cityKey: String; let colorHex: String; let source: String; let date: String; let note: String }
     // Overall data cutoff for the ranking page footer (2026-12-05 user:
@@ -176,5 +177,5 @@ enum SettingsData {
     /// Train string matching MetroTrainBuild in Info.plist
     /// (CFBundleVersion is its numeric form: 26A57 -> 26.1.57,
     /// A=1, future B=2, ...). Keep in step at each bump.
-    static let fallbackBuild = "26C86"
+    static let fallbackBuild = "26C87"
 }
