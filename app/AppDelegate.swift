@@ -3007,6 +3007,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     func updateCityPillLeading() {
         guard let c = cityPillLeadingConstraint else { return }
         let backUp = subViewBackButton != nil && !subViewBackButton.isHidden
+        // C83 (user screenshot 2026-12-26, 线网地图）: the
+        // web-history back button (40pt at leading 22,
+        // map tab only since C82) shares the corner too —
+        // it sat over the city pill hiding 北京. It moves
+        // the pill right exactly like the sub-view back.
+        let webBackUp = backButton != nil && !backButton.isHidden
         let exitUp = mapExitButton != nil && !mapExitButton.isHidden
         let pillUp = cityPill != nil && !cityPill.isHidden
         // Duo button-placement spec (run #21 group B): the
@@ -3018,6 +3024,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let base: CGFloat = DuoLayout.isDuoWindow ? 20 : 12
         if backUp && pillUp {
             c.constant = (subBackLeadingConstraint?.constant ?? 22) + 40 + 8
+        } else if webBackUp && pillUp {
+            c.constant = 22 + 40 + 8
         } else if exitUp && pillUp {
             // 26F132: the jump-mode exit button (36pt at the
             // home leading) owns the corner; the pill sits
@@ -11899,6 +11907,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         if !backButton.isHidden {
             view.bringSubviewToFront(backButton)
         }
+        // C83: pill shifts right of the back button (and
+        // back home when it hides) — see
+        // updateCityPillLeading.
+        updateCityPillLeading()
     }
 
     override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
