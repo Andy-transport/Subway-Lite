@@ -5275,7 +5275,7 @@ function titlePy(py) {
 				}
 			};
 			/* MAP_SIZES_START */
-			var MAP_SIZES = {"bj": 1488481, "cc": 431588, "cd": 457957, "chuzhou": 2141, "cq": 406102, "cs": 216753, "cz": 39637, "dg": 7795, "dl": 170384, "fs": 14495, "fz": 221217, "gy": 18037, "gz": 1022410, "hb": 67131, "hf": 409631, "hhht": 8562, "hk": 20747, "hz": 387596, "jh": 37580, "jn": 599636, "km": 105499, "ly": 40515, "lz": 5583, "mo": 3449, "nb": 36767, "nc": 144466, "nj": 407584, "nn": 18996, "nt": 8497, "qd": 207156, "sh": 518199, "sjz": 43499, "su": 290258, "sx": 8754, "sy": 295404, "sz": 516503, "tj": 312376, "ty": 10890, "tz": 3087, "wh": 982294, "wlmq": 6292, "wuhu": 6910, "wx": 100020, "wz": 7032, "xa": 287338, "xm": 17922, "xz": 13735, "zz": 711351};
+			var MAP_SIZES = {"bj": 1488481, "cc": 431588, "cd": 457957, "chuzhou": 2141, "cq": 406102, "cs": 216753, "cz": 39637, "dg": 7795, "dl": 170384, "fs": 14495, "fz": 221217, "gy": 18037, "gz": 1022410, "hb": 67131, "hf": 409631, "hhht": 8562, "hk": 20747, "hz": 387596, "jh": 37580, "jn": 599634, "km": 105499, "ly": 40515, "lz": 5583, "mo": 3449, "nb": 36767, "nc": 144466, "nj": 407584, "nn": 18996, "nt": 8497, "qd": 207156, "sh": 518199, "sjz": 43499, "su": 290258, "sx": 8754, "sy": 295404, "sz": 516503, "tj": 312376, "ty": 10890, "tz": 3087, "wh": 982294, "wlmq": 6292, "wuhu": 6910, "wx": 100020, "wz": 7032, "xa": 287338, "xm": 17922, "xz": 13735, "zz": 711351};
 			/* MAP_SIZES_END */
 			function mapIdbGet(key) {
 				return (_mapCachePurge || Promise.resolve()).then(function() { return mapDb(); }).then(function(db) {
@@ -5496,6 +5496,27 @@ function titlePy(py) {
 			}
 			function metroStripMapWatermark(svg) {
 				if (typeof svg !== 'string') return svg;
+				// C86 (user 2026-12-26 济南地铁图无法滑动): the
+				// Jinan RMP export kept root id="canvas" — the
+				// only city map not named svg8 — so the
+				// svgPanZoom('#svg8') init and the #svg8
+				// full-screen CSS never matched and the map
+				// could not pan/zoom. Normalise the root id
+				// on every load path through here (memory /
+				// IndexedDB cache / download / export), like
+				// planSvgFixId does for the 建设图, so already-
+				// cached Jinan copies are repaired too.
+				var svgAt = svg.indexOf('<svg');
+				if (svgAt !== -1) {
+					var svgEnd = svg.indexOf('>', svgAt);
+					if (svgEnd !== -1) {
+						var svgHead = svg.slice(svgAt, svgEnd);
+						var fixedHead = /\sid\s*=\s*("[^"]*"|'[^']*')/.test(svgHead)
+							? svgHead.replace(/\sid\s*=\s*("[^"]*"|'[^']*')/, ' id="svg8"')
+							: svgHead.replace(/<svg/, '<svg id="svg8"');
+						if (fixedHead !== svgHead) svg = svg.slice(0, svgAt) + fixedHead + svg.slice(svgEnd);
+					}
+				}
 				// Brand texts first: if a legacy stamp ever nested
 				// groups, removing the group alone would leave
 				// tiled residue behind (user screenshot 2026-12-17,
