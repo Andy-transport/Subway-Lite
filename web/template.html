@@ -5256,7 +5256,7 @@ function titlePy(py) {
 			var MAP_SIZES = {"bj": 1488481, "cc": 431588, "cd": 457957, "chuzhou": 2141, "cq": 406102, "cs": 216753, "cz": 39637, "dg": 7795, "dl": 170384, "fs": 14495, "fz": 221216, "gy": 18037, "gz": 1022410, "hb": 67131, "hf": 409631, "hhht": 8562, "hk": 20747, "hz": 387596, "jh": 37580, "jn": 599636, "km": 105499, "ly": 40515, "lz": 5583, "mo": 3449, "nb": 36767, "nc": 144466, "nj": 407584, "nn": 18996, "nt": 8497, "qd": 200930, "sh": 518199, "sjz": 44190, "su": 290258, "sx": 8754, "sy": 295404, "sz": 516503, "tj": 312376, "ty": 10890, "tz": 3087, "wh": 982294, "wlmq": 6292, "wuhu": 6910, "wx": 100020, "wz": 7032, "xa": 287338, "xm": 17922, "xz": 13735, "zz": 711351};
 			/* MAP_SIZES_END */
 			function mapIdbGet(key) {
-				return mapDb().then(function(db) {
+				return (_mapCachePurge || Promise.resolve()).then(function() { return mapDb(); }).then(function(db) {
 					return new Promise(function(resolve) {
 						if (!db) { resolve(null); return; }
 						try {
@@ -5281,6 +5281,52 @@ function titlePy(py) {
 					try { db.transaction('maps', 'readwrite').objectStore('maps').delete(key); } catch (e) {}
 				});
 			}
+			// C83 (user 2026-12-26: two phones, one dark one
+			// light, showed different 线路图 geometry — dark
+			// old routing, light new). Dark/light only
+			// recolours the same #svg8 (see the dark-mode
+			// recolour below); it never selects different
+			// artwork. The difference is per-device state:
+			// line-map SVGs cached in IndexedDB were never
+			// invalidated when the artwork on the data
+			// branch changed (Beijing's 线路图 is the former
+			// 建设图 map-plan.svg since C82, updated
+			// 2026-12-24), so a phone that downloaded it
+			// earlier kept the old geometry forever while
+			// a fresh phone got the new one. One-time
+			// purge: drop every cached line map (map:*,
+			// incl. map:bjplan) once per cache version so
+			// all devices re-download the current artwork;
+			// cardface:* and station pins/routes are
+			// untouched. mapIdbGet waits for the purge, so
+			// no stale copy can be read (or a fresh copy
+			// deleted) in between. The version flag is set
+			// only after the delete transaction completes,
+			// so a failed purge retries next launch.
+			var METRO_MAP_CACHE_VER = 'c83-20261226';
+			var _mapCachePurge = (function() {
+				try {
+					if (window.localStorage.getItem('metro-map-cache-ver') === METRO_MAP_CACHE_VER) return null;
+				} catch (e) { return null; }
+				return mapDb().then(function(db) {
+					return new Promise(function(resolve) {
+						if (!db) { resolve(); return; }
+						try {
+							var keys = ['map:bjplan', 'map:bjplan2050'].concat(
+								Object.keys(MAP_SIZES).map(function(k) { return 'map:' + k; }));
+							var tx = db.transaction('maps', 'readwrite');
+							var store = tx.objectStore('maps');
+							keys.forEach(function(k) { try { store.delete(k); } catch (e) {} });
+							tx.oncomplete = function() {
+								try { window.localStorage.setItem('metro-map-cache-ver', METRO_MAP_CACHE_VER); } catch (e) {}
+								resolve();
+							};
+							tx.onerror = function() { resolve(); };
+							tx.onabort = function() { resolve(); };
+						} catch (e) { resolve(); }
+					});
+				});
+			})();
 			// 特色卡面 on-demand artwork: web/cardface-<id>.b64 on
 			// native-26h via jsDelivr (primary) / alternate jsDelivr
 			// hosts / GitHub raw (backup), cached as Base64 text in
@@ -5432,6 +5478,17 @@ function titlePy(py) {
 				// groups, removing the group alone would leave
 				// tiled residue behind (user screenshot 2026-12-17,
 				// Beijing 线路图 viewing still watermarked).
+				// C83 (user photo 2026-12-26): Line 22 English
+				// station names checked station by station.
+				// The 线路图 artwork (map-plan.svg, 8.7 MB on
+				// the data branch, too large to re-push)
+				// misspells 国农港 'Agricultral Innovation
+				// Hub' and drops the space in 北运河东
+				// 'Beiyunhe Dong(E)'; repair cached/CDN
+				// copies on every load/export path through
+				// here. The other 18 names already match.
+				if (svg.indexOf('Agricultral') !== -1) svg = svg.replace(/Agricultral Innovation Hub/g, 'Agricultural Innovation Hub');
+				if (svg.indexOf('Beiyunhe Dong(E)') !== -1) svg = svg.replace(/Beiyunhe Dong\(E\)/g, 'Beiyunhe Dong (E)');
 				svg = svg.replace(/<text[^>]*>(?:远期规划2050\+ · )?轻地铁\/Subway Lite<\/text>/g, '');
 				var prev;
 				do { prev = svg; svg = svg.replace(/<g(?:\s[^>]*)?>\s*<\/g>/g, ''); } while (svg !== prev);
@@ -6488,7 +6545,7 @@ function titlePy(py) {
 					// _metroInitBjMapType is the fallback when the
 					// web store is gone, and the 建设图 gate reads
 					// the injected plan-search switch when present.
-					bjMapType: (function() { try { var m = window.localStorage.getItem('metro-bj-maptype') || window._metroInitBjMapType; var planOn = (typeof window._metroInitPlanSearch === 'boolean') ? window._metroInitPlanSearch : window.localStorage.getItem('metro-plan-search') === '1'; if (m === 'line') m = 'plan'; return (m === 'plan') ? m : 'track'; } catch (e) { return 'track'; } })(),
+					bjMapType: (function() { try { var m = window.localStorage.getItem('metro-bj-maptype') || window._metroInitBjMapType; var planOn = (typeof window._metroInitPlanSearch === 'boolean') ? window._metroInitPlanSearch : window.localStorage.getItem('metro-plan-search') === '1'; if (m === 'line') { m = 'plan'; try { window.localStorage.setItem('metro-bj-maptype', 'plan'); } catch (e2) {} } return (m === 'plan') ? m : 'track'; } catch (e) { return 'track'; } })(),
 					bjMapExpanded: false,
 					showLangSub: false,
 					showWhatsNewSub: false,
@@ -16286,15 +16343,18 @@ function titlePy(py) {
 						// 建设图 routes keep the construction map
 						// (type 'plan' / planSearchActive skip this).
 						if (forceLineMap && this.city === 'bj' && this.bjMapType === 'track' && !this.planSearchActive()) {
-							this.bjMapType = 'line';
-							try { window.localStorage.setItem('metro-bj-maptype', 'line'); } catch (e) {}
-							if (this.bjLineStations.length) this.stations = this.bjLineStations;
-							this.routes = (window.METRO_ROUTES || null);
+							// C82: Beijing 线路图 face is the former 建设图
+							// artwork ('plan'); the old line map is gone, so
+							// the jump flips track -> plan, never 'line'.
+							this.bjMapType = 'plan';
+							try { window.localStorage.setItem('metro-bj-maptype', 'plan'); } catch (e) {}
+							if (this.bjLine22Opened()) { var _dec = this.bjDec2026Data(); this.stations = _dec.stations; this.routes = _dec.routes; }
+							else { this.stations = (window.METRO_STATIONS || []); this.routes = (window.METRO_ROUTES || null); }
 							this.transfers = (window.METRO_TRANSFERS || {});
-							this.curr = { svgUrl: "", svgDom: this.bjLineMap, pdfUrl: "", success: true, json: null, verName: "BJ-LINE", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.bj'), d: '2026-07', l: 27, s: 417}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
+							this.curr = { svgUrl: "", svgDom: this.bjPlanMap, pdfUrl: "", success: true, json: null, verName: "BJ-PLAN", verInfo: "{ " + this.t('map.type.plan') + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
 							var _fl = this;
-							this.loadCachedMap('bj').then(function(svg) {
-								if (!svg || _fl.city !== 'bj' || _fl.bjMapType !== 'line') return;
+							this.loadPlanMap().then(function(svg) {
+								if (!svg || _fl.city !== 'bj' || _fl.bjMapType !== 'plan') return;
 								if (_fl.curr) _fl.curr.svgDom = svg;
 								_fl.reportTransferFrame();
 							});
