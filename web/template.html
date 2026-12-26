@@ -17,7 +17,7 @@
 			// C81 (user 2026-12-25): splash poster turns pink
 			// immediately, not waiting for midnight; restores
 			// 2026-12-27. Other pink surfaces keep the window.
-			window.__dec26PinkSplashActive = function () { return true; }; // C82 pink splash only, blue hidden, no date window
+			window.__dec26PinkSplashActive = window.__dec26PinkActive; // pink splash inside the Dec-26 window only; blue posters restore 2026-12-27 00:00 Shanghai
 			window.XIONGAN_LOGO = "data:image/png;base64,/*__XIONGAN_LOGO__*/";
 			window.METRO_ROUTES = /*__METRO_ROUTES__*/null;
 			window.BJ_LINE_MAP = /*__BJ_LINE_MAP__*/"";
@@ -268,6 +268,27 @@
 			window.CQ_TRANSFERS = /*__CQ_TRANSFERS__*/{};
 			window.SZ_TRANSFERS = /*__SZ_TRANSFERS__*/{};
 			window.GZ_TRANSFERS = /*__GZ_TRANSFERS__*/{};
+			// 广州12中段/13二期西段 2026-12-30 12:00（上海）开通门控：
+			// 数据已按开通后写入，开通前回退（新站不搜/不规划，
+			// 既有站仅摘12/13挂线，建设六马路-淘金异名换乘隐藏）。
+			(function () {
+				if (Date.now() >= Date.UTC(2026, 11, 30, 4, 0)) return;
+				var seg12 = ['景泰','柯子岭','中医药大学','麓湖','建设六马路','烈士陵园','东湖'];
+				var seg13 = ['鸦岗','庆丰','凰岗','西洲','槎龙','松洲','罗冲围','西场','彩虹桥','纪念堂','仓边路','建设六马路','执信','梅东路','花城广场北','冼村','石牌南','暨大','员村山顶'];
+				var fresh = {'景泰':1,'柯子岭':1,'麓湖':1,'建设六马路':1,'鸦岗':1,'庆丰':1,'凰岗':1,'槎龙':1,'松洲':1,'罗冲围':1,'仓边路':1,'执信':1,'梅东路':1,'花城广场北':1,'石牌南':1,'暨大':1,'员村山顶':1};
+				if (window.GZ_STATIONS) window.GZ_STATIONS = window.GZ_STATIONS.filter(function (st) { return !fresh[st.n]; });
+				var R = window.GZ_ROUTES;
+				if (R && R.lines) {
+					if (R.lines['12']) R.lines['12'].stations = R.lines['12'].stations.filter(function (n) { return seg12.indexOf(n) < 0; });
+					if (R.lines['13']) R.lines['13'].stations = R.lines['13'].stations.filter(function (n) { return seg13.indexOf(n) < 0; });
+					if (R.edges) R.edges = R.edges.filter(function (e) {
+						if (e[2] === '12' && (seg12.indexOf(e[0]) >= 0 || seg12.indexOf(e[1]) >= 0)) return false;
+						if (e[2] === '13' && (seg13.indexOf(e[0]) >= 0 || seg13.indexOf(e[1]) >= 0)) return false;
+						return true;
+					});
+				}
+				if (window.GZ_TRANSFERS) delete window.GZ_TRANSFERS['建设六马路'];
+			})();
 			window.NJ_TRANSFERS = /*__NJ_TRANSFERS__*/{};
 			window.WH_TRANSFERS = /*__WH_TRANSFERS__*/{};
 			window.HZ_TRANSFERS = /*__HZ_TRANSFERS__*/{};
@@ -5254,7 +5275,7 @@ function titlePy(py) {
 				}
 			};
 			/* MAP_SIZES_START */
-			var MAP_SIZES = {"bj": 1488481, "cc": 431588, "cd": 457957, "chuzhou": 2141, "cq": 406102, "cs": 216753, "cz": 39637, "dg": 7795, "dl": 170384, "fs": 14495, "fz": 221216, "gy": 18037, "gz": 1022410, "hb": 67131, "hf": 409631, "hhht": 8562, "hk": 20747, "hz": 387596, "jh": 37580, "jn": 599636, "km": 105499, "ly": 40515, "lz": 5583, "mo": 3449, "nb": 36767, "nc": 144466, "nj": 407584, "nn": 18996, "nt": 8497, "qd": 200930, "sh": 518199, "sjz": 44190, "su": 290258, "sx": 8754, "sy": 295404, "sz": 516503, "tj": 312376, "ty": 10890, "tz": 3087, "wh": 982294, "wlmq": 6292, "wuhu": 6910, "wx": 100020, "wz": 7032, "xa": 287338, "xm": 17922, "xz": 13735, "zz": 711351};
+			var MAP_SIZES = {"bj": 1488481, "cc": 431588, "cd": 457957, "chuzhou": 2141, "cq": 406102, "cs": 216753, "cz": 39637, "dg": 7795, "dl": 170384, "fs": 14495, "fz": 221217, "gy": 18037, "gz": 1022410, "hb": 67131, "hf": 409631, "hhht": 8562, "hk": 20747, "hz": 387596, "jh": 37580, "jn": 599636, "km": 105499, "ly": 40515, "lz": 5583, "mo": 3449, "nb": 36767, "nc": 144466, "nj": 407584, "nn": 18996, "nt": 8497, "qd": 207156, "sh": 518199, "sjz": 43499, "su": 290258, "sx": 8754, "sy": 295404, "sz": 516503, "tj": 312376, "ty": 10890, "tz": 3087, "wh": 982294, "wlmq": 6292, "wuhu": 6910, "wx": 100020, "wz": 7032, "xa": 287338, "xm": 17922, "xz": 13735, "zz": 711351};
 			/* MAP_SIZES_END */
 			function mapIdbGet(key) {
 				return (_mapCachePurge || Promise.resolve()).then(function() { return mapDb(); }).then(function(db) {
@@ -7392,7 +7413,7 @@ function titlePy(py) {
 						if (!url) return Promise.resolve(null);
 						this.mapState[c] = 'loading';
 						var p = mapIdbGet('map:' + c).then(function(cached) {
-							if (cached && !metroSvgValid(cached)) { mapIdbDelete('map:' + c); cached = null; } if (cached && c === 'sjz' && cached.indexOf('c74-sjz-dec26-2026-12-26') < 0) { mapIdbDelete('map:' + c); cached = null; } // C74 石家庄1号线两端延伸入图，旧缓存失效
+							if (cached && !metroSvgValid(cached)) { mapIdbDelete('map:' + c); cached = null; } if (cached && c === 'sjz' && cached.indexOf('c86-sjz-user-rmp-v85-20261226') < 0) { mapIdbDelete('map:' + c); cached = null; } // C74 石家庄1号线两端延伸入图，旧缓存失效
 							if (cached && c === 'hf' && cached.indexOf('c35-hf-s1-2026-12') < 0) { mapIdbDelete('map:' + c); cached = null; } // 26C35 合肥S1省中医院西区已开通改图，旧缓存失效
 							if (cached && c === 'cd' && cached.indexOf('c35-cd-lqy-2026-12') < 0) { mapIdbDelete('map:' + c); cached = null; } // 26C35 成都2号线龙泉驿火车站已开通去暂未开通标注，旧缓存失效
 							if (cached) { var rawCached = cached; cached = metroStripMapWatermark(metroFixDeferredParen(cached)); if (cached !== rawCached) mapIdbPut('map:' + c, cached); }
@@ -7506,7 +7527,7 @@ function titlePy(py) {
 						}
 						return mapIdbGet('map:' + c).then(function(cached) {
 							if (cached && !metroSvgValid(cached)) { mapIdbDelete('map:' + c); return null; }
-							if (cached && c === 'sjz' && cached.indexOf('c74-sjz-dec26-2026-12-26') < 0) { mapIdbDelete('map:' + c); return null; } // C74 石家庄新图，旧缓存失效（同 ensureMap）
+							if (cached && c === 'sjz' && cached.indexOf('c86-sjz-user-rmp-v85-20261226') < 0) { mapIdbDelete('map:' + c); return null; } // C74 石家庄新图，旧缓存失效（同 ensureMap）
 							if (!cached) return null;
 							var rawCached2 = cached; cached = metroStripMapWatermark(metroFixDeferredParen(cached)); if (cached !== rawCached2) mapIdbPut('map:' + c, cached);
 							if (!self._mapMem) self._mapMem = {};
@@ -8333,7 +8354,7 @@ function titlePy(py) {
 							this.stations = this.ccStations;
 							this.routes = this.ccRoutes;
 							this.transfers = (window.CC_TRANSFERS || {});
-							this.curr = { svgUrl: "", svgDom: this.ccMap, pdfUrl: "", success: true, json: null, verName: "CC", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.cc'), d: '2026-11', l: 8, s: 142}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
+							this.curr = { svgUrl: "", svgDom: this.ccMap, pdfUrl: "", success: true, json: null, verName: "CC", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.cc'), d: '2026-12', l: 8, s: 146}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
 						} else if (c === 'sz') {
 							this.stations = this.szStations;
 							this.routes = this.szRoutes;
@@ -8348,12 +8369,12 @@ function titlePy(py) {
 							this.stations = this.qdStations;
 							this.routes = this.qdRoutes;
 							this.transfers = (window.QD_TRANSFERS || {});
-							this.curr = { svgUrl: "", svgDom: this.qdMap, pdfUrl: "", success: true, json: null, verName: "QD", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.qd'), d: '2026-11', l: 8, s: 176}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
+							this.curr = { svgUrl: "", svgDom: this.qdMap, pdfUrl: "", success: true, json: null, verName: "QD", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.qd'), d: '2026-12', l: 8, s: 183}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
 						} else if (c === 'sjz') {
 							this.stations = this.sjzStations;
 							this.routes = this.sjzRoutes;
 							this.transfers = (window.SJZ_TRANSFERS || {});
-							this.curr = { svgUrl: "", svgDom: this.sjzMap, pdfUrl: "", success: true, json: null, verName: "SJZ", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.sjz'), d: '2026-11', l: 3, s: 60}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
+							this.curr = { svgUrl: "", svgDom: this.sjzMap, pdfUrl: "", success: true, json: null, verName: "SJZ", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.sjz'), d: '2026-12', l: 3, s: 64}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
 						} else if (c === 'tj') {
 							this.stations = this.tjStations;
 							this.routes = this.tjRoutes;
@@ -8518,7 +8539,7 @@ function titlePy(py) {
 							this.stations = this.fzStations;
 							this.routes = this.fzRoutes;
 							this.transfers = (window.FZ_TRANSFERS || {});
-							this.curr = { svgUrl: "", svgDom: this.fzMap, pdfUrl: "", success: true, json: null, verName: "FZ", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.fz'), d: '2026-11', l: 6, s: 102}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
+							this.curr = { svgUrl: "", svgDom: this.fzMap, pdfUrl: "", success: true, json: null, verName: "FZ", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.fz'), d: '2026-12', l: 6, s: 106}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
 						} else if (c === 'km') {
 							this.stations = this.kmStations;
 							this.routes = this.kmRoutes;
@@ -14872,7 +14893,7 @@ function titlePy(py) {
 					currentCityUpcoming() {
 						var out = [];
 						for (var i = 0; i < this.upcomingLines.length; i++) {
-							if (this.upcomingCityKey(this.upcomingLines[i].key) === this.city) out.push(this.upcomingLines[i]);
+							var uk = this.upcomingLines[i].key; if ((uk === 'gz12' || uk === 'gz13') && Date.now() >= Date.UTC(2026, 11, 30, 4, 0)) continue; if (this.upcomingCityKey(uk) === this.city) out.push(this.upcomingLines[i]);
 						}
 						return out;
 					},
