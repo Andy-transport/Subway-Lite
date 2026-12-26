@@ -166,6 +166,7 @@ final class TransferStore: ObservableObject {
     // departure time — the search button is disabled then.
     @Published var noServiceBlocked: Bool = false
     private var serviceGateKey: String = ""
+    private var serviceGateTimer: Timer?
 
     // Detail (web routeDetailOpen/transferFocus/editAltFor/editMsg/showAirMenu)
     @Published var detailOpen: Bool = false {
@@ -293,8 +294,23 @@ final class TransferStore: ObservableObject {
         NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification,
             object: nil, queue: .main) { [weak self] _ in
-            guard let self, self.tripActive else { return }
+            guard let self else { return }
+            // The operating-hours gate is time-based: a
+            // page left open (or backgrounded) across the
+            // first train kept the disabled Search button
+            // + 不在运营时间 note until an endpoint was
+            // re-picked. Re-judge on foreground, on every
+            // present (syncFromShell) and, while blocked
+            // on "depart now", once a minute below.
+            self.refreshServiceGate()
+            guard self.tripActive else { return }
             self.tripTick(forcePost: true, alertIfChanged: true)
+        }
+        serviceGateTimer = Timer.scheduledTimer(
+            withTimeInterval: 30, repeats: true) { [weak self] _ in
+            guard let self, self.noServiceBlocked,
+                  self.departTime == nil else { return }
+            self.refreshServiceGate()
         }
         history = TransferHistory.load()
         if let p = UserDefaults.standard.string(forKey: "metro-payment"),
@@ -303,7 +319,10 @@ final class TransferStore: ObservableObject {
         }
     }
 
-    deinit { tripTimer?.invalidate() }
+    deinit {
+        tripTimer?.invalidate()
+        serviceGateTimer?.invalidate()
+    }
 
     // MARK: Shell sync
 
@@ -318,6 +337,7 @@ final class TransferStore: ObservableObject {
         } else {
             syncEngineLang()
         }
+        refreshServiceGate()
         seedHistoryFromWebIfNeeded()
     }
 
@@ -759,13 +779,12 @@ final class TransferStore: ObservableObject {
 
     /// Re-evaluate the pre-search operating-hours gate. Runs the
     /// candidate search internally (cached by endpoints + departure
-    /// time + pinned lines) and blocks when every candidate route
-    /// is outside operating hours at that time (routeOperableStrict
-    /// / segOperatingStrict against the first/last timetable —
-    /// loop lines judged by their 内环/外环 entries, not the
-    /// always-running shortcut segOperatingAt uses). Missing
-    /// timetable data counts as operating, so the gate never blocks
-    /// on absent data.
+    /// date/time + pinned lines) and blocks only when every
+    /// candidate route is KNOWN not rideable at that time
+    /// (noOperableRouteStrict / routeServiceRank: before-first or
+    /// after-last on every candidate). An unknown-timetable route
+    /// （时刻待确认） never blocks, so the gate never blocks on
+    /// absent data.
     func refreshServiceGate() {
         guard let e = engine, dataReady,
               let fs = fromStation, let ts = toStation else {
@@ -782,7 +801,12 @@ final class TransferStore: ObservableObject {
             return
         }
         let when = departTime ?? e.fmtTime(Date())
-        let key = [city, fs.n, ts.n, searchDate ?? "", when, fromLineKey ?? "", toLineKey ?? "", String(dataVersion)]
+        // The effective date belongs in the key even with
+        // no explicit searchDate: departBase() then means
+        // today + departTime, so yesterday's cached verdict
+        // (e.g. a Thursday standard last) must not survive
+        // into Friday's extended-last service.
+        let key = [city, fs.n, ts.n, searchDate ?? e.fmtDate(Date()), when, fromLineKey ?? "", toLineKey ?? "", String(dataVersion)]
             .joined(separator: "|")
         if key == serviceGateKey { return }
         serviceGateKey = key
@@ -1029,8 +1053,21 @@ final class TransferStore: ObservableObject {
             e.departTime = depart
             let list = e.findRoutes(fromName: chain[i], toName: chain[i + 1])
             guard let leg = list.filter({ e.routeOperableStrict($0) }).min(by: nearer) else {
+                // Judge unknown vs known-not-running at
+                // this leg's departure time, before the
+                // saved condition is restored: a route
+                // whose timetable does not resolve is
+                // 时刻待确认， not 不在运营时间 (the
+                // Transfer gate lets such routes through
+                // as a线路参考； via/Notes still do not
+                // pick them, but must not mislabel them).
+                let hasUnknown = list.contains {
+                    e.routeServiceRank($0) == 2
+                }
                 e.departTime = savedDepart
-                routeError = list.isEmpty ? t("tr.err.noroute") : t("tr.op.noService")
+                routeError = list.isEmpty ? t("tr.err.noroute")
+                    : (hasUnknown ? e.unknownTimeText()
+                                  : t("tr.op.noService"))
                 suggestFor = nil
                 return false
             }

@@ -998,14 +998,14 @@ extension TransferEngine {
             }
             guard let fwd = forward else { return [] }
             let dir = fwd ? branch.forwardDir : branch.backwardDir
-            return (data.timetable[seg.from]?[branch.ttKey] ?? [])
+            return dirsFor(station: seg.from, line: branch.ttKey)
                 .filter { $0.dir == dir && ($0.first != nil || $0.last != nil) }
         }
         if isLoopLineKey(seg.line) {
             let ring = nextStation.flatMap { loopRing(seg.line, seg.from, $0) }
                 ?? segRingDirection(seg, line)
             guard let ring = ring else { return [] }
-            return (data.timetable[seg.from]?[seg.line] ?? [])
+            return dirsFor(station: seg.from, line: seg.line)
                 .filter { $0.dir == ring && ($0.first != nil || $0.last != nil) }
         }
         guard let fi = sts.firstIndex(of: seg.from) else { return [] }
@@ -1015,7 +1015,15 @@ extension TransferEngine {
         let ti = sts.firstIndex(of: seg.to)
             ?? nextStation.flatMap { sts.firstIndex(of: $0) }
         guard let ti = ti, ti != fi else { return [] }
-        let dirs = data.timetable[seg.from]?[seg.line] ?? []
+        // dirsFor, not the raw table: a station with no
+        // timetable row at all （澳门中间站 etc.) gets the
+        // same synthesised estimated terminus directions
+        // the station page shows, instead of reading as
+        // unknown all day and failing Notes/via with
+        // 不在运营时间 during operating hours. A line
+        // with no anchor anywhere （京雄快线） still
+        // synthesises nil/nil and stays unknown.
+        let dirs = dirsFor(station: seg.from, line: seg.line)
         let sameSide = dirs.filter { d in
             guard d.first != nil || d.last != nil,
                   let di = sts.firstIndex(of: d.dir) else { return false }
@@ -1089,7 +1097,23 @@ extension TransferEngine {
     /// service day's small hours).
     func segService(_ seg: RouteSegment, atSvc: Double,
                     nextStation: String? = nil) -> SegService {
+        // effectiveDir, not the raw entry: it fills a
+        // one-sided first/last by the same labelled
+        // estimation the station page / next trains use
+        // （兰州五里铺 2号线只有末班、白天曾全天 unknown),
+        // and applies Shanghai's Fri/Sat extended last
+        // (lastExt) — without it the gate closed ~1.5 h
+        // early on Fri/Sat nights （莘庄往富锦路标准末班
+        // 22:32、延时末班 00:00, 23:00 仍报不在运营）.
+        // The boarding date is rebuilt on the search
+        // base's service day so a chosen future Friday
+        // (and a post-midnight leg of a Friday service
+        // day) judges by that day, not by today.
+        let boardDate = dateFromSvcMin(Int(atSvc),
+                                       serviceDayOf: departBase())
         let windows = segDirCandidates(seg, nextStation: nextStation)
+            .map { effectiveDir($0, line: timetableLineKey(seg.line),
+                                station: seg.from, now: boardDate) }
             .compactMap { dirWindow($0, seg: seg) }
         guard let firstMin = windows.map({ $0.first }).min(),
               let lastMin = windows.map({ $0.last }).max() else {
@@ -1127,23 +1151,41 @@ extension TransferEngine {
     /// rideable only — unknown and not-yet/over all read as
     /// not operating here; callers that must tell them apart
     /// use segService / routeServiceRank.
-    func segOperatingAt(_ seg: RouteSegment, _ tMin: Int) -> Bool {
+    func segOperatingAt(_ seg: RouteSegment, _ tMin: Int,
+                        nextStation: String? = nil) -> Bool {
         let svc = tMin < 240 ? tMin + 1440 : tMin
-        return segService(seg, atSvc: Double(svc)).state == .rideable
+        return segService(seg, atSvc: Double(svc),
+                          nextStation: nextStation).state == .rideable
     }
 
     func routeOperable(_ r: RouteOption) -> Bool {
         if r.segments.isEmpty || r.depart.isEmpty { return false }
         guard let dep = toMin(r.depart) else { return false }
+        // Same walk as routeTiming (the Transfer gate's
+        //口径）: the adjacent next station is passed so
+        // a half-loop ride （西直门→北京站 2号线 9 站）
+        // resolves its ring instead of reading unknown,
+        // and a through-running segment adds no 5-minute
+        // transfer wait that could push its boarding
+        // past the last train. Notes/via filter on this,
+        // so any divergence showed there as 不在运营时间
+        // while the Transfer page showed the route fine.
         var elapsed = 0
+        var stIdx = 0
         for (k, seg) in r.segments.enumerated() {
             if seg.virtual {
-                let w = walkMinutesAt(r, k)
-                elapsed += w == 0 ? 5 : w
+                elapsed += walkMinutesAt(r, k)
+                stIdx += 1
                 continue
             }
-            if k > 0, !r.segments[k - 1].virtual { elapsed += 5 }
-            if !segOperatingAt(seg, (dep + elapsed) % 1440) { return false }
+            let nextStation = stIdx + 1 < r.stations.count
+                ? r.stations[stIdx + 1] : nil
+            stIdx += seg.stops
+            if k > 0, !r.segments[k - 1].virtual, !seg.through {
+                elapsed += 5
+            }
+            if !segOperatingAt(seg, (dep + elapsed) % 1440,
+                               nextStation: nextStation) { return false }
             elapsed += segRideMinutes(seg)
         }
         return true

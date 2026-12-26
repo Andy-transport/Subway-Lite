@@ -710,11 +710,15 @@ final class NotesStore: ObservableObject {
     /// and also marked in invalidTokens; a station whose
     /// typed line does not serve it is named too). The
     /// text's line prefixes land in textFromPins /
-    /// textToPins (leg index → line key): a station's
-    /// number pins BOTH adjoining legs — the arrival line
-    /// of the leg ending there and the departure line of
-    /// the leg starting there (first station departure
-    /// only, last station arrival only).
+    /// textToPins (leg index → line key): a via station's
+    /// number pins the departure line of the leg starting
+    /// there only — the leg ending there may arrive on
+    /// another line and transfer at the via station
+    /// (2026-12-26 user: 运河商务区→红庙→火器营 with
+    /// 14红庙 must ride 22号线 direct to 红庙 and change
+    /// to 14号线 there; pinning arrival to 14号线 too
+    /// forced a detour via 管庄/大望路）. First station
+    /// departure only, last station arrival only.
     private func validatedNames() -> [String]? {
         let parsed = parsedChain()
         invalidTokens = parsed.invalid
@@ -743,9 +747,10 @@ final class NotesStore: ObservableObject {
         textRingPins = [:]
         for (i, entry) in parsed.entries.enumerated() {
             guard let lk = entry.lineKey else { continue }
-            // A via station's number constrains both sides:
-            // arrive on that line AND depart on that line.
-            if i > 0 {
+            // A via station's number is the line departed
+            // on after transferring there; only the final
+            // station's number pins the arrival line.
+            if i == parsed.entries.count - 1 {
                 textToPins[i - 1] = lk
             }
             if i < parsed.entries.count - 1 {
@@ -835,6 +840,24 @@ final class NotesStore: ObservableObject {
                 picked = list.filter { e.routeOperableStrict($0) }.min(by: nearer)
             }
             guard let leg = picked else {
+                // Judge unknown vs known-not-running at
+                // this leg's departure time, before the
+                // engine condition is reset below (rank
+                // reads departBase()): a route whose
+                // timetable does not resolve is 时刻待确认，
+                // not 不在运营时间 — daytime routes on
+                // timetable-less segments used to fail
+                // here with the operating-hours message
+                // while the Transfer page showed them.
+                let candidates = (fromPin != nil || toPin != nil)
+                    ? list.filter { $0.pinMatch } : list
+                let hasUnknown = candidates.contains {
+                    e.routeServiceRank($0) == 2
+                }
+                let noneOperable = !candidates.isEmpty
+                    && candidates.allSatisfy {
+                        !e.routeOperableStrict($0)
+                    }
                 e.departTime = nil
                 e.searchDate = nil
                 e.fromLineKey = nil
@@ -844,11 +867,9 @@ final class NotesStore: ObservableObject {
                 // leg's departure time → 不在运营时间 (the
                 // search page's message); no route at all
                 // keeps the existing errors.
-                let candidates = (fromPin != nil || toPin != nil)
-                    ? list.filter { $0.pinMatch } : list
-                if !candidates.isEmpty,
-                   candidates.allSatisfy({ !e.routeOperableStrict($0) }) {
-                    errorText = t("tr.op.noService")
+                if noneOperable {
+                    errorText = hasUnknown ? e.unknownTimeText()
+                                           : t("tr.op.noService")
                 } else if let pin = toPin ?? fromPin {
                     errorText = t("notes.errPinNoRoute",
                                   ["line": e.lineName(e.lineNameByKey(pin), pin)])
