@@ -832,6 +832,7 @@ enum SettingsStrings {
         "tr.fastNote.wangjingxi": ["三线集中衔接：换乘13号线经南站厅、15号线经北站厅；原13/15换乘天桥已关闭，现为地下平层行走", "三線集中銜接：換乘13號線經南站廳、15號線經北站廳；原13/15換乘天橋已關閉，現為地下平層行走", "Three lines meet here: Line 13 via the south concourse, Line 15 via the north concourse; the old 13/15 footbridge is closed, walk at underground level"],
         "tr.fastNote.xiju": ["节点换乘", "節點換乘", "Node transfer"],
         "tr.fastNote.yonganli": ["换乘通道直梯，可以跨过17号线站厅", "換乘通道直梯，可以跨過17號線站廳", "The transfer passage lift lets you cross over the Line 17 concourse"],
+        "tr.fastNote.yunheshangwuqu": ["乘坐直梯即可快速换乘", "乘坐直梯即可快速換乘", "Take the lift for a fast transfer"],
         "tr.fastNote.zhushikou": ["潮汐换乘：工作日7:00–9:30、17:00–19:30单向，其余双向，单次可省时约1分35秒", "潮汐換乘：工作日7:00–9:30、17:00–19:30單向，其餘雙向，單次可省時約1分35秒", "Tidal transfer: one-way weekdays 7:00–9:30 and 17:00–19:30, two-way otherwise; saves about 1 min 35 s per transfer"],
         "tr.fastOk": ["知道了", "知道了", "Got it"],
         "tr.fastTag": ["快速换乘", "快速換乘", "Fast transfer"],

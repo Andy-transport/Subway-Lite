@@ -4687,6 +4687,9 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             stationsSearchStore?.syncFromShell()
             lineDiagramStore?.syncFromShell()
             cityPill.menu = cityMenu()
+            // Leaving 配线图 for a geo face: the web-history
+            // back button's track gate lifts at once.
+            refreshWebBackButtonVisibility()
             return
         }
         // 线路图 / 配线图: back to the web map.
@@ -4725,6 +4728,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             }
         }
         cityPill.menu = cityMenu()
+        // Entering 配线图 hides the web-history back
+        // button (and returns the city pill home);
+        // entering 线路图 re-evaluates it.
+        refreshWebBackButtonVisibility()
     }
 
     func cityMenu() -> UIMenu {
@@ -11895,12 +11902,19 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     /// native tabs (transfer/stations/notes/more) and the
     /// launch gates never show it, and it never doubles
     /// the sub-view back button in the same corner.
+    /// 配线图 face never shows it (user 2026-12-26
+    /// 「不应该出现」on the Track Layout page): the
+    /// diagram is a top-level map face, not a page to
+    /// go back from, so web history must not raise the
+    /// chevron there (the city pill returns home via
+    /// updateCityPillLeading below).
     func refreshWebBackButtonVisibility() {
         guard backButton != nil else { return }
         let subUp = subViewBackButton != nil
             && !subViewBackButton.isHidden
         backButton.isHidden = !(webView.canGoBack
             && currentTab == "map"
+            && currentMapType() != "track"
             && !splashShowing && !whatsNewShowing
             && !PrivacyGate.shared.isShowing
             && !subUp)

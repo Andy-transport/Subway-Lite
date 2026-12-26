@@ -503,6 +503,9 @@ extension TransferEngine {
             FastEntry(city: "bj", st: "七里庄", lines: ["9", "14"], noteKey: "tr.fastNote.qilizhuang"),
             FastEntry(city: "bj", st: "西局", lines: ["10", "14"], noteKey: "tr.fastNote.xiju"),
             FastEntry(city: "bj", st: "东坝北", lines: ["3", "12"], noteKey: "tr.fastNote.dongbabei"),
+            // User 2026-12-26: 运河商务区 6⇔22 lift fast
+            // transfer — auto-pop card on route detail.
+            FastEntry(city: "bj", st: "运河商务区", lines: ["6", "22"], noteKey: "tr.fastNote.yunheshangwuqu", typeKey: "tr.fastType.lift"),
         ]
     }
 
@@ -2198,8 +2201,13 @@ extension TransferEngine {
             // one ranks first. Expressed as a penalised
             // minutes key (virtual +3.5 min) so the comparator
             // stays transitive.
+            // 运河商务区 6⇔22 preference (user 2026-12-26
+            // 「22-6优先推荐运河商务区换乘」): −8 min on
+            // the same key (x2 scale), mirroring
+            // findRoutes' Recommended order.
             func minKey(_ r: RouteOption) -> Int {
                 effMinutes(r) * 2 + (r.hasVirtual ? 7 : 0)
+                    - (TransferEngine.transfers62AtYunhe(r) ? 16 : 0)
             }
             list.sort { a, b in
                 let p = pinFirst(a, b)

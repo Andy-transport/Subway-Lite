@@ -894,6 +894,36 @@ final class TransferEngine {
 
     enum RouteMode { case time, fewest, shortest }
 
+    /// User 2026-12-26 「22-6优先推荐运河商务区换乘」:
+    /// 6号线/22号线 interchange at both 运河商务区 and
+    /// 北运河东； the 运河商务区 transfer is the lift
+    /// fast-transfer (see TransferLabels fast table), so
+    /// routes changing 6⇔22 there are preferred in
+    /// routing cost and in Recommended order — bounded,
+    /// never forced when the detour is large (e.g.
+    /// 平谷→潞城 still changes at 北运河东）. Displayed
+    /// minutes are untouched; this is a preference key,
+    /// not a fabricated transfer time.
+    static func transfers62AtYunhe(_ r: RouteOption) -> Bool {
+        guard r.segments.count >= 2 else { return false }
+        for i in 1..<r.segments.count {
+            let a = r.segments[i - 1].line, b = r.segments[i].line
+            if r.segments[i].from == "运河商务区",
+               Set([a, b]) == ["6", "22"] { return true }
+        }
+        return false
+    }
+
+    static func transfers62Elsewhere(_ r: RouteOption) -> Bool {
+        guard r.segments.count >= 2 else { return false }
+        for i in 1..<r.segments.count {
+            let a = r.segments[i - 1].line, b = r.segments[i].line
+            if r.segments[i].from != "运河商务区",
+               Set([a, b]) == ["6", "22"] { return true }
+        }
+        return false
+    }
+
     func findRoute(fromName: String, toName: String, mode: RouteMode = .time,
                    banned: [String]? = nil, fromLine: String? = nil,
                    toLine: String? = nil, passThrough: Bool = false,
@@ -921,6 +951,10 @@ final class TransferEngine {
             var st: String; var ln: String?
             var path: [(String, String?)]
             var extra: Int
+            /// Preference bias (运河商务区 6⇔22, see
+            /// transfers62AtYunhe): routing cost only,
+            /// never folded into displayed minutes.
+            var bias: Int = 0
         }
         var queue: [State] = [State(cost: 0, stops: 0, transfers: 0, st: fromName, ln: nil,
                                     path: [(fromName, nil)], extra: 0)]
@@ -1033,10 +1067,27 @@ final class TransferEngine {
                     }
                     if let om = outMin, om > 5 { nExtra += om - 5 }
                 }
-                let nCost = costOf(nStops, nTransfers) + (mode == .time ? nExtra : 0)
+                // 运河商务区 6⇔22 preference (user
+                // 2026-12-26): −6 cost-minutes in time mode
+                // (−3 stops-equivalent in fewest; shortest
+                // stays pure stops), enough to beat the
+                // 北运河东 change on parallel-section trips
+                // （红庙→潞城： 2 stops longer via 运河商务区）
+                // but not a large detour （平谷→潞城）.
+                var nBias = cur.bias
+                if isTransfer, !isWalk, data.city == "bj",
+                   cur.st == "运河商务区", let cl = cur.ln,
+                   Set([cl, nb.1]) == ["6", "22"] {
+                    switch mode {
+                    case .time: nBias -= 6
+                    case .fewest: nBias -= 3
+                    case .shortest: break
+                    }
+                }
+                let nCost = costOf(nStops, nTransfers) + (mode == .time ? nExtra : 0) + nBias
                 queue.append(State(cost: nCost, stops: nStops, transfers: nTransfers,
                                    st: nb.0, ln: nb.1, path: cur.path + [(nb.0, nb.1)],
-                                   extra: nExtra))
+                                   extra: nExtra, bias: nBias))
             }
         }
         // 26G135 pinned-arrival retry (see web comment).
@@ -1055,6 +1106,11 @@ final class TransferEngine {
     /// never dominates and is never dominated).
     static func strictlyDominates(_ a: RouteOption, _ b: RouteOption,
                                   total: (RouteOption) -> Int = { $0.minutes }) -> Bool {
+        // 运河商务区 6⇔22 preference (user 2026-12-26):
+        // a 北运河东-change route never dominance-jumps
+        // ahead of the preferred 运河商务区-change route
+        // the Recommended sort put first.
+        if transfers62AtYunhe(b), transfers62Elsewhere(a) { return false }
         guard let ka = a.km, let kb = b.km else { return false }
         let le = total(a) <= total(b) && a.transfers <= b.transfers && ka <= kb
         let lt = total(a) < total(b) || a.transfers < b.transfers || ka < kb
@@ -1204,6 +1260,39 @@ final class TransferEngine {
             for b in toLineKeys {
                 add(findRoute(fromName: fromName, toName: toName, mode: .time, fromLine: a, toLine: b, ringPin: ringPin))
                 add(findRoute(fromName: fromName, toName: toName, mode: .fewest, fromLine: a, toLine: b, ringPin: ringPin))
+            }
+        }
+        // 运河商务区 6⇔22 option (user 2026-12-26
+        // 「22-6优先推荐运河商务区换乘」): explicitly
+        // build the via-运河商务区 candidate whenever one
+        // endpoint is on 22号线 and the other on 6号线, so
+        // it is always in the list for the Recommended
+        // preference to rank — the optima above may all
+        // change at 北运河东. Filters/sort still decide
+        // its place; a large detour is dropped/demoted
+        // by the usual rules, never forced first.
+        if data.city == "bj", fromName != "运河商务区",
+           toName != "运河商务区" {
+            for (a, b) in [("22", "6"), ("6", "22")]
+            where fromLineKeys.contains(a) && toLineKeys.contains(b) {
+                guard let leg1 = findRoute(fromName: fromName,
+                                           toName: "运河商务区",
+                                           mode: .time, fromLine: a,
+                                           toLine: a, ringPin: ringPin),
+                      let leg2 = findRoute(fromName: "运河商务区",
+                                           toName: toName,
+                                           mode: .time, fromLine: b,
+                                           toLine: b, ringPin: ringPin),
+                      !leg1.segments.isEmpty, !leg2.segments.isEmpty,
+                      !leg1.segments.contains(where: { $0.virtual }),
+                      !leg2.segments.contains(where: { $0.virtual })
+                else { continue }
+                add(RouteOption(
+                    stops: leg1.stops + leg2.stops,
+                    transfers: leg1.transfers + leg2.transfers + 1,
+                    segments: leg1.segments + leg2.segments,
+                    minutes: leg1.minutes + leg2.minutes + 5,
+                    stations: leg1.stations + Array(leg2.stations.dropFirst())))
             }
         }
         // Out-of-station option (user 2026-12-13 「把出站
@@ -1391,6 +1480,17 @@ final class TransferEngine {
             rankOf[r.segments.map { $0.line + ":" + $0.from + "-" + $0.to }
                 .joined(separator: "|")] ?? routeServiceRank(r)
         }
+        // 运河商务区 6⇔22 preference (user 2026-12-26):
+        // within the same transfer count, a
+        // via-运河商务区 route ranks as if 8 minutes
+        // faster — bounded, so a large detour still
+        // ranks behind （平谷→潞城）. Adjusted key only;
+        // displayed minutes and the 2x gate use real
+        // effMinutes.
+        func recKey(_ r: RouteOption) -> Int {
+            effMinutes(r)
+                - (TransferEngine.transfers62AtYunhe(r) ? 8 : 0)
+        }
         list.sort { a, b in
             let ra = rank(a), rb = rank(b)
             if ra != rb { return ra < rb }
@@ -1402,6 +1502,7 @@ final class TransferEngine {
             let gb = Double(effMinutes(b)) <= Double(recMin) * 2 ? 0 : 1
             if ga != gb { return ga < gb }
             if a.transfers != b.transfers { return a.transfers < b.transfers }
+            if recKey(a) != recKey(b) { return recKey(a) < recKey(b) }
             if effMinutes(a) != effMinutes(b) { return effMinutes(a) < effMinutes(b) }
             return a.stops < b.stops
         }

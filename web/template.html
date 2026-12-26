@@ -3983,6 +3983,7 @@ var I18N = {
   'tr.fastNote.suzhoujie': ['前往10号线中部/16号线中部乘坐直梯即可快速换乘', '前往10號線中部/16號線中部乘坐直梯即可快速換乘', 'Head to the middle of the Line 10 / Line 16 platforms and take the lift for a fast transfer'],
   'tr.fastNote.erligou': ['前往16号线站台外挂厅/6号线外挂厅通过直梯换乘', '前往16號線站台外掛廳/6號線外掛廳通過直梯換乘', 'Head to the outer hall of the Line 16 platform / the Line 6 outer hall and transfer via the lift'],
   'tr.fastNote.channel': ['通过换乘通道乘坐直梯即可快速换乘', '通過換乘通道乘坐直梯即可快速換乘', 'Take the lift in the transfer passage for a fast transfer'],
+  'tr.fastNote.yunheshangwuqu': ['乘坐直梯即可快速换乘', '乘坐直梯即可快速換乘', 'Take the lift for a fast transfer'],
   'tr.fastType.lift': ['直梯辅助型', '直梯輔助型', 'Lift-assisted'],
   'tr.fastType.short': ['短通道型', '短通道型', 'Short-passage'],
   'tr.fastType.hub3': ['三线集中型', '三線集中型', 'Three-line hub'],
@@ -7628,7 +7629,7 @@ function titlePy(py) {
 					downloadPlanMap() {
 						var self = this;
 						return this.loadPlanMap(true).then(function(svg) {
-							if (svg && self.city === 'bj' && self.bjMapType === 'plan' && self.curr) self.curr.svgDom = svg;
+							if (svg && self.city === 'bj' && self.bjMapType === 'plan' && self.curr && self.curr.verName === 'BJ-PLAN') self.curr.svgDom = svg;
 							return !!svg;
 						});
 					},
@@ -7834,7 +7835,7 @@ function titlePy(py) {
 						this.bjPlanMap = '';
 						this.mapPlanState = '';
 						this.setMapBytesProgress('bjplan', null);
-						if (this.city === 'bj' && this.bjMapType === 'plan' && this.curr) this.curr.svgDom = '';
+						if (this.city === 'bj' && this.bjMapType === 'plan' && this.curr && this.curr.verName === 'BJ-PLAN') this.curr.svgDom = '';
 					},
 					// Cache probe for the download button's state: a plan
 					// map cached in a previous session must show 删除，
@@ -8127,7 +8128,7 @@ function titlePy(py) {
 						}
 						if (this.city === 'bj' && this.bjMapType === 'plan') {
 							return this.loadPlanMap().then(function(svg) {
-								if (svg && self.city === 'bj' && self.bjMapType === 'plan' && self.curr) self.curr.svgDom = svg;
+								if (svg && self.city === 'bj' && self.bjMapType === 'plan' && self.curr && self.curr.verName === 'BJ-PLAN') self.curr.svgDom = svg;
 								return !!svg;
 							});
 						}
@@ -8571,7 +8572,12 @@ function titlePy(py) {
 								this.routes = (window.METRO_ROUTES || null);
 								this.transfers = (window.METRO_TRANSFERS || {});
 							}
-							this.curr = env.prod;
+							// C85: only 配线图 ('track') uses env.prod.
+							// 线路图 ('plan')/legacy 'line' keep their own
+							// curr object — overwriting it with env.prod
+							// made loadPlanMap write 线路图 artwork into
+							// env.prod.svgDom, so 配线图 then showed 线路图.
+							if (this.bjMapType !== 'plan' && this.bjMapType !== 'line') this.curr = env.prod;
 						}
 						// 26E126 J: the new city's map loads from cache
 						// only (2026-12-01 user: first open / city switch
@@ -8585,7 +8591,7 @@ function titlePy(py) {
 						if (c === 'bj' && this.bjMapType === 'plan') {
 							this.loadPlanMap().then(function(svg) {
 								if (!svg || _mc.city !== 'bj' || _mc.bjMapType !== 'plan') return;
-								if (_mc.curr) _mc.curr.svgDom = svg;
+								if (_mc.curr && _mc.curr.verName === 'BJ-PLAN') _mc.curr.svgDom = svg;
 								_mc.reportTransferFrame();
 							});
 						} else if (!(c === 'bj' && this.bjMapType !== 'line')) {
@@ -10598,6 +10604,23 @@ function titlePy(py) {
 						return (airportStations.indexOf(r.segments[0].from) < 0 && airportStations.indexOf(r.segments[r.segments.length - 1].to) < 0) ? 1 : 0;
 					},
 					routeDemoteText(r) { var t = this.routeDemoteTier(r); return t === 2 ? this.t('tr.route.deferred') : (t === 1 ? this.t('tr.route.airportDetour') : ''); },
+					// User 2026-12-26 「22-6优先推荐运河商务区换乘」 (native mirror): 6/22 interchange at both 运河商务区 and 北运河东; prefer changing at 运河商务区 (lift fast-transfer), bounded — never forced on a large detour （平谷→潞城）. Preference keys only; displayed minutes untouched.
+					transfers62AtYunhe(r) {
+						if (this.city !== 'bj' || !r || !r.segments || r.segments.length < 2) return false;
+						for (var i = 1; i < r.segments.length; i++) {
+							var a = r.segments[i - 1].line, b = r.segments[i].line;
+							if (r.segments[i].from === '运河商务区' && ((a === '6' && b === '22') || (a === '22' && b === '6'))) return true;
+						}
+						return false;
+					},
+					transfers62Elsewhere(r) {
+						if (this.city !== 'bj' || !r || !r.segments || r.segments.length < 2) return false;
+						for (var i = 1; i < r.segments.length; i++) {
+							var a = r.segments[i - 1].line, b = r.segments[i].line;
+							if (r.segments[i].from !== '运河商务区' && ((a === '6' && b === '22') || (a === '22' && b === '6'))) return true;
+						}
+						return false;
+					},
 					daxFare(from, to) { // official interval fare: 丽泽/草桥/大兴新城 mutual 10, 大兴新城-大兴机场 25, 丽泽/草桥-大兴机场 35
 						if (from === '大兴机场' || to === '大兴机场') return (from === '大兴新城' || to === '大兴新城') ? 25 : 35;
 						return 10;
@@ -13620,7 +13643,10 @@ function titlePy(py) {
 							{ city: 'bj', st: '惠新西街南口', lines: ['5', '10'], noteKey: 'tr.fastNote.huixinxi' },
 							{ city: 'bj', st: '七里庄', lines: ['9', '14'], noteKey: 'tr.fastNote.qilizhuang' },
 							{ city: 'bj', st: '西局', lines: ['10', '14'], noteKey: 'tr.fastNote.xiju' },
-							{ city: 'bj', st: '东坝北', lines: ['3', '12'], noteKey: 'tr.fastNote.dongbabei' }
+							{ city: 'bj', st: '东坝北', lines: ['3', '12'], noteKey: 'tr.fastNote.dongbabei' },
+							// User 2026-12-26: 运河商务区 6⇔22
+							// lift fast transfer (mirrors native).
+							{ city: 'bj', st: '运河商务区', lines: ['6', '22'], noteKey: 'tr.fastNote.yunheshangwuqu', typeKey: 'tr.fastType.lift' }
 						];
 					},
 					// 26E122: the popup body for a fast-transfer entry —
@@ -16355,7 +16381,7 @@ function titlePy(py) {
 							var _fl = this;
 							this.loadPlanMap().then(function(svg) {
 								if (!svg || _fl.city !== 'bj' || _fl.bjMapType !== 'plan') return;
-								if (_fl.curr) _fl.curr.svgDom = svg;
+								if (_fl.curr && _fl.curr.verName === 'BJ-PLAN') _fl.curr.svgDom = svg;
 								_fl.reportTransferFrame();
 							});
 							try { this.applyLatLng(); } catch (e) {}
@@ -16450,12 +16476,12 @@ function titlePy(py) {
 							if (mode === 'shortest') return stops;
 							return stops * 2 + transfers * 5;
 						}
-						var queue = [[0, 0, 0, fromName, null, [[fromName, null]], 0]];
+						var queue = [[0, 0, 0, fromName, null, [[fromName, null]], 0, 0]];
 						var best = {};
 						while (queue.length) {
 							queue.sort(function(a, b) { return a[0] - b[0]; });
 							var cur = queue.shift();
-							var cost = cur[0], stops = cur[1], transfers = cur[2], st = cur[3], ln = cur[4], path = cur[5], extra = cur[6] || 0;
+							var cost = cur[0], stops = cur[1], transfers = cur[2], st = cur[3], ln = cur[4], path = cur[5], extra = cur[6] || 0, bias = cur[7] || 0;
 							var key = st + '|' + ln;
 							if (best[key] !== undefined && best[key] <= cost) continue;
 							best[key] = cost;
@@ -16563,8 +16589,14 @@ function titlePy(py) {
 									}
 									if (outMin != null && outMin > 5) nExtra += outMin - 5;
 								}
-								var nCost = costOf(nStops, nTransfers) + (mode === 'time' ? nExtra : 0);
-								queue.push([nCost, nStops, nTransfers, nb[0], nb[1], path.concat([[nb[0], nb[1]]]), nExtra]);
+								// 运河商务区 6⇔22 preference (user 2026-12-26; native mirror): −6 cost-minutes in time mode, −3 in fewest, shortest pure. Routing cost only, never displayed minutes.
+								var nBias = bias;
+								if (isTransfer && !isWalk && self.city === 'bj' && st === '运河商务区' && ln !== null && ((ln === '6' && nb[1] === '22') || (ln === '22' && nb[1] === '6'))) {
+									if (mode === 'time') nBias -= 6;
+									else if (mode === 'fewest') nBias -= 3;
+								}
+								var nCost = costOf(nStops, nTransfers) + (mode === 'time' ? nExtra : 0) + nBias;
+								queue.push([nCost, nStops, nTransfers, nb[0], nb[1], path.concat([[nb[0], nb[1]]]), nExtra, nBias]);
 							});
 						}
 						// 26G135: pinned-arrival retry — only when
@@ -16667,6 +16699,20 @@ function titlePy(py) {
 								add(self.findRoute(fromName, toName, 'fewest', null, a, b));
 							});
 						});
+						// 运河商务区 6⇔22 option explicitly built (user 2026-12-26; native mirror): whenever one endpoint is on 22 and the other on 6, the via-运河商务区 candidate is always in the list for the Recommended preference; filters/sort decide its place.
+						if (self.city === 'bj' && fromName !== '运河商务区' && toName !== '运河商务区') {
+							[['22', '6'], ['6', '22']].forEach(function(pr) {
+								if (fromLineKeys.indexOf(pr[0]) < 0 || toLineKeys.indexOf(pr[1]) < 0) return;
+								var leg1 = self.findRoute(fromName, '运河商务区', 'time', null, pr[0], pr[0]);
+								var leg2 = self.findRoute('运河商务区', toName, 'time', null, pr[1], pr[1]);
+								if (!leg1 || !leg2 || !leg1.segments.length || !leg2.segments.length) return;
+								if (leg1.segments.some(function(sg) { return sg.virtual; }) || leg2.segments.some(function(sg) { return sg.virtual; })) return;
+								add({ stops: leg1.stops + leg2.stops, transfers: leg1.transfers + leg2.transfers + 1,
+									segments: leg1.segments.concat(leg2.segments),
+									minutes: leg1.minutes + leg2.minutes + 5,
+									stations: leg1.stations.concat(leg2.stations.slice(1)) });
+							});
+						}
 						// Out-of-station option explicitly built via
 						// walk links (user 2026-12-13; native mirror).
 						if (!list.some(function(r) { return self.routeHasVirtual(r); })) {
@@ -16907,9 +16953,11 @@ function titlePy(py) {
 						var recRank = function(r) { var i = recInfo(r); return i ? i.rank : 2; };
 						var recMin = Infinity;
 						list.forEach(function(r) { if (recEff(r) < recMin) recMin = recEff(r); });
+						// 运河商务区 6⇔22 preference (user 2026-12-26; native mirror): same transfer count, via-运河商务区 ranks as if 8 min faster; gate/display use real minutes.
+						var recKey = function(r) { return recEff(r) - (self.transfers62AtYunhe(r) ? 8 : 0); };
 						list.sort(function(a, b) {
 							var ga = recEff(a) <= recMin * 2 ? 0 : 1, gb = recEff(b) <= recMin * 2 ? 0 : 1;
-							return recRank(a) - recRank(b) || self.routeDemoteTier(a) - self.routeDemoteTier(b) || (b.pinMatch ? 1 : 0) - (a.pinMatch ? 1 : 0) || ga - gb || a.transfers - b.transfers || recEff(a) - recEff(b) || a.stops - b.stops;
+							return recRank(a) - recRank(b) || self.routeDemoteTier(a) - self.routeDemoteTier(b) || (b.pinMatch ? 1 : 0) - (a.pinMatch ? 1 : 0) || ga - gb || a.transfers - b.transfers || recKey(a) - recKey(b) || recEff(a) - recEff(b) || a.stops - b.stops;
 						});
 						// 2026-12-02: strict-dominance correction
 						// (see dominanceCorrected) — before the
@@ -17858,6 +17906,25 @@ function titlePy(py) {
 							}
 							return this._bjPlanTimetable;
 						}
+						// Dec-2026 ordinary Beijing (C82/C83): routes
+						// rename 通州北关→运河商务区 (bjDec2026Data)
+						// but bjTimetable still keys its 6号线 entry
+						// under 通州北关, so a 6号线 leg boarding at
+						// 运河商务区 judged 时刻待确认 (rank 2) and
+						// sank below 北运河东-change routes — blocking
+						// the user 2026-12-26 运河商务区 preference.
+						// Rekey + merge per line (22 entry already
+						// under 运河商务区）, mirroring native
+						// PlanData.augmented's timetable rename.
+						if (this.city === 'bj' && this.bjLine22Opened && this.bjLine22Opened()
+								&& this.bjTimetable['通州北关']) {
+							// Merge in place once (no cached copy, so
+							// later timetable edits stay visible).
+							this.bjTimetable['运河商务区'] = Object.assign(
+								{}, this.bjTimetable['通州北关'],
+								this.bjTimetable['运河商务区'] || {});
+							delete this.bjTimetable['通州北关'];
+						}
 						return this.bjTimetable;
 					},
 					// All lines for the current city, plus the timetable-only
@@ -18074,6 +18141,8 @@ function titlePy(py) {
 						// waiting route dominate a rideable one.
 						var tot = function(r) { var i = self.routeServiceInfo(r); return i ? i.effMinutes : r.minutes; };
 						var dom = function(a, b) {
+							// 运河商务区 6⇔22 preference (user 2026-12-26; native mirror): a 北运河东-change route never dominance-jumps the preferred 运河商务区-change route.
+							if (self.transfers62AtYunhe(b) && self.transfers62Elsewhere(a)) return false;
 							if (a.km == null || b.km == null) return false;
 							var le = tot(a) <= tot(b) && a.transfers <= b.transfers && a.km <= b.km;
 							var lt = tot(a) < tot(b) || a.transfers < b.transfers || a.km < b.km;
@@ -18128,9 +18197,11 @@ function titlePy(py) {
 							// promoted over it.
 							var minMin = Infinity;
 							list.forEach(function(r) { if (eff(r) < minMin) minMin = eff(r); });
+							// 运河商务区 6⇔22 preference (user 2026-12-26; native mirror): −8 min on the Recommended key only.
+							var recKey = function(r) { return eff(r) - (self.transfers62AtYunhe(r) ? 8 : 0); };
 							list.sort(function(a, b) {
 								var ga = eff(a) <= minMin * 2 ? 0 : 1, gb = eff(b) <= minMin * 2 ? 0 : 1;
-								return head(a, b) || ga - gb || a.transfers - b.transfers || eff(a) - eff(b) || a.stops - b.stops;
+								return head(a, b) || ga - gb || a.transfers - b.transfers || recKey(a) - recKey(b) || eff(a) - eff(b) || a.stops - b.stops;
 							});
 							// Strict-dominance correction,
 							// Recommended only, WITHIN each
