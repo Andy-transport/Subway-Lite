@@ -33,9 +33,15 @@ for name, url in URLS.items():
     # Vendored base64 copy in the repo (the PDF is binary, so it is
     # committed as .b64 and decoded here — no network needed).
     b64 = VENDOR / (name + ".b64")
-    if b64.exists():
+    parts = sorted(VENDOR.glob(name + ".b64.part*"))
+    if b64.exists() or parts:
         import base64 as _b64
-        dest.write_bytes(_b64.b64decode(b64.read_text(encoding="utf-8")))
+        # C89: MTR2.9.0.pdf is not on the author COS yet (404),
+        # so its base64 ships split into .part files (each
+        # under the connector push batch limit).
+        text = b64.read_text(encoding="utf-8") if b64.exists() else "".join(
+            x.read_text(encoding="utf-8") for x in parts)
+        dest.write_bytes(_b64.b64decode(text))
         print("decode", name, dest.stat().st_size)
         continue
     print("download", url)
