@@ -5294,7 +5294,7 @@ function titlePy(py) {
 				}
 			};
 			/* MAP_SIZES_START */
-			var MAP_SIZES = {"bj": 1488481, "cc": 431588, "cd": 457957, "chuzhou": 2141, "cq": 406102, "cs": 216753, "cz": 39637, "dg": 7795, "dl": 170384, "fs": 14495, "fz": 221217, "gy": 18037, "gz": 1022410, "hb": 67131, "hf": 409631, "hhht": 8562, "hk": 20747, "hz": 387596, "jh": 37580, "jn": 599634, "km": 105499, "ly": 40515, "lz": 5583, "mo": 3449, "nb": 36767, "nc": 144466, "nj": 407584, "nn": 18996, "nt": 8497, "qd": 207156, "sh": 518199, "sjz": 43499, "su": 290258, "sx": 8754, "sy": 295404, "sz": 516503, "tj": 312376, "ty": 10890, "tz": 3087, "wh": 982294, "wlmq": 6292, "wuhu": 6910, "wx": 100020, "wz": 7032, "xa": 287338, "xm": 17922, "xz": 13735, "zz": 711351};
+			var MAP_SIZES = {"bj": 1488481, "cc": 431588, "cd": 457957, "chuzhou": 2141, "cq": 406102, "cs": 216753, "cz": 39637, "dg": 7795, "dl": 170384, "fs": 14495, "fz": 221217, "gy": 18037, "gz": 1022410, "hb": 67131, "hf": 409631, "hhht": 8562, "hk": 20747, "hz": 387596, "jh": 37580, "jn": 274158, "km": 105499, "ly": 40515, "lz": 5583, "mo": 3449, "nb": 36767, "nc": 144466, "nj": 407584, "nn": 18996, "nt": 8497, "qd": 207156, "sh": 518199, "sjz": 43499, "su": 290258, "sx": 8754, "sy": 295404, "sz": 516503, "tj": 312376, "ty": 10890, "tz": 3087, "wh": 982294, "wlmq": 6292, "wuhu": 6910, "wx": 100020, "wz": 7032, "xa": 287338, "xm": 17922, "xz": 13735, "zz": 711351};
 			/* MAP_SIZES_END */
 			function mapIdbGet(key) {
 				return (_mapCachePurge || Promise.resolve()).then(function() { return mapDb(); }).then(function(db) {
@@ -7454,7 +7454,7 @@ function titlePy(py) {
 						if (!url) return Promise.resolve(null);
 						this.mapState[c] = 'loading';
 						var p = mapIdbGet('map:' + c).then(function(cached) {
-							if (cached && !metroSvgValid(cached)) { mapIdbDelete('map:' + c); cached = null; } if (cached && c === 'sjz' && cached.indexOf('c86-sjz-user-rmp-v85-20261226') < 0) { mapIdbDelete('map:' + c); cached = null; } // C74 石家庄1号线两端延伸入图，旧缓存失效
+							if (cached && !metroSvgValid(cached)) { mapIdbDelete('map:' + c); cached = null; } if (cached && c === 'sjz' && cached.indexOf('c86-sjz-user-rmp-v85-20261226') < 0) { mapIdbDelete('map:' + c); cached = null; } if (cached && c === 'jn' && cached.indexOf('c88-jn-user-svg-20261226') < 0) { mapIdbDelete('map:' + c); cached = null; } // C88 济南图换用户SVG（含6西段/遥墙机场），旧缓存失效 // C74 石家庄1号线两端延伸入图，旧缓存失效
 							if (cached && c === 'hf' && cached.indexOf('c35-hf-s1-2026-12') < 0) { mapIdbDelete('map:' + c); cached = null; } // 26C35 合肥S1省中医院西区已开通改图，旧缓存失效
 							if (cached && c === 'cd' && cached.indexOf('c35-cd-lqy-2026-12') < 0) { mapIdbDelete('map:' + c); cached = null; } // 26C35 成都2号线龙泉驿火车站已开通去暂未开通标注，旧缓存失效
 							if (cached) { var rawCached = cached; cached = metroStripMapWatermark(metroFixDeferredParen(cached)); if (cached !== rawCached) mapIdbPut('map:' + c, cached); }
@@ -7568,7 +7568,7 @@ function titlePy(py) {
 						}
 						return mapIdbGet('map:' + c).then(function(cached) {
 							if (cached && !metroSvgValid(cached)) { mapIdbDelete('map:' + c); return null; }
-							if (cached && c === 'sjz' && cached.indexOf('c86-sjz-user-rmp-v85-20261226') < 0) { mapIdbDelete('map:' + c); return null; } // C74 石家庄新图，旧缓存失效（同 ensureMap）
+							if (cached && c === 'sjz' && cached.indexOf('c86-sjz-user-rmp-v85-20261226') < 0) { mapIdbDelete('map:' + c); return null; } if (cached && c === 'jn' && cached.indexOf('c88-jn-user-svg-20261226') < 0) { mapIdbDelete('map:' + c); return null; } // C88 济南新图，旧缓存失效（同 ensureMap） // C74 石家庄新图，旧缓存失效（同 ensureMap）
 							if (!cached) return null;
 							var rawCached2 = cached; cached = metroStripMapWatermark(metroFixDeferredParen(cached)); if (cached !== rawCached2) mapIdbPut('map:' + c, cached);
 							if (!self._mapMem) self._mapMem = {};
@@ -8570,7 +8570,7 @@ function titlePy(py) {
 							this.stations = this.jnStations;
 							this.routes = this.jnRoutes;
 							this.transfers = (window.JN_TRANSFERS || {});
-							this.curr = { svgUrl: "", svgDom: this.jnMap, pdfUrl: "", success: true, json: null, verName: "JN", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.jn'), d: '2026-11', l: 6, s: 102}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
+							this.curr = { svgUrl: "", svgDom: this.jnMap, pdfUrl: "", success: true, json: null, verName: "JN", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.jn'), d: '2026-12', l: 6, s: 113}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
 						} else if (c === 'cs') {
 							this.stations = this.csStations;
 							this.routes = this.csRoutes;
