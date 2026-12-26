@@ -59,13 +59,13 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "接入济南3号线遥墙机场站（机场南更名遥墙机场南）、合肥S1线五里墩站，济南6号线西段预计12月27日10时开通（中段未通，西东段不贯通）。",
+            "济南线路图更新（含6号线西段、遥墙机场站）。",
         ],
         "zh-Hant": [
-            "接入濟南3號線遙牆機場站（機場南更名遙牆機場南）、合肥S1線五里墩站，濟南6號線西段預計12月27日10時開通（中段未通，西東段不貫通）。",
+            "濟南線路圖更新（含6號線西段、遙牆機場站）。",
         ],
         "en": [
-            "Jinan Line 3 now reaches Yaoqiang Jichang (Jichangnan renamed Yaoqiang Jichangnan) and Hefei Line S1 reaches Wulidun; Jinan Line 6 west section expected Dec 27, 10:00 (middle section not yet open, west and east not through-connected).",
+            "Updated Jinan line map (Line 6 west section and Yaoqiang Jichang station included).",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -77,7 +77,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C87" else { return nil }
+        guard build == "26C88" else { return nil }
         return Self.c35Lines[language]
     }
 
