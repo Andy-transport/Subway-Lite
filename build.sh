@@ -933,6 +933,20 @@ test -s "build/Payload/Subway Tools.app/TrainSpecIcon.png" || { echo "ERROR: Tra
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDec26Pink.jpg','wb').write(base64.b64decode(open('app/splash-dec26-pink.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDec26PinkDark.jpg','wb').write(base64.b64decode(open('app/splash-dec26-pink-dark.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/BeijingLogoDec26Pink.png','wb').write(base64.b64decode(open('app/beijing-logo-dec26-pink.b64').read()))"
+# Blue restore (user 2026-12-26: 粉色明天00:00自动去掉，启动图
+# 日期门控自动恢复蓝): every blue poster pair ships again
+# alongside the pink pair; refreshSplashImage picks pink
+# inside the Dec-26 window, blue by geometry outside it.
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashST.jpg','wb').write(base64.b64decode(open('app/splash-st.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSTDark.jpg','wb').write(base64.b64decode(open('app/splash-st-dark.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPad.jpg','wb').write(base64.b64decode(open('app/splash-ipad.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPadDark.jpg','wb').write(base64.b64decode(open('app/splash-ipad-dark.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPadPortrait.jpg','wb').write(base64.b64decode(open('app/splash-ipad-portrait.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPadPortraitDark.jpg','wb').write(base64.b64decode(open('app/splash-ipad-portrait-dark.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoInnerPortrait.jpg','wb').write(base64.b64decode(open('app/splash-duo-inner-portrait.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoInnerPortraitDark.jpg','wb').write(base64.b64decode(open('app/splash-duo-inner-portrait-dark.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoOuter.jpg','wb').write(base64.b64decode(open('app/splash-duo-outer.b64').read()))"
+python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoOuterDark.jpg','wb').write(base64.b64decode(open('app/splash-duo-outer-dark.b64').read()))"
 # BUG04 dedup: the former SplashST.png/SplashSTDark.png copies held the
 # same JPEG bytes under .png names and are gone. UIImage(named:) missed
 # the .jpg pair on device (26D104), but both loaders (AppDelegate splash,
@@ -948,21 +962,22 @@ dead = ["Splash.jpg", "SplashDark.jpg"] + [
     for c in ("SY", "SH", "HB", "DL", "JH", "CZ", "CQ", "CC",
               "SZ", "CD", "QD", "SJZ", "TJ", "WX")
     for d in ("", "Dark")]
-# C82: pink splash only — every blue poster is dead.
-dead += ["SplashST.jpg", "SplashSTDark.jpg", "SplashIPad.jpg",
-         "SplashIPadDark.jpg", "SplashIPadPortrait.jpg",
-         "SplashIPadPortraitDark.jpg",
-         "SplashDuoInnerPortrait.jpg",
-         "SplashDuoInnerPortraitDark.jpg",
-         "SplashDuoOuter.jpg", "SplashDuoOuterDark.jpg"]
-live = ["SplashDec26Pink.jpg", "SplashDec26PinkDark.jpg"]
+# Pink pair (Dec-26 window) + blue pairs (restore from
+# 2026-12-27 00:00) must all ship; per-city posters stay dead.
+live = ["SplashDec26Pink.jpg", "SplashDec26PinkDark.jpg",
+        "SplashST.jpg", "SplashSTDark.jpg", "SplashIPad.jpg",
+        "SplashIPadDark.jpg", "SplashIPadPortrait.jpg",
+        "SplashIPadPortraitDark.jpg",
+        "SplashDuoInnerPortrait.jpg",
+        "SplashDuoInnerPortraitDark.jpg",
+        "SplashDuoOuter.jpg", "SplashDuoOuterDark.jpg"]
 bad = [n for n in dead if (app / n).exists()]
 missing = [n for n in live if not (app / n).exists()]
 if bad or missing:
     print("ERROR: splash set wrong, dead present=%s live missing=%s"
           % (bad, missing), file=sys.stderr)
     sys.exit(1)
-print("splash set verified: pink pair only, blue posters absent")
+print("splash set verified: pink window pair + blue restore pairs")
 PYEOF
 echo "== 3b. Siri data resources (26E113: same sources as the web pages) =="
 # The query intents in AppIntents.swift answer from the app's own
@@ -1481,6 +1496,7 @@ fi
   --minimum-deployment-target 16.0 \
   --target-device iphone --target-device ipad \
   --app-icon AppIcon \
+  --alternate-app-icon BlueIcon \
   --output-partial-info-plist "$ICON_PARTIAL" \
   "$ICON_XCASSETS"
 if [ ! -f "$APP_DIR/Assets.car" ]; then
@@ -1536,6 +1552,9 @@ for key in ("CFBundleIcons", "CFBundleIcons~ipad", "CFBundleIconName"):
 primary = (merged.get("CFBundleIcons") or {}).get("CFBundlePrimaryIcon") or {}
 if primary.get("CFBundleIconName") != "AppIcon":
     sys.exit("ERROR: actool partial plist lacks CFBundleIcons > CFBundlePrimaryIcon > CFBundleIconName == 'AppIcon': %r" % (partial,))
+alternates = (merged.get("CFBundleIcons") or {}).get("CFBundleAlternateIcons") or {}
+if "BlueIcon" not in alternates:
+    sys.exit("ERROR: actool partial plist lacks CFBundleAlternateIcons > BlueIcon (blue restore icon): %r" % (partial,))
 with open(app_plist_path, "rb") as f:
     app_plist = plistlib.load(f)
 app_plist.update(merged)

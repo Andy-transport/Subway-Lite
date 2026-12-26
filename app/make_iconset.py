@@ -94,7 +94,36 @@ for src, filename, appearances in VARIANTS:
 # Renamed 26A78 -> 26B08 -> 26B66 -> 26B66 (2026-12-18 iPad
 # portrait pair) to bust the launch cache.
 
-# (26C82: no Dec26Icon alternate set — pink is primary, above.)
+# Blue restore alternate (user 2026-12-26: 明天起全恢复蓝，
+# 粉色明天00:00自动去掉，不用新编): the pink artwork stays
+# primary for the Dec-26 window; the original blue masters
+# (app/icons.json AppIcon1024 light/dark) compile as the
+# BlueIcon alternate, and AppDelegate switches the
+# home-screen icon to it from 2026-12-27 00:00 Shanghai.
+altset = OUT / "BlueIcon.appiconset"
+altset.mkdir(parents=True, exist_ok=True)
+alt_images = []
+for key, filename, appearances in (
+        ("AppIcon1024.png", "BlueIcon.png", None),
+        ("AppIcon1024~dark.png", "BlueIcon-Dark.png",
+         [{"appearance": "luminosity", "value": "dark"}])):
+    raw = base64.b64decode(DATA[key])
+    w, h = png_size(raw, key)
+    if (w, h) != (1024, 1024):
+        sys.exit("ERROR: %s is %dx%d, expected 1024x1024"
+                 % (key, w, h))
+    (altset / filename).write_bytes(raw)
+    entry = {"filename": filename, "idiom": "universal",
+             "platform": "ios", "size": "1024x1024"}
+    if appearances:
+        entry["appearances"] = appearances
+    alt_images.append(entry)
+    print("wrote", altset / filename, len(raw))
+(altset / "Contents.json").write_text(
+    json.dumps({"images": alt_images,
+                "info": {"author": "xcode", "version": 1}},
+               indent=2) + "\n",
+    encoding="utf-8")
 
 splashset = OUT / "LaunchSplash26C82.imageset"
 splashset.mkdir(parents=True, exist_ok=True)

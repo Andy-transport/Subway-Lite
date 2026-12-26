@@ -584,12 +584,28 @@
   "en": "Shangyang"
  },
  {
+  "n": "沙尾",
+  "py": "shawei",
+  "ini": "sw",
+  "x": 1545,
+  "y": 760,
+  "en": "Shawei"
+ },
+ {
   "n": "省立医院",
   "py": "shengliyiyuan",
   "ini": "slyy",
   "x": 943.75,
   "y": 245,
   "en": "Provincial Hospital"
+ },
+ {
+  "n": "十八孔闸",
+  "py": "shibakongzha",
+  "ini": "sbkz",
+  "x": 1545,
+  "y": 800,
+  "en": "Shibakongzha"
  },
  {
   "n": "十洋",
@@ -640,6 +656,14 @@
   "en": "Taiyu"
  },
  {
+  "n": "万沙·三中滨海",
+  "py": "wansha·sanzhongbinhai",
+  "ini": "ws·szbh",
+  "x": 1545,
+  "y": 690,
+  "en": "Wansha / Sanzhong Binhai"
+ },
+ {
   "n": "万寿",
   "py": "wanshou",
   "ini": "ws",
@@ -654,6 +678,14 @@
   "x": 1570,
   "y": 580,
   "en": "Wenling"
+ },
+ {
+  "n": "文武砂·国际学校",
+  "py": "wenwusha·guojixuexiao",
+  "ini": "wws·gjxx",
+  "x": 1545,
+  "y": 780,
+  "en": "Wenwusha / Guoji Xuexiao"
  },
  {
   "n": "吴航",

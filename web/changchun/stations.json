@@ -376,6 +376,14 @@
   "en": "Hongqi Jie"
  },
  {
+  "n": "红石",
+  "py": "hongshi",
+  "ini": "hs",
+  "x": 355.0,
+  "y": 345.0,
+  "en": "Hongshi"
+ },
+ {
   "n": "红嘴子",
   "py": "hongzuizi",
   "ini": "hzz",
@@ -984,12 +992,36 @@
   "en": "Xing'an Lu"
  },
  {
+  "n": "兴博路（国际博览中心南）",
+  "py": "xingbolu（guojibolanzhongxinnan）",
+  "ini": "xbl（gblzxn）",
+  "x": 355.0,
+  "y": 415.0,
+  "en": "Xingbo Lu (Guoji Bolan Zhongxin Nan)"
+ },
+ {
+  "n": "兴创路（国际博览中心北）",
+  "py": "xingchuanglu（guojibolanzhongxinbei）",
+  "ini": "xcl（gblzxb）",
+  "x": 355.0,
+  "y": 379.97,
+  "en": "Xingchuang Lu (Guoji Bolan Zhongxin Bei)"
+ },
+ {
   "n": "兴隆堡",
   "py": "xinglongbao",
   "ini": "xlb",
   "x": 38.06,
   "y": 31.94,
   "en": "Xinglongpu"
+ },
+ {
+  "n": "兴启路（国医中心）",
+  "py": "xingqilu（guoyizhongxin）",
+  "ini": "xql（gyzx）",
+  "x": 355.0,
+  "y": 450.03,
+  "en": "Xingqi Lu (Guoyi Zhongxin)"
  },
  {
   "n": "兴顺路",

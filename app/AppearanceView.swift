@@ -806,16 +806,22 @@ final class PreviewCardView: UIView {
         super.init(frame: .zero)
         // Card backing matches the poster ground (B38 pair) so no
         // white/black edge flashes while the poster loads.
-        backgroundColor = dark
-            ? UIColor(red: 66/255, green: 18/255, blue: 30/255, alpha: 1)
-            : UIColor(red: 225/255, green: 112/255, blue: 140/255, alpha: 1)
+        backgroundColor = Dec26PinkTheme.active
+            ? (dark
+                ? UIColor(red: 66/255, green: 18/255, blue: 30/255, alpha: 1)
+                : UIColor(red: 225/255, green: 112/255, blue: 140/255, alpha: 1))
+            : (dark
+                ? UIColor(red: 10/255, green: 28/255, blue: 66/255, alpha: 1)
+                : UIColor(red: 48/255, green: 111/255, blue: 224/255, alpha: 1))
         applyAppleCorner(radius: 20)
         clipsToBounds = true
         isUserInteractionEnabled = false
         // Same universal posters as the native splash (BUG04 dedup:
         // the former AppearanceLight/AppearanceDark bundle copies were
         // byte-identical duplicates of SplashST/SplashSTDark).
-        let name = dark ? "SplashDec26PinkDark" : "SplashDec26Pink"
+        let name = Dec26PinkTheme.active
+            ? (dark ? "SplashDec26PinkDark" : "SplashDec26Pink")
+            : (dark ? "SplashSTDark" : "SplashST")
         var image = UIImage(named: name)
         if image == nil, let path = Bundle.main.path(forResource: name, ofType: "jpg") {
             image = UIImage(contentsOfFile: path)

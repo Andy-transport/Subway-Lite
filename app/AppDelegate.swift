@@ -124,18 +124,39 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
-    /// 26C82: the pink Line-22 artwork IS the primary
-    /// AppIcon (make_iconset.py / build.sh), so there is
-    /// no Dec26Icon alternate any more. Clear a stale
-    /// Dec26 alternate left set by C81 so it can never
-    /// override the primary (e.g. after a later build
-    /// restores the blue primary); any other alternate
-    /// the user picked themselves is untouched.
+    /// Pink Line-22 window ends 2026-12-27 00:00
+    /// Asia/Shanghai (user 2026-12-26: 明天起全恢复蓝，
+    /// 粉色明天00:00自动去掉，不用新编). The pink
+    /// artwork stays the PRIMARY AppIcon so today's
+    /// TestFlight list / home screen are pink; the blue
+    /// artwork rides as the BlueIcon alternate
+    /// (make_iconset.py / build.sh --alternate-app-icon).
+    /// From the window end, switch the home-screen icon
+    /// to BlueIcon automatically — no new build needed.
+    /// Before the end, clear any BlueIcon / stale C81
+    /// Dec26Icon alternate so the pink primary shows.
+    /// Runs on launch and on every didBecomeActive, so
+    /// crossing midnight in the background restores on
+    /// return; a foreground crossing restores on the
+    /// next activation. Note: the TestFlight list always
+    /// shows the primary (pink) icon for this build —
+    /// only a later build with a blue primary changes
+    /// that surface.
     static func applyDec26AlternateIconIfNeeded(
         _ application: UIApplication
     ) {
-        if application.supportsAlternateIcons,
-           application.alternateIconName == "Dec26Icon" {
+        guard application.supportsAlternateIcons else { return }
+        if Dec26PinkTheme.ended {
+            guard application.alternateIconName != "BlueIcon",
+                  let icons = Bundle.main.infoDictionary?[
+                      "CFBundleIcons"] as? [String: Any],
+                  let alternates = icons[
+                      "CFBundleAlternateIcons"] as? [String: Any],
+                  alternates["BlueIcon"] != nil
+            else { return }
+            application.setAlternateIconName("BlueIcon") { _ in }
+        } else if application.alternateIconName == "BlueIcon"
+            || application.alternateIconName == "Dec26Icon" {
             application.setAlternateIconName(nil) { _ in }
         }
     }
@@ -2416,6 +2437,11 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // (and flash the splash). No-op on cold launch and
         // whenever the process survived.
         NotificationCenter.default.addObserver(self, selector: #selector(reloadWebIfTerminatedOnActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+        // Pink window end (2026-12-27 00:00 Shanghai): restore
+        // the blue home-screen icon on return to foreground.
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            AppDelegate.applyDec26AlternateIconIfNeeded(UIApplication.shared)
+        }
         loadMap()
         // iPhone Duo sidebar (build 63): pick sidebar vs bottom tab
         // bar for the launch width; viewDidLayoutSubviews re-picks it
@@ -8638,16 +8664,22 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let pad = !duo && shortSide >= 600
         let portrait = winSize.height >= winSize.width
         // Pink Line-22 posters replace every geometry
-        // variant. C81 (user 2026-12-25): effective
-        // immediately, not waiting for 2026-12-26 00:00;
-        // from 2026-12-27 the pick below is exactly as
-        // before.
-        // C82 (user 2026-12-26 隐藏原来蓝色启动图，只粉色):
-        // pink poster on every geometry, no date window;
-        // the blue posters no longer ship in the bundle.
-        _ = (pad, duoInner, duoOuter)
-        let pink = true
-        let name = dark ? "SplashDec26PinkDark" : "SplashDec26Pink"
+        // variant inside the pink window only (user
+        // 2026-12-26: 粉色明天00:00自动去掉，启动图日期
+        // 门控自动恢复蓝，不用新编). The blue poster
+        // pairs ship again alongside the pink pair
+        // (build.sh), picked by geometry outside the
+        // window exactly as before C82.
+        let pink = Dec26PinkTheme.active
+        let blueBase = duoInner && portrait
+            ? "SplashDuoInnerPortrait"
+            : duoOuter ? "SplashDuoOuter"
+            : pad && portrait ? "SplashIPadPortrait"
+            : pad || duoInner ? "SplashIPad"
+            : "SplashST"
+        let name = pink
+            ? (dark ? "SplashDec26PinkDark" : "SplashDec26Pink")
+            : blueBase + (dark ? "Dark" : "")
         // Loose .jpg in the bundle: UIImage(named:) can miss a
         // bare .jpg, so load by explicit path first.
         var image: UIImage?
