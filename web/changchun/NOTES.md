@@ -313,3 +313,60 @@ origin, NO unopened line/station present (Line 9, 天泽大路, 天津大路,
 交通大路, 红石, 兴创路, 辽宁路 absent), route colours match the
 template, map.svg bytes identical to the user image, logo/splash
 decode to valid PNG/JPEG.
+
+## 2026-12-26 update: Line 1 southern extension first section opened
+
+Line 1 south extension first section 红嘴子—兴启路（国医中心） opened
+2026-12-21 (4 stations, 5.1 km, through-running with existing Line 1;
+Line 1 now 19 stations). 柳家 / 永春南 deferred (planned 2027 per
+吉林省发改委 jldrc.jl.gov.cn 2026-11 notice) — NOT added to
+stations.json / routes.json (no operating data); they remain drawn on
+map.svg only, with the red note updated from
+「1号线红石-永春南暂未开通」 to 「1号线柳家-永春南暂未开通」.
+
+Added to stations.json (146 total) + routes.json Line 1 (19 stations,
+164 edges), schematic x/y taken from the already-drawn map.svg nodes
+(no new geometry invented):
+- 红石 Hongshi (355, 345)
+- 兴创路（国际博览中心北） Xingchuang Lu (Guoji Bolan Zhongxin Bei) (355, 379.97)
+- 兴博路（国际博览中心南） Xingbo Lu (Guoji Bolan Zhongxin Nan) (355, 415)
+- 兴启路（国医中心） Xingqi Lu (Guoyi Zhongxin) (355, 450.03)
+
+Sources / verification status:
+- Opening, station order, 4-station scope, deferred 柳家/永春南:
+  吉林省发改委 (jldrc.jl.gov.cn) pre-opening notice + 2026-12-21
+  长春晚报 reporting via 凤凰网大风号 (quoting 长春市轨道交通集团
+  运营一中心: 兴启路（国医中心）→北环城路 winter first 05:19,
+  last 22:10; weekday peak headway ~4m25s, off-peak ~7m23s).
+  ccqg.com original not directly retrieved — official-site text
+  still unconfirmed.
+- Sub-names （国际博览中心北/南、国医中心） and English spellings:
+  consistent across map.svg (pre-existing in-app), zh/en Wikipedia
+  Line 1 station table; NOT verified against an official
+  长春轨道交通 naming announcement / station signage photo.
+  A fan wiki (ccbus.huijiwiki.com) gives different English
+  (XingChuang Rd. (International Expo Center N.) etc.) — not used;
+  pinyin style kept to match the rest of Changchun `en` fields.
+- Real lat/lng: none in schema, none found from an official source;
+  left blank (schematic x/y only). Station locations for reference:
+  红石 人民大街×怡景路， 兴创路 人民大街×兴创路，
+  兴博路 人民大街×兴博路， 兴启路 人民大街×兴启路.
+- First/last (zh Wikipedia Line 1 首末车时刻， updated 2026-12-21;
+  summer 5/1–10/31, winter 11/1–4/30; terminus 05:19/冬22:10
+  cross-checked against 长春晚报 quote above):
+  兴启路（国医中心）→北环城路 05:19, 夏22:40/冬22:10;
+  兴博路（国际博览中心南）→北环城路 05:20, 夏22:41/冬22:11;
+  兴创路（国际博览中心北）→北环城路 05:21, 夏22:42/冬22:12;
+  红石→北环城路 05:23, 夏22:45/冬22:15.
+  Toward 兴启路（国医中心） first/last: 红石 06:14, 夏23:09/冬22:39;
+  兴创路 06:16, 夏23:11/冬22:41; 兴博路 06:18, 夏23:13/冬22:43;
+  兴启路 06:19, 夏23:14/冬22:44.
+  NOTE: web/timetable/cc.json is OUTSIDE web/changchun/ and was NOT
+  updated in this batch — it still ends Line 1 at 红嘴子 with old
+  times/direction names. Whole Line 1 first/last changed on
+  2026-12-21 (e.g. 北环城路→兴启路 first 05:40, 夏22:35/冬22:05;
+  红嘴子→北环城路 first 05:15 retained as mid-line origin).
+  Timetable wiring must be done separately before release.
+- Fare: no per-station fare table published/found; existing
+  distance-band model (above) applies via pixel distance — new
+  segment adds 135 schematic units; px/km calibration not re-checked.

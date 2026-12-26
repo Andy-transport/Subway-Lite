@@ -72,6 +72,14 @@
   "en": "Beizhai"
  },
  {
+  "n": "毕家上流（世博园南门）",
+  "py": "bijiashangliu（shiboyuannanmen）",
+  "ini": "bjsl（sbynm）",
+  "x": 1655.0,
+  "y": 581.0,
+  "en": "Bijiashangliu"
+ },
+ {
   "n": "博览中心",
   "py": "bolanzhongxin",
   "ini": "blzx",
@@ -102,6 +110,14 @@
   "x": 1382.0,
   "y": 593.0,
   "en": "Cang’an Rd"
+ },
+ {
+  "n": "长涧",
+  "py": "changjian",
+  "ini": "cj",
+  "x": 1555.0,
+  "y": 602.0,
+  "en": "Changjian"
  },
  {
   "n": "昌乐路",
@@ -278,6 +294,14 @@
   "x": 813.0,
   "y": 1055.0,
   "en": "Fenghuangshan Rd"
+ },
+ {
+  "n": "佛耳崖",
+  "py": "foerya",
+  "ini": "fey",
+  "x": 1529.0,
+  "y": 606.0,
+  "en": "Fo’erya"
  },
  {
   "n": "福辽立交桥",
@@ -664,6 +688,14 @@
   "en": "Licun Park"
  },
  {
+  "n": "李家上流（八医东院区）",
+  "py": "lijiashangliu（bayidongyuanqu）",
+  "ini": "ljsl（bydyq）",
+  "x": 1605.0,
+  "y": 594.0,
+  "en": "Lijiashangliu (East Campus of Qingdao Eighth People’s Hospital)"
+ },
+ {
   "n": "利津路",
   "py": "lijinlu",
   "ini": "ljl",
@@ -758,6 +790,14 @@
   "x": 1427.0,
   "y": 544.0,
   "en": "Nanling"
+ },
+ {
+  "n": "南王家上流",
+  "py": "nanwangjiashangliu",
+  "ini": "nwjsl",
+  "x": 1630.0,
+  "y": 588.0,
+  "en": "Nanwangjiashangliu"
  },
  {
   "n": "南宅科",
@@ -902,6 +942,14 @@
   "x": 1791.0,
   "y": 447.0,
   "en": "Shandong University"
+ },
+ {
+  "n": "上臧",
+  "py": "shangzang",
+  "ini": "sz",
+  "x": 1580.0,
+  "y": 598.0,
+  "en": "Shangzang"
  },
  {
   "n": "山里",
@@ -1158,6 +1206,14 @@
   "x": 1427.0,
   "y": 420.0,
   "en": "Xiaozhaizi"
+ },
+ {
+  "n": "下王埠（外贸学院）",
+  "py": "xiawangbu（waimaoxueyuan）",
+  "ini": "xwb（wmxy）",
+  "x": 1503.0,
+  "y": 610.0,
+  "en": "Xiawangbu (Shandong Foreign Trade Vocational College)"
  },
  {
   "n": "西门外",

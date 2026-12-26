@@ -864,6 +864,12 @@ enum TransferDataLoader {
             SjzLine1Dec26.apply(to: d) { loadJSON($0) }
         }
 
+        // 广州12中段/13二期西段 2026-12-30 12:00（上海）
+        // 开通门控：数据按开通后写入，开通前回退。
+        if city == "gz", !GzDec30.active {
+            GzDec30.revert(to: d)
+        }
+
         return d
     }
 }
@@ -986,6 +992,63 @@ enum SjzLine1Dec26 {
                 }
                 d.timetable[name] = byLine
             }
+        }
+    }
+}
+
+
+/// 广州12号线中段/13号线二期西段开通门控
+/// (2026-12-30 12:00 Asia/Shanghai, 官方官宣)。
+/// Bundled data is post-opening; before the moment
+/// revert() strips the two segments so new stations
+/// are unsearchable/unroutable and existing stations
+/// keep only their pre-existing lines.
+enum GzDec30 {
+    static var active: Bool { active(now: Date()) }
+    static func active(now: Date) -> Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let t = cal.date(from: DateComponents(
+            year: 2026, month: 12, day: 30, hour: 12)) else { return false }
+        return now >= t
+    }
+    static var stamp: String { active ? "gz30-on" : "gz30-off" }
+    private static let seg12: Set<String> = [
+        "景泰", "柯子岭", "中医药大学", "麓湖",
+        "建设六马路", "烈士陵园", "东湖",
+    ]
+    private static let seg13: Set<String> = [
+        "鸦岗", "庆丰", "凰岗", "西洲", "槎龙", "松洲",
+        "罗冲围", "西场", "彩虹桥", "纪念堂", "仓边路",
+        "建设六马路", "执信", "梅东路", "花城广场北",
+        "冼村", "石牌南", "暨大", "员村山顶",
+    ]
+    private static let fresh: Set<String> = [
+        "景泰", "柯子岭", "麓湖", "建设六马路", "鸦岗",
+        "庆丰", "凰岗", "槎龙", "松洲", "罗冲围", "仓边路",
+        "执信", "梅东路", "花城广场北", "石牌南", "暨大",
+        "员村山顶",
+    ]
+    static func revert(to d: TransferCityData) {
+        if var l = d.lines["12"] {
+            l.stations.removeAll { seg12.contains($0) }
+            d.lines["12"] = l
+        }
+        if var l = d.lines["13"] {
+            l.stations.removeAll { seg13.contains($0) }
+            d.lines["13"] = l
+        }
+        d.edges.removeAll {
+            ($0.2 == "12" && (seg12.contains($0.0) || seg12.contains($0.1)))
+                || ($0.2 == "13" && (seg13.contains($0.0) || seg13.contains($0.1)))
+        }
+        d.stations.removeAll { fresh.contains($0.n) }
+        for n in fresh { d.stationByName[n] = nil }
+        d.transfers["建设六马路"] = nil
+        d.transferOrder.removeAll { $0 == "建设六马路" }
+        for n in seg12.union(seg13) {
+            d.timetable[n]?["12"] = nil
+            d.timetable[n]?["13"] = nil
         }
     }
 }

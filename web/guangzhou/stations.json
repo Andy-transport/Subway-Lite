@@ -112,6 +112,22 @@
   "en": "Caihong Bridge"
  },
  {
+  "n": "仓边路",
+  "py": "cangbianlu",
+  "ini": "cbl",
+  "x": -532,
+  "y": 55,
+  "en": "Cangbian Road"
+ },
+ {
+  "n": "槎龙",
+  "py": "chalong",
+  "ini": "cl",
+  "x": -820,
+  "y": -128,
+  "en": "Chalong"
+ },
+ {
   "n": "昌岗",
   "py": "changgang",
   "ini": "cg",
@@ -752,6 +768,14 @@
   "en": "Huacheng Dadao"
  },
  {
+  "n": "花城广场北",
+  "py": "huachengguangchangbei",
+  "ini": "hcgcb",
+  "x": -185,
+  "y": 62,
+  "en": "Huacheng Square North"
+ },
+ {
   "n": "花城路",
   "py": "huachenglu",
   "ini": "hcl",
@@ -822,6 +846,14 @@
   "x": 285,
   "y": 15,
   "en": "Huangcun"
+ },
+ {
+  "n": "凰岗",
+  "py": "huanggang",
+  "ini": "hg",
+  "x": -888,
+  "y": -212,
+  "en": "Huanggang"
  },
  {
   "n": "黄阁",
@@ -936,6 +968,14 @@
   "en": "Jiangxia"
  },
  {
+  "n": "建设六马路",
+  "py": "jiansheliumalu",
+  "ini": "jslml",
+  "x": -445,
+  "y": 55,
+  "en": "Jianshe 6th Road"
+ },
+ {
   "n": "滘口",
   "py": "jiaokou",
   "ini": "jk",
@@ -976,6 +1016,14 @@
   "en": "Airport N."
  },
  {
+  "n": "暨大",
+  "py": "jida",
+  "ini": "jd",
+  "x": 52,
+  "y": 62,
+  "en": "Jinan University"
+ },
+ {
   "n": "季华园",
   "py": "jihuayuan",
   "ini": "jhy",
@@ -990,6 +1038,14 @@
   "x": 440,
   "y": -240,
   "en": "Jinfeng"
+ },
+ {
+  "n": "景泰",
+  "py": "jingtai",
+  "ini": "jt",
+  "x": -465,
+  "y": -125,
+  "en": "Jingtai"
  },
  {
   "n": "京溪南方医院",
@@ -1120,6 +1176,14 @@
   "en": "Keyun Lu"
  },
  {
+  "n": "柯子岭",
+  "py": "keziling",
+  "ini": "kzl",
+  "x": -465,
+  "y": -92,
+  "en": "Keziling"
+ },
+ {
   "n": "魁奇路",
   "py": "kuiqilu",
   "ini": "kql",
@@ -1240,12 +1304,28 @@
   "en": "Longxi"
  },
  {
+  "n": "麓湖",
+  "py": "luhu",
+  "ini": "lh",
+  "x": -455,
+  "y": -18,
+  "en": "Luhu Lake"
+ },
+ {
   "n": "鹭江",
   "py": "lujiang",
   "ini": "lj",
   "x": -220,
   "y": 345,
   "en": "Lujiang"
+ },
+ {
+  "n": "罗冲围",
+  "py": "luochongwei",
+  "ini": "lcw",
+  "x": -788,
+  "y": -28,
+  "en": "Luochongwei"
  },
  {
   "n": "萝岗",
@@ -1302,6 +1382,14 @@
   "x": -643.5,
   "y": 855,
   "en": "Meidi Dadao"
+ },
+ {
+  "n": "梅东路",
+  "py": "meidonglu",
+  "ini": "mdl",
+  "x": -272,
+  "y": 60,
+  "en": "Meidong Road"
  },
  {
   "n": "梅花园",
@@ -1470,6 +1558,14 @@
   "x": -480,
   "y": -660,
   "en": "Qingbu"
+ },
+ {
+  "n": "庆丰",
+  "py": "qingfeng",
+  "ini": "qf",
+  "x": -950,
+  "y": -232,
+  "en": "Qingfeng"
  },
  {
   "n": "庆盛",
@@ -1680,6 +1776,14 @@
   "en": "Shijing"
  },
  {
+  "n": "石牌南",
+  "py": "shipainan",
+  "ini": "spn",
+  "x": 5,
+  "y": 66,
+  "en": "Shipai South"
+ },
+ {
   "n": "石牌桥",
   "py": "shipaiqiao",
   "ini": "spq",
@@ -1758,6 +1862,14 @@
   "x": 570,
   "y": -235,
   "en": "Shuixi"
+ },
+ {
+  "n": "松洲",
+  "py": "songzhou",
+  "ini": "sz",
+  "x": -805,
+  "y": -68,
+  "en": "Songzhou"
  },
  {
   "n": "苏元",
@@ -2240,6 +2352,14 @@
   "en": "Xunfenggang North"
  },
  {
+  "n": "鸦岗",
+  "py": "yagang",
+  "ini": "yg",
+  "x": -1012,
+  "y": -252,
+  "en": "Yagang"
+ },
+ {
   "n": "燕岗",
   "py": "yangang",
   "ini": "yg",
@@ -2310,6 +2430,14 @@
   "x": 155,
   "y": 190,
   "en": "Yuancun"
+ },
+ {
+  "n": "员村山顶",
+  "py": "yuancunshanding",
+  "ini": "ycsd",
+  "x": 95,
+  "y": 58,
+  "en": "Yuancun Shanding"
  },
  {
   "n": "员岗",
@@ -2430,6 +2558,14 @@
   "x": 140,
   "y": -205,
   "en": "Botanical Garden"
+ },
+ {
+  "n": "执信",
+  "py": "zhixin",
+  "ini": "zx",
+  "x": -360,
+  "y": 58,
+  "en": "Zhixin"
  },
  {
   "n": "钟村",

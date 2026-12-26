@@ -2,11 +2,11 @@
  "city": "青岛",
  "city_en": "Qingdao",
  "city_key": "qd",
- "total_stations_published": 176,
- "total_stations_computed": 176,
- "total_line_stations": 195,
- "interchange_count": 17,
- "network_km": 365,
+ "total_stations_published": 183,
+ "total_stations_computed": 183,
+ "total_line_stations": 203,
+ "interchange_count": 18,
+ "network_km": 374,
  "fare": {
   "type": "distance-based, shortest-path mileage",
   "bands": [
@@ -168,6 +168,13 @@
     "1",
     "3"
    ]
+  },
+  {
+   "name": "世博园",
+   "lines": [
+    "2",
+    "11"
+   ]
   }
  ],
  "lines": {
@@ -184,12 +191,12 @@
   "2": {
    "name": "2号线",
    "color": "C32A05",
-   "stations": 25,
+   "stations": 33,
    "termini": [
     "四川路（轮渡）",
-    "李村公园"
+    "世博园"
    ],
-   "note": "燕儿岛路站已更名为青岛中央法务区（燕儿岛路）"
+   "note": "燕儿岛路站已更名为青岛中央法务区（燕儿岛路）；二期李村公园–世博园（8.9 km、8站，世博园为既有蓝谷快线站、新增唯一站7座）2026-12-26 08:00开通，世博园换乘蓝谷快线，下王埠（外贸学院）预留15号线换乘"
   },
   "3": {
    "name": "3号线",
@@ -250,7 +257,6 @@
   }
  },
  "not_yet_open_excluded": [
-  "2号线二期（李村公园–世博园，在建）",
   "5号线（在建）",
   "6号线二期（灵山湾–青西站，在建）",
   "7号线二期（兴国路以北/东郭庄以东，在建；一期已随1号线运营）",
@@ -324,15 +330,6 @@
     "source": "好评好报网/都市圈（二手，两源一致）"
    },
    {
-    "line": "2",
-    "from": "李村公园",
-    "to": "四川路（轮渡）",
-    "first": "06:04",
-    "last": "22:40",
-    "note": "每年7月1日–10月7日末班延至22:55（旅游旺季）",
-    "source": "买购网线路页（二手）"
-   },
-   {
     "line": "11",
     "from": "苗岭路",
     "to": "钱谷山",
@@ -356,17 +353,55 @@
     "first": "06:15",
     "last": "21:35",
     "source": "好评好报网（二手；其站数21为旧数，仅取时刻参考）"
+   },
+   {
+    "line": "2",
+    "from": "世博园",
+    "to": "四川路（轮渡）",
+    "first": "06:00",
+    "last": "22:22",
+    "source": "青岛地铁集团开通公告（2026-12-25发布、12-26起新版运行图），半岛网/凤凰网转载"
+   },
+   {
+    "line": "2",
+    "from": "四川路（轮渡）",
+    "to": "世博园",
+    "first": "06:08",
+    "last": "22:43",
+    "source": "同上"
    }
   ],
   "official_sources": [
    "http://www.qd-metro.com（首末班车时刻表；本机不可达）",
    "https://m.qd.bendibao.com/traffic/103211.shtm（8号线官方逐站首末班车表转载）",
    "http://jt.dushiquan.net/qingdao/schedule/（逐站表二手，部分过期，慎用）"
-  ]
+  ],
+  "line2_phase2_20261226": {
+   "opened": "2026-12-26 08:00",
+   "stations_west_to_east": [
+    "下王埠（外贸学院）",
+    "佛耳崖",
+    "长涧",
+    "上臧",
+    "李家上流（八医东院区）",
+    "南王家上流",
+    "毕家上流（世博园南门）",
+    "世博园"
+   ],
+   "length_km": 8.9,
+   "interchange": "世博园换乘蓝谷快线；下王埠（外贸学院）预留15号线",
+   "service_pattern": "工作日早高峰大小交路（大：四川路（轮渡）–世博园；小：泰山路–李村公园），晚高峰大小交路（大：四川路（轮渡）–世博园；小：泰山路–世博园）；其余时段及周末单一交路四川路（轮渡）–世博园",
+   "headway": null,
+   "headway_note": "开通公告附「首末车、行车间隔」表图，正文未转录间隔数值，未查到可核文本，留空不编",
+   "per_station_first_last": null,
+   "per_station_note": "逐站首末班未采集（官网不可达，同既有缺口），留空不编",
+   "english_names_note": "新站英文名取英文维基2号线站表（与MetroMan一致），非官方核实；毕家上流（世博园南门）副站名英文未查到，en只写Bijiashangliu",
+   "coordinates_note": "stations.json新站x/y为线路图示意坐标（在李村公园–世博园之间手工排布，非地理坐标）；真实经纬度未查到可靠来源，且web/latlng/latlng-qd.json不在本次改动范围内，未更新"
+  }
  },
  "latlng": {
   "file": "web/latlng/latlng-qd.json",
-  "coverage": "176/176",
+  "coverage": "176/183（2号线二期7座新站未补，latlng文件不在本次范围）",
   "sources": "中文维基百科车站条目坐标 + Wikidata P625（含 SPARQL 按站名+青岛消歧、条目搜索补漏）；董家口火车站用其地铁站专属 Wikidata 条目 Q60050184 坐标；红岛火车站用地铁站条目 Q108045570 坐标（非国铁条目）"
  },
  "sources": [
@@ -375,6 +410,7 @@
   "高德地图青岛地铁线网（逐线站数核对）",
   "RMP Gallery qingdao.json（railmapgen/rmp-gallery，version 79）站序/颜色/坐标",
   "青岛地铁《票务规则》（官网原文，本地宝转载）",
-  "Apple iTunes Lookup API（App 1373547573）"
+  "Apple iTunes Lookup API（App 1373547573）",
+  "青岛地铁集团2号线二期开通公告（2026-12-25，半岛网/凤凰网/青岛广电转载）：12月26日08:00通车、8.9 km、8站站序、世博园换蓝谷快线、下王埠预留15号线、首末车与大小交路、线网374 km/183站/18换乘站"
  ]
 }

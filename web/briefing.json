@@ -27,32 +27,6 @@
    "title_en": "Shanghai Line 22 expected to open by end of 2026"
   },
   {
-   "city": "gz",
-   "color": "#59621D",
-   "date": "预计2026年底",
-   "date_en": "Expected end of 2026",
-   "id": "gz12",
-   "source": "广州地铁 / 广州日报",
-   "source_en": "Guangzhou Metro / Guangzhou Daily",
-   "summary": "12号线中段（广州体育馆—二沙岛）全长8.8公里、设7座车站，土建工程已基本完成，10月31日起与东西两段启动贯通跑图试运行；11月20日，广州地铁确认中段7座车站及轨行区已全部完成临时“三权”移交，正开展系统综合联调及不载客试运行。建设六马路站将与五号线淘金站实现付费区换乘。按计划年底开通后，12号线将实现浔峰岗至大学城南全线贯通，广州地铁运营里程将迈上800公里新台阶。",
-   "summary_en": "The 8.8 km, 7-station middle section of Line 12 (Guangzhou Gymnasium – Ersha Island) has largely finished civil works and began through trial running with the east and west sections on 31 October; on 20 November Guangzhou Metro confirmed all seven stations and the track area have completed the provisional handover of the three management rights, and system integration testing and no-load trial running are now under way. Jianshe Liulu station will offer a paid-area interchange with Line 5’s Taojin station. Once it opens by year-end as planned, Line 12 will run through from Xunfenggang to Higher Education Mega Center South, and Guangzhou’s network will pass 800 km.",
-   "title": "广州12号线中段预计2026年底开通",
-   "title_en": "Guangzhou Line 12 (middle section) expected to open by end of 2026"
-  },
-  {
-   "city": "gz",
-   "color": "#888600",
-   "date": "预计2026年底",
-   "date_en": "Expected end of 2026",
-   "id": "gz13",
-   "source": "广州地铁 / 广州日报",
-   "source_en": "Guangzhou Metro / Guangzhou Daily",
-   "summary": "13号线二期西段（鸦岗—天河公园）全长25.3公里、设19座车站，10月24日起进入贯通跑图试运行，11月15日全部车站完成移交运营调试，11月16日跑图阶段结束；11月20日，广州地铁确认19座车站及轨行区已全部完成临时“三权”移交，正开展系统综合联调及不载客试运行，同日移交的还有建设六马路站、仓边路站。自11月17日起，既有13号线（天河公园至新沙）列车到发时刻相应调整，天河公园站乘客下车站台也有所调整，广州地铁提醒乘客提前留意站内指引。按计划年底开通后，13号线将实现朝阳至鱼珠全线贯通，有助于分流5号线东西向通勤压力，广州地铁运营里程将迈上800公里新台阶。",
-   "summary_en": "The 25.3 km, 19-station western section of Line 13 Phase 2 (Yagang – Tianhe Park) began through trial running on 24 October; all 19 stations were handed over for operational testing on 15 November and the trial-running phase ended on 16 November. On 20 November Guangzhou Metro confirmed all 19 stations and the track area have completed the provisional handover of the three management rights, with system integration testing and no-load trial running under way; Jianshe Liulu and Cangbianlu stations were handed over the same day. From 17 November, timetables on the existing Line 13 (Tianhe Park – Xinsha) were adjusted and the alighting platform at Tianhe Park changed, with passengers advised to check station signs. Once it opens by year-end as planned, Line 13 will run through from Chaoyang to Yuzhu, easing east–west commuter pressure on Line 5, and Guangzhou’s network will pass 800 km.",
-   "title": "广州13号线二期西段预计2026年底开通",
-   "title_en": "Guangzhou Line 13 Phase 2 (west section) expected to open by end of 2026"
-  },
-  {
    "city": "sy",
    "color": "#FEDC00",
    "date": "预计2027",
@@ -170,19 +144,6 @@
    "title_en": "Shenyang Metro announces new station names: Line 6's Wencuilu becomes Automation Institute Robot Centre"
   },
   {
-   "city": "qd",
-   "color": "#888888",
-   "date": "2026年11月24日",
-   "date_en": "24 November 2026",
-   "id": "qd2p2",
-   "source": "山东省交通运输厅 / 青岛晚报",
-   "source_en": "Shandong Provincial Department of Transport / Qingdao Evening News",
-   "summary": "11月24日，青岛地铁2号线二期工程在完成为期三个月的试运行后召开竣工验收会议并顺利通过竣工验收，为2026年底开通运营奠定重要基础；山东省交通运输厅11月27日发布消息确认验收结果，下一步将推进初期运营前安全评估。2号线二期全长约8.9公里，西起2号线一期李村公园站、东接蓝谷快线世博园站，设8座地下车站，是青岛地铁三期工程首条全面开工、全线洞通、全面竣工的线路，也是青岛首条饰面高性能混凝土车站线路。开通后将填补李沧东部轨道交通空白，实现与主城区15分钟快速通达，直接惠及沿线20余个社区、近十万居民；继地铁8号线南段开通后，青岛今年将实现“双地铁”开通。",
-   "summary_en": "On 24 November, after three months of trial operation, Qingdao Metro Line 2 Phase 2 passed its completion acceptance inspection, laying the groundwork for opening by the end of 2026; the Shandong Provincial Department of Transport confirmed the result on 27 November, with the pre-opening safety assessment to follow. The 8.9 km extension runs from Licun Gongyuan on Line 2 Phase 1 east to Shiboyuan on the Blue Valley Express Line, with eight underground stations; it is the first Phase 3 line in Qingdao to start construction, complete tunnelling and finish construction, and the city's first line with fair-faced high-performance concrete stations. Once open it will fill the rail gap in eastern Licang, giving 15-minute access to the main urban area for more than 20 communities and nearly 100,000 residents; following the opening of the Line 8 south section, Qingdao will see two metro openings this year.",
-   "title": "青岛地铁2号线二期通过竣工验收，为年底开通奠定基础",
-   "title_en": "Qingdao Metro Line 2 Phase 2 passes completion acceptance ahead of year-end opening"
-  },
-  {
    "city": "hb",
    "color": "#888888",
    "date": "2026年11月24日",
@@ -259,32 +220,6 @@
    "summary_en": "On 12 November, Chongqing's first urban express line and first fully automatic line — the Jingkou to Liangjiang Movie City section of Rail Transit Line 15 — opened for initial operation. The roughly 48 km section has 18 stations, including seven interchanges (Jinshansi with Line 6, Huanlegu with the Guobo Line, Chongguang with Line 5, Jintonglu with Line 3, Baoshenghu with Line 9, Jiangbei Airport T3 with Line 10 and Fusheng with Line 4); its six-car express trains are designed for up to 140 km/h, the fastest in central Chongqing, initially running from 07:30 to 20:30 at 9-minute minimum headways. The full Line 15 runs 72 km from Zengjia to Liangjiang Movie City; with this opening Chongqing's rail network passed 600 km, the world's largest mountain-city metro network, while the remaining Jingkou–Zengjia section is still under construction.",
    "title": "重庆15号线首通段开通运营，轨道里程跨越600公里",
    "title_en": "Chongqing Line 15 first section opens; network passes 600 km"
-  },
-  {
-   "city": "cc",
-   "color": "#888888",
-   "date": "预计2026年底",
-   "date_en": "Expected end of 2026",
-   "id": "cc1s",
-   "source": "中国吉林网",
-   "source_en": "China Jilin Net",
-   "summary": "据吉林省发展和改革委员会消息，长春轨道交通1号线南延工程已进入空载试运行阶段，采取分段开通方案：先期段红石、兴创路、兴博路、兴启路4站计划2026年底开通，柳家、永春南两站计划2027年底开通。南延线全长7公里、总投资66.54亿元，沿人民大街向南延伸，自1号线一期红嘴子站至永春南站共设6座地下车站（先期段长5.1公里），将扩大1号线服务范围、串联主城区与永春新区，优化南部区域公共交通体系。",
-   "summary_en": "According to the Jilin Provincial Development and Reform Commission, the south extension of Changchun Line 1 has entered no-load trial operation and will open in stages: the first four stations (Hongshi, Xingchuanglu, Xingbolu, Xingqilu) are planned to open by the end of 2026, with Liujia and Yongchunnan to follow by the end of 2027. The 7 km extension, with a total investment of ¥6.654 billion, runs south along Renmin Avenue from Hongzuizi on Line 1 Phase 1 to Yongchunnan with six underground stations (5.1 km in the first section), widening Line 1's coverage, linking the main urban area with the Yongchun New Area, and improving public transport in the city's south.",
-   "title": "长春1号线南延进入空载试运行，先期段预计年底开通",
-   "title_en": "Changchun Line 1 south extension enters trial operation; first section expected by year-end"
-  },
-  {
-   "city": "sjz",
-   "color": "#E31D32",
-   "date": "预计2026年底",
-   "date_en": "Expected end of 2026",
-   "id": "sjz1p2p3",
-   "source": "石家庄轨道交通",
-   "source_en": "Shijiazhuang Metro",
-   "summary": "在建，预计2026年底开通。",
-   "summary_en": "Under construction.",
-   "title": "石家庄1号线二期北段、三期预计2026年底开通",
-   "title_en": "Shijiazhuang Line 1 Phase 2 North and Phase 3 expected to open by end of 2026"
   },
   {
    "city": "sjz",

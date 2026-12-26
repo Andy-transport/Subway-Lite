@@ -24,7 +24,7 @@ final class NativeCityDataCache {
         // flips at activation and at weekday↔weekend
         // first-train changes, so a process running across
         // midnight never serves the stale table.
-        let key = city == "sjz" ? city + "|" + SjzLine1Dec26.stamp : city
+        let key = city == "sjz" ? city + "|" + SjzLine1Dec26.stamp : (city == "gz" ? city + "|" + GzDec30.stamp : city)
         if let hit = cache[key] {
             DispatchQueue.main.async { completion(hit) }
             return
