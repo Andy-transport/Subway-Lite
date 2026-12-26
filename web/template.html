@@ -297,6 +297,24 @@
 			window.SU_TRANSFERS = /*__SU_TRANSFERS__*/{};
 			window.HF_TRANSFERS = /*__HF_TRANSFERS__*/{};
 			window.JN_TRANSFERS = /*__JN_TRANSFERS__*/{};
+			// 济南6号线西段 2026-12-27 10:00（上海）预计开通门控：
+			// 数据已按开通后写入，开通前回退（新站不搜/不规划，
+			// 济南西站/老屯仅摘6号线挂线）；中段未通，西/东段
+			// edges 本就不相连，不贯通规划。
+			(function () {
+				if (Date.now() >= Date.UTC(2026, 11, 27, 2, 0)) return;
+				var seg = ['第一医科大学西门','孟王庄','医学中心','济南西站','省会大剧院','中央公园','山东会展中心','老屯','西市场','经一纬六','济南站','北坦'];
+				var fresh = {'第一医科大学西门':1,'孟王庄':1,'医学中心':1,'省会大剧院':1,'中央公园':1,'山东会展中心':1,'西市场':1,'经一纬六':1,'济南站':1,'北坦':1};
+				if (window.JN_STATIONS) window.JN_STATIONS = window.JN_STATIONS.filter(function (st) { return !fresh[st.n]; });
+				var R = window.JN_ROUTES;
+				if (R && R.lines) {
+					if (R.lines['6']) R.lines['6'].stations = R.lines['6'].stations.filter(function (n) { return seg.indexOf(n) < 0; });
+					if (R.edges) R.edges = R.edges.filter(function (e) {
+						return !(e[2] === '6' && (seg.indexOf(e[0]) >= 0 || seg.indexOf(e[1]) >= 0));
+					});
+				}
+				if (window.JN_TIMETABLE) seg.forEach(function (n) { if (window.JN_TIMETABLE[n]) delete window.JN_TIMETABLE[n]['6']; });
+			})();
 			window.CS_TRANSFERS = /*__CS_TRANSFERS__*/{};
 			window.FZ_TRANSFERS = /*__FZ_TRANSFERS__*/{};
 			window.KM_TRANSFERS = /*__KM_TRANSFERS__*/{};
@@ -4508,6 +4526,7 @@ var I18N = {
   'upcoming.bjjx': ['京雄快线（一期）', '京雄快線（一期）', 'Beijing-Xiongan Express (Phase 1)'],
   'upcoming.sh22': ['上海22号线', '上海22號線', 'Shanghai Line 22'],
   'upcoming.gz12': ['广州12号线中段', '廣州12號線中段', 'Guangzhou Line 12 (middle section)'],
+  'upcoming.jn6': ['济南6号线西段（预计12月27日10时开通）', '濟南6號線西段（預計12月27日10時開通）', 'Jinan Line 6 (west section, expected Dec 27, 10:00)'],
   'upcoming.gz13': ['广州13号线二期西段', '廣州13號線二期西段', 'Guangzhou Line 13 Phase 2 (west section)'],
   'upcoming.sy6': ['沈阳6号线', '瀋陽6號線', 'Shenyang Line 6'],
   'upcoming.sy9': ['沈阳9号线二期', '瀋陽9號線二期', 'Shenyang Line 9 Phase 2'],
@@ -4785,7 +4804,7 @@ var AIRPORT_STATIONS = {
   cs: ['磁浮机场站', '黄花机场T1T2'],
   sy: ['桃仙机场'],
   fz: ['机场'],
-  jn: ['机场南'],
+  jn: ['遥墙机场'],
   km: ['机场中心', '机场前'],
   nc: ['昌北机场'],
   dl: ['机场'],
@@ -4812,7 +4831,7 @@ var AIRPORT_INFO = {
   cs: { '磁浮机场站': ['长沙黄花国际机场', 'CSX', '4E'], '黄花机场T1T2': ['长沙黄花国际机场', 'CSX', '4E'] },
   sy: { '桃仙机场': ['沈阳桃仙国际机场', 'SHE', '4E'] },
   fz: { '机场': ['福州长乐国际机场', 'FOC', '4E'] },
-  jn: { '机场南': ['济南遥墙国际机场', 'TNA', '4E'] },
+  jn: { '遥墙机场': ['济南遥墙国际机场', 'TNA', '4E'] },
   km: { '机场中心': ['昆明长水国际机场', 'KMG', '4F'], '机场前': ['昆明长水国际机场', 'KMG', '4F'] },
   nc: { '昌北机场': ['南昌昌北国际机场', 'KHN', '4E'] },
   dl: { '机场': ['大连周水子国际机场', 'DLC', '4E'] },
@@ -6391,6 +6410,7 @@ function titlePy(py) {
 							{ key: 'sh22', badge: '22', color: '401AA6', date: '2026', km: 42.9, approx: true, st: 8 },
 							{ key: 'gz12', badge: '12', color: '59621D', date: '2026', km: 8.8, st: 7 },
 							{ key: 'gz13', badge: '13', color: '888600', date: '2026', km: 25.3, st: 19 },
+							{ key: 'jn6', badge: '6', color: '41B6E6', date: '2026', km: 14.8, st: 12 },
 							{ key: 'sy6', badge: '6', color: 'F5B921', date: '2027', km: 34.51, st: 29 }, // 26C35 colour sampled from 大南边门 sign photo (~#F5B921); km/stations verified 2026-12-20
 							{ key: 'sy9', badge: '9', color: '0095D2', date: '2027' },
 							{ key: 'sz13', badge: '13', color: 'DE7C00', date: '2027', km: 4.1, approx: true, st: 3 },
@@ -14914,7 +14934,7 @@ function titlePy(py) {
 					currentCityUpcoming() {
 						var out = [];
 						for (var i = 0; i < this.upcomingLines.length; i++) {
-							var uk = this.upcomingLines[i].key; if ((uk === 'gz12' || uk === 'gz13') && Date.now() >= Date.UTC(2026, 11, 30, 4, 0)) continue; if (this.upcomingCityKey(uk) === this.city) out.push(this.upcomingLines[i]);
+							var uk = this.upcomingLines[i].key; if ((uk === 'gz12' || uk === 'gz13') && Date.now() >= Date.UTC(2026, 11, 30, 4, 0)) continue; if (uk === 'jn6' && Date.now() >= Date.UTC(2026, 11, 27, 2, 0)) continue; if (this.upcomingCityKey(uk) === this.city) out.push(this.upcomingLines[i]);
 						}
 						return out;
 					},
