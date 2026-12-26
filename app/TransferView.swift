@@ -6448,6 +6448,14 @@ struct RouteDetailView: View {
             EmptyView()
         } else if store.pageTripIdx == nil || (store.tripActive && !store.isActiveTripRoute(r)) {
             VStack(spacing: 6) {
+                // C83 (user screenshot 2026-12-26): 开始行程
+                // is single-layer native Liquid Glass —
+                // system .glassProminent capsule tinted
+                // accent (gray when the route cannot
+                // start), no hand-built backing/border/
+                // shadow under it. Glass off / below
+                // iOS 26 falls back to .borderedProminent
+                // via TransferActionButtonStyle.
                 Button {
                     store.startPageTrip()
                 } label: {
@@ -6456,10 +6464,11 @@ struct RouteDetailView: View {
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
-                        .background(e.routeServiceRank(r) <= 2
-                                    ? Color.accentColor : Color.gray, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .modifier(TransferActionButtonStyle(
+                    prominentBlue: true,
+                    tint: e.routeServiceRank(r) <= 2
+                        ? Color.accentColor : Color.gray))
                 .disabled(e.routeServiceRank(r) > 2)
                 // B03: before-first / unknown routes explain
                 // themselves before the tap — starting enters
