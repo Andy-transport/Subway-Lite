@@ -59,13 +59,13 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "运河商务区6⇔22快速换乘并优先推荐，修复配线图串图与多余返回钮。",
+            "粉色主题12月27日零点自动恢复蓝色，更新石家庄线路图，接入广州、青岛、福州、长春新开通段（广州12月30日12时生效），地图换乘站只显示一个站名。",
         ],
         "zh-Hant": [
-            "運河商務區6⇔22快速換乘並優先推薦，修復配線圖串圖與多餘返回鈕。",
+            "粉色主題12月27日零點自動恢復藍色，更新石家莊線路圖，接入廣州、青島、福州、長春新開通段（廣州12月30日12時生效），地圖換乘站只顯示一個站名。",
         ],
         "en": [
-            "Fast Line 6⇔22 transfer at Yunhe Shangwuqu, now preferred; fixes track-diagram mix-ups and a stray back button.",
+            "Pink theme reverts to blue at midnight on Dec 27; updated Shijiazhuang map and new Guangzhou (from Dec 30, 12:00), Qingdao, Fuzhou and Changchun sections; interchange stations show one name label on the map.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -77,7 +77,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C85" else { return nil }
+        guard build == "26C86" else { return nil }
         return Self.c35Lines[language]
     }
 

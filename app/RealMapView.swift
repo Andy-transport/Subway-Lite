@@ -2191,6 +2191,14 @@ final class RealMapStore: ObservableObject {
         /// under the Chinese name in the selected station's
         /// glass label (user 2026-12-17).
         var englishName: String = ""
+        /// Name-label dedupe (user 2026-12-26: 换乘站两个点
+        /// 只显示一个站名，如十里河）: an interchange drawn
+        /// as a main pin plus per-line platform pins (and
+        /// same-named construction pins) keeps the name
+        /// chip on the FIRST pin of that name only; the
+        /// other dots stay, tappable, without a repeated
+        /// label. Set in computeStationPins.
+        var showNameLabel: Bool = true
     }
 
     // MARK: Smooth (Catmull-Rom) line drawing
@@ -5946,7 +5954,7 @@ final class RealMapStore: ObservableObject {
                               englishName: e.stationEnglishName(st.n) ?? "")
         }
         // Per-line pins (C47): an offset interchange line
-        // gets its own dot + name label at its platform
+        // gets its own dot at its platform (name label deduped to the main pin, C86)
         // （平安里 19号线粉线站台、东直门 13号线框中心轨道）,
         // ringed in that line's colour only; the main pin
         // keeps the multi-line ring. Same station name, so
@@ -5978,6 +5986,18 @@ final class RealMapStore: ObservableObject {
         }
         pins.append(contentsOf: constructionStationPins(
             operatingNames: Set(pins.map { $0.name })))
+        // Name-label dedupe: first pin of each station
+        // name (the main interchange pin, appended before
+        // the per-line platform pins) keeps the label;
+        // later same-name pins draw dot-only.
+        var labelledNames: Set<String> = []
+        for i in pins.indices {
+            if labelledNames.contains(pins[i].name) {
+                pins[i].showNameLabel = false
+            } else {
+                labelledNames.insert(pins[i].name)
+            }
+        }
         return pins
     }
 
@@ -6790,7 +6810,8 @@ struct RealMap17View: View {
                 // off the line crossing. Heights here must match
                 // RealMapPinView: dot 10/6, spacing 1, label
                 // chip 17 (13 text + 2×2 padding).
-                let labelShown = showLabels || store.selected == pin.name
+                let labelShown = pin.showNameLabel
+                    && (showLabels || store.selected == pin.name)
                 let d: CGFloat = pin.interchange ? 10 : 6
                 // Selected chip is taller (bilingual, see
                 // RealMapPinView): 32 with an English name,
@@ -7659,7 +7680,8 @@ struct RealMap16View: UIViewRepresentable {
                 v.isHidden = !(showPins || selected || endpoint)
                 configureSelected(v, pin: a.pin, selected: selected)
                 if let label = v.subviews.first(where: { $0.tag == 77 }) {
-                    label.isHidden = !(showLabels || selected)
+                    label.isHidden = !(a.pin.showNameLabel
+                        && (showLabels || selected))
                 }
             }
         }
@@ -7852,7 +7874,8 @@ struct RealMap16View: UIViewRepresentable {
             view.isHidden = !(span < realMapPinSpanThreshold || selected
                 || store.fromStationName == ann.pin.name
                 || store.toStationName == ann.pin.name)
-            chip.isHidden = !(span < realMapLabelSpanThreshold || selected)
+            chip.isHidden = !(ann.pin.showNameLabel
+                && (span < realMapLabelSpanThreshold || selected))
             return view
         }
 

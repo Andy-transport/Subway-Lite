@@ -94,7 +94,7 @@ enum SettingsData {
         UpcomingLine(key: "sjz5", cityKey: "sjz", badge: "5", colorHex: "FF8C00", dateKey: "2027end", km: "", stations: "", interchanges: "", approx: false),
         UpcomingLine(key: "sjz6", cityKey: "sjz", badge: "6", colorHex: "00CED1", dateKey: "2027end", km: "", stations: "", interchanges: "", approx: false),
     ]
-    static func upcoming(for cityKey: String) -> [UpcomingLine] { upcomingLines.filter { $0.cityKey == cityKey } }
+    static func upcoming(for cityKey: String) -> [UpcomingLine] { upcomingLines.filter { $0.cityKey == cityKey && !(($0.key == "gz12" || $0.key == "gz13") && GzDec30.active) } }
 
     struct RankingRow { let rank: Int; let name: String; let km: String; let cityKey: String; let colorHex: String; let source: String; let date: String; let note: String }
     // Overall data cutoff for the ranking page footer (2026-12-05 user:
@@ -176,5 +176,5 @@ enum SettingsData {
     /// Train string matching MetroTrainBuild in Info.plist
     /// (CFBundleVersion is its numeric form: 26A57 -> 26.1.57,
     /// A=1, future B=2, ...). Keep in step at each bump.
-    static let fallbackBuild = "26C85"
+    static let fallbackBuild = "26C86"
 }
