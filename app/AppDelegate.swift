@@ -2804,7 +2804,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         let tab = tabKeys.contains(currentTab) ? currentTab : "transfer"
         let bjTypeRaw = settingsStore?.bjMapType
             ?? d.string(forKey: "metro-bj-maptype") ?? "track"
-        let bjType = ["track", "line", "plan"].contains(bjTypeRaw) ? bjTypeRaw : "track"
+        // C83: legacy stored 'line' normalizes to 'plan' (the
+        // current 线路图 face) so two devices with different
+        // stored values cannot land on different artwork.
+        let bjType = (bjTypeRaw == "line" || bjTypeRaw == "plan") ? "plan" : "track"
         return """
         window._metroBuildVersion = '\(buildEscaped)'; \
         window._metroWelcomeSeen = \(welcomeSeenResolved()); \
@@ -11282,6 +11285,14 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
                 applyBadge(which: which, line: line)
             }
             updateClearButtons()
+            // Native ride-page store too (2026-12-26: 地图
+            // 选完车站后乘车页不显示车站）: this mirror only
+            // wrote the old shell fields; with one end set
+            // the user stays on the map and a manual 乘车
+            // tap never pulls the web endpoints back.
+            adoptPickedEndpoint(isFrom: which == "from",
+                                name: name,
+                                lineKey: line?["key"] as? String)
             view.endEditing(true)
         } else if message.name == "fastNote",
                   let dict = message.body as? [String: Any] {

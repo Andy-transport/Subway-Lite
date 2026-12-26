@@ -271,8 +271,9 @@ extension MapViewController: TransferBridge {
                 dismissNativeRealMap()
             }
             if currentCity == "bj" {
-                settingsStore?.bjMapType = "line"
-                UserDefaults.standard.set("line", forKey: "metro-bj-maptype")
+                // C82: Beijing 线路图 face is 'plan' artwork.
+                settingsStore?.bjMapType = "plan"
+                UserDefaults.standard.set("plan", forKey: "metro-bj-maptype")
             }
             cityPill.menu = cityMenu()
         }
@@ -388,6 +389,32 @@ extension MapViewController: TransferBridge {
                 toLineKey: dict["toLine"] as? String)
             _ = self
         }
+    }
+
+    /// Adopt one map-picked endpoint into the native store
+    /// immediately (user 2026-12-26: 地图选完车站后乘车页
+    /// 不显示车站）. The web state alone is not enough:
+    /// setting one end stays on the map, and a manual tap
+    /// on the 乘车 tab presents with webInitiated=false,
+    /// which never pulls the web endpoints back — the
+    /// picked station showed nowhere. Same store-creation
+    /// backstop as pullWebEndpointsToTransferStore.
+    func adoptPickedEndpoint(isFrom: Bool, name: String,
+                             lineKey: String?) {
+        guard !name.isEmpty else { return }
+        if transferStore == nil {
+            let s = TransferStore()
+            s.bridge = self
+            transferStore = s
+        }
+        guard let store = transferStore else { return }
+        store.bridge = self
+        store.syncFromShell()
+        store.adoptWebEndpoints(
+            fromName: isFrom ? name : nil,
+            fromLineKey: isFrom ? lineKey : nil,
+            toName: isFrom ? nil : name,
+            toLineKey: isFrom ? nil : lineKey)
     }
 
     // MARK: Present / dismiss the native Transfer page

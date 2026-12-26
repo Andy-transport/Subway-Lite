@@ -707,11 +707,16 @@ final class SettingsStore: ObservableObject {
         if let v = d.object(forKey: "metro-info-refresh") as? Bool {
             infoRefresh = v
         }
-        // Switch off = no 建设图 anywhere: a remembered plan
-        // map type falls back to 配线图 (menu entry hidden too).
-        if !planSearch && bjMapType == "plan" {
-            bjMapType = "track"
-            d.set("track", forKey: "metro-bj-maptype")
+        // C82: 'plan' artwork IS Beijing's 线路图 now, always
+        // reachable — the 建设图检索 switch gates construction
+        // search/data only, never the face. (The old fallback
+        // flipped the native store to 'track' without telling
+        // the web, so the menu checked 配线图 while the pane
+        // still drew the 线路图 artwork, 2026-12-26 report.)
+        // A stored legacy 'line' normalizes to 'plan'.
+        if bjMapType == "line" {
+            bjMapType = "plan"
+            d.set("plan", forKey: "metro-bj-maptype")
         }
         // Login removed (26A18): drop any profile saved by older
         // builds instead of keeping it around unread.
@@ -726,11 +731,13 @@ final class SettingsStore: ObservableObject {
             if let v = result as? Bool { DispatchQueue.main.async { self?.nearbySmart = v } }
         }
         bridge?.settingsEvaluateJS("window.metroApp ? window.metroApp.bjMapType : null") { [weak self] result in
-            if let v = result as? String, ["track", "line", "plan"].contains(v),
-               !(v == "plan" && !(self?.planSearch ?? false)) {
+            if let v = result as? String, ["track", "line", "plan"].contains(v) {
+                // C82: 'plan' = 线路图 face, adopted regardless
+                // of the 建设图检索 switch; legacy 'line' -> 'plan'.
+                let t = v == "track" ? "track" : "plan"
                 DispatchQueue.main.async {
-                    self?.bjMapType = v
-                    UserDefaults.standard.set(v, forKey: "metro-bj-maptype")
+                    self?.bjMapType = t
+                    UserDefaults.standard.set(t, forKey: "metro-bj-maptype")
                 }
             }
         }
@@ -1031,8 +1038,10 @@ final class SettingsStore: ObservableObject {
     }
 
     func setBjMapType(_ type: String) {
-        // 建设图 unreachable while the 建设图检索 switch is off.
-        let t = (type == "line" || (type == "plan" && planSearch)) ? type : "track"
+        // C82: 线路图 ('plan', former 建设图 artwork) always
+        // reachable; legacy 'line' lands there too. Only
+        // 'track' （配线图， SierraQin original) is the other face.
+        let t = (type == "line" || type == "plan") ? "plan" : "track"
         bjMapType = t
         UserDefaults.standard.set(t, forKey: "metro-bj-maptype")
         // Write the web's localStorage too, then run its picker so an
@@ -1075,11 +1084,9 @@ final class SettingsStore: ObservableObject {
             "try{window.localStorage.setItem('metro-plan-search','\(on ? "1" : "0")')}catch(e){};" +
             "window.__setPlanSearch && window.__setPlanSearch(\(on))",
             completion: nil)
-        // Off also closes the 建设图 itself: leave plan mode
-        // (the line-map menu entry hides with the switch).
-        if !on && bjMapType == "plan" {
-            setBjMapType("track")
-        }
+        // C82: turning 建设图检索 off no longer leaves the
+        // 'plan' face — it is the 线路图 now. Construction
+        // search/data still gates on the switch elsewhere.
         bridge?.settingsPlanSearchChanged(on)
     }
 

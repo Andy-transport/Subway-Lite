@@ -152,6 +152,16 @@ def main():
     # on bj18) and rerouted 13号线 龙泽-上地, so no correction is
     # needed here any more: 龙泽西 is 18号线 only, 西二旗 is
     # 13号线/昌平线, exactly as drawn.
+    # C83 (user photo 2026-12-26, Line 22 station-name
+    # translations checked station by station): the RMP
+    # source misspells 国农港 'Agricultral' and drops the
+    # space in 北运河东 'Beiyunhe Dong(E)'. Lock the
+    # corrected English names so regeneration keeps them.
+    EN_FIX = {'国农港': 'Agricultural Innovation Hub',
+              '北运河东': 'Beiyunhe Dong (E)'}
+    for nm, en in EN_FIX.items():
+        if nm in stations:
+            stations[nm]['en'] = en
     existing = {s['n']: s for s in json.load(open(os.path.join(ROOT, 'web/stations.json')))}
     out = []
     for name in sorted(stations):

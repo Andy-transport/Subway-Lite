@@ -226,6 +226,12 @@ extension MapViewController: RealMapBridge {
             + "a.\(which)Query=a.\(which)Station?a.stName(a.\(which)Station):'';"
             + "a.\(which)Line=null;})()"
         webView.evaluateJavaScript(js, completionHandler: nil)
+        // Native store too, not just web state: one end set
+        // stays on the map, and a manual 乘车 tap presents
+        // webInitiated=false (no pull), so the pick would
+        // not show on the ride page (2026-12-26).
+        adoptPickedEndpoint(isFrom: isFrom, name: stationName,
+                            lineKey: nil)
         // Stay on the map after setting one end (user
         // 2026-12-17: 设为出发站不立即跳转，留在地图
         // 继续选到达站）; jump to the transfer tab only
