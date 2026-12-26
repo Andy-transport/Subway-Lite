@@ -59,13 +59,13 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "粉色主题12月27日零点自动恢复蓝色，更新石家庄线路图，接入广州、青岛、福州、长春新开通段（广州12月30日12时生效），地图换乘站只显示一个站名。",
+            "粉色主题12月27日零点自动恢复蓝色，更新石家庄线路图，接入广州、青岛、福州、长春新开通段（广州12月30日12时生效），地图换乘站只显示一个站名，修复济南地铁图无法滑动。",
         ],
         "zh-Hant": [
-            "粉色主題12月27日零點自動恢復藍色，更新石家莊線路圖，接入廣州、青島、福州、長春新開通段（廣州12月30日12時生效），地圖換乘站只顯示一個站名。",
+            "粉色主題12月27日零點自動恢復藍色，更新石家莊線路圖，接入廣州、青島、福州、長春新開通段（廣州12月30日12時生效），地圖換乘站只顯示一個站名，修復濟南地鐵圖無法滑動。",
         ],
         "en": [
-            "Pink theme reverts to blue at midnight on Dec 27; updated Shijiazhuang map and new Guangzhou (from Dec 30, 12:00), Qingdao, Fuzhou and Changchun sections; interchange stations show one name label on the map.",
+            "Pink theme reverts to blue at midnight on Dec 27; updated Shijiazhuang map and new Guangzhou (from Dec 30, 12:00), Qingdao, Fuzhou and Changchun sections; interchange stations show one name label on the map; fixed the Jinan map not panning.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
