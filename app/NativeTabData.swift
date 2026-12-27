@@ -24,13 +24,24 @@ final class NativeCityDataCache {
         // flips at activation and at weekday↔weekend
         // first-train changes, so a process running across
         // midnight never serves the stale table.
-        let key = city == "sjz" ? city + "|" + SjzLine1Dec26.stamp : (city == "gz" ? city + "|" + GzDec30.stamp : (city == "jn" ? city + "|" + JnDec27.stamp : (city == "nb" ? city + "|" + NbDec28.stamp : (city == "hz" ? city + "|" + HzDec30.stamp : city))))
+        let key = city == "sjz" ? city + "|" + SjzLine1Dec26.stamp : (city == "gz" ? city + "|" + GzDec30.stamp : (city == "jn" ? city + "|" + JnDec27.stamp : (city == "nb" ? city + "|" + NbDec28.stamp : (city == "hz" ? city + "|" + HzDec30.stamp : (city == "bj" && Dec2026MapSwitch.active ? "bj|dec2026" : city)))))
         if let hit = cache[key] {
             DispatchQueue.main.async { completion(hit) }
             return
         }
         queue.async { [weak self] in
-            let data = TransferDataLoader.loadCity(city)
+            // 22号线 opened 2026-12-26: base routes.json has no
+            // "22" line (it rides in via BjPlanData.augmented),
+            // so bare-cache consumers （客流徽章/条、交通函数、
+            // 时刻表） missed it entirely — grey flow chip, no
+            // 22 in 交通函数. Serve the December (22-only)
+            // variant as the ordinary Beijing data set from
+            // the opening date; augmented() is idempotent for
+            // the faces that augment again (search/乘车/地图）.
+            let loaded = TransferDataLoader.loadCity(city)
+            let data = (city == "bj" && Dec2026MapSwitch.active)
+                ? loaded.map { BjPlanData.augmented($0, dec2026Only: true) }
+                : loaded
             DispatchQueue.main.async {
                 if let data = data { self?.cache[key] = data }
                 completion(data)
