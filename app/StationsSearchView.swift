@@ -2640,6 +2640,8 @@ enum ShortRoutePalette {
 // Geometry is the caller's frame (chip 24x20 -> 20pt circle,
 // legend 11pt), unchanged from the solid version.
 struct TintedGlassCircle: View {
+    // C95: glass disc is decoration only — never intercept
+    // taps meant for the minute chip button above it.
     @ObservedObject private var glass = GlassTintModel.shared
     @Environment(\.colorScheme) private var colorScheme
     let color: Color
@@ -4075,6 +4077,23 @@ struct StationsFullDayTimetableView: View {
                 }
             }
         }
+        // C95 (2026-12-27 user screenshot): tinted-glass
+        // minutes （区间车绿圈 etc.) could not be tapped in
+        // pick-a-train mode — pickUsable disabled every
+        // short-route train that does not reach the alighting
+        // station, while ordinary minutes stayed tappable.
+        // Glass chips are now tappable exactly like ordinary
+        // minutes (picking one re-times the trip to that
+        // train; the anchored engine re-checks coverage);
+        // the dimmed fill still marks trains that do not
+        // reach the alighting station. The glass layer also
+        // stops intercepting hits so the tap always lands
+        // on the button.
+        let isGlassChip = dwellHex != nil
+            || table.express[key] != nil
+            || table.origin[key] != nil
+            || table.terminus[key] != nil
+            || table.short.contains(key)
         if pickEnabled(weekend: weekend), let onPick = onPickSvcMin {
             Button {
                 onPick(pickSvcMin)
@@ -4085,7 +4104,7 @@ struct StationsFullDayTimetableView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!pickUsable)
+            .disabled(!pickUsable && !isGlassChip)
             .overlay {
                 if pickCurrentSvcMin == pickSvcMin {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
