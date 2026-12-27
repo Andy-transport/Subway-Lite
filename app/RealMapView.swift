@@ -571,9 +571,9 @@ final class RealMapStore: ObservableObject {
         }
         constructionCity = c
         let urls = [
-            "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Lite@test/structure/construction-progress.json",
-            "https://fastly.jsdelivr.net/gh/Andy-transport/Subway-Lite@test/structure/construction-progress.json",
-            "https://raw.githubusercontent.com/Andy-transport/Subway-Lite/test/structure/construction-progress.json",
+            "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Tools@test/structure/construction-progress.json",
+            "https://fastly.jsdelivr.net/gh/Andy-transport/Subway-Tools@test/structure/construction-progress.json",
+            "https://raw.githubusercontent.com/Andy-transport/Subway-Tools/test/structure/construction-progress.json",
         ]
         func tryNext(_ i: Int) {
             guard i < urls.count, let u = URL(string: urls[i]) else {
