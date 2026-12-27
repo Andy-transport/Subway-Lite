@@ -97,15 +97,15 @@ enum SettingsData {
     ]
     static func upcoming(for cityKey: String) -> [UpcomingLine] { upcomingLines.filter { $0.cityKey == cityKey && !(($0.key == "gz12" || $0.key == "gz13") && GzDec30.active) && !($0.key == "jn6" && JnDec27.active) && !($0.key == "nb10" && NbDec28.active) && !($0.key == "hz10" && HzDec30.active) } }
 
-    struct RankingRow { let rank: Int; let name: String; let km: String; let cityKey: String; let colorHex: String; let source: String; let date: String; let note: String }
+    struct RankingRow { let rank: Int; let name: String; let km: String; let cityKey: String; let colorHex: String; let source: String; let date: String; let note: String; var kmNext: String = ""; var kmFrom: String = "" }
     // Overall data cutoff for the ranking page footer (2026-12-05 user:
     // per-row sources removed, one unified 截止时间 line at the bottom).
     // Re-added 2026-12-05 after the new-cities wiring restore clobbered it.
-    static let rankingCutoff = "2026-11-19"
+    static let rankingCutoff = "2026-12-27"
     static let ranking: [RankingRow] = [
-        RankingRow(rank: 1, name: "北京", km: "909.0", cityKey: "bj", colorHex: "005ab4", source: "", date: "", note: ""),
+        RankingRow(rank: 1, name: "北京", km: "987", cityKey: "bj", colorHex: "005ab4", source: "", date: "", note: ""),
         RankingRow(rank: 2, name: "上海", km: "881.5", cityKey: "sh", colorHex: "e60012", source: "", date: "", note: ""),
-        RankingRow(rank: 3, name: "广州", km: "772.6", cityKey: "gz", colorHex: "edcf3b", source: "", date: "", note: ""),
+        RankingRow(rank: 3, name: "广州", km: "772.6", cityKey: "gz", colorHex: "edcf3b", source: "", date: "", note: "", kmNext: "814", kmFrom: "2026-12-30T12:00:00+08:00"),
         RankingRow(rank: 4, name: "成都", km: "719.6", cityKey: "cd", colorHex: "0f0f96", source: "", date: "", note: ""),
         RankingRow(rank: 5, name: "深圳", km: "653.7", cityKey: "sz", colorHex: "00a051", source: "", date: "", note: ""),
         RankingRow(rank: 6, name: "武汉", km: "624.0", cityKey: "wh", colorHex: "0067a4", source: "", date: "", note: ""),
@@ -118,12 +118,12 @@ enum SettingsData {
         RankingRow(rank: 13, name: "青岛", km: "374.0", cityKey: "qd", colorHex: "317c5b", source: "", date: "", note: ""),
         RankingRow(rank: 14, name: "苏州", km: "355.4", cityKey: "su", colorHex: "64b735", source: "", date: "", note: ""),
         RankingRow(rank: 15, name: "沈阳", km: "314.2", cityKey: "sy", colorHex: "d4b686", source: "", date: "", note: ""),
-        RankingRow(rank: 16, name: "宁波", km: "296.8", cityKey: "", colorHex: "宁波市政府（英文版）", source: "", date: "", note: ""),
+        RankingRow(rank: 16, name: "宁波", km: "360", cityKey: "", colorHex: "宁波市政府（英文版）", source: "", date: "", note: "", kmNext: "419", kmFrom: "2026-12-28T06:30:00+08:00"),
         RankingRow(rank: 17, name: "合肥", km: "275.5", cityKey: "hf", colorHex: "e71f24", source: "", date: "", note: ""),
         RankingRow(rank: 18, name: "大连", km: "237.1", cityKey: "dl", colorHex: "0d579a", source: "", date: "", note: ""),
         RankingRow(rank: 19, name: "长沙", km: "230.6", cityKey: "cs", colorHex: "e60012", source: "", date: "", note: ""),
-        RankingRow(rank: 20, name: "济南", km: "217.9", cityKey: "jn", colorHex: "0079c3", source: "", date: "", note: ""),
-        RankingRow(rank: 21, name: "长春", km: "194.1", cityKey: "cc", colorHex: "e50011", source: "", date: "", note: ""),
+        RankingRow(rank: 20, name: "济南", km: "233", cityKey: "jn", colorHex: "0079c3", source: "", date: "", note: ""),
+        RankingRow(rank: 21, name: "长春", km: "201.9", cityKey: "cc", colorHex: "e50011", source: "", date: "", note: ""),
         RankingRow(rank: 22, name: "昆明", km: "165.9", cityKey: "km", colorHex: "da322a", source: "", date: "", note: ""),
         RankingRow(rank: 23, name: "南昌", km: "160.2", cityKey: "nc", colorHex: "e60039", source: "", date: "", note: ""),
         RankingRow(rank: 24, name: "佛山", km: "153.1", cityKey: "", colorHex: "佛山新闻传媒中心", source: "", date: "", note: ""),
@@ -145,6 +145,32 @@ enum SettingsData {
         RankingRow(rank: 40, name: "洛阳", km: "43.5", cityKey: "ly", colorHex: "c4608c", source: "", date: "", note: ""),
         RankingRow(rank: 41, name: "乌鲁木齐", km: "39.5", cityKey: "", colorHex: "中文维基", source: "", date: "", note: ""),
         RankingRow(rank: 42, name: "兰州", km: "33.5", cityKey: "", colorHex: "兰州市轨道交通有限公司官网", source: "", date: "", note: ""),    ]
+
+    /// 26C92 year-end mileage: gated kmNext values switch on
+    /// their opening moment (Guangzhou 2026-12-30 12:00,
+    /// Ningbo 2026-12-28 06:30, Asia/Shanghai); rows sort by
+    /// the effective value and renumber, mirroring the web
+    /// rankingDisplay. Cities without an official new total
+    /// keep the old value.
+    static var rankingDisplay: [RankingRow] {
+        let fmt = ISO8601DateFormatter()
+        let now = Date()
+        let effective = ranking.map { row -> RankingRow in
+            var r = row
+            if !row.kmNext.isEmpty, let from = fmt.date(from: row.kmFrom), now >= from {
+                r = RankingRow(rank: row.rank, name: row.name, km: row.kmNext,
+                               cityKey: row.cityKey, colorHex: row.colorHex,
+                               source: row.source, date: row.date, note: row.note)
+            }
+            return r
+        }
+        return effective.sorted { (Double($0.km) ?? 0) > (Double($1.km) ?? 0) }
+            .enumerated().map { i, row in
+                RankingRow(rank: i + 1, name: row.name, km: row.km,
+                           cityKey: row.cityKey, colorHex: row.colorHex,
+                           source: row.source, date: row.date, note: row.note)
+            }
+    }
 
     struct ReleaseNote { let version: String; let date: String; let lines: [[String]]; let updateLines: [[String]] }
     /// First release only (user 2026-12-09): the latest build is
@@ -177,5 +203,5 @@ enum SettingsData {
     /// Train string matching MetroTrainBuild in Info.plist
     /// (CFBundleVersion is its numeric form: 26A57 -> 26.1.57,
     /// A=1, future B=2, ...). Keep in step at each bump.
-    static let fallbackBuild = "26C91"
+    static let fallbackBuild = "26C92"
 }

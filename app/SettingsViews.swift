@@ -3264,7 +3264,7 @@ struct RankingView: View {
 
     var body: some View {
         List {
-            ForEach(SettingsData.ranking, id: \.rank) { row in
+            ForEach(SettingsData.rankingDisplay, id: \.rank) { row in
                 HStack(spacing: 12) {
                     Text("\(row.rank)").font(.headline).frame(width: 28, alignment: .trailing)
                         .foregroundColor(row.rank <= 3 ? .accentColor : .primary)

@@ -59,13 +59,13 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "济南线网图修复。",
+            "修复北京配线图点站，更新运营里程。",
         ],
         "zh-Hant": [
-            "濟南線網圖修復。",
+            "修復北京配線圖點站，更新營運里程。",
         ],
         "en": [
-            "Jinan network map fixed.",
+            "Fixed station tapping on the Beijing track diagram; operating mileage updated.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -77,7 +77,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26C91" else { return nil }
+        guard build == "26C92" else { return nil }
         return Self.c35Lines[language]
     }
 
