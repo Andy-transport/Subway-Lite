@@ -72,7 +72,6 @@ enum SettingsData {
 
     struct UpcomingLine { let key: String; let cityKey: String; let badge: String; let colorHex: String; let dateKey: String; let km: String; let stations: String; let interchanges: String; let approx: Bool }
     static let upcomingLines: [UpcomingLine] = [
-        UpcomingLine(key: "bj22", cityKey: "bj", badge: "22", colorHex: "F4C1CA", dateKey: "2026", km: "", stations: "20", interchanges: "", approx: false),
         UpcomingLine(key: "bjjx", cityKey: "bj", badge: "R1", colorHex: "8E8E93", dateKey: "2027y", km: "86.21", stations: "8", interchanges: "1", approx: false),
         UpcomingLine(key: "bj1z", cityKey: "bj", badge: "1", colorHex: "8E8E93", dateKey: "2027y", km: "21", stations: "10", interchanges: "3", approx: false),
         UpcomingLine(key: "sh22", cityKey: "sh", badge: "22", colorHex: "401AA6", dateKey: "2027y", km: "42.9", stations: "8", interchanges: "", approx: true),
@@ -90,7 +89,6 @@ enum SettingsData {
         UpcomingLine(key: "tjZ2", cityKey: "tj", badge: "Z2", colorHex: "006BA6", dateKey: "2027", km: "", stations: "", interchanges: "", approx: false),
         // Shijiazhuang (user 2026-12-20): opening dates only, km/stations
         // not confirmed here so left blank; colours per station signage.
-        UpcomingLine(key: "sjz1p2p3", cityKey: "sjz", badge: "1", colorHex: "E31D32", dateKey: "2026", km: "", stations: "", interchanges: "", approx: false),
         UpcomingLine(key: "sjz4", cityKey: "sjz", badge: "4", colorHex: "9400D3", dateKey: "2027-09", km: "", stations: "", interchanges: "", approx: false),
         UpcomingLine(key: "sjz5", cityKey: "sjz", badge: "5", colorHex: "FF8C00", dateKey: "2027end", km: "", stations: "", interchanges: "", approx: false),
         UpcomingLine(key: "sjz6", cityKey: "sjz", badge: "6", colorHex: "00CED1", dateKey: "2027end", km: "", stations: "", interchanges: "", approx: false),
