@@ -1489,7 +1489,7 @@ fi
   --platform iphoneos \
   --minimum-deployment-target 16.0 \
   --target-device iphone --target-device ipad \
-  --app-icon AppIcon \
+  --app-icon AppIconBlue \
   --output-partial-info-plist "$ICON_PARTIAL" \
   "$ICON_XCASSETS"
 if [ ! -f "$APP_DIR/Assets.car" ]; then
@@ -1528,10 +1528,10 @@ for i, ch in enumerate(out.stdout):
         if depth == 0 and start is not None:
             blocks.append(out.stdout[start:i + 1])
             start = None
-if not any("AppIcon" in b and "UIAppearanceDark" in b for b in blocks):
-    sys.exit("ERROR: Assets.car has no dark AppIcon rendition "
+if not any("AppIconBlue" in b and "UIAppearanceDark" in b for b in blocks):
+    sys.exit("ERROR: Assets.car has no dark AppIconBlue rendition "
              "(actool dropped the dark appearance again)")
-print("verified: Assets.car contains a dark AppIcon rendition")
+print("verified: Assets.car contains a dark AppIconBlue rendition")
 PYEOF
 python3 - "$APP_DIR/Info.plist" "$ICON_PARTIAL" <<'PYEOF'
 import plistlib, sys
@@ -1543,8 +1543,8 @@ for key in ("CFBundleIcons", "CFBundleIcons~ipad", "CFBundleIconName"):
     if key in partial:
         merged[key] = partial[key]
 primary = (merged.get("CFBundleIcons") or {}).get("CFBundlePrimaryIcon") or {}
-if primary.get("CFBundleIconName") != "AppIcon":
-    sys.exit("ERROR: actool partial plist lacks CFBundleIcons > CFBundlePrimaryIcon > CFBundleIconName == 'AppIcon': %r" % (partial,))
+if primary.get("CFBundleIconName") != "AppIconBlue":
+    sys.exit("ERROR: actool partial plist lacks CFBundleIcons > CFBundlePrimaryIcon > CFBundleIconName == 'AppIconBlue': %r" % (partial,))
 alternates = (merged.get("CFBundleIcons") or {}).get("CFBundleAlternateIcons") or {}
 if alternates:
     sys.exit("ERROR: actool partial plist carries alternate icons %r - blue primary build ships none (pink/BlueIcon retired)" % (sorted(alternates),))
@@ -1582,6 +1582,14 @@ for name, px in (("AppIcon60x60@3x.png", 180),
         if (w, h) != (px, px):
             sys.exit("ERROR: %s is %dx%d, expected %d" % (variant, w, h, px))
 print("verified: loose primary icons are the blue artwork, all sizes")
+# 26C93 icon-cache bust: mirror every loose icon under the
+# AppIconBlue name the renamed catalog set declares, so
+# CFBundleIconFiles (AppIconBlue60x60 / 76x76) resolve and
+# ASC extracts the blue artwork under a fresh asset name.
+import shutil
+for f in sorted(app.glob("AppIcon*.png")):
+    shutil.copyfile(f, app / ("AppIconBlue" + f.name[len("AppIcon"):]))
+print("mirrored loose icons as AppIconBlue*")
 PYEOF2
 
 # Watch icon catalog: same 1024 master (app/icons.json), single-

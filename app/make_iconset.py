@@ -44,16 +44,24 @@ def png_size(raw, filename):
 # blue now). AppDelegate clears any stale alternate
 # (BlueIcon / Dec26Icon) back to this primary on launch.
 # (icons.json key, output, appearances)
+# 26C93: icon set renamed AppIcon -> AppIconBlue. The
+# artwork has been blue since C90 (loose files, Assets.car
+# and the ASC build icon all verified blue), but the
+# TestFlight list kept showing the C82-C89 pink primary —
+# a sticky per-app icon cache keyed by the icon name.
+# A new primary icon name forces ASC/TestFlight to
+# re-extract and re-cache the blue artwork. build.sh
+# mirrors the loose files under the new name too.
 VARIANTS = [
-    ("AppIcon1024.png", "AppIcon.png", None),
-    ("AppIcon1024~dark.png", "AppIcon-Dark.png",
+    ("AppIcon1024.png", "AppIconBlue.png", None),
+    ("AppIcon1024~dark.png", "AppIconBlue-Dark.png",
      [{"appearance": "luminosity", "value": "dark"}]),
 ]
 
 OUT = pathlib.Path(sys.argv[1])
 DATA = json.loads((pathlib.Path(__file__).resolve().parent / "icons.json").read_text(encoding="utf-8"))
 
-iconset = OUT / "AppIcon.appiconset"
+iconset = OUT / "AppIconBlue.appiconset"
 iconset.mkdir(parents=True, exist_ok=True)
 
 images = []

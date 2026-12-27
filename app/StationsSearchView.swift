@@ -3900,9 +3900,15 @@ struct StationsFullDayTimetableView: View {
             // (user 2026-12-17: 契合线路标识色).
             Text(String(format: "%02d", row.hour))
                 .font(.title3.weight(.semibold).monospacedDigit())
-                .foregroundColor(engine.data.lines[lineKey]
-                    .map { transferColor(fromHex: $0.color) }
-                    ?? .primary)
+                // Route-detail pick timetable (2026-12-27
+                // user screenshot): hour in the normal text
+                // colour — the 22 pink read as unloaded.
+                // Station-page grid keeps the line colour.
+                .foregroundColor(pickEnabled(weekend: weekend)
+                    ? .primary
+                    : (engine.data.lines[lineKey]
+                        .map { transferColor(fromHex: $0.color) }
+                        ?? .primary))
                 .frame(width: 34, alignment: .leading)
                 .padding(.top, 4)
             // B88 (user 2026-12-18 21时圈图): vertical
@@ -3946,8 +3952,14 @@ struct StationsFullDayTimetableView: View {
                 || pickSvcMin >= pickReadySvcMin!)
         let dimmed = pickEnabled(weekend: weekend)
             && !pickUsable && pickCurrentSvcMin != pickSvcMin
-        let digitColor: Color = dimmed ? .secondary : .primary
-        let fillOpacity: Double = dimmed ? 0.35 : 1
+        // 2026-12-27 user screenshot (route-detail 22
+        // timetable): dimmed short-route circles read as
+        // unloaded — grey digits on a whisper of green.
+        // Keep digits at full primary and the tint clearly
+        // visible; unusable minutes stay distinguishable
+        // by the lighter fill + disabled tap, legend kept.
+        let digitColor: Color = .primary
+        let fillOpacity: Double = dimmed ? 0.7 : 1
         // Short-route tinted-glass circles unchanged
         // (user 2026-12-17): same palette, alpha and
         // digit-colour rule as before the relayout.
@@ -4013,7 +4025,7 @@ struct StationsFullDayTimetableView: View {
             let hex = ShortRoutePalette.adjusted(
                 paletteHex, dark: colorScheme == .dark)
             circled
-                .foregroundColor(dimmed ? .secondary
+                .foregroundColor(dimmed ? .primary
                     : StationsDirRow.glassTextColor(
                         hex, dark: colorScheme == .dark,
                         glassEnabled: true))
@@ -4029,7 +4041,7 @@ struct StationsFullDayTimetableView: View {
             // circled minutes above keep their circle.
             Text(String(format: "%02d", minute))
                 .font(.subheadline.weight(.bold).monospacedDigit())
-                .foregroundColor(dimmed ? .secondary : .white)
+                .foregroundColor(dimmed ? .primary : .white)
                 .frame(width: 34, height: 26)
                 .background(Color.blue.opacity(fillOpacity), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         } else {
