@@ -555,6 +555,7 @@ final class RealMapStore: ObservableObject {
     // set does not carry yet (drawn status from the
     // packed coordinates, like every other entry).
     private var constructionCity: String?
+    private var constructionFetchAt: Date?
     func loadConstructionEntries(city c: String) {
         // Seed + cache first so colours are never empty
         // while the cloud copy is in flight.
@@ -565,40 +566,42 @@ final class RealMapStore: ObservableObject {
             // premature 暂无 for a cloud-only city.
             constructionLoaded = false
         }
-        guard constructionCity != c else {
+        // Same city re-entry re-races at most once a minute
+        // (C94 refresh logic; the old guard fetched once per
+        // city per launch and never refreshed).
+        if constructionCity == c, let at = constructionFetchAt,
+           Date().timeIntervalSince(at) < 60 {
             constructionLoaded = true
             return
         }
         constructionCity = c
-        let urls = [
-            "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Tools@test/structure/construction-progress.json",
-            "https://fastly.jsdelivr.net/gh/Andy-transport/Subway-Tools@test/structure/construction-progress.json",
-            "https://raw.githubusercontent.com/Andy-transport/Subway-Tools/test/structure/construction-progress.json",
-        ]
-        func tryNext(_ i: Int) {
-            guard i < urls.count, let u = URL(string: urls[i]) else {
-                self.constructionLoaded = true
-                return
-            }
-            URLSession.shared.dataTask(with: u) { [weak self] data, _, _ in
-                DispatchQueue.main.async {
-                    guard let self = self else { return }
-                    if let data = data,
-                       let list = try? JSONDecoder().decode(
-                           [ConstructionEntry].self, from: data) {
-                        UserDefaults.standard.set(
-                            data, forKey: "metro-construction-json")
-                        // City may have switched mid-flight;
-                        // apply for the city now showing.
-                        self.applyConstructionEntries(
-                            city: self.city, cloud: list)
-                    } else {
-                        tryNext(i + 1)
-                    }
+        constructionFetchAt = Date()
+        // C94: all-source race via RemoteData (raw origin
+        // wins, same-stamp score arbitrates mirrors) instead
+        // of the old cdn -> fastly -> raw first-good chain.
+        Task { [weak self] in
+            let data = await RemoteData.fetch(
+                path: "construction-progress.json",
+                forceRefresh: true, timeout: 15,
+                validate: {
+                    (try? JSONDecoder().decode(
+                        [ConstructionEntry].self, from: $0)) != nil
+                })
+            await MainActor.run {
+                guard let self else { return }
+                if let data,
+                   let list = try? JSONDecoder().decode(
+                       [ConstructionEntry].self, from: data) {
+                    UserDefaults.standard.set(
+                        data, forKey: "metro-construction-json")
+                    // City may have switched mid-flight;
+                    // apply for the city now showing.
+                    self.applyConstructionEntries(
+                        city: self.city, cloud: list)
                 }
-            }.resume()
+                self.constructionLoaded = true
+            }
         }
-        tryNext(0)
     }
 
     private func cachedConstructionEntries() -> [ConstructionEntry] {

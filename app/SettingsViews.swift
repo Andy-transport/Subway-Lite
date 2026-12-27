@@ -969,37 +969,34 @@ enum PlanMapStore {
     /// Force-refresh the manifest from the cloud; failure
     /// keeps the cached copy (seed covers a cold start).
     static func refreshManifest() async -> PlanMapManifest? {
-        // B85: do not take the first host that answers — a
-        // stale jsDelivr edge copy (v1, swapped credits)
-        // used to win and get written back over the cache,
-        // pinning the wrong authors forever. Fetch every
-        // host, keep the highest manifest version, and
-        // never cache a downgrade.
-        var best: (PlanMapManifest, Data)? = nil
-        for url in RemoteData.urls(path: manifestPath, ref: ref,
-                                   forceRefresh: true) {
-            var req = URLRequest(url: url)
-            req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-            req.timeoutInterval = 15
-            req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-            guard let (data, response) = try? await URLSession.shared.data(for: req),
-                  (response as? HTTPURLResponse)?.statusCode == 200,
-                  let m = try? JSONDecoder().decode(
-                      PlanMapManifest.self, from: data),
-                  m.version >= minManifestVersion
-            else { continue }
-            if best == nil || m.version > best!.0.version {
-                best = (m, data)
-            }
-            break // stale copies are rejected above; first v3+ wins
+        // C94: all-source race via RemoteData (raw origin
+        // wins, same-stamp score arbitrates mirrors) instead
+        // of the old sequential loop that broke on the first
+        // v3+ host — a stale mirror copy could pin swapped
+        // credits / old cards. Never cache a downgrade below
+        // the cached manifest (version, then updated).
+        let data = await RemoteData.fetch(
+            path: manifestPath, ref: ref, forceRefresh: true,
+            timeout: 15,
+            validate: {
+                guard let m = try? JSONDecoder().decode(
+                    PlanMapManifest.self, from: $0)
+                else { return false }
+                return m.version >= minManifestVersion
+            })
+        guard let data,
+              let m = try? JSONDecoder().decode(
+                  PlanMapManifest.self, from: data),
+              m.version >= minManifestVersion
+        else { return cachedManifest() }
+        if let cached = cachedManifest(),
+           (m.version, m.updated) < (cached.version, cached.updated) {
+            return cached
         }
-        if let (m, data) = best {
-            if let dest = cacheURL() {
-                try? data.write(to: dest, options: .atomic)
-            }
-            return m
+        if let dest = cacheURL() {
+            try? data.write(to: dest, options: .atomic)
         }
-        return cachedManifest()
+        return m
     }
 
     static func entry(_ city: SettingsData.City,
@@ -1469,10 +1466,8 @@ struct PlanMapPreview: View {
                         .resizable()
                         .scaledToFill()
                 }
-            } else if let url = RemoteData.urls(
-                        path: card.path, ref: card.ref,
-                        forceRefresh: false).first {
-                PlanMapSVGPreview(url: url)
+            } else {
+                PlanMapSVGPreview(path: card.path, ref: card.ref)
             }
         }
         .clipped()
@@ -1484,28 +1479,33 @@ struct PlanMapPreview: View {
     }
 
     private static func loadPlanImage(_ card: PlanMapCard) async -> UIImage? {
-        for url in RemoteData.urls(path: card.path, ref: card.ref,
-                                   forceRefresh: false) {
-            var req = URLRequest(url: url)
-            req.timeoutInterval = 30
-            guard let (data, response) = try? await URLSession.shared.data(for: req),
-                  (response as? HTTPURLResponse)?.statusCode == 200,
-                  let text = String(data: data, encoding: .utf8),
-                  let jpeg = Data(base64Encoded: text.trimmingCharacters(
-                      in: .whitespacesAndNewlines),
-                      options: .ignoreUnknownCharacters),
-                  let image = UIImage(data: jpeg)
-            else { continue }
-            return image
-        }
-        return nil
+        // C94: all-source race (raw origin wins) instead of
+        // first-good sequential hosts.
+        let data = await RemoteData.fetchBinary(
+            path: card.path, ref: card.ref, timeout: 30,
+            validate: { data in
+                guard let text = String(data: data, encoding: .utf8),
+                      let jpeg = Data(base64Encoded: text.trimmingCharacters(
+                        in: .whitespacesAndNewlines),
+                        options: .ignoreUnknownCharacters)
+                else { return false }
+                return UIImage(data: jpeg) != nil
+            })
+        guard let data,
+              let text = String(data: data, encoding: .utf8),
+              let jpeg = Data(base64Encoded: text.trimmingCharacters(
+                in: .whitespacesAndNewlines),
+                options: .ignoreUnknownCharacters)
+        else { return nil }
+        return UIImage(data: jpeg)
     }
 }
 
 struct PlanMapSVGPreview: UIViewRepresentable {
-    let url: URL
+    let path: String
+    let ref: String
 
-    final class Coordinator { var loadedURL: URL? }
+    final class Coordinator { var loadedKey: String? }
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -1518,26 +1518,43 @@ struct PlanMapSVGPreview: UIViewRepresentable {
         return web
     }
 
-    /// Reload when the card's path changes under the same
+    /// Reload when the card's path/ref changes under the same
     /// card id (manifest refresh swapping a stale cached
-    /// card for the current one) — a no-op update kept the
-    /// old broken cover on screen.
+    /// card for the current one).
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        if context.coordinator.loadedURL != url {
+        if context.coordinator.loadedKey != path + "|" + ref {
             load(uiView, context: context)
         }
     }
 
     private func load(_ web: WKWebView, context: Context) {
-        context.coordinator.loadedURL = url
-        // onerror hides the broken-image glyph; the city
-        // logo placeholder behind stays visible instead.
-        let html = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-            + "<style>html,body{margin:0;padding:0;height:100%;background:transparent}"
-            + "img{width:100%;height:100%;object-fit:cover;display:block}</style>"
-            + "<img src=\"" + url.absoluteString
-            + "\" onerror=\"this.style.display='none'\">"
-        web.loadHTMLString(html, baseURL: nil)
+        let key = path + "|" + ref
+        context.coordinator.loadedKey = key
+        // C94: preview cover races all sources too (raw
+        // origin wins and cancels mirrors) instead of a
+        // single cdn <img src>, which could pin a stale map
+        // cover after a cloud swap. Rendered as an <img>
+        // data URI so SVG rasterisation stays the web
+        // view's, exactly like the remote-src version.
+        Task { [path, ref] in
+            let data = await RemoteData.fetchBinary(
+                path: path, ref: ref, timeout: 30,
+                validate: { data in
+                    guard let text = String(data: data, encoding: .utf8)
+                    else { return false }
+                    return text.contains("<svg")
+                })
+            await MainActor.run {
+                guard context.coordinator.loadedKey == key,
+                      let data else { return }
+                let html = "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                    + "<style>html,body{margin:0;padding:0;height:100%;background:transparent}"
+                    + "img{width:100%;height:100%;object-fit:cover;display:block}</style>"
+                    + "<img src=\"data:image/svg+xml;base64,"
+                    + data.base64EncodedString() + "\">"
+                web.loadHTMLString(html, baseURL: nil)
+            }
+        }
     }
 }
 
@@ -4917,45 +4934,32 @@ struct ConstructionProgressView: View {
            let list = try? JSONDecoder().decode([ConstructionEntry].self, from: cached) {
             entries = list; loaded = true
         }
-        let urls = [
-            "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Tools@test/structure/construction-progress.json",
-            "https://fastly.jsdelivr.net/gh/Andy-transport/Subway-Tools@test/structure/construction-progress.json",
-            "https://raw.githubusercontent.com/Andy-transport/Subway-Tools/test/structure/construction-progress.json",
-        ]
-        func tryNext(_ i: Int) {
-            guard i < urls.count, let u = URL(string: urls[i]) else { loaded = true; return }
-            URLSession.shared.dataTask(with: u) { data, _, _ in
-                DispatchQueue.main.async {
-                    if let data = data,
-                       let list = try? JSONDecoder().decode([ConstructionEntry].self, from: data) {
-                        entries = list; loaded = true
-                        UserDefaults.standard.set(data, forKey: "metro-construction-json")
-                    } else { tryNext(i + 1) }
-                }
-            }.resume()
-        }
-        tryNext(0)
+        Task { await refresh() }
     }
-    /// Pull-to-refresh (user 2026-12-19): re-fetch the cloud
-    /// JSON bypassing the on-device cache.
+    /// C94: all-source race via RemoteData (raw origin wins,
+    /// same-stamp score arbitrates mirrors, cache guard
+    /// against stale mirrors) instead of the old hardcoded
+    /// cdn -> fastly -> raw first-good chain, which let a
+    /// stale mirror overwrite the cache. Pull-to-refresh and
+    /// first load share this path.
     private func refresh() async {
-        let urls = [
-            "https://cdn.jsdelivr.net/gh/Andy-transport/Subway-Tools@test/structure/construction-progress.json",
-            "https://fastly.jsdelivr.net/gh/Andy-transport/Subway-Tools@test/structure/construction-progress.json",
-            "https://raw.githubusercontent.com/Andy-transport/Subway-Tools/test/structure/construction-progress.json",
-        ]
-        for str in urls {
-            guard let u = URL(string: str) else { continue }
-            var req = URLRequest(url: u)
-            req.cachePolicy = .reloadIgnoringLocalCacheData
-            if let (data, _) = try? await URLSession.shared.data(for: req),
-               let list = try? JSONDecoder().decode([ConstructionEntry].self, from: data) {
-                entries = list; loaded = true
-                UserDefaults.standard.set(data, forKey: "metro-construction-json")
-                return
+        let data = await RemoteData.fetch(
+            path: "construction-progress.json",
+            forceRefresh: true, timeout: 15,
+            validate: {
+                (try? JSONDecoder().decode(
+                    [ConstructionEntry].self, from: $0)) != nil
+            })
+        await MainActor.run {
+            if let data,
+               let list = try? JSONDecoder().decode(
+                   [ConstructionEntry].self, from: data) {
+                entries = list
+                UserDefaults.standard.set(
+                    data, forKey: "metro-construction-json")
             }
+            loaded = true
         }
-        loaded = true
     }
 }
 
