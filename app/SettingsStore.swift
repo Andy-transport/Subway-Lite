@@ -266,35 +266,152 @@ enum RemoteData {
         UserDefaults.standard.set(data, forKey: cacheKey(path))
     }
 
-    /// Top-level `updated` stamp (ISO date string) of a JSON data
-    /// file, nil when the file carries none (alerts array, images).
-    /// ISO dates compare correctly as plain strings.
+    /// Freshness stamp of a JSON data file, comparable as a
+    /// plain string. C94 (2026-12-27, user: 所有云端数据刷新
+    /// 全源竞速同戳比新): every cloud type carries one —
+    /// `updated` (flow / briefing / trains / manifests, with
+    /// manifest `version` prefixed so a version bump always
+    /// wins), version+build (version.json), or the newest
+    /// entry date (service-alerts published/from,
+    /// construction-progress sourceDate). Nil only for files
+    /// with no date at all (fare-info); those still race and
+    /// the raw origin copy wins ties (see fetch).
     static func updatedStamp(_ data: Data) -> String? {
-        guard let obj = try? JSONSerialization.jsonObject(with: data),
-              let dict = obj as? [String: Any],
-              let stamp = dict["updated"] as? String, !stamp.isEmpty
+        guard let obj = try? JSONSerialization.jsonObject(with: data)
         else { return nil }
-        return stamp
+        func dateString(_ v: Any?) -> String? {
+            guard let str = v as? String, str.count >= 7,
+                  str.prefix(4).allSatisfy({ $0.isNumber })
+            else { return nil }
+            return str
+        }
+        if let dict = obj as? [String: Any] {
+            if let version = dict["version"] as? NSNumber,
+               dict["cities"] != nil || dict["docs"] != nil {
+                return String(format: "%010d|%@", version.intValue,
+                              dateString(dict["updated"]) ?? "")
+            }
+            if let version = dict["version"] as? String {
+                let segs = version.split(separator: ".").map {
+                    String(format: "%04d", Int($0) ?? 0)
+                }.joined(separator: ".")
+                let build = (dict["build"] as? String) ?? ""
+                let year = Int(build.prefix(while: { $0.isNumber })) ?? 0
+                let rest = build.drop(while: { $0.isNumber })
+                let letters = String(rest.prefix(while: { $0.isLetter }))
+                let num = Int(rest.drop(while: { $0.isLetter })) ?? 0
+                return segs + "|" + String(format: "%04d%@%04d",
+                                           year, letters, num)
+            }
+            if let stamp = dateString(dict["updated"]) { return stamp }
+            return nil
+        }
+        if let list = obj as? [Any] {
+            var best: String? = nil
+            for el in list {
+                guard let dict = el as? [String: Any] else { continue }
+                for key in ["published", "from", "sourceDate",
+                            "date", "updated"] {
+                    if let d = dateString(dict[key]),
+                       best == nil || d > best! { best = d }
+                }
+            }
+            return best
+        }
+        return nil
     }
 
-    /// Fetch one data file: primary + backups, each response must be
-    /// HTTP 200, non-empty, within size ceiling, pass the caller's
-    /// validation and (when a manifest hash is configured) the
-    /// SHA-256 check.
-    ///
-    /// Freshness (2026-12-20 客流无法更新排查): jsDelivr branch
-    /// files carry s-maxage=43200, so a mirror can serve yesterday's
-    /// copy for hours after a push (purge usually masks this; a
-    /// missed/failed purge does not). First-good-wins therefore let
-    /// a stale mirror beat the fresh raw copy and even overwrite a
-    /// newer local cache. Now: a copy whose `updated` stamp is
-    /// older than the cached copy's is never accepted or stored,
-    /// and a manual (forceRefresh) fetch races ALL sources in
-    /// parallel and keeps the newest stamp instead of the first
-    /// answer. Files without an `updated` stamp keep the old
-    /// first-good behaviour. If every source fails or is older
-    /// than the cache, the last good cached copy is returned
-    /// (re-validated), else nil.
+    /// C94 same-stamp tie-break score for every cloud type:
+    /// date-only stamps tie on a same-day second push (Beijing
+    /// flow 665.75 / 22号线 18.18 after the morning sync, the
+    /// fastly mirror still serving the morning copy after
+    /// purge, ?t= ignored), so copies are scored by the dates
+    /// and entry counts inside them — the copy carrying more
+    /// entries on newer dates wins. Flow keeps its per-city
+    /// date sum + line count; briefing / alerts / construction
+    /// score their entry dates + count; manifests score card /
+    /// doc counts; dateless files (fare-info) score structure
+    /// size. The raw origin copy outranks every mirror
+    /// regardless of score (deletions / corrections shrink a
+    /// file), so score only arbitrates mirror-vs-mirror and
+    /// the cache guard for mirror copies.
+    static func freshnessScore(_ data: Data) -> Int {
+        guard let obj = try? JSONSerialization.jsonObject(with: data)
+        else { return 0 }
+        if let dict = obj as? [String: Any],
+           let cities = dict["cities"] as? [String: Any],
+           cities.values.contains(where: {
+               ($0 as? [String: Any])?["date"] is String
+           }) {
+            var score = 0
+            for (_, v) in cities {
+                guard let city = v as? [String: Any] else { continue }
+                if let date = city["date"] as? String {
+                    let digits = date.filter { $0.isNumber }
+                    if digits.count == 8, let n = Int(digits) {
+                        score += n * 1000
+                    }
+                }
+                if let lines = city["lines"] as? [Any] {
+                    score += lines.count
+                }
+                if let history = city["history"] as? [Any] {
+                    score += history.count
+                }
+            }
+            return score
+        }
+        func scoreValue(_ v: Any) -> Int {
+            switch v {
+            case let dict as [String: Any]:
+                return dict.count
+                    + dict.values.reduce(0) { $0 + scoreValue($1) }
+            case let list as [Any]:
+                return list.count * 10
+                    + list.reduce(0) { $0 + scoreValue($1) }
+            case let str as String:
+                let digits = str.filter { $0.isNumber }
+                if str.count == 10, digits.count == 8,
+                   str[str.index(str.startIndex, offsetBy: 4)] == "-",
+                   let n = Int(digits) {
+                    return n * 10
+                }
+                return min(str.count, 200)
+            default:
+                return 0
+            }
+        }
+        return scoreValue(obj)
+    }
+
+    /// Source priority for ties: GitHub raw is the origin the
+    /// jsDelivr mirrors copy from, so a valid raw copy is by
+    /// definition the newest cloud state; mirrors rank below
+    /// it in host order.
+    static func sourcePriority(_ url: URL) -> Int {
+        let host = url.host ?? ""
+        if host.hasPrefix("raw.") { return 3 }
+        if host.hasPrefix("gcore.") { return 2 }
+        if host.hasPrefix("fastly.") { return 1 }
+        return 0
+    }
+
+    /// Fetch one data file racing ALL sources in parallel —
+    /// automatic and manual refresh alike (C94, user
+    /// 2026-12-27: 客流/运营通知/简报/地图等所有云端数据
+    /// 刷新均全源竞速同戳比新). Each response must be HTTP
+    /// 200, non-empty, within size ceiling, pass the caller's
+    /// validation and (when a manifest hash is configured)
+    /// the SHA-256 check. The winner is the raw origin copy
+    /// when it answers validly; otherwise the newest
+    /// (stamp, score) mirror. A mirror copy older than the
+    /// cached copy (stamp, then same-stamp score) is never
+    /// accepted or stored — jsDelivr branch files carry
+    /// s-maxage=43200, so a mirror can serve yesterday's copy
+    /// for hours after a push. If every source fails, the
+    /// last good cached copy is returned (re-validated),
+    /// else nil. `forceRefresh` only picks the cache-busted
+    /// URL order; racing itself is unconditional.
     static func fetch(path: String, ref: String = dataRef,
                       forceRefresh: Bool = false, timeout: TimeInterval = 15,
                       progress: @escaping (DownloadProgressState) -> Void = { _ in },
@@ -308,65 +425,111 @@ enum RemoteData {
         }
         let cachedData = cached(path).flatMap { acceptable($0) ? $0 : nil }
         let cachedStamp = cachedData.flatMap { updatedStamp($0) }
-        func notOlderThanCache(_ data: Data) -> Bool {
+        let cachedScore = cachedData.map { freshnessScore($0) } ?? 0
+        func notOlderThanCache(_ data: Data, isRaw: Bool) -> Bool {
+            // The origin copy is the cloud truth even when a
+            // correction / deletion makes it score lower than
+            // the cache; only mirrors are cache-guarded.
+            if isRaw { return true }
             guard let cachedStamp, let stamp = updatedStamp(data) else { return true }
-            return stamp >= cachedStamp
+            if stamp != cachedStamp { return stamp > cachedStamp }
+            return freshnessScore(data) >= cachedScore
         }
-        func download(_ url: URL, reportProgress: Bool = true) async -> Data? {
+        func download(_ url: URL, reportProgress: Bool = false) async -> Data? {
             var req = URLRequest(url: url)
             req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             req.timeoutInterval = timeout
             req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-            // C50 客流刷新99%: only the primary source reports
-            // progress (four racing callbacks overwrote each
-            // other and pinned the label at 99%).
+            // Only one source reports progress (four racing
+            // callbacks overwrote each other and pinned the
+            // label at 99%, C50).
             guard let (data, response) = try? await ProgressDownloader.data(for: req, progress: reportProgress ? progress : { _ in }),
                   (response as? HTTPURLResponse)?.statusCode == 200,
-                  acceptable(data), notOlderThanCache(data) else { return nil }
+                  acceptable(data),
+                  notOlderThanCache(data, isRaw: sourcePriority(url) == 3)
+            else { return nil }
             return data
         }
         let allURLs = urls(path: path, ref: ref, forceRefresh: forceRefresh)
-        if forceRefresh {
-            // Manual refresh: race every source, keep the newest
-            // `updated` stamp (ties keep source order: fastly,
-            // gcore, raw, cdn). Stale mirrors can no longer win.
-            let results: [(Int, Data)] = await withTaskGroup(
-                of: (Int, Data?).self) { group in
-                for (i, url) in allURLs.enumerated() {
-                    group.addTask { (i, await download(url, reportProgress: i == 0)) }
-                }
-                var out: [(Int, Data)] = []
-                for await (i, data) in group {
-                    if let data {
-                        out.append((i, data))
-                        // C50: a copy newer than the cache is
-                        // the freshest obtainable — finish now
-                        // instead of waiting for the slowest
-                        // mirror (15s timeout pinned 99%).
-                        if let stamp = updatedStamp(data),
-                           stamp > (cachedStamp ?? "") {
-                            group.cancelAll()
-                            break
-                        }
-                    }
-                }
-                return out.sorted { $0.0 < $1.0 }
-            }
-            if let best = results.max(by: {
-                (updatedStamp($0.1) ?? "") < (updatedStamp($1.1) ?? "")
-            }) {
-                storeCache(best.1, path: path)
-                return best.1
-            }
-        } else {
-            for url in allURLs {
-                if let data = await download(url) {
-                    storeCache(data, path: path)
-                    return data
+        // No early exit: a same-day second push shares the
+        // date-only stamp, and a mirror kept serving the
+        // morning copy after purge (C94b 北京客流没有22).
+        // Wait for every source (timeout-bounded) and keep
+        // the best (raw, stamp, score, priority).
+        let results: [(Int, URL, Data)] = await withTaskGroup(
+            of: (Int, URL, Data?).self) { group in
+            for (i, url) in allURLs.enumerated() {
+                group.addTask {
+                    (i, url, await download(url, reportProgress: i == 0))
                 }
             }
+            var out: [(Int, URL, Data)] = []
+            for await (i, url, data) in group {
+                if let data { out.append((i, url, data)) }
+            }
+            return out
+        }
+        if let best = results.max(by: {
+            let a = (sourcePriority($0.1) == 3 ? 1 : 0,
+                     updatedStamp($0.2) ?? "", freshnessScore($0.2),
+                     sourcePriority($0.1))
+            let b = (sourcePriority($1.1) == 3 ? 1 : 0,
+                     updatedStamp($1.2) ?? "", freshnessScore($1.2),
+                     sourcePriority($1.1))
+            if a.0 != b.0 { return a.0 < b.0 }
+            if a.1 != b.1 { return a.1 < b.1 }
+            if a.2 != b.2 { return a.2 < b.2 }
+            return a.3 < b.3
+        }) {
+            storeCache(best.2, path: path)
+            return best.2
         }
         return cachedData
+    }
+
+    /// Binary / artwork variant of fetch (card faces, plan-map
+    /// images, station-archive parts): same all-source race,
+    /// no UserDefaults cache (callers own file caches). A
+    /// valid raw origin copy wins immediately and cancels the
+    /// mirrors still downloading; if raw fails, the mirrors
+    /// finish and the highest-priority valid copy wins.
+    /// Progress reports from the raw source only.
+    static func fetchBinary(path: String, ref: String,
+                            timeout: TimeInterval = 30,
+                            progress: @escaping (DownloadProgressState) -> Void = { _ in },
+                            validate: @escaping (Data) -> Bool = { _ in true }) async -> Data? {
+        let allURLs = urls(path: path, ref: ref, forceRefresh: true)
+        return await withTaskGroup(of: (URL, Data?).self) { group in
+            for url in allURLs {
+                group.addTask {
+                    var req = URLRequest(url: url)
+                    req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+                    req.timeoutInterval = timeout
+                    req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+                    let isRaw = sourcePriority(url) == 3
+                    guard let (data, response) = try? await ProgressDownloader.data(
+                              for: req, progress: isRaw ? progress : { _ in }),
+                          (response as? HTTPURLResponse)?.statusCode == 200,
+                          !data.isEmpty, data.count <= maxBytes,
+                          validate(data)
+                    else { return (url, nil) }
+                    return (url, data)
+                }
+            }
+            var best: (URL, Data)? = nil
+            for await (url, data) in group {
+                guard let data else { continue }
+                if sourcePriority(url) == 3 {
+                    group.cancelAll()
+                    return data
+                }
+                if best == nil
+                    || sourcePriority(url) > sourcePriority(best!.0) {
+                    best = (url, data)
+                }
+            }
+            return best?.1
+        }
     }
 }
 
@@ -459,28 +622,33 @@ enum CardFaceRemote {
         async -> UIImage? {
         if let img = cachedImage(name) { return img }
         guard let path = files[name] else { return nil }
-        for url in RemoteData.urls(path: path, ref: RemoteData.cardFaceRef,
-                                   forceRefresh: false) {
-            var req = URLRequest(url: url)
-            req.timeoutInterval = 20
-            guard let (data, response) = try? await ProgressDownloader.data(
-                      for: req, progress: progress ?? { _ in }),
-                  (response as? HTTPURLResponse)?.statusCode == 200,
-                  data.count <= RemoteData.maxBytes,
-                  let text = String(data: data, encoding: .utf8),
-                  let jpeg = Data(base64Encoded: text.trimmingCharacters(
-                    in: .whitespacesAndNewlines),
-                    options: .ignoreUnknownCharacters),
-                  let img = UIImage(data: jpeg)
-            else { continue }
-            if let dest = cacheURL(name) {
-                try? FileManager.default.createDirectory(
-                    at: dest.deletingLastPathComponent(),
-                    withIntermediateDirectories: true)
-                try? jpeg.write(to: dest, options: .atomic)
-            }
-            return img
+        // C94: all-source race (raw origin wins, mirrors
+        // cancelled) instead of first-good sequential hosts.
+        let data = await RemoteData.fetchBinary(
+            path: path, ref: RemoteData.cardFaceRef, timeout: 20,
+            progress: progress ?? { _ in },
+            validate: { data in
+                guard let text = String(data: data, encoding: .utf8),
+                      let jpeg = Data(base64Encoded: text.trimmingCharacters(
+                        in: .whitespacesAndNewlines),
+                        options: .ignoreUnknownCharacters)
+                else { return false }
+                return UIImage(data: jpeg) != nil
+            })
+        guard let data,
+              let text = String(data: data, encoding: .utf8),
+              let jpeg = Data(base64Encoded: text.trimmingCharacters(
+                in: .whitespacesAndNewlines),
+                options: .ignoreUnknownCharacters),
+              let img = UIImage(data: jpeg)
+        else { return nil }
+        if let dest = cacheURL(name) {
+            try? FileManager.default.createDirectory(
+                at: dest.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
+            try? jpeg.write(to: dest, options: .atomic)
         }
+        return img
         return nil
     }
 }

@@ -115,21 +115,27 @@ enum StationArchiveStore {
     /// just-pushed update is picked up despite jsDelivr branch
     /// caching). Failure keeps the cached/seed manifest.
     static func refreshManifest() async {
-        for url in RemoteData.urls(path: manifestPath, ref: ref,
-                                   forceRefresh: true) {
-            var req = URLRequest(url: url)
-            req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-            req.timeoutInterval = 15
-            req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-            guard let (data, response) = try? await URLSession.shared.data(for: req),
-                  (response as? HTTPURLResponse)?.statusCode == 200,
-                  (try? JSONDecoder().decode(
-                      StationArchiveManifest.self, from: data)) != nil
-            else { continue }
-            if let dest = manifestCacheURL() {
-                try? data.write(to: dest, options: .atomic)
-            }
+        // C94: all-source race via RemoteData (raw origin
+        // wins, same-stamp score arbitrates mirrors) instead
+        // of first-good sequential hosts; never downgrade
+        // below the cached/seed manifest (version, updated).
+        let data = await RemoteData.fetch(
+            path: manifestPath, ref: ref, forceRefresh: true,
+            timeout: 15,
+            validate: {
+                (try? JSONDecoder().decode(
+                    StationArchiveManifest.self, from: $0)) != nil
+            })
+        guard let data,
+              let m = try? JSONDecoder().decode(
+                  StationArchiveManifest.self, from: data)
+        else { return }
+        let current = currentManifest()
+        if (m.version, m.updated) < (current.version, current.updated) {
             return
+        }
+        if let dest = manifestCacheURL() {
+            try? data.write(to: dest, options: .atomic)
         }
     }
 
@@ -159,22 +165,16 @@ enum StationArchiveStore {
         let paths = (doc.parts?.isEmpty == false) ? doc.parts! : [doc.path]
         var text = ""
         for path in paths {
-            var partText: String?
-            for url in RemoteData.urls(path: path, ref: ref,
-                                       forceRefresh: true) {
-                var req = URLRequest(url: url)
-                req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-                req.timeoutInterval = 60
-                req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-                guard let (data, response) = try? await ProgressDownloader.data(
-                          for: req, progress: progress),
-                      (response as? HTTPURLResponse)?.statusCode == 200,
-                      let s = String(data: data, encoding: .utf8)
-                else { continue }
-                partText = s
-                break
-            }
-            guard let partText else { return nil }
+            // C94: each part races all sources (raw origin
+            // wins and cancels mirrors); the sha256 check
+            // below still gates the assembled PDF.
+            let data = await RemoteData.fetchBinary(
+                path: path, ref: ref, timeout: 60,
+                progress: progress,
+                validate: { String(data: $0, encoding: .utf8) != nil })
+            guard let data,
+                  let partText = String(data: data, encoding: .utf8)
+            else { return nil }
             text += partText
         }
         guard let pdf = Data(base64Encoded: text.trimmingCharacters(
