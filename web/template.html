@@ -5216,22 +5216,88 @@ function titlePy(py) {
 				fetchJSON: function(path, ref, timeoutMs, validate, bust) {
 					var self = this;
 					var cacheKey = 'metro-remote:' + path;
-					// Freshness guard (2026-12-20 客流无法更新排查, mirrors
-					// native RemoteData): jsDelivr branch files carry
-					// s-maxage=43200, so a mirror can serve yesterday's
-					// copy for hours after a push. A copy whose top-level
-					// `updated` stamp is older than the cached copy's is
-					// never accepted or stored, and a manual (bust) fetch
-					// races ALL sources and keeps the newest stamp
-					// instead of the first answer. Files without an
-					// `updated` stamp keep first-good behaviour.
+					// C94 (2026-12-27, user: 所有云端数据刷新全源
+					// 竞速同戳比新 — 客流/运营通知/简报/地图等):
+					// EVERY fetch races all four sources in
+					// parallel, automatic and manual alike.
+					// jsDelivr branch files carry s-maxage=43200,
+					// so a mirror can serve yesterday's (or this
+					// morning's) copy for hours after a push —
+					// purge throttled, ?t= ignored (Beijing flow
+					// 665.75 / 22号线 case). Winner: the raw
+					// origin copy when valid (it is the cloud
+					// truth, deletions/corrections included);
+					// otherwise the newest (stamp, score) mirror.
+					// A mirror older than the cached copy (stamp,
+					// then same-stamp score) is never accepted
+					// or stored. `bust` is kept for call-site
+					// compatibility; racing is unconditional and
+					// URLs are always cache-busted.
 					function stampOf(data) {
-						return (data && typeof data === 'object' && typeof data.updated === 'string' && data.updated) ? data.updated : '';
+						if (!data || typeof data !== 'object') return '';
+						if (Array.isArray(data)) {
+							var best = '';
+							data.forEach(function(el) {
+								if (!el || typeof el !== 'object') return;
+								['published', 'from', 'sourceDate', 'date', 'updated'].forEach(function(k) {
+									var v = el[k];
+									if (typeof v === 'string' && v.length >= 7 && v > best) best = v;
+								});
+							});
+							return best;
+						}
+						if (typeof data.version === 'number' && (data.cities || data.docs)) {
+							return ('0000000000' + data.version).slice(-10) + '|' + (typeof data.updated === 'string' ? data.updated : '');
+						}
+						if (typeof data.version === 'string') {
+							var segs = data.version.split('.').map(function(x) { return ('0000' + (parseInt(x, 10) || 0)).slice(-4); }).join('.');
+							var build = typeof data.build === 'string' ? data.build : '';
+							var m = build.match(/^(\d*)([A-Za-z]*)(\d*)$/);
+							return segs + '|' + ('0000' + (m ? m[1] : '')).slice(-4) + (m ? m[2] : '') + ('0000' + (m ? m[3] : '')).slice(-4);
+						}
+						return (typeof data.updated === 'string' && data.updated) ? data.updated : '';
 					}
-					var cachedStamp = '';
+					// Same-stamp tie-break: date-only stamps tie
+					// on a same-day second push, so score the
+					// dates / entry counts inside the file.
+					// Flow: per-city date sum + line count.
+					// Briefing/alerts/construction: entry dates
+					// + count. Manifests: card/doc counts.
+					// Dateless (fare-info): structure size.
+					function scoreOf(data) {
+						if (!data || typeof data !== 'object') return 0;
+						if (data.cities && typeof data.cities === 'object' && !Array.isArray(data.cities)) {
+							var isFlow = false, sc = 0;
+							for (var k in data.cities) {
+								var c = data.cities[k];
+								if (c && typeof c.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.date)) {
+									isFlow = true;
+									sc += parseInt(c.date.replace(/-/g, ''), 10) * 1000
+										+ (Array.isArray(c.lines) ? c.lines.length : 0)
+										+ (Array.isArray(c.history) ? c.history.length : 0);
+								}
+							}
+							if (isFlow) return sc;
+						}
+						function scoreValue(v) {
+							if (Array.isArray(v)) {
+								return v.length * 10 + v.reduce(function(a, x) { return a + scoreValue(x); }, 0);
+							}
+							if (v && typeof v === 'object') {
+								return Object.keys(v).length + Object.keys(v).reduce(function(a, k) { return a + scoreValue(v[k]); }, 0);
+							}
+							if (typeof v === 'string') {
+								if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return parseInt(v.replace(/-/g, ''), 10) * 10;
+								return Math.min(v.length, 200);
+							}
+							return 0;
+						}
+						return scoreValue(data);
+					}
+					var cachedStamp = '', cachedScore = 0;
 					try {
 						var prevCached = window.localStorage.getItem(cacheKey);
-						if (prevCached) cachedStamp = stampOf(JSON.parse(prevCached));
+						if (prevCached) { var pc = JSON.parse(prevCached); cachedStamp = stampOf(pc); cachedScore = scoreOf(pc); }
 					} catch (e) {}
 					function acceptable(text) {
 						if (!text || text.length > self.maxBytes) return Promise.resolve(null);
@@ -5244,15 +5310,9 @@ function titlePy(py) {
 							return (hex && hex === String(expected).toLowerCase()) ? data : null;
 						});
 					}
-					function attempt(i) {
-						var urls = self.urls(path, ref, bust);
-						if (i >= urls.length) {
-							try {
-								var cached = window.localStorage.getItem(cacheKey);
-								if (cached) return acceptable(cached);
-							} catch (e) {}
-							return Promise.resolve(null);
-						}
+					if (!window.fetch) return Promise.resolve(null);
+					var urls = self.urls(path, ref, true);
+					var jobs = urls.map(function(u, idx) {
 						var ctrl = null, timer = null;
 						try {
 							if (typeof AbortController !== 'undefined') {
@@ -5260,62 +5320,42 @@ function titlePy(py) {
 								timer = setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, timeoutMs || 5000);
 							}
 						} catch (e) { ctrl = null; }
-						return fetch(urls[i], { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined })
+						return fetch(u, { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined })
 							.then(function(r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
 							.then(function(text) {
 								if (timer) clearTimeout(timer);
 								return acceptable(text).then(function(data) {
-									if (data == null) return attempt(i + 1);
-									if (cachedStamp && stampOf(data) && stampOf(data) < cachedStamp) return attempt(i + 1);
-									try { window.localStorage.setItem(cacheKey, text); } catch (e) {}
-									return data;
+									if (data == null) return null;
+									var isRaw = idx === urls.length - 1;
+									// Mirrors older than cache never
+									// win; raw is exempt (origin
+									// truth, deletions included).
+									if (!isRaw && cachedStamp && stampOf(data) && (stampOf(data) < cachedStamp || (stampOf(data) === cachedStamp && scoreOf(data) < cachedScore))) return null;
+									return { data: data, text: text, stamp: stampOf(data), score: scoreOf(data), idx: idx, isRaw: isRaw };
 								});
 							})
-							.catch(function() { if (timer) clearTimeout(timer); return attempt(i + 1); });
-					}
-					if (!window.fetch) return Promise.resolve(null);
-					if (bust) {
-						// Manual refresh: try every source (sequential
-						// attempt() would stop at the first, possibly
-						// stale, mirror), keep the newest `updated`.
-						var urls = self.urls(path, ref, bust);
-						var jobs = urls.map(function(u) {
-							var ctrl = null, timer = null;
-							try {
-								if (typeof AbortController !== 'undefined') {
-									ctrl = new AbortController();
-									timer = setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, timeoutMs || 5000);
-								}
-							} catch (e) { ctrl = null; }
-							return fetch(u, { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined })
-								.then(function(r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
-								.then(function(text) {
-									if (timer) clearTimeout(timer);
-									return acceptable(text).then(function(data) {
-										if (data == null) return null;
-										if (cachedStamp && stampOf(data) && stampOf(data) < cachedStamp) return null;
-										return { data: data, text: text, stamp: stampOf(data) };
-									});
-								})
-								.catch(function() { if (timer) clearTimeout(timer); return null; });
+							.catch(function() { if (timer) clearTimeout(timer); return null; });
+					});
+					return Promise.all(jobs).then(function(results) {
+						var best = null;
+						results.forEach(function(r) {
+							if (!r) return;
+							if (!best
+								|| (r.isRaw && !best.isRaw)
+								|| (r.isRaw === best.isRaw && (r.stamp > best.stamp
+									|| (r.stamp === best.stamp && (r.score > best.score
+										|| (r.score === best.score && r.idx > best.idx)))))) best = r;
 						});
-						return Promise.all(jobs).then(function(results) {
-							var best = null;
-							results.forEach(function(r) {
-								if (r && (!best || r.stamp > best.stamp)) best = r;
-							});
-							if (best) {
-								try { window.localStorage.setItem(cacheKey, best.text); } catch (e) {}
-								return best.data;
-							}
-							try {
-								var cached = window.localStorage.getItem(cacheKey);
-								if (cached) return acceptable(cached);
-							} catch (e) {}
-							return null;
-						});
-					}
-					return attempt(0);
+						if (best) {
+							try { window.localStorage.setItem(cacheKey, best.text); } catch (e) {}
+							return best.data;
+						}
+						try {
+							var cached = window.localStorage.getItem(cacheKey);
+							if (cached) return acceptable(cached);
+						} catch (e) {}
+						return null;
+					});
 				}
 			};
 			/* MAP_SIZES_START */
@@ -5393,6 +5433,52 @@ function titlePy(py) {
 					});
 				});
 			})();
+			// C94 all-source race for artwork/maps: every source
+			// starts in parallel; a valid raw-origin copy
+			// (authoritative index) wins immediately and aborts
+			// the mirrors still downloading (an 8.7 MB plan map
+			// must not download eight times); if raw fails, the
+			// mirrors finish and the highest-priority valid
+			// copy wins. validate(text) gates each copy inside
+			// the race, so a stale/bad-but-200 mirror falls
+			// through instead of pinning the cache.
+			function raceRemoteText(urls, priority, authoritative, fetchOne, validate) {
+				return new Promise(function(resolve, reject) {
+					var ctrls = urls.map(function() {
+						try { return (typeof AbortController !== 'undefined') ? new AbortController() : null; }
+						catch (e) { return null; }
+					});
+					var results = {}, remaining = urls.length, settled = false;
+					urls.forEach(function(u, i) {
+						fetchOne(u, ctrls[i] ? ctrls[i].signal : undefined)
+							.then(function(text) {
+								if (!validate(text)) throw new Error('invalid copy');
+								results[i] = text;
+								if (i === authoritative && !settled) {
+									settled = true;
+									ctrls.forEach(function(c, j) {
+										if (j !== i && c) { try { c.abort(); } catch (e) {} }
+									});
+									resolve(text);
+								}
+							})
+							.catch(function() {})
+							.then(function() {
+								remaining--;
+								if (remaining === 0 && !settled) {
+									for (var k = 0; k < priority.length; k++) {
+										if (results[priority[k]] != null) {
+											settled = true;
+											resolve(results[priority[k]]);
+											return;
+										}
+									}
+									reject(new Error('all sources failed'));
+								}
+							});
+					});
+				});
+			}
 			// 特色卡面 on-demand artwork: web/cardface-<id>.b64 on
 			// native-26h via jsDelivr (primary) / alternate jsDelivr
 			// hosts / GitHub raw (backup), cached as Base64 text in
@@ -5413,28 +5499,29 @@ function titlePy(py) {
 				return mapIdbGet(key).then(function(cached) {
 					if (cardFaceB64Valid(cached)) return cached.replace(/\s+/g, '');
 					if (!window.fetch) return null;
-					var urls = METRO_REMOTE.urls(cardFacePath(id), METRO_REMOTE.cardFaceRef);
-					function attempt(i) {
-						if (i >= urls.length) return Promise.resolve(null);
+					var urls = METRO_REMOTE.urls(cardFacePath(id), METRO_REMOTE.cardFaceRef, true);
+					// C94: all-source race, raw origin wins.
+					return raceRemoteText(urls, [3, 0, 1, 2], 3, function(u, signal) {
 						var ctrl = null, timer = null;
 						try {
 							if (typeof AbortController !== 'undefined') {
 								ctrl = new AbortController();
 								timer = setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, 20000);
+								if (signal) {
+									if (signal.aborted) ctrl.abort();
+									else if (signal.addEventListener) signal.addEventListener('abort', function() { try { ctrl.abort(); } catch (e) {} });
+								}
 							}
 						} catch (e) { ctrl = null; }
-						return fetch(urls[i], { signal: ctrl ? ctrl.signal : undefined })
+						return fetch(u, { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined })
 							.then(function(r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
-							.then(function(text) {
-								if (timer) clearTimeout(timer);
-								if (!cardFaceB64Valid(text)) return attempt(i + 1);
-								var b64 = text.replace(/\s+/g, '');
-								mapIdbPut(key, b64);
-								return b64;
-							})
-							.catch(function() { if (timer) clearTimeout(timer); return attempt(i + 1); });
-					}
-					return attempt(0);
+							.then(function(text) { if (timer) clearTimeout(timer); return text; })
+							.catch(function(e) { if (timer) clearTimeout(timer); throw e; });
+					}, cardFaceB64Valid).then(function(text) {
+						var b64 = text.replace(/\s+/g, '');
+						mapIdbPut(key, b64);
+						return b64;
+					}).catch(function() { return null; });
 				});
 			}
 			// 2026-12-12 (user: 哪个城市线路图都打不开, 北京配线图也
@@ -7206,8 +7293,9 @@ function titlePy(py) {
 					// Streaming text fetch reporting {loaded,total}
 					// byte progress. Falls back to r.text() when the
 					// body is not readable as a stream.
-					fetchTextWithProgress(url, timeoutMs, onProgress) {
+					fetchTextWithProgress(url, timeoutMs, onProgress, outerSignal) {
 						var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+						if (ctrl && outerSignal) { if (outerSignal.aborted) { try { ctrl.abort(); } catch (e) {} } else if (outerSignal.addEventListener) outerSignal.addEventListener('abort', function() { try { ctrl.abort(); } catch (e) {} }); }
 						var timer = null;
 						if (ctrl && timeoutMs) timer = setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, timeoutMs);
 						function clearTimer() { if (timer) { clearTimeout(timer); timer = null; } }
@@ -7501,49 +7589,42 @@ function titlePy(py) {
 							return (forceDownload ? Promise.resolve(true) : self.cellularGate()).then(function(ok) {
 								if (!ok) { if (window._metroIsCellular) self.cellularBlocked = true; else self.wifiBlocked = true; throw new Error('download off'); }
 								self.setMapBytesProgress(c, { loaded: 0, total: 0 });
-								var fetchMap = function(u) {
-									return self.fetchTextWithProgress(u, 45000, function(prog) {
-										self.setMapBytesProgress(c, prog);
-										self.reportCityDownloadFrames();
-										if (self.mapDownloadingAll && self.mapDownloadProgress) self.reportMapProgress(self.mapDownloadProgress.done, self.mapDownloadProgress.total, c);
-									});
-								};
-								// 2026-12-12: Macau map.svg was never pushed
-								// to test/structure (CDN 404, download
-								// failed on device) while native-26h has
-								// it (200, 3449 bytes). Fall back to the
-								// native-26h copy on any fetch failure so
-								// a map missing from the CDN branch still
-								// downloads (cellular included, gate above).
-								// Primary jsDelivr, then backup sources (alternate
-						// hosts + GitHub raw, same ref/path), then the
-						// legacy native-26h copy (Macau map missing
-						// from the data branch, 2026-12-12).
+								var fetchMap = function(u, signal, report) {
+								return self.fetchTextWithProgress(u, 45000, report ? function(prog) {
+									self.setMapBytesProgress(c, prog);
+									self.reportCityDownloadFrames();
+									if (self.mapDownloadingAll && self.mapDownloadProgress) self.reportMapProgress(self.mapDownloadProgress.done, self.mapDownloadProgress.total, c);
+								} : function() {}, signal);
+							};
+							// C94: all-source race for both refs
+							// (dataRef cdn/fastly/gcore/raw +
+							// native-26h same four; Macau map
+							// missing from dataRef still falls
+							// back). Raw dataRef copy wins and
+							// aborts mirrors; validation (SVG
+							// shape + C91 stale markers for
+							// jn/sjz) gates every copy inside
+							// the race. Progress reports from
+							// the raw source only.
 						var mapPath = url.slice(url.indexOf('/web/') + 1);
-						// B61: every host for BOTH refs — previously
-						// the native-26h fallback was a single
-						// cdn.jsdelivr URL, so one blocked/stale
-						// host killed the whole download.
-						var chain = METRO_REMOTE.urls(mapPath, METRO_REMOTE.dataRef)
-							.concat(METRO_REMOTE.urls(mapPath, 'native-26h'));
-						// B20: validate INSIDE the chain — a 200 with a
-						// truncated/HTML body from one host must fall
-						// through to the next source, not fail the
-						// whole download (previously validation ran
-						// after tryChain resolved, so backups were
-						// never tried for a bad-but-200 response).
-						var tryChain = function(i) {
-							if (i >= chain.length) throw new Error('map download failed');
-							return fetchMap(chain[i]).then(function(svg) {
-								var dom = (typeof svg === 'string') ? svg.slice(svg.indexOf('<svg')) : '';
-								if (dom.indexOf('<svg') !== 0 || !metroSvgValid(dom)) throw new Error('no svg');
-								// C91: a stale-but-200 CDN copy must fall through to the next source (Jinan old map via Subway-Lite name).
-								if (c === 'jn' && dom.indexOf('c88-jn-user-svg-20261226') < 0) throw new Error('stale jn map');
-								if (c === 'sjz' && dom.indexOf('c86-sjz-user-rmp-v85-20261226') < 0) throw new Error('stale sjz map');
-								return dom;
-							}).catch(function() { return tryChain(i + 1); });
+						var chain = METRO_REMOTE.urls(mapPath, METRO_REMOTE.dataRef, true)
+							.concat(METRO_REMOTE.urls(mapPath, 'native-26h', true));
+						var raceMap = function() {
+							return raceRemoteText(chain, [3, 0, 1, 2, 7, 4, 5, 6], 3,
+								function(u, signal) {
+									return fetchMap(u, signal, u === chain[3]);
+								},
+								function(svg) {
+									var dom = (typeof svg === 'string') ? svg.slice(svg.indexOf('<svg')) : '';
+									if (dom.indexOf('<svg') !== 0 || !metroSvgValid(dom)) return false;
+									if (c === 'jn' && dom.indexOf('c88-jn-user-svg-20261226') < 0) return false;
+									if (c === 'sjz' && dom.indexOf('c86-sjz-user-rmp-v85-20261226') < 0) return false;
+									return true;
+								}).then(function(svg) {
+									return svg.slice(svg.indexOf('<svg'));
+								});
 						};
-						return tryChain(0).then(function(dom) {
+						return raceMap().then(function(dom) {
 									dom = metroStripMapWatermark(metroFixDeferredParen(dom));
 									if (!self._mapMem) self._mapMem = {};
 									self._mapMem[c] = dom;
@@ -7665,17 +7746,19 @@ function titlePy(py) {
 							// manual download so a stale mirror of
 							// the added-lines copy cannot resurface.
 							var planChain = METRO_REMOTE.urls('web/beijing/map-plan.svg', METRO_REMOTE.dataRef, true)
-									.concat(METRO_REMOTE.urls('web/beijing/map-plan.svg', 'native-26h', true));
-								var tryPlan = function(i) {
-									if (i >= planChain.length) throw new Error('plan map download failed');
-									return self.fetchTextWithProgress(planChain[i], 90000, function(prog) {
-										self.setMapBytesProgress('bjplan', prog);
-									}).then(function(svg) {
-										if (!planSvgOk(svg)) throw new Error('no plan svg');
-										return svg;
-									}).catch(function() { return tryPlan(i + 1); });
-								};
-								return tryPlan(0).then(function(svg) {
+								.concat(METRO_REMOTE.urls('web/beijing/map-plan.svg', 'native-26h', true));
+							// C94: all-source race; raw dataRef
+							// wins and aborts mirrors (8.7 MB
+							// must not download eight times).
+							var racePlan = function() {
+								return raceRemoteText(planChain, [3, 0, 1, 2, 7, 4, 5, 6], 3,
+									function(u, signal) {
+										return self.fetchTextWithProgress(u, 90000, u === planChain[3] ? function(prog) {
+											self.setMapBytesProgress('bjplan', prog);
+										} : function() {}, signal);
+									}, planSvgOk);
+							};
+							return racePlan().then(function(svg) {
 									var dom = metroFixGuangqumenwai(metroStripPlanJingxiong(metroStripMapWatermark(planSvgFixId(metroFixDeferredParen(svg)))));
 									self.bjPlanMap = dom;
 									self.setMapBytesProgress('bjplan', null);
@@ -7697,18 +7780,20 @@ function titlePy(py) {
 					// not cached as a viewable map.
 					loadPlan2050Map() {
 						var self = this;
-						var chain = METRO_REMOTE.urls('web/beijing/map-plan-2050.b64', METRO_REMOTE.dataRef)
-							.concat(METRO_REMOTE.urls('web/beijing/map-plan-2050.b64', 'native-26h'));
-						var tryOne = function(i) {
-							if (i >= chain.length) return Promise.resolve(null);
-							return self.fetchTextWithProgress(chain[i], 60000, function() {})
-								.then(function(b64) {
-									var clean = String(b64 || '').replace(/\s+/g, '');
-									if (clean.indexOf('/9j/') !== 0) throw new Error('no image');
-									return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="svg8" viewBox="0 0 4001 2250" width="4001" height="2250"><rect x="0" y="0" width="4001" height="2250" fill="#ffffff"/><image x="0" y="0" width="4001" height="2250" href="data:image/jpeg;base64,' + clean + '" xlink:href="data:image/jpeg;base64,' + clean + '"/></svg>';
-								}).catch(function() { return tryOne(i + 1); });
-						};
-						return tryOne(0);
+						var chain = METRO_REMOTE.urls('web/beijing/map-plan-2050.b64', METRO_REMOTE.dataRef, true)
+							.concat(METRO_REMOTE.urls('web/beijing/map-plan-2050.b64', 'native-26h', true));
+						// C94: all-source race, raw dataRef wins.
+						return raceRemoteText(chain, [3, 0, 1, 2, 7, 4, 5, 6], 3,
+							function(u, signal) {
+								return self.fetchTextWithProgress(u, 60000, function() {}, signal);
+							},
+							function(b64) {
+								return String(b64 || '').replace(/\s+/g, '').indexOf('/9j/') === 0;
+							}).then(function(b64) {
+								var clean = String(b64 || '').replace(/\s+/g, '');
+								return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="svg8" viewBox="0 0 4001 2250" width="4001" height="2250"><rect x="0" y="0" width="4001" height="2250" fill="#ffffff"/><image x="0" y="0" width="4001" height="2250" href="data:image/jpeg;base64,' + clean + '" xlink:href="data:image/jpeg;base64,' + clean + '"/></svg>';
+							}).catch(function() { return null; });
+
 					},
 					// Beijing 建设图 manual download/delete (Switch City
 					// row under Beijing, native + web). Downloading
@@ -8856,7 +8941,7 @@ function titlePy(py) {
 						if (!window.fetch) return;
 						METRO_REMOTE.fetchJSON('web/briefing.json', METRO_REMOTE.briefingRef, 8000, function (data) {
 								return !!(data && Array.isArray(data.items) && data.items.length);
-						})
+						}, true)
 							.then(function (data) {
 								if (!data) return;
 								if (!data || !Array.isArray(data.items) || !data.items.length) return;
@@ -8904,7 +8989,7 @@ function titlePy(py) {
 						if (!window.fetch) return;
 						METRO_REMOTE.fetchJSON('web/service-alerts.json', METRO_REMOTE.dataRef, 5000, function (data) {
 								return Array.isArray(data);
-						})
+						}, true)
 							.then(function (data) { if (data) self.applyServiceAlerts(data); })
 							.catch(function () { /* offline: keep the cached copy */ });
 					},
@@ -8960,7 +9045,7 @@ function titlePy(py) {
 						if (!window.fetch) return;
 						METRO_REMOTE.fetchJSON('web/flow-daily.json', METRO_REMOTE.dataRef, 5000, function (data) {
 								return !!(data && data.cities && typeof data.cities === 'object');
-						})
+						}, true)
 							.then(function (data) { if (data) self.applyFlowDaily(data); })
 							.catch(function () { /* offline: keep the cached copy */ });
 					},
