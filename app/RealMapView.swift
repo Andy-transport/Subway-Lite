@@ -6139,7 +6139,8 @@ final class RealMapStore: ObservableObject {
         // data has not already badged the card.
         if city == "bj" {
             let planBadges: [(String, [String], String)] = [
-                ("22号线", BjPlanData.line22, "F4C1CA"),
+                ("22号线", BjPlanData.line22Construction,
+                 "F4C1CA"),
                 ("京雄快线", BjPlanData.jingxiong
                     + BjPlanData.jingxiongBranch, "004E9B"),
             ]

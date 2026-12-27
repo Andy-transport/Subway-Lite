@@ -4336,7 +4336,7 @@ struct TrainLineBadge: View {
 
     private var textHex: String {
         let name = mainLine
-        if cityKey == "bj", ["7号线", "9号线", "13号线", "14号线", "19号线", "昌平线", "首都机场线"].contains(name) {
+        if cityKey == "bj", ["7号线", "9号线", "13号线", "14号线", "19号线", "22号线", "昌平线", "首都机场线"].contains(name) {
             return "#0C2C54"
         }
         if cityKey == "bj", name == "11号线" {
@@ -4885,7 +4885,7 @@ struct ConstructionProgressView: View {
         ConstructionEntry(city: "bj", line: "亦庄线至5号线、10号线联络线", segment: "肖村(不含)—宋家庄(不含)", stations: 0, stage: "土建施工", detail: nil, expected: "预计2028年12月建成通车", source: "亦庄线5号线贯通改造环评(新京报)", sourceDate: "2025-10-22", colorHex: "E20072", constructionStart: "2025年正式开工(京投年度综述)"),
         ConstructionEntry(city: "bj", line: "亦庄线台湖车辆段加站", segment: "亦庄火车站—台湖", stations: nil, stage: "2026年实施建设，预计2027年完成加站工程", detail: nil, expected: nil, source: "2026年北京市重点工程计划(首都之窗)", sourceDate: "2026-02-03", colorHex: "E20072"),
         ConstructionEntry(city: "bj", line: "1号线福寿岭站启用改造(单站)", segment: "福寿岭—苹果园(相邻站)", stations: 1, stage: "主体改造完工,未通过消防验收;增安全出口改造设计阶段", detail: nil, expected: "待定", source: "代表建议开通福寿岭站,市交通委答复(新京报)", sourceDate: "2026-01-24", colorHex: "BE3631", constructionStart: "2021年改造施工,2023年完工"),
-        ConstructionEntry(city: "bj", line: "8号线东延(至儿童医院)", segment: "瀛海—儿童医院", stations: nil, stage: "方案研究(走向/站点未定)", detail: nil, expected: nil, source: "北京市十五五现代综合交通运输体系发展规划:深化8号线东延至儿童医院方案研究(首都之窗)", sourceDate: "2026-10-26", colorHex: "009263"),
+        ConstructionEntry(city: "bj", line: "8号线东延(至儿童医院)", segment: "瀛海—龙湖天街—儿童医院", stations: 2, stage: "方案研究(走向/站点未定)", detail: "并入既有8号线主线站序，不另开线路；龙湖天街为非官方估算中间站，儿童医院站名/站位为估算，官方走向与站点尚未最终确定。", expected: nil, source: "北京市十五五现代综合交通运输体系发展规划:深化8号线东延至儿童医院方案研究(首都之窗)", sourceDate: "2026-10-26", colorHex: "009263", stationsList: ["瀛海", "龙湖天街（估算）", "儿童医院（估算）"]),
         ConstructionEntry(city: "sh", line: "22号线", segment: nil, stations: 8, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "401AA6"),
         ConstructionEntry(city: "gz", line: "12号线中段", segment: nil, stations: 7, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "59621D"),
         ConstructionEntry(city: "gz", line: "13号线二期西段", segment: nil, stations: 19, stage: "建设中", detail: nil, expected: "预计2026年底", source: "App即将开通数据", sourceDate: "2026-12-20", colorHex: "888600"),

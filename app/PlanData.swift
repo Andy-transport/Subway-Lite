@@ -21,6 +21,16 @@ enum BjPlanData {
                          "潞源", "潞源东", "燕郊", "神威大街", "潮白大街",
                          "高楼", "齐心庄", "马坊物流港", "马昌营",
                          "国农港", "平谷"]
+    /// 22号线红庙以西未开通段 （东大桥—金台夕照—红庙）:
+    /// construction faces only. The ordinary/December
+    /// data set keeps the opened 红庙—平谷 sequence
+    /// above, so these operating 6/10号线 stations never
+    /// badge or route on 22号线 outside 建设图/建设地图
+    /// (user 2026-12-27: 建设地图乘车东大桥缺22号线）.
+    static let line22WestConstruction = ["东大桥", "金台夕照"]
+    static var line22Construction: [String] {
+        line22WestConstruction + line22
+    }
     /// 京雄快线 main line as drawn (through 大兴机场）; the
     /// fare matrix uses the user's station names
     /// （航站楼/永清）. 昝岗 is NOT on the main line: it is the
@@ -542,7 +552,8 @@ enum BjPlanData {
             }
         }
         for chain in dec2026Only
-            ? [line22] : [line22, jingxiong, jingxiongBranch] {
+            ? [line22]
+            : [line22Construction, jingxiong, jingxiongBranch] {
             var progress = true
             while progress {
                 progress = false
@@ -646,12 +657,47 @@ enum BjPlanData {
             }
         }
         if d.lines["22"] == nil {
+            // Full construction copy （建设图/建设地图乘车）
+            // carries the unopened west segment so
+            // 东大桥/金台夕照 badge and interchange on
+            // 22号线; the December/ordinary copy keeps
+            // the opened 红庙—平谷 sequence only.
+            let line22Seq = dec2026Only
+                ? line22 : line22Construction
             d.lines["22"] = TransferLine(key: "22", name: "22号线",
-                                         color: "F4C1CA", stations: line22,
+                                         color: "F4C1CA",
+                                         stations: line22Seq,
                                          loop: false)
             d.lineOrder.append("22")
-            for i in 0..<(line22.count - 1) {
-                d.edges.append((line22[i], line22[i + 1], "22"))
+            for i in 0..<(line22Seq.count - 1) {
+                d.edges.append((line22Seq[i],
+                                line22Seq[i + 1], "22"))
+            }
+        } else if !dec2026Only, var line22Existing = d.lines["22"] {
+            // Base already carries the opened sequence
+            // (December variant served by the shared
+            // cache): prepend the west construction
+            // segment instead of skipping it.
+            let fresh = line22WestConstruction.filter {
+                !line22Existing.stations.contains($0)
+            }
+            if !fresh.isEmpty {
+                line22Existing.stations =
+                    fresh + line22Existing.stations
+                d.lines["22"] = line22Existing
+                let seq = line22Existing.stations
+                for i in 0..<(seq.count - 1) {
+                    let exists = d.edges.contains {
+                        $0.2 == "22"
+                            && (($0.0 == seq[i]
+                                 && $0.1 == seq[i + 1])
+                                || ($0.0 == seq[i + 1]
+                                    && $0.1 == seq[i]))
+                    }
+                    if !exists {
+                        d.edges.append((seq[i], seq[i + 1], "22"))
+                    }
+                }
             }
         }
         // C65 (2026-12-23): 22号线首末班/推算逐分钟时刻表接入
@@ -1454,8 +1500,10 @@ enum ConstructionMap48 {
         case newLine
         /// Packed runs outward from its first station,
         /// the existing line's terminus: append the rest
-        /// after that anchor (3/12/15/19南延/11/丽金→房山/
-        /// 亦庄台湖加站）.
+        /// after that anchor (3/8东延/12/15/19南延/11/
+        /// 丽金→房山/亦庄台湖加站）. Extensions ride the
+        /// existing main line's sequence — never a
+        /// separate line (user 2026-12-27, 8号线南延）.
         case appendAfterAnchor(String)
         /// Packed runs outward from its first station,
         /// the existing line's head: prepend the rest

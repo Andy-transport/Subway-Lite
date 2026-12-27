@@ -1124,8 +1124,8 @@ enum JnDec27 {
 /// Bundled data is post-opening; before the moment
 /// revert() strips the line. New-station English/
 /// pinyin/coordinates have no official source: blank
-/// / schematic x/y only. Line colour unverified:
-/// neutral grey placeholder, not the line colour.
+/// / schematic x/y only. Line colour #A190C4
+/// (user-set 2026-12-27, replaces grey placeholder).
 enum NbDec28 {
     static var active: Bool { active(now: Date()) }
     static func active(now: Date) -> Bool {

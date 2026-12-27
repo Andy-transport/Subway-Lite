@@ -143,9 +143,9 @@ final class TransferEngine {
     // MARK: Line helpers
 
     func lineTextColor(_ hex: String, _ key: String?) -> String {
-        // 26H04 (user 2026-11-29): Beijing 7/9/13/14/19/昌平线/首都机场线
+        // 26H04 (user 2026-11-29): Beijing 7/9/13/14/19/22/昌平线/首都机场线
         // badges use dark-blue text.
-        if city == "bj", let key = key, ["7", "9", "13", "14", "19", "CP", "AP"].contains(key) {
+        if city == "bj", let key = key, ["7", "9", "13", "14", "19", "22", "CP", "AP"].contains(key) {
             return "#0C2C54"
         }
         // Official badge grid (2026-12-02 check): Beijing 11号线
@@ -299,6 +299,17 @@ final class TransferEngine {
                     text: lineTextColor(color, key)))
             }
             if city == "bj", BjPlanData.line22.contains(name) {
+                add("22", "22号线", "F4C1CA")
+            }
+            // Unopened west segment badges 22号线 only
+            // on a live construction face （建设图/
+            // 建设地图）, never on the ordinary/
+            // December face (user 2026-12-27: 建设地图
+            // 乘车东大桥缺22号线）.
+            if city == "bj",
+               BjPlanData.line22WestConstruction.contains(name),
+               BjPlanData.isActive(city: city)
+                || ConstructionMap48.isSearchActive(city: city) {
                 add("22", "22号线", "F4C1CA")
             }
             // December face: 22号线 is the only addition —
