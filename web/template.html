@@ -5178,7 +5178,7 @@ function titlePy(py) {
 			// backups = alternate jsDelivr hosts + GitHub raw,
 			// same repo/ref/path (same version).
 			var METRO_REMOTE = {
-				repo: 'Andy-transport/Subway-Lite',
+				repo: 'Andy-transport/Subway-Tools', // C91: jsDelivr Subway-Lite name serves stale branch files (Jinan map old 599636B after purge); Subway-Tools is the effective CDN name, verified 2026-12-27
 				dataRef: 'test/structure',
 				briefingRef: 'main',
 				// 特色卡面: web/cardface-*.b64 on native-26h (all 37
@@ -5369,7 +5369,7 @@ function titlePy(py) {
 			// deleted) in between. The version flag is set
 			// only after the delete transaction completes,
 			// so a failed purge retries next launch.
-			var METRO_MAP_CACHE_VER = 'c90-20261227';
+			var METRO_MAP_CACHE_VER = 'c91-20261227';
 			var _mapCachePurge = (function() {
 				try {
 					if (window.localStorage.getItem('metro-map-cache-ver') === METRO_MAP_CACHE_VER) return null;
@@ -7537,6 +7537,9 @@ function titlePy(py) {
 							return fetchMap(chain[i]).then(function(svg) {
 								var dom = (typeof svg === 'string') ? svg.slice(svg.indexOf('<svg')) : '';
 								if (dom.indexOf('<svg') !== 0 || !metroSvgValid(dom)) throw new Error('no svg');
+								// C91: a stale-but-200 CDN copy must fall through to the next source (Jinan old map via Subway-Lite name).
+								if (c === 'jn' && dom.indexOf('c88-jn-user-svg-20261226') < 0) throw new Error('stale jn map');
+								if (c === 'sjz' && dom.indexOf('c86-sjz-user-rmp-v85-20261226') < 0) throw new Error('stale sjz map');
 								return dom;
 							}).catch(function() { return tryChain(i + 1); });
 						};
