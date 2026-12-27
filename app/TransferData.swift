@@ -877,6 +877,20 @@ enum TransferDataLoader {
             JnDec27.revert(to: d)
         }
 
+        // 宁波10号线孔浦—潮塘 2026-12-28 06:30（上海）
+        // 预计首班开通门控（慈溪火车站/坎墩不开通，
+        // 不在数据内）：开通前回退。
+        if city == "nb", !NbDec28.active {
+            NbDec28.revert(to: d)
+        }
+
+        // 杭州10号线北延+杭德市域 2026-12-30（上海）
+        // 预计开通门控（狮子山预留不开通，不在数据
+        // 内）：开通前回退。
+        if city == "hz", !HzDec30.active {
+            HzDec30.revert(to: d)
+        }
+
         return d
     }
 }
@@ -1099,6 +1113,83 @@ enum JnDec27 {
         d.stations.removeAll { fresh.contains($0.n) }
         for n in fresh { d.stationByName[n] = nil }
         for n in seg { d.timetable[n]?["6"] = nil }
+    }
+}
+
+
+/// 宁波10号线孔浦—潮塘（12站）开通门控
+/// (2026-12-28 06:30 Asia/Shanghai 首班，预计，
+/// 浙江在线引宁波轨道交通集团）。慈溪火车站未来
+/// 同步高铁站开通、坎墩预留，均不在数据内。
+/// Bundled data is post-opening; before the moment
+/// revert() strips the line. New-station English/
+/// pinyin/coordinates have no official source: blank
+/// / schematic x/y only. Line colour unverified:
+/// neutral grey placeholder, not the line colour.
+enum NbDec28 {
+    static var active: Bool { active(now: Date()) }
+    static func active(now: Date) -> Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let t = cal.date(from: DateComponents(
+            year: 2026, month: 12, day: 28, hour: 6, minute: 30))
+        else { return false }
+        return now >= t
+    }
+    static var stamp: String { active ? "nb28-on" : "nb28-off" }
+    private static let seg: Set<String> = [
+        "孔浦", "梅堰", "永茂路", "骆兴", "九龙湖", "龙山",
+        "掌起", "观海卫", "观附", "逍林", "新城大道", "潮塘",
+    ]
+    private static let fresh: Set<String> = [
+        "九龙湖", "龙山", "掌起", "观海卫", "观附", "逍林",
+        "新城大道", "潮塘",
+    ]
+    static func revert(to d: TransferCityData) {
+        d.lines["10"] = nil
+        d.edges.removeAll { $0.2 == "10" }
+        d.stations.removeAll { fresh.contains($0.n) }
+        for n in fresh { d.stationByName[n] = nil }
+        for n in seg { d.timetable[n]?["10"] = nil }
+    }
+}
+
+/// 杭州10号线北延（逸盛路—启航路）+杭德市域铁路
+/// （启航路—德清高铁站，贯通运营）开通门控
+/// (2026-12-30 Asia/Shanghai，预计；狮子山预留
+/// 不开通，不在数据内）。Bundled data is
+/// post-opening; before the day revert() strips the
+/// extension. New-station English/pinyin/coordinates/
+/// first-last have no official source: blank /
+/// schematic x/y only.
+enum HzDec30 {
+    static var active: Bool { active(now: Date()) }
+    static func active(now: Date) -> Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let t = cal.date(from: DateComponents(
+            year: 2026, month: 12, day: 30)) else { return false }
+        return now >= t
+    }
+    static var stamp: String { active ? "hz30-on" : "hz30-off" }
+    private static let seg: Set<String> = [
+        "双陈", "云会", "东山漾", "仁和", "启航路", "八字桥",
+        "下渚湖", "舞阳", "地信小镇", "春晖公园",
+        "德清体育中心", "浙工大莫干山校区", "德清高铁站",
+    ]
+    static func revert(to d: TransferCityData) {
+        if var l = d.lines["10"] {
+            l.stations.removeAll { seg.contains($0) }
+            d.lines["10"] = l
+        }
+        d.edges.removeAll {
+            $0.2 == "10" && (seg.contains($0.0) || seg.contains($0.1))
+        }
+        d.stations.removeAll { seg.contains($0.n) }
+        for n in seg {
+            d.stationByName[n] = nil
+            d.timetable[n]?["10"] = nil
+        }
     }
 }
 

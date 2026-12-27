@@ -1127,6 +1127,18 @@ enum ConstructionMap48 {
             if c == "jn", JnDec27.active {
                 out = out.filter { $0.line != "6号线西段" }
             }
+            if c == "nb", NbDec28.active {
+                out = out.filter {
+                    !($0.line.contains("10号线")
+                      && ($0.segment ?? "") == "孔浦—潮塘")
+                }
+            }
+            if c == "hz", HzDec30.active {
+                out = out.filter {
+                    $0.line != "10号线二期、三期"
+                        && $0.line != "杭德市域铁路"
+                }
+            }
             if c == "gz", GzDec30.active {
                 out = out.filter {
                     !($0.line == "12号线"

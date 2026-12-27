@@ -78,6 +78,8 @@ enum SettingsData {
         UpcomingLine(key: "gz12", cityKey: "gz", badge: "12", colorHex: "59621D", dateKey: "2026", km: "8.8", stations: "7", interchanges: "", approx: false),
         UpcomingLine(key: "gz13", cityKey: "gz", badge: "13", colorHex: "888600", dateKey: "2026", km: "25.3", stations: "19", interchanges: "", approx: false),
         UpcomingLine(key: "jn6", cityKey: "jn", badge: "6", colorHex: "41B6E6", dateKey: "2026", km: "14.8", stations: "12", interchanges: "", approx: false),
+        UpcomingLine(key: "nb10", cityKey: "nb", badge: "10", colorHex: "8E8E93", dateKey: "2026", km: "64", stations: "12", interchanges: "", approx: true),
+        UpcomingLine(key: "hz10", cityKey: "hz", badge: "10", colorHex: "DAAA00", dateKey: "2026", km: "", stations: "13", interchanges: "", approx: false),
         // 26C36: colour sampled from the 大南边门 station
         // sign photo (~#F5B921); 34.51 km / 29 stations
         // verified against public sources 2026-12-20.
@@ -93,7 +95,7 @@ enum SettingsData {
         UpcomingLine(key: "sjz5", cityKey: "sjz", badge: "5", colorHex: "FF8C00", dateKey: "2027end", km: "", stations: "", interchanges: "", approx: false),
         UpcomingLine(key: "sjz6", cityKey: "sjz", badge: "6", colorHex: "00CED1", dateKey: "2027end", km: "", stations: "", interchanges: "", approx: false),
     ]
-    static func upcoming(for cityKey: String) -> [UpcomingLine] { upcomingLines.filter { $0.cityKey == cityKey && !(($0.key == "gz12" || $0.key == "gz13") && GzDec30.active) && !($0.key == "jn6" && JnDec27.active) } }
+    static func upcoming(for cityKey: String) -> [UpcomingLine] { upcomingLines.filter { $0.cityKey == cityKey && !(($0.key == "gz12" || $0.key == "gz13") && GzDec30.active) && !($0.key == "jn6" && JnDec27.active) && !($0.key == "nb10" && NbDec28.active) && !($0.key == "hz10" && HzDec30.active) } }
 
     struct RankingRow { let rank: Int; let name: String; let km: String; let cityKey: String; let colorHex: String; let source: String; let date: String; let note: String }
     // Overall data cutoff for the ranking page footer (2026-12-05 user:

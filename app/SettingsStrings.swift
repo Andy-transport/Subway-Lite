@@ -1158,6 +1158,8 @@ enum SettingsStrings {
         "upcoming.gz12": ["广州12号线中段", "廣州12號線中段", "Guangzhou Line 12 (middle section)"],
         "upcoming.gz13": ["广州13号线二期西段", "廣州13號線二期西段", "Guangzhou Line 13 Phase 2 (west section)"],
         "upcoming.jn6": ["济南6号线西段（预计12月27日10时开通）", "濟南6號線西段（預計12月27日10時開通）", "Jinan Line 6 (west section, expected Dec 27, 10:00)"],
+        "upcoming.nb10": ["宁波10号线孔浦—潮塘（预计12月28日首班开通）", "寧波10號線孔浦—潮塘（預計12月28日首班開通）", "Ningbo Line 10 Kongpu–Chaotang (expected Dec 28, first train)"],
+        "upcoming.hz10": ["杭州10号线北延+杭德市域（预计12月30日开通）", "杭州10號線北延+杭德市域（預計12月30日開通）", "Hangzhou Line 10 north extension + Hangde (expected Dec 30)"],
         "upcoming.meta.interchanges": ["{n} 座换乘站", "{n} 座換乘站", "{n} transfer stations"],
         "upcoming.meta.stations": ["{n} 座车站", "{n} 座車站", "{n} stations"],
         "upcoming.note.bjjx": ["京雄快线（一期）注：雄州站验收不通过；“1 座换乘站”仅计地铁换乘（大兴机场站）——雄安站另接京雄城际、京港高铁，不计入此口径。", "京雄快線（一期）註：雄州站驗收不通過；「1 座換乘站」僅計地鐵換乘（大興機場站）——雄安站另接京雄城際、京港高鐵，不計入此口徑。", "Beijing-Xiongan Express (Phase 1) note: Xiongzhou station has not passed acceptance. The “1 interchange station” counts metro transfers only (Daxing Airport station); Xiong’an station also connects to the Beijing–Xiong’an intercity railway and the Beijing–Hong Kong high-speed railway, which are not counted here."],
