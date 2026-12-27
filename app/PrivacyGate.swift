@@ -650,10 +650,14 @@ struct PrivacyConsentSheetView: View {
                 .padding(.vertical, 14)
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(item: $doc) { doc in
+            // isPresented form: item: needs iOS 17, app
+            // floor is iOS 16.
+            .navigationDestination(isPresented: Binding(
+                get: { doc != nil },
+                set: { if !$0 { doc = nil } })) {
                 PrivacyConsentDocView(
-                    title: t(doc.linkKey),
-                    bodyText: t(doc.bodyKey))
+                    title: t((doc ?? .privacy).linkKey),
+                    bodyText: t((doc ?? .privacy).bodyKey))
             }
         }
         .environment(\.openURL, OpenURLAction { url in
