@@ -3302,7 +3302,7 @@
 						<div class="more-sub-title">{{ t('more.ranking') }}</div>
 					</div>
 					<div class="more-card">
-						<div class="rank-row" v-for="r in rankingList" :key="r.n" :class="{ top: r.r <= 3 }"><span class="rank-no">{{ r.r }}</span><img class="more-city-logo" v-if="!useOriginalCityTextBadges && rankLogoFor(r)" :src="rankLogoFor(r)" alt=""><span class="city-text-badge" v-else>{{ r.n.charAt(0) }}</span><span class="rank-main"><span class="rank-city">{{ r.k ? t('city.' + r.k) : r.n }}</span><span class="rank-src" v-if="r.note">{{ r.note }}</span></span><span class="rank-km">{{ t('ranking.km', {n: r.km}) }}</span></div>
+						<div class="rank-row" v-for="r in rankingDisplay" :key="r.n" :class="{ top: r.r <= 3 }"><span class="rank-no">{{ r.r }}</span><img class="more-city-logo" v-if="!useOriginalCityTextBadges && rankLogoFor(r)" :src="rankLogoFor(r)" alt=""><span class="city-text-badge" v-else>{{ r.n.charAt(0) }}</span><span class="rank-main"><span class="rank-city">{{ r.k ? t('city.' + r.k) : r.n }}</span><span class="rank-src" v-if="r.note">{{ r.note }}</span></span><span class="rank-km">{{ t('ranking.km', {n: r.km}) }}</span></div>
 					</div>
 					<div class="more-up-note"></div>
 				</div>
@@ -6461,9 +6461,9 @@ function titlePy(py) {
 						// The withdrawn CAMET-Q3
 						// table (1042.0/982.3/869.7) is NOT used anywhere.
 						rankingList: [
-							{ r: 1, n: '北京', km: '909.0', k: 'bj', c: '005ab4' },
+							{ r: 1, n: '北京', km: '987', k: 'bj', c: '005ab4' },
 							{ r: 2, n: '上海', km: '881.5', k: 'sh', c: 'e60012' },
-							{ r: 3, n: '广州', km: '772.6', k: 'gz', c: 'edcf3b' },
+							{ r: 3, n: '广州', km: '772.6', kmNext: '814', kmFrom: '2026-12-30T12:00:00+08:00', k: 'gz', c: 'edcf3b' },
 							{ r: 4, n: '成都', km: '719.6', k: 'cd', c: '0f0f96' },
 							{ r: 5, n: '深圳', km: '653.7', k: 'sz', c: '00a051' },
 							{ r: 6, n: '武汉', km: '624.0', k: 'wh', c: '0067a4' },
@@ -6476,12 +6476,12 @@ function titlePy(py) {
 							{ r: 13, n: '青岛', km: '374.0', k: 'qd', c: '317c5b' },
 							{ r: 14, n: '苏州', km: '355.4', k: 'su', c: '64b735' },
 							{ r: 15, n: '沈阳', km: '314.2', k: 'sy', c: 'd4b686' },
-							{ r: 16, n: '宁波', km: '296.8' },
+							{ r: 16, n: '宁波', km: '360', kmNext: '419', kmFrom: '2026-12-28T06:30:00+08:00' },
 							{ r: 17, n: '合肥', km: '275.5', k: 'hf', c: 'e71f24' },
 							{ r: 18, n: '大连', km: '237.1', k: 'dl', c: '0d579a' },
 							{ r: 19, n: '长沙', km: '230.6', k: 'cs', c: 'e60012' },
-							{ r: 20, n: '济南', km: '217.9', k: 'jn', c: '0079c3' },
-							{ r: 21, n: '长春', km: '194.1', k: 'cc', c: 'e50011' },
+							{ r: 20, n: '济南', km: '233', k: 'jn', c: '0079c3' },
+							{ r: 21, n: '长春', km: '201.9', k: 'cc', c: 'e50011' },
 							{ r: 22, n: '昆明', km: '165.9', k: 'km', c: 'da322a' },
 							{ r: 23, n: '南昌', km: '160.2', k: 'nc', c: 'e60039' },
 							{ r: 24, n: '佛山', km: '153.1' },
@@ -10996,7 +10996,10 @@ function titlePy(py) {
 						try { var _sv = document.getElementById('svg8'); var _vb = _sv && _sv.viewBox && _sv.viewBox.baseVal; if (_vb && _vb.width) vbW = _vb.width; } catch (e) {}
 						if (vbW === 1664 && this.city === 'bj' && this.bjMapType !== 'line') vbW = 5000;
 						var vScale = vbW / 1664;
-						var pad = 4 * vScale, hit = null, hitD = Infinity;
+						// C92: name pad at least ~14 screen px (track-map
+						// names are ~3.5 units tall on a 5000 viewBox, so
+						// the old 12-unit pad was under a pixel at fit).
+						var pad = Math.max(4 * vScale, 14 / (rz || 1)), hit = null, hitD = Infinity;
 						// B65: tap on a drawn-but-not-in-data deferred station
 						// （老观里/陶然桥/八角游乐园 on the Beijing line map)
 						// behaves like an empty-map tap — never open the
@@ -11027,7 +11030,7 @@ function titlePy(py) {
 							var dx = st.x - sx, dy = st.y - sy, d = Math.sqrt(dx * dx + dy * dy);
 							if (d < bestD) { bestD = d; best = st; }
 						}
-						var thresh = Math.min(26 / (rz || 1), 44 * vScale);
+						var thresh = Math.max(Math.min(26 / (rz || 1), 44 * vScale), 18 / (rz || 1));
 						if (best && bestD <= thresh) {
 							this.mapCard = { st: best, pinKey: null };
 							return best.n;
@@ -17601,6 +17604,20 @@ function titlePy(py) {
 					},
 					// 26H05 (user 2026-11-29): the flow page shows
 					// ONLY the currently selected city's flow.
+					// Year-end 2026 mileage update: official totals only;
+					// Ningbo 10 (2026-12-28) and Guangzhou 12/13
+					// (2026-12-30 12:00) switch on their opening time.
+					// Cities without an official new total keep the old
+					// value (never old + segment length).
+					rankingDisplay() {
+						var now = Date.now();
+						var list = (this.rankingList || []).map(function(r) {
+							var km = (r.kmNext && r.kmFrom && now >= Date.parse(r.kmFrom)) ? r.kmNext : r.km;
+							return Object.assign({}, r, { km: km });
+						}).sort(function(a, b) { return parseFloat(b.km) - parseFloat(a.km); });
+						for (var i = 0; i < list.length; i++) list[i].r = i + 1;
+						return list;
+					},
 					flowCurrentList() {
 						var c = this.city;
 						return this.flowList.filter(function(f) { return f.key === c; });
@@ -18435,6 +18452,19 @@ function titlePy(py) {
 					if (this.tripTimer) { clearInterval(this.tripTimer); this.tripTimer = null; }
 				},
 				mounted: function() {
+					// C92: cold start on Beijing 配线图 never ran
+					// switchCity (native restore only re-applies
+					// line/plan), so stations stayed the pre-22
+					// METRO_STATIONS set and 22号线 stations were
+					// not tappable/searchable on the track map.
+					try {
+						if (this.city === 'bj' && this.bjMapType === 'track' && this.bjLine22Opened() && this.stations === (window.METRO_STATIONS || [])) {
+							var _dec0 = this.bjDec2026Data();
+							this.stations = _dec0.stations;
+							this.routes = _dec0.routes;
+							this.transfers = (window.METRO_TRANSFERS || {});
+						}
+					} catch (e) {}
 					// 26E125: first-launch What's New — post this
 					// build's entry to the native shell (native
 					// full-screen page after the splash). A stored
@@ -20201,24 +20231,57 @@ function titlePy(py) {
 			(function () {
 				var host = document.getElementById('svgDiv');
 				if (!host) return;
-				var downX = 0, downY = 0, downT = 0;
-				host.addEventListener('pointerdown', function (ev) {
-					downX = ev.clientX; downY = ev.clientY; downT = Date.now();
-				}, true);
-				host.addEventListener('pointerup', function (ev) {
+				var downX = 0, downY = 0, downT = 0, lastTapAt = 0, lastTapX = -999, lastTapY = -999;
+				function tapDown(x, y) { downX = x; downY = y; downT = Date.now(); }
+				function tapUp(x, y) {
 					if (!panzoom) return;
-					if (Math.abs(ev.clientX - downX) > 8 || Math.abs(ev.clientY - downY) > 8) return;
-					if (Date.now() - downT > 500) return;
+					// C92 (user 2026-12-27 配线图车站无法点击): the old
+					// <8px/<500ms gate dropped ordinary taps on the
+					// dense track map (finger roll / slow lift), and
+					// WKWebView may deliver touchend without a
+					// matching pointerup once Hammer takes the
+					// gesture over — accept both, deduped below.
+					if (Math.abs(x - downX) > 12 || Math.abs(y - downY) > 12) return;
+					if (Date.now() - downT > 800) return;
+					var now = Date.now();
+					if (now - lastTapAt < 350 && Math.abs(x - lastTapX) < 4 && Math.abs(y - lastTapY) < 4) return;
 					var ele = document.getElementById('svg8');
 					if (!ele) return;
-					var rect = ele.getBoundingClientRect();
 					var sizes = panzoom.getSizes();
-					var pan = panzoom.getPan();
 					var rz = sizes.realZoom;
 					if (!rz) return;
-					var sx = (ev.clientX - rect.left - pan.x) / rz;
-					var sy = (ev.clientY - rect.top - pan.y) / rz;
+					var sx = null, sy = null;
+					// Convert through the LIVE viewport CTM: exact
+					// under letterboxing, Duo content rects and any
+					// residual gesture-preview transform, where the
+					// pan/realZoom arithmetic could drift off the
+					// station the finger actually touched.
+					try {
+						var vp = ele.querySelector('.svg-pan-zoom_viewport');
+						var ctm = vp && vp.getScreenCTM && vp.getScreenCTM();
+						if (ctm) {
+							var inv = ctm.inverse();
+							sx = inv.a * x + inv.c * y + inv.e;
+							sy = inv.b * x + inv.d * y + inv.f;
+							rz = Math.sqrt(ctm.a * ctm.a + ctm.b * ctm.b) || rz;
+						}
+					} catch (e) { sx = null; sy = null; }
+					if (sx == null || sy == null) {
+						var rect = ele.getBoundingClientRect();
+						var pan = panzoom.getPan();
+						sx = (x - rect.left - pan.x) / rz;
+						sy = (y - rect.top - pan.y) / rz;
+					}
+					lastTapAt = now; lastTapX = x; lastTapY = y;
 					if (window.metroApp && window.metroApp.mapTapAt) window.metroApp.mapTapAt(sx, sy, rz);
+				}
+				host.addEventListener('pointerdown', function (ev) { tapDown(ev.clientX, ev.clientY); }, true);
+				host.addEventListener('pointerup', function (ev) { tapUp(ev.clientX, ev.clientY); }, true);
+				host.addEventListener('touchstart', function (ev) {
+					if (ev.touches && ev.touches.length === 1) tapDown(ev.touches[0].clientX, ev.touches[0].clientY);
+				}, true);
+				host.addEventListener('touchend', function (ev) {
+					if (ev.changedTouches && ev.changedTouches.length === 1) tapUp(ev.changedTouches[0].clientX, ev.changedTouches[0].clientY);
 				}, true);
 			})();
 
