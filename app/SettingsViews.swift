@@ -731,11 +731,11 @@ struct CityView: View {
 // centred title, 更新： date / 作者： author under it).
 // Downloading a card keeps the B18 behaviour exactly: the map
 // is rendered to a PNG file and offered through the system
-// share sheet （存储到文件）; the Beijing 建设图 and the
-// 远期规划建设图 downloads are watermarked, others are not.
+// share sheet （存储到文件）; only the 远期规划建设图
+// download is watermarked, others are not.
 // Cards are the maps the app already has — every city's
-// 线网图， plus Beijing 配线图， 建设图 (the original planning
-// SVG, restored 2026-12-17) and 远期规划建设图 (the user PPT
+// 线网图 (Beijing's is the former 建设图 artwork since
+// 2026-12-27), plus Beijing 配线图 and 远期规划建设图 (the user PPT
 // image, which appears ONLY on this page, never as the
 // line-map menu's 建设图） — no new map artwork is invented.
 //
@@ -747,9 +747,8 @@ struct CityView: View {
 // the seed below stands in: dates are the maps' own verInfo
 // dates from web/template.html. Authors are per actual map
 // (user 2026-12-17 「不是每个城市作者都闫总，按实际」):
-// Beijing network map langonginc / RMP Gallery (RMP
-// Gallery beijing entry, user 2026-12-18 「作者看这里」),
-// Beijing 建设图 闫总，
+// Beijing network map 闫总 (former 建设图 artwork, sole
+// 线网图 card since 2026-12-27),
 // Beijing 配线图 SierraQin (CC0, credited in the SDK list),
 // 远期规划建设图 寒 (user 2026-12-18 final credits, seed and
 // cloud manifest aligned); other cities' individual authors are
@@ -891,22 +890,27 @@ enum PlanMapStore {
                 stations = Int(f[2]) ?? 0
             }
         }
-        let path = city.key == "bj" ? "web/beijing/map-line.svg"
+        // Beijing network card (user 2026-12-27): the former
+        // 建设图 artwork (map-plan.svg, the in-app 线路图
+        // since C82) is now the sole 线网图 card; the old
+        // langonginc map-line.svg card is removed.
+        let path = city.key == "bj" ? "web/beijing/map-plan.svg"
             : "web/" + (dirs[city.key] ?? city.key) + "/map.svg"
-        // Per-actual authors: Beijing network map author is
-        // langonginc / RMP Gallery per the RMP Gallery
-        // beijing entry (user 2026-12-18); other cities'
-        // authors stay blank locally, team RMP Gallery.
+        // Per-actual authors: Beijing network artwork author
+        // 闫总 / 轻地铁创作团队 (carried over from the former
+        // 建设图 card); other cities' authors stay blank
+        // locally, team RMP Gallery.
         let isBj = city.key == "bj"
         var cards = [PlanMapCard(
             id: city.key + "-line", type: "line",
             titleHans: city.nameHans + "地铁线网图",
             titleHant: city.nameHant + "地鐵線網圖",
             titleEn: city.nameEn + " Metro network map",
-            updated: isBj ? "2026-12" : date,
-            author: isBj ? "langonginc" : "",
-            team: "RMP Gallery",
-            lines: lines, stations: stations, size: 0,
+            updated: isBj ? "2026-12-24" : date,
+            author: isBj ? "闫总" : "",
+            team: isBj ? "轻地铁创作团队" : "RMP Gallery",
+            lines: isBj ? 0 : lines,
+            stations: isBj ? 0 : stations, size: 0,
             path: path, ref: RemoteData.dataRef)]
         if isBj {
             cards.append(PlanMapCard(
@@ -918,19 +922,6 @@ enum PlanMapStore {
                 team: "SierraQin/metro",
                 lines: 0, stations: 0, size: 0,
                 path: "web/vendor/MTR2.8.0.svg", ref: ref))
-            // 建设图 restored to the original planning SVG
-            // (user 2026-12-17 「改回去」); author 闫总
-            // (user 2026-12-18).
-            cards.append(PlanMapCard(
-                id: "bj-plan", type: "plan",
-                titleHans: "北京建设图",
-                titleHant: "北京建設圖",
-                titleEn: "Beijing construction map",
-                updated: "", author: "闫总",
-                team: "轻地铁创作团队",
-                lines: 0, stations: 0, size: 0,
-                path: "web/beijing/map-plan.svg",
-                ref: RemoteData.dataRef))
             // 远期规划建设图 (PPT image): only on this page.
             cards.append(PlanMapCard(
                 id: "bj-plan2050", type: "plan2050",
@@ -960,10 +951,11 @@ enum PlanMapStore {
 
     /// Last successfully fetched manifest, if any.
     /// B85: manifest v1 carried swapped Beijing credits
-    /// （建设图寒/远期闫总） on device; v2 is the corrected
-    /// cloud manifest. Older cached copies are invalid —
-    /// seed (correct credits) stands in until v2 lands.
-    static let minManifestVersion = 2
+    /// （建设图寒/远期闫总） on device; v2 corrected them.
+    /// v3 (2026-12-27) drops the old Beijing 线网图/建设图
+    /// cards for the single new 线网图 card. Older cached
+    /// copies are invalid — seed stands in until v3 lands.
+    static let minManifestVersion = 3
     static func cachedManifest() -> PlanMapManifest? {
         guard let url = cacheURL(),
               let data = try? Data(contentsOf: url),
@@ -999,7 +991,7 @@ enum PlanMapStore {
             if best == nil || m.version > best!.0.version {
                 best = (m, data)
             }
-            break // v1 stale copies are rejected above; first v2+ wins
+            break // stale copies are rejected above; first v3+ wins
         }
         if let (m, data) = best {
             if let dest = cacheURL() {
@@ -1015,9 +1007,9 @@ enum PlanMapStore {
         guard let e = manifest?.cities[city.key] else {
             return seedEntry(city)
         }
-        // B85: Beijing credits are settled （线网图
-        // langonginc、配线图 SierraQin、建设图闫总、
-        // 远期寒） — seed wins over any manifest copy so a
+        // B85: Beijing credits are settled （线网图闫总、
+        // 配线图 SierraQin、远期寒） — seed wins over any
+        // manifest copy so a
         // stale cloud/cache manifest can never show them
         // swapped again. Other fields stay cloud-driven.
         guard city.key == "bj" else { return e }
@@ -1369,7 +1361,7 @@ struct PlanMapCityView: View {
         }
     }
 
-    /// "北京线路图.png" / "北京配线图.png" / "北京建设图.png" /
+    /// "北京线网图.png" / "北京配线图.png" /
     /// "北京远期规划建设图.png" in the UI language.
     private func filename(_ card: PlanMapCard) -> String {
         let kind = store.t(card.type == "track" ? "map.type.track"

@@ -34,16 +34,19 @@ def png_size(raw, filename):
 # variant files use Xcode's hyphen naming: AppIcon-Dark.png.)
 # No tinted entry: with none declared the system generates the
 # tinted variant itself (Apple-documented behaviour).
-# 26C82 (user 2026-12-26): the pink Line-22 artwork
-# (Dec26Icon, user 2026-12-23, not redrawn) IS the primary
-# AppIcon now — TestFlight list and home screen alike —
-# not an alternate. The blue icons.json masters stay in
-# the repo for a later restore; no Dec26Icon alternate
-# set is generated, so nothing can conflict with the
-# primary. (.b64 source file, output, appearances)
+# Next build after 26C89 (user 2026-12-27: 下一版主图标换蓝):
+# the blue icons.json masters are the PRIMARY AppIcon again,
+# so the TestFlight list (which always shows the primary)
+# is blue. The pink Line-22 artwork (dec26-icon*.b64) is
+# retired: source files stay in the repo but no pink set —
+# primary or alternate — is generated or bundled, and the
+# C86-C89 BlueIcon alternate is retired with it (primary IS
+# blue now). AppDelegate clears any stale alternate
+# (BlueIcon / Dec26Icon) back to this primary on launch.
+# (icons.json key, output, appearances)
 VARIANTS = [
-    ("dec26-icon.b64", "AppIcon.png", None),
-    ("dec26-icon-dark.b64", "AppIcon-Dark.png",
+    ("AppIcon1024.png", "AppIcon.png", None),
+    ("AppIcon1024~dark.png", "AppIcon-Dark.png",
      [{"appearance": "luminosity", "value": "dark"}]),
 ]
 
@@ -55,9 +58,7 @@ iconset.mkdir(parents=True, exist_ok=True)
 
 images = []
 for src, filename, appearances in VARIANTS:
-    raw = base64.b64decode(
-        (pathlib.Path(__file__).resolve().parent / src)
-        .read_text(encoding="utf-8").strip())
+    raw = base64.b64decode(DATA[src])
     # Self-check: the decoded PNG must be exactly 1024x1024 pixels.
     w, h = png_size(raw, src)
     if (w, h) != (1024, 1024):
@@ -93,37 +94,6 @@ for src, filename, appearances in VARIANTS:
 # until the native splash covers it with the Duo pair.
 # Renamed 26A78 -> 26B08 -> 26B66 -> 26B66 (2026-12-18 iPad
 # portrait pair) to bust the launch cache.
-
-# Blue restore alternate (user 2026-12-26: 明天起全恢复蓝，
-# 粉色明天00:00自动去掉，不用新编): the pink artwork stays
-# primary for the Dec-26 window; the original blue masters
-# (app/icons.json AppIcon1024 light/dark) compile as the
-# BlueIcon alternate, and AppDelegate switches the
-# home-screen icon to it from 2026-12-27 00:00 Shanghai.
-altset = OUT / "BlueIcon.appiconset"
-altset.mkdir(parents=True, exist_ok=True)
-alt_images = []
-for key, filename, appearances in (
-        ("AppIcon1024.png", "BlueIcon.png", None),
-        ("AppIcon1024~dark.png", "BlueIcon-Dark.png",
-         [{"appearance": "luminosity", "value": "dark"}])):
-    raw = base64.b64decode(DATA[key])
-    w, h = png_size(raw, key)
-    if (w, h) != (1024, 1024):
-        sys.exit("ERROR: %s is %dx%d, expected 1024x1024"
-                 % (key, w, h))
-    (altset / filename).write_bytes(raw)
-    entry = {"filename": filename, "idiom": "universal",
-             "platform": "ios", "size": "1024x1024"}
-    if appearances:
-        entry["appearances"] = appearances
-    alt_images.append(entry)
-    print("wrote", altset / filename, len(raw))
-(altset / "Contents.json").write_text(
-    json.dumps({"images": alt_images,
-                "info": {"author": "xcode", "version": 1}},
-               indent=2) + "\n",
-    encoding="utf-8")
 
 splashset = OUT / "LaunchSplash26C82.imageset"
 splashset.mkdir(parents=True, exist_ok=True)

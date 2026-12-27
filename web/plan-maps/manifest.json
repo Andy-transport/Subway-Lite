@@ -1,9 +1,9 @@
 {
- "version": 2,
- "updated": "2026-12-18",
+ "version": 3,
+ "updated": "2026-12-27",
  "cities": {
   "bj": {
-   "version": "2026-12:1473622|2026-07-14:4592704|:8761082|2026-12-17:1489656",
+   "version": "2026-12-24:8760791|2026-07-14:4592704|2026-12-17:1489656",
    "cards": [
     {
      "id": "bj-line",
@@ -11,13 +11,13 @@
      "titleHans": "北京地铁线网图",
      "titleHant": "北京地鐵線網圖",
      "titleEn": "Beijing Metro network map",
-     "updated": "2026-12",
-     "author": "langonginc",
-     "team": "RMP Gallery",
-     "lines": 27,
-     "stations": 417,
-     "size": 1473622,
-     "path": "web/beijing/map-line.svg",
+     "updated": "2026-12-24",
+     "author": "闫总",
+     "team": "轻地铁创作团队",
+     "lines": 0,
+     "stations": 0,
+     "size": 8760791,
+     "path": "web/beijing/map-plan.svg",
      "ref": "test/structure"
     },
     {
@@ -34,21 +34,6 @@
      "size": 4592704,
      "path": "web/vendor/MTR2.8.0.svg",
      "ref": "native-26h"
-    },
-    {
-     "id": "bj-plan",
-     "type": "plan",
-     "titleHans": "北京建设图",
-     "titleHant": "北京建設圖",
-     "titleEn": "Beijing construction map",
-     "updated": "",
-     "author": "闫总",
-     "team": "轻地铁创作团队",
-     "lines": 0,
-     "stations": 0,
-     "size": 8761082,
-     "path": "web/beijing/map-plan.svg",
-     "ref": "test/structure"
     },
     {
      "id": "bj-plan2050",

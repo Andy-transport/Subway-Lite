@@ -111,7 +111,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // the App Group container for WidgetData to read
         // (background, no-op when the group is absent).
         WidgetTimetableSync.syncOnLaunch()
-        Self.applyDec26AlternateIconIfNeeded(application)
+        Self.clearStaleAlternateIconIfNeeded(application)
         // China-mainland storefront: Siri disabled outright —
         // refresh the cached flag AppIntents gate on, then index
         // stations only when Siri is allowed.
@@ -124,41 +124,21 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
-    /// Pink Line-22 window ends 2026-12-27 00:00
-    /// Asia/Shanghai (user 2026-12-26: 明天起全恢复蓝，
-    /// 粉色明天00:00自动去掉，不用新编). The pink
-    /// artwork stays the PRIMARY AppIcon so today's
-    /// TestFlight list / home screen are pink; the blue
-    /// artwork rides as the BlueIcon alternate
-    /// (make_iconset.py / build.sh --alternate-app-icon).
-    /// From the window end, switch the home-screen icon
-    /// to BlueIcon automatically — no new build needed.
-    /// Before the end, clear any BlueIcon / stale C81
-    /// Dec26Icon alternate so the pink primary shows.
-    /// Runs on launch and on every didBecomeActive, so
-    /// crossing midnight in the background restores on
-    /// return; a foreground crossing restores on the
-    /// next activation. Note: the TestFlight list always
-    /// shows the primary (pink) icon for this build —
-    /// only a later build with a blue primary changes
-    /// that surface.
-    static func applyDec26AlternateIconIfNeeded(
+    /// Blue primary restored (user 2026-12-27: 下一版主
+    /// 图标换蓝): the primary AppIcon is blue again, so
+    /// the TestFlight list shows blue, and no alternate
+    /// icon set ships. Installs that switched to the
+    /// C86-C89 BlueIcon alternate after the pink window
+    /// (or still carry the stale C81 Dec26Icon) are
+    /// cleared back to the blue primary here. Runs on
+    /// launch and on every didBecomeActive.
+    static func clearStaleAlternateIconIfNeeded(
         _ application: UIApplication
     ) {
-        guard application.supportsAlternateIcons else { return }
-        if Dec26PinkTheme.ended {
-            guard application.alternateIconName != "BlueIcon",
-                  let icons = Bundle.main.infoDictionary?[
-                      "CFBundleIcons"] as? [String: Any],
-                  let alternates = icons[
-                      "CFBundleAlternateIcons"] as? [String: Any],
-                  alternates["BlueIcon"] != nil
-            else { return }
-            application.setAlternateIconName("BlueIcon") { _ in }
-        } else if application.alternateIconName == "BlueIcon"
-            || application.alternateIconName == "Dec26Icon" {
-            application.setAlternateIconName(nil) { _ in }
-        }
+        guard application.supportsAlternateIcons,
+              application.alternateIconName != nil
+        else { return }
+        application.setAlternateIconName(nil) { _ in }
     }
 
     // Explicitly hand the system the scene configuration (build 42):
@@ -2440,7 +2420,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // Pink window end (2026-12-27 00:00 Shanghai): restore
         // the blue home-screen icon on return to foreground.
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-            AppDelegate.applyDec26AlternateIconIfNeeded(UIApplication.shared)
+            AppDelegate.clearStaleAlternateIconIfNeeded(UIApplication.shared)
         }
         loadMap()
         // iPhone Duo sidebar (build 63): pick sidebar vs bottom tab
