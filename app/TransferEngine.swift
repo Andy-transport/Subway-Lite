@@ -290,6 +290,19 @@ final class TransferEngine {
                 guard packed.stations.contains(where: {
                     $0.name == name
                 }) else { continue }
+                // Ride/search copy already carries the real
+                // CON/BR badges (actual keys) via
+                // stationLines; appending packed-index
+                // badges would duplicate them under
+                // possibly wrong keys (segment-suffix
+                // display names do not dedupe by name).
+                // Operating-only data has no such line, so
+                // every packed badge still appends there.
+                if data.lineOrder.contains(where: { k in
+                    (k.hasPrefix("CON") || k.hasPrefix("BR-"))
+                        && (data.lines[k]?.stations
+                            .contains(name) ?? false)
+                }) { continue }
                 if city == "bj" {
                     // C72: extension/remodel stations badge
                     // the existing line they merged into,

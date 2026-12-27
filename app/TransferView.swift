@@ -96,14 +96,17 @@ final class TransferStore: ObservableObject {
     private var dataCache: [String: TransferCityData] = [:]
     private var loadGeneration = 0
     /// Data variant the engine was built with
-    /// (BjPlanData.dataVariant: 0 operating, 1 full
-    /// construction, 2 December 22号线 only). In Beijing
-    /// plan-map mode the transfer page uses the full
-    /// BjPlanData.augmented data, so 22号线/京雄快线
-    /// stations are selectable endpoints; on the December
-    /// face only the 22号线 variant loads (京雄快线 and
-    /// the construction insertions stay unroutable);
-    /// normal modes keep the operating-network data.
+    /// (ConstructionMap48.rideDataVariant: 0 operating,
+    /// 1 Beijing full construction 建设图 schematic,
+    /// 2 December/ordinary 22号线 only, 3 construction-
+    /// map ride copy). While the 建设地图 is selected
+    /// (any city) the transfer page loads the packed
+    /// construction lines as routable — unopened
+    /// stations are selectable endpoints and same-name
+    /// stations new interchanges (user 2026-12-27);
+    /// leaving that face reloads and sanitizeAfterPlan-
+    /// Reload clears construction-only endpoints/routes.
+    /// Normal modes keep the operating-network data.
     private var dataVariant = 0
     private var planReloadPending = false
     private var pendingHistoryRun: SearchHistoryEntry?
@@ -332,7 +335,7 @@ final class TransferStore: ObservableObject {
         guard let bridge = bridge else { return }
         let c = bridge.transferCurrentCity
         accentColor = bridge.transferAccentColor()
-        if c != city || engine == nil || BjPlanData.dataVariant(city: c) != dataVariant {
+        if c != city || engine == nil || ConstructionMap48.rideDataVariant(city: c) != dataVariant {
             cityDidChange(c)
         } else {
             syncEngineLang()
@@ -356,13 +359,13 @@ final class TransferStore: ObservableObject {
             // Same city, but the 建设图 mode / 建设图检索 switch
             // changed since the engine was built: swap the data
             // set without wiping endpoints that remain valid.
-            if BjPlanData.dataVariant(city: c) != dataVariant {
+            if ConstructionMap48.rideDataVariant(city: c) != dataVariant {
                 reloadPlanMode()
             }
             return
         }
         city = c
-        dataVariant = BjPlanData.dataVariant(city: c)
+        dataVariant = ConstructionMap48.rideDataVariant(city: c)
         accentColor = bridge?.transferAccentColor() ?? accentColor
         endTrip()
         fromStation = nil; toStation = nil
@@ -389,7 +392,7 @@ final class TransferStore: ObservableObject {
     /// (and any route/trip using plan lines) are cleared when
     /// leaving plan mode, so normal modes cannot keep them.
     private func reloadPlanMode() {
-        dataVariant = BjPlanData.dataVariant(city: city)
+        dataVariant = ConstructionMap48.rideDataVariant(city: city)
         planReloadPending = true
         if let cached = dataCache[city] {
             installEngine(data: cached)
@@ -482,10 +485,12 @@ final class TransferStore: ObservableObject {
     private func installEngine(data: TransferCityData) {
         let lang = bridge?.transferSettingsStore?.effectiveLanguage ?? .zhHans
         let e = TransferEngine(
-            data: dataVariant == 2
-                ? BjPlanData.augmented(data, dec2026Only: true)
-                : (dataVariant == 1
-                    ? BjPlanData.augmented(data) : data),
+            data: dataVariant == 3
+                ? ConstructionMap48.augmentedForRide(data)
+                : (dataVariant == 2
+                    ? BjPlanData.augmented(data, dec2026Only: true)
+                    : (dataVariant == 1
+                        ? BjPlanData.augmented(data) : data)),
             lang: lang)
         e.fromLineKey = fromLineKey
         e.toLineKey = toLineKey

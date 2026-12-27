@@ -1069,9 +1069,17 @@ enum ConstructionMap48 {
     // merge into their existing lines (beijingMerge)
     // instead of listing separately, and new lines list
     // under their 定案名.
-    // No edges are added: these lines are display/search
-    // only and must never become routable on the 乘车
-    // page, which keeps its own (Beijing-only) plan data.
+    // The Search/通长 copy adds no edges (display/search
+    // only). Since 2026-12-27 (user 「建设地图的乘车把
+    // 没开通的车站也加上，还有新的换乘站，仅在切换到
+    // 建设地图时生效」) the 乘车 page loads its own ride
+    // copy (augmentedForRide) while — and only while —
+    // the 建设地图 is selected: same station set plus
+    // edges along every packed sequence, so unopened
+    // stations are endpoints and same-name stations
+    // become new interchanges. Ordinary faces, the
+    // 建设图 schematic and the December face keep their
+    // previous data sets unchanged.
 
     /// 建设地图 (planmap) is the selected map mode.
     static func isSearchActive(city: String) -> Bool {
@@ -1099,6 +1107,20 @@ enum ConstructionMap48 {
         if BjPlanData.isDec2026Active(city: city) { return 3 }
         if isSearchActive(city: city) { return 2 }
         return BjPlanData.isActive(city: city) ? 1 : 0
+    }
+
+    /// Which data set the 乘车 page must load, as a reload
+    /// key: 3 = construction-map ride copy (packed lines
+    /// routable, any city, only while the 建设地图 is
+    /// selected); otherwise the Beijing variants of
+    /// BjPlanData.dataVariant (0 operating, 1 full
+    /// construction 建设图 schematic, 2 December/ordinary
+    /// 22号线）. Non-Beijing ordinary faces stay 0, so
+    /// unopened stations can never leak into normal
+    /// routing, and leaving the 建设地图 reloads back.
+    static func rideDataVariant(city: String) -> Int {
+        if isSearchActive(city: city) { return 3 }
+        return BjPlanData.dataVariant(city: city)
     }
 
     /// Packed construction lines for a city, parsed from
@@ -1493,8 +1515,16 @@ enum ConstructionMap48 {
     /// constructionStationNames), Chinese name search
     /// and line search still find them.
     /// The shared cached operating data is never mutated.
+    /// forRide (2026-12-27, 建设地图乘车）: same station
+    /// set, plus routing edges along every packed
+    /// sequence (merged extension/branch/replace/new
+    /// lines alike), and Beijing keeps the BjPlanData
+    /// DAX+JXB through-running merge instead of the
+    /// search copy's JX display split. Only the 乘车
+    /// page loads this variant, only while the 建设地图
+    /// is selected (rideDataVariant == 3).
     static func augmentedForSearch(
-        _ base: TransferCityData
+        _ base: TransferCityData, forRide: Bool = false
     ) -> TransferCityData {
         let city = base.city
         let d: TransferCityData
@@ -1525,7 +1555,7 @@ enum ConstructionMap48 {
             d.bjThroughFS9 = base.bjThroughFS9
             d.bjRestroom = base.bjRestroom
         }
-        if city == "bj" {
+        if city == "bj", !forRide {
             // C72: 京雄快线 lists/badges under its own
             // 定案名 in search/通长 instead of riding the
             // 大兴机场线 sequence. This copy only — the
@@ -1554,6 +1584,28 @@ enum ConstructionMap48 {
             }
         }
         let prePackedNames = Set(d.stationByName.keys)
+        // Ride copy only: routing edges along a packed
+        // sequence under its merged/new line key, deduped
+        // against the operating edges already present.
+        // Same-name stations are one node, so a packed
+        // station matching an operating (or another
+        // packed) station becomes a new interchange with
+        // the default in-station transfer cost; no
+        // different-name walk link is invented.
+        var edgeKeys = Set(d.edges.map {
+            "\($0.2)|\($0.0)|\($0.1)"
+        })
+        func addRideEdges(_ names: [String], key: String) {
+            guard forRide, names.count >= 2 else { return }
+            for (a, b) in zip(names, names.dropFirst()) {
+                let fwd = "\(key)|\(a)|\(b)"
+                let rev = "\(key)|\(b)|\(a)"
+                guard !edgeKeys.contains(fwd),
+                      !edgeKeys.contains(rev) else { continue }
+                edgeKeys.insert(fwd)
+                d.edges.append((a, b, key))
+            }
+        }
         let packed = packedLines(city: city)
         var nameCounts: [String: Int] = [:]
         for line in packed { nameCounts[line.line, default: 0] += 1 }
@@ -1592,12 +1644,17 @@ enum ConstructionMap48 {
                 // C72 merge: extension/remodel segments
                 // join the existing line's sequence (or
                 // ride as a same-name branch) and never
-                // list as their own line. No edges are
-                // added — this copy is search/通长 only,
-                // the 乘车 page keeps its own plan data
-                // and these segments stay unroutable.
+                // list as their own line. The search copy
+                // adds no edges; the ride copy adds the
+                // packed adjacency under the merged key
+                // (2026-12-27 建设地图乘车）, so extension
+                // stations route through their anchor and
+                // remodel sequences replace the old edges.
                 switch beijingMerge(packed: line.line) {
                 case .drop:
+                    // 京雄快线 edges already ride DAX/JXB
+                    // from BjPlanData; the 亦庄联络线 pair
+                    // is already adjacent on 亦庄线.
                     continue
                 case .appendAfterAnchor(let key):
                     if let anchor = stationNames.first {
@@ -1606,6 +1663,7 @@ enum ConstructionMap48 {
                             insert: Array(stationNames.dropFirst()),
                             anchor: anchor, after: true)
                     }
+                    addRideEdges(stationNames, key: key)
                     continue
                 case .prependReversed(let key):
                     if let anchor = stationNames.first {
@@ -1615,6 +1673,7 @@ enum ConstructionMap48 {
                                 stationNames.dropFirst().reversed()),
                             anchor: anchor, after: false)
                     }
+                    addRideEdges(stationNames, key: key)
                     continue
                 case .prependBeforeAnchor(let key):
                     if let anchor = stationNames.last {
@@ -1623,16 +1682,30 @@ enum ConstructionMap48 {
                             insert: Array(stationNames.dropLast()),
                             anchor: anchor, after: false)
                     }
+                    addRideEdges(stationNames, key: key)
                     continue
                 case .branch(let key):
                     addBranchPacked(d, mainKey: key,
                                     packed: stationNames,
                                     index: packedIndex)
+                    addRideEdges(stationNames,
+                                 key: "BR-\(key)-\(packedIndex)")
                     continue
                 case .replace(let key):
                     if var existing = d.lines[key] {
                         existing.stations = stationNames
                         d.lines[key] = existing
+                    }
+                    if forRide {
+                        // Future sequence replaces the old
+                        // one: drop the old adjacency so
+                        // routing cannot shortcut through
+                        // stations the remodel removes.
+                        d.edges.removeAll { $0.2 == key }
+                        edgeKeys = Set(d.edges.map {
+                            "\($0.2)|\($0.0)|\($0.1)"
+                        })
+                        addRideEdges(stationNames, key: key)
                     }
                     continue
                 case .newLine:
@@ -1662,10 +1735,121 @@ enum ConstructionMap48 {
                                       base: base),
                 stations: stationNames, loop: false)
             d.lineOrder.append(key)
+            addRideEdges(stationNames, key: key)
         }
         d.constructionOnlyStations = Set(d.stationByName.keys)
             .subtracting(prePackedNames)
+        if forRide {
+            placeRideStations(d, base: base, packed: packed)
+        }
         return d
+    }
+
+    /// 乘车 copy for the 建设地图 face (2026-12-27):
+    /// unopened packed stations become selectable
+    /// endpoints and same-name stations new
+    /// interchanges. Loaded only while the 建设地图 is
+    /// selected; every other face keeps its own data.
+    static func augmentedForRide(
+        _ base: TransferCityData
+    ) -> TransferCityData {
+        augmentedForSearch(base, forRide: true)
+    }
+
+    /// Packed stations join with x/y = lon/lat×1000,
+    /// a different space from the operating schematic
+    /// coordinates segKm prices from — mixing them
+    /// produced absurd distances in plan mode before
+    /// (BjPlanData placement note). Re-express every
+    /// construction-only station in schematic space by
+    /// propagating from placed anchors along the packed
+    /// sequences: real lat/lng deltas in km × the city's
+    /// schematic px/km (median over operating adjacent
+    /// pairs carrying both coordinate sets, clamped;
+    /// estimate only — fares/minutes on construction
+    /// legs stay labelled estimates downstream, and a
+    /// station with no packed coordinate keeps the
+    /// zero sentinel so segKm fails safe to nil).
+    private static func placeRideStations(
+        _ d: TransferCityData, base: TransferCityData,
+        packed: [ConstructionCoordLine]
+    ) {
+        var ratios: [Double] = []
+        for key in base.lineOrder {
+            guard let line = base.lines[key] else { continue }
+            for (a, b) in zip(line.stations,
+                              line.stations.dropFirst()) {
+                guard let sa = base.stationByName[a],
+                      let sb = base.stationByName[b],
+                      let la1 = sa.lat, let lo1 = sa.lng,
+                      let la2 = sb.lat, let lo2 = sb.lng,
+                      !(sa.x == 0 && sa.y == 0),
+                      !(sb.x == 0 && sb.y == 0) else { continue }
+                let km = hypot(
+                    (lo2 - lo1) * 111.32
+                        * cos((la1 + la2) / 2 * .pi / 180),
+                    (la2 - la1) * 110.57)
+                let px = hypot(sb.x - sa.x, sb.y - sa.y)
+                if km > 0.2, px > 0 { ratios.append(px / km) }
+            }
+        }
+        ratios.sort()
+        let scale = ratios.isEmpty ? 40.0
+            : min(90, max(10, ratios[ratios.count / 2]))
+        var packedCoord: [String: (lat: Double, lon: Double)] = [:]
+        for line in packed {
+            for st in line.stations {
+                if let lat = st.lat, let lon = st.lon,
+                   packedCoord[st.name] == nil {
+                    packedCoord[st.name] = (lat, lon)
+                }
+            }
+        }
+        var placed = Set(d.stationByName.keys)
+            .subtracting(d.constructionOnlyStations)
+        var progress = true
+        while progress {
+            progress = false
+            for line in packed {
+                let names = line.stations.map(\.name)
+                for i in names.indices
+                where d.constructionOnlyStations.contains(names[i])
+                    && !placed.contains(names[i]) {
+                    guard let target = packedCoord[names[i]]
+                    else { continue }
+                    for j in [i - 1, i + 1]
+                    where names.indices.contains(j)
+                        && placed.contains(names[j]) {
+                        guard let anchor = d.stationByName[names[j]]
+                        else { continue }
+                        let from: (lat: Double, lon: Double)?
+                            = packedCoord[names[j]]
+                            ?? anchor.lat.flatMap { la in
+                                anchor.lng.map {
+                                    (lat: la, lon: $0)
+                                }
+                            }
+                        guard let from else { continue }
+                        let dxKm = (target.lon - from.lon) * 111.32
+                            * cos((target.lat + from.lat) / 2
+                                  * .pi / 180)
+                        let dyKm = -(target.lat - from.lat) * 110.57
+                        guard var st = d.stationByName[names[i]]
+                        else { continue }
+                        st.x = anchor.x + dxKm * scale
+                        st.y = anchor.y + dyKm * scale
+                        d.stationByName[names[i]] = st
+                        if let idx = d.stations.firstIndex(
+                            where: { $0.n == names[i] }) {
+                            d.stations[idx] = st
+                        }
+                        placed.insert(names[i])
+                        progress = true
+                        break
+                    }
+                }
+            }
+        }
     }
 
 }
