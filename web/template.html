@@ -6383,7 +6383,6 @@ function titlePy(py) {
 						// colour (the blue "2号线" image was only a badge
 						// template) and is never used here.
 						upcomingLines: [
-							{ key: 'bj22', badge: '22', color: 'F4C1CA', date: '2026', st: 20 },
 							// 京雄快线 (一期) 大兴机场—雄安航站楼, 86.21 km, 预计 2026 年,
 							// through-running with the Daxing Airport Express, same
 							// operator (北京市轨道交通运营管理有限公司). Facts verified
@@ -8387,7 +8386,7 @@ function titlePy(py) {
 							this.stations = this.ccStations;
 							this.routes = this.ccRoutes;
 							this.transfers = (window.CC_TRANSFERS || {});
-							this.curr = { svgUrl: "", svgDom: this.ccMap, pdfUrl: "", success: true, json: null, verName: "CC", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.cc'), d: '2026-12', l: 8, s: 146}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
+							this.curr = { svgUrl: "", svgDom: this.ccMap, pdfUrl: "", success: true, json: null, verName: "CC", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.cc'), d: '2026-12', l: 8, s: 148}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
 						} else if (c === 'sz') {
 							this.stations = this.szStations;
 							this.routes = this.szRoutes;
@@ -15298,8 +15297,44 @@ function titlePy(py) {
 						}
 						return this.li(['时刻待确认', '時刻待確認', 'Timetable to be confirmed']);
 					},
+					// 22号线梯形表 seconds (user-supplied photo
+					// 2026-12-27, Xiaohongshu, NOT official):
+					// 红庙→平谷 adjacent seconds, stored/displayed
+					// to the second. Other lines have no
+					// second-level source: null, minute precision
+					// kept, seconds never invented. Native twin:
+					// BjPlanData.line22SegmentSeconds.
+					segRideSeconds(seg) {
+						if (!seg || seg.virtual || seg.line !== '22' || !seg.stops) return null;
+						var line = ['红庙','慈云寺','甘露园','定福庄','管庄','永顺','运河商务区','芙蓉西路','北运河东','潞源','潞源东','燕郊','神威大街','潮白大街','高楼','齐心庄','马坊物流港','马昌营','国农港','平谷'];
+						var secs = [117,169,230,226,225,159,155,243,129,137,385,238,165,281,363,422,442,238,145];
+						var a = line.indexOf(seg.from), b = line.indexOf(seg.to);
+						if (a < 0 || b < 0 || a === b) return null;
+						var s = 0;
+						for (var i = Math.min(a, b); i < Math.max(a, b); i++) s += secs[i];
+						return s;
+					},
+					routeRideSeconds(r) {
+						var rides = (r.segments || []).filter(function(sg) { return !sg.virtual && sg.stops > 0; });
+						if (!rides.length) return null;
+						var total = 0;
+						for (var i = 0; i < rides.length; i++) {
+							var s = this.segRideSeconds(rides[i]);
+							if (s == null) return null;
+							total += s;
+						}
+						return total;
+					},
+					fmtRideSeconds(s) {
+						var mm = s % 60;
+						return Math.floor(s / 60) + "'" + (mm < 10 ? '0' : '') + mm + '"';
+					},
 					routeMinutesText(r) {
 						var info = this.routeServiceInfo(r);
+						var secs = this.routeRideSeconds(r);
+						if (secs != null && (!info || info.rank > 1 || !info.waitMinutes)) {
+							return ((!info || info.rank > 1) ? '约' : '') + this.fmtRideSeconds(secs + (r.transfers || 0) * 300);
+						}
 						if (info && info.rank <= 1) return this.t('tr.minutes', { n: info.effMinutes });
 						return this.li(['约{n}分钟', '約{n}分鐘', 'approx. {n} min'])
 							.replace('{n}', String(r.minutes));
@@ -15309,6 +15344,12 @@ function titlePy(py) {
 					routeBreakdownText(r) {
 						var info = this.routeServiceInfo(r);
 						if (!info || info.rank > 1 || !info.waitMinutes) return '';
+						var secs2 = this.routeRideSeconds(r);
+						if (secs2 != null) {
+							return this.li(['等候{w}分钟 · 在途{n}', '等候{w}分鐘 · 在途{n}', 'Wait {w} min · ride {n}'])
+								.replace('{w}', String(info.waitMinutes))
+								.replace('{n}', this.fmtRideSeconds(secs2));
+						}
 						return this.li(['等候{w}分钟 · 在途{n}分钟', '等候{w}分鐘 · 在途{n}分鐘', 'Wait {w} min · ride {n} min'])
 							.replace('{w}', String(info.waitMinutes))
 							.replace('{n}', String(info.rideMinutes));
@@ -16597,7 +16638,8 @@ function titlePy(py) {
 									if (segs[wi2].through) nTransfers--;
 								}
 								if (segs.length === 1 && segs[0].virtual) nTransfers = 1;
-								return { stops: stops, transfers: nTransfers, segments: segs, minutes: stops * 2 + nTransfers * 5 + extra, stations: path.map(function(pp) { return pp[0]; }) };
+								var rideSecs = self.routeRideSeconds({ segments: segs });
+							return { stops: stops, transfers: nTransfers, segments: segs, minutes: (rideSecs != null ? Math.round(rideSecs / 60) + nTransfers * 5 + extra : stops * 2 + nTransfers * 5 + extra), seconds: (rideSecs != null ? rideSecs + nTransfers * 300 : null), stations: path.map(function(pp) { return pp[0]; }) };
 							}
 							// 26G135: first pass stops expanding at
 							// the destination (old behaviour); the
