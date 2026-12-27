@@ -7868,7 +7868,7 @@ function titlePy(py) {
 							lastPct = pct;
 							post({ progress: pct, filename: filename || '' });
 						}
-						var byteKey = (type === 'plan' || type === 'plan2050') ? 'bjplan' : key;
+						var byteKey = (type === 'plan' || type === 'plan2050' || (key === 'bj' && type === 'line')) ? 'bjplan' : key;
 						var byteIv = setInterval(function() {
 							var bp = self.mapBytesProgress && self.mapBytesProgress[byteKey];
 							if (bp && bp.total > 0) postProgress(bp.loaded / bp.total * 45);
@@ -7882,7 +7882,11 @@ function titlePy(py) {
 						}
 						function fail() { post({ error: true, filename: filename || '' }); }
 						var getSvg;
-						if (type === 'plan') {
+						if (type === 'plan' || (key === 'bj' && type === 'line')) {
+							// Beijing 线网图 card (2026-12-27): former 建设图
+							// artwork map-plan.svg is the sole network map;
+							// preview/download share this source, exported
+							// clean (no 建设图 watermark below).
 							getSvg = this.loadPlanMap(true);
 						} else if (type === 'plan2050') {
 							getSvg = this.loadPlan2050Map();
@@ -7908,7 +7912,7 @@ function titlePy(py) {
 							clearInterval(byteIv);
 							if (!svg) { fail(); return false; }
 							postProgress(48); // SVG in hand (fetched or cached)
-							var out = (type === 'plan' || type === 'plan2050') ? self.mapPlanWatermarkForExport(svg, type === 'plan2050' ? '远期规划2050+' : '建设图') : metroStripMapWatermark(svg);
+							var out = type === 'plan2050' ? self.mapPlanWatermarkForExport(svg, '远期规划2050+') : metroStripMapWatermark(svg);
 							return self.renderSvgPngBase64(out, postProgress).then(function(b64) {
 								if (!b64) { fail(); return false; }
 								post({ filename: filename || 'map.png', pngBase64: b64 });
