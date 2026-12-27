@@ -419,13 +419,6 @@ duo_outer_splash_b64 = (BASE.parent / "app" / "splash-duo-outer.b64").read_text(
 duo_outer_splash_dark_b64 = (BASE.parent / "app" / "splash-duo-outer-dark.b64").read_text(encoding="utf-8").strip()
 html = sub_once(r'/\*__DUO_OUTER_SPLASH__\*/', lambda _: duo_outer_splash_b64, html, "duo outer splash")
 html = sub_once(r'/\*__DUO_OUTER_SPLASH_DARK__\*/', lambda _: duo_outer_splash_dark_b64, html, "duo outer splash dark")
-# C71 pink window splash pair (supplied light/dark posters;
-# same app/*.b64 sources build.sh decodes for the native splash).
-dec26_pink_splash_b64 = (BASE.parent / "app" / "splash-dec26-pink.b64").read_text(encoding="utf-8").strip()
-dec26_pink_splash_dark_b64 = (BASE.parent / "app" / "splash-dec26-pink-dark.b64").read_text(encoding="utf-8").strip()
-html = sub_once(r'/\*__DEC26_PINK_SPLASH__\*/', lambda _: dec26_pink_splash_b64, html, "dec26 pink splash")
-html = sub_once(r'/\*__DEC26_PINK_SPLASH_DARK__\*/', lambda _: dec26_pink_splash_dark_b64, html, "dec26 pink splash dark")
-
 # 26F128: the Siri settings-row icon inline is gone with the Siri
 # Shortcuts feature (the placeholders left the template too).
 
@@ -2100,7 +2093,7 @@ html = sub_once(r'/\*__STATION_ELEVATION__\*/\{\}', lambda _: station_elevation,
 # C81 IPA size pass. Two safe cuts, no artwork change:
 # 1. Per-city splash posters (SY..WX pairs, ~4.0M base64 chars)
 #    are unreferenced since the universal splash (26D100):
-#    splashImg() only picks DEC26_PINK / IPAD* / DUO* / ST, with
+#    splashImg() only picks IPAD* / DUO* / ST, with
 #    BJ as the last-resort fallback. Blank those window vars in
 #    the built page; every .b64 source stays in the repo and
 #    template.html is untouched, so re-enabling is one revert.

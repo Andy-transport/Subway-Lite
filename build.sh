@@ -870,7 +870,7 @@ python3 -c "import base64,json,pathlib; app=pathlib.Path('build/Payload/Subway T
 python3 -c "import pathlib,sys; app=pathlib.Path('build/Payload/Subway Tools.app'); bad=[p.name for p in app.glob('air-*.png')]; print('ERROR: third-party airline icons in bundle: '+', '.join(bad), file=sys.stderr) or sys.exit(1) if bad else None"
 # C81: the Beijing Splash.jpg/SplashDark.jpg loose copies are no
 # longer decoded into the bundle — refreshSplashImage never picks
-# them (universal/iPad/Duo/pink pairs below are the live set) and
+# them (universal/iPad/Duo pairs below are the live set) and
 # the web BJ fallback now loads web/img. app/splash*.b64 sources
 # stay in the repo.
 # 26H06: Liquid Glass settings preview photo (user's train photo).
@@ -927,16 +927,10 @@ test -s "build/Payload/Subway Tools.app/TrainSpecIcon.png" || { echo "ERROR: Tra
 # iPhones stay <=440pt short side, unfolded Duo inner is 600pt+).
 # Unfolded Duo (inner screen) reuses the SplashIPad pair above
 # (user 2026-12-17: 内屏同iPad), no extra files.
-# C71 pink window (2026-12-26): supplied pink splash pair +
-# Beijing Temple-of-Heaven pink mark, picked at runtime only
-# inside the window (Dec26PinkTheme); originals untouched.
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDec26Pink.jpg','wb').write(base64.b64decode(open('app/splash-dec26-pink.b64').read()))"
-python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDec26PinkDark.jpg','wb').write(base64.b64decode(open('app/splash-dec26-pink-dark.b64').read()))"
+# Beijing Temple-of-Heaven pink mark (Dec-26 window only,
+# Dec26PinkTheme); the old pink splash pair was deleted
+# 2026-12-27, blue poster pairs below are the only splash set.
 python3 -c "import base64; open('build/Payload/Subway Tools.app/BeijingLogoDec26Pink.png','wb').write(base64.b64decode(open('app/beijing-logo-dec26-pink.b64').read()))"
-# Blue restore (user 2026-12-26: 粉色明天00:00自动去掉，启动图
-# 日期门控自动恢复蓝): every blue poster pair ships again
-# alongside the pink pair; refreshSplashImage picks pink
-# inside the Dec-26 window, blue by geometry outside it.
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashST.jpg','wb').write(base64.b64decode(open('app/splash-st.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashSTDark.jpg','wb').write(base64.b64decode(open('app/splash-st-dark.b64').read()))"
 python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashIPad.jpg','wb').write(base64.b64decode(open('app/splash-ipad.b64').read()))"
@@ -952,20 +946,20 @@ python3 -c "import base64; open('build/Payload/Subway Tools.app/SplashDuoOuterDa
 # the .jpg pair on device (26D104), but both loaders (AppDelegate splash,
 # AppearanceView preview) fall back to an explicit .jpg bundle path, so
 # the single .jpg pair is sufficient and suffix matches format.
-# C81 guard: no unreferenced per-city splash may re-enter the
-# bundle; the live universal/iPad/Duo/pink pairs must be present.
+# C81 guard: no unreferenced per-city splash (or the deleted
+# pink pair) may re-enter the bundle; the live
+# universal/iPad/Duo blue pairs must be present.
 python3 - <<'PYEOF'
 import pathlib, sys
 app = pathlib.Path("build/Payload/Subway Tools.app")
-dead = ["Splash.jpg", "SplashDark.jpg"] + [
+dead = ["Splash.jpg", "SplashDark.jpg",
+        "SplashDec26Pink.jpg", "SplashDec26PinkDark.jpg"] + [
     "Splash%s%s.jpg" % (c, d)
     for c in ("SY", "SH", "HB", "DL", "JH", "CZ", "CQ", "CC",
               "SZ", "CD", "QD", "SJZ", "TJ", "WX")
     for d in ("", "Dark")]
-# Pink pair (Dec-26 window) + blue pairs (restore from
-# 2026-12-27 00:00) must all ship; per-city posters stay dead.
-live = ["SplashDec26Pink.jpg", "SplashDec26PinkDark.jpg",
-        "SplashST.jpg", "SplashSTDark.jpg", "SplashIPad.jpg",
+# Blue pairs must all ship; per-city posters stay dead.
+live = ["SplashST.jpg", "SplashSTDark.jpg", "SplashIPad.jpg",
         "SplashIPadDark.jpg", "SplashIPadPortrait.jpg",
         "SplashIPadPortraitDark.jpg",
         "SplashDuoInnerPortrait.jpg",
@@ -977,7 +971,7 @@ if bad or missing:
     print("ERROR: splash set wrong, dead present=%s live missing=%s"
           % (bad, missing), file=sys.stderr)
     sys.exit(1)
-print("splash set verified: pink window pair + blue restore pairs")
+print("splash set verified: blue pairs only, pink pair deleted")
 PYEOF
 echo "== 3b. Siri data resources (26E113: same sources as the web pages) =="
 # The query intents in AppIntents.swift answer from the app's own

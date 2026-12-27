@@ -780,8 +780,8 @@ enum Dec2026MapSwitch {
 
 /// Pink Line-22 theme window (C71, user 2026-12-24):
 /// 2026-12-26 00:00 to 2026-12-27 00:00 Asia/Shanghai
-/// system time only. Inside the window the splash
-/// posters, the home Search button (Beijing) and the
+/// system time only. Inside the window the home
+/// Search button (Beijing) and the
 /// Beijing Temple-of-Heaven city mark turn pink;
 /// outside it every surface is exactly as before.
 /// The Dec-26 alternate-icon mechanism above is

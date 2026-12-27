@@ -8663,23 +8663,15 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             && longSide > 0 && shortSide / longSide > 0.58
         let pad = !duo && shortSide >= 600
         let portrait = winSize.height >= winSize.width
-        // Pink Line-22 posters replace every geometry
-        // variant inside the pink window only (user
-        // 2026-12-26: 粉色明天00:00自动去掉，启动图日期
-        // 门控自动恢复蓝，不用新编). The blue poster
-        // pairs ship again alongside the pink pair
-        // (build.sh), picked by geometry outside the
-        // window exactly as before C82.
-        let pink = Dec26PinkTheme.active
+        // Blue poster pairs picked by geometry (the old
+        // pink splash pair was deleted 2026-12-27).
         let blueBase = duoInner && portrait
             ? "SplashDuoInnerPortrait"
             : duoOuter ? "SplashDuoOuter"
             : pad && portrait ? "SplashIPadPortrait"
             : pad || duoInner ? "SplashIPad"
             : "SplashST"
-        let name = pink
-            ? (dark ? "SplashDec26PinkDark" : "SplashDec26Pink")
-            : blueBase + (dark ? "Dark" : "")
+        let name = blueBase + (dark ? "Dark" : "")
         // Loose .jpg in the bundle: UIImage(named:) can miss a
         // bare .jpg, so load by explicit path first.
         var image: UIImage?
@@ -8688,24 +8680,10 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         }
         if image == nil { image = UIImage(named: name) }
         iv.image = image
-        if pink {
-            // Supplied poster is a portrait phone image:
-            // fill in portrait, fit (never crop the
-            // artwork) on wide windows, letterboxed on
-            // the poster's own sampled ground colour.
-            iv.contentMode = portrait
-                ? .scaleAspectFill : .scaleAspectFit
-            iv.backgroundColor = dark
-                ? UIColor(red: 66/255, green: 18/255,
-                          blue: 30/255, alpha: 1)
-                : UIColor(red: 225/255, green: 112/255,
-                          blue: 140/255, alpha: 1)
-        } else {
-            iv.contentMode = .scaleAspectFill
-            iv.backgroundColor = dark
-                ? UIColor(red: 10/255, green: 28/255, blue: 66/255, alpha: 1)
-                : UIColor(red: 48/255, green: 111/255, blue: 224/255, alpha: 1)
-        }
+        iv.contentMode = .scaleAspectFill
+        iv.backgroundColor = dark
+            ? UIColor(red: 10/255, green: 28/255, blue: 66/255, alpha: 1)
+            : UIColor(red: 48/255, green: 111/255, blue: 224/255, alpha: 1)
     }
 
     func splashFinished() {

@@ -129,18 +129,18 @@ splashset = OUT / "LaunchSplash26C82.imageset"
 splashset.mkdir(parents=True, exist_ok=True)
 splash_images = []
 for src, filename, idiom, orientation, appearances in (
-        ("splash-dec26-pink.b64", "LaunchSplash26C82.jpg", "iphone", None, None),
-        ("splash-dec26-pink-dark.b64", "LaunchSplash26C82-dark.jpg", "iphone",
+        ("splash-st.b64", "LaunchSplash26C82.jpg", "iphone", None, None),
+        ("splash-st-dark.b64", "LaunchSplash26C82-dark.jpg", "iphone",
          None, [{"appearance": "luminosity", "value": "dark"}]),
-        ("splash-dec26-pink.b64",
+        ("splash-ipad-portrait.b64",
          "LaunchSplash26C82-ipad-portrait.jpg", "ipad",
          "portrait", None),
-        ("splash-dec26-pink-dark.b64",
+        ("splash-ipad-portrait-dark.b64",
          "LaunchSplash26C82-ipad-portrait-dark.jpg", "ipad",
          "portrait", [{"appearance": "luminosity", "value": "dark"}]),
-        ("splash-dec26-pink.b64", "LaunchSplash26C82-ipad-landscape.jpg",
+        ("splash-ipad.b64", "LaunchSplash26C82-ipad-landscape.jpg",
          "ipad", "landscape", None),
-        ("splash-dec26-pink-dark.b64",
+        ("splash-ipad-dark.b64",
          "LaunchSplash26C82-ipad-landscape-dark.jpg", "ipad",
          "landscape", [{"appearance": "luminosity", "value": "dark"}])):
     raw = base64.b64decode((pathlib.Path(__file__).resolve().parent / src).read_text(encoding="utf-8").strip())
