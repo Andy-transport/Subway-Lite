@@ -444,6 +444,35 @@
 			window.NJ_TIMETABLE = /*__NJ_TIMETABLE__*/{};
 			window.WH_TIMETABLE = /*__WH_TIMETABLE__*/{};
 			window.HZ_TIMETABLE = /*__HZ_TIMETABLE__*/{};
+			// 宁波10号线孔浦—潮塘 2026-12-28 06:30（上海）预计首班开通门控：
+			// 数据已按开通后写入，开通前回退（慈溪火车站/坎墩不开通，不在数据内）。
+			(function () {
+				if (Date.now() >= Date.UTC(2026, 11, 27, 22, 30)) return;
+				var seg = ['孔浦','梅堰','永茂路','骆兴','九龙湖','龙山','掌起','观海卫','观附','逍林','新城大道','潮塘'];
+				var fresh = {'九龙湖':1,'龙山':1,'掌起':1,'观海卫':1,'观附':1,'逍林':1,'新城大道':1,'潮塘':1};
+				if (window.NB_STATIONS) window.NB_STATIONS = window.NB_STATIONS.filter(function (st) { return !fresh[st.n]; });
+				var R = window.NB_ROUTES;
+				if (R && R.lines) {
+					delete R.lines['10'];
+					if (R.edges) R.edges = R.edges.filter(function (e) { return e[2] !== '10'; });
+				}
+				if (window.NB_TIMETABLE) seg.forEach(function (n) { if (window.NB_TIMETABLE[n]) delete window.NB_TIMETABLE[n]['10']; });
+			})();
+			// 杭州10号线北延+杭德市域 2026-12-30（上海）预计开通门控：
+			// 数据已按开通后写入，开通前回退（狮子山预留不开通，不在数据内）。
+			(function () {
+				if (Date.now() >= Date.UTC(2026, 11, 29, 16, 0)) return;
+				var seg = ['双陈','云会','东山漾','仁和','启航路','八字桥','下渚湖','舞阳','地信小镇','春晖公园','德清体育中心','浙工大莫干山校区','德清高铁站'];
+				if (window.HZ_STATIONS) window.HZ_STATIONS = window.HZ_STATIONS.filter(function (st) { return seg.indexOf(st.n) < 0; });
+				var R = window.HZ_ROUTES;
+				if (R && R.lines) {
+					if (R.lines['10']) R.lines['10'].stations = R.lines['10'].stations.filter(function (n) { return seg.indexOf(n) < 0; });
+					if (R.edges) R.edges = R.edges.filter(function (e) {
+						return !(e[2] === '10' && (seg.indexOf(e[0]) >= 0 || seg.indexOf(e[1]) >= 0));
+					});
+				}
+				if (window.HZ_TIMETABLE) seg.forEach(function (n) { if (window.HZ_TIMETABLE[n]) delete window.HZ_TIMETABLE[n]['10']; });
+			})();
 			window.ZZ_TIMETABLE = /*__ZZ_TIMETABLE__*/{};
 			window.XA_TIMETABLE = /*__XA_TIMETABLE__*/{};
 			window.SU_TIMETABLE = /*__SU_TIMETABLE__*/{};
@@ -4521,6 +4550,8 @@ var I18N = {
   'upcoming.sh22': ['上海22号线', '上海22號線', 'Shanghai Line 22'],
   'upcoming.gz12': ['广州12号线中段', '廣州12號線中段', 'Guangzhou Line 12 (middle section)'],
   'upcoming.jn6': ['济南6号线西段（预计12月27日10时开通）', '濟南6號線西段（預計12月27日10時開通）', 'Jinan Line 6 (west section, expected Dec 27, 10:00)'],
+  'upcoming.nb10': ['宁波10号线孔浦—潮塘（预计12月28日首班开通）', '寧波10號線孔浦—潮塘（預計12月28日首班開通）', 'Ningbo Line 10 Kongpu–Chaotang (expected Dec 28, first train)'],
+  'upcoming.hz10': ['杭州10号线北延+杭德市域（预计12月30日开通）', '杭州10號線北延+杭德市域（預計12月30日開通）', 'Hangzhou Line 10 north extension + Hangde (expected Dec 30)'],
   'upcoming.gz13': ['广州13号线二期西段', '廣州13號線二期西段', 'Guangzhou Line 13 Phase 2 (west section)'],
   'upcoming.sy6': ['沈阳6号线', '瀋陽6號線', 'Shenyang Line 6'],
   'upcoming.sy9': ['沈阳9号线二期', '瀋陽9號線二期', 'Shenyang Line 9 Phase 2'],
@@ -6402,6 +6433,8 @@ function titlePy(py) {
 							{ key: 'gz12', badge: '12', color: '59621D', date: '2026', km: 8.8, st: 7 },
 							{ key: 'gz13', badge: '13', color: '888600', date: '2026', km: 25.3, st: 19 },
 							{ key: 'jn6', badge: '6', color: '41B6E6', date: '2026', km: 14.8, st: 12 },
+							{ key: 'nb10', badge: '10', color: '8E8E93', date: '2026', km: 64, approx: true, st: 12 },
+							{ key: 'hz10', badge: '10', color: 'DAAA00', date: '2026', st: 13 },
 							{ key: 'sy6', badge: '6', color: 'F5B921', date: '2027', km: 34.51, st: 29 }, // 26C35 colour sampled from 大南边门 sign photo (~#F5B921); km/stations verified 2026-12-20
 							{ key: 'sy9', badge: '9', color: '0095D2', date: '2027' },
 							{ key: 'sz13', badge: '13', color: 'DE7C00', date: '2027', km: 4.1, approx: true, st: 3 },
@@ -8481,7 +8514,7 @@ function titlePy(py) {
 							this.stations = this.nbStations;
 							this.routes = this.nbRoutes;
 							this.transfers = (window.NB_TRANSFERS || {});
-							this.curr = { svgUrl: "", svgDom: this.nbMap, pdfUrl: "", success: true, json: null, verName: "NB", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.nb'), d: '2026-12', l: 9, s: 179}) + " }" , showCmitInfo: false, cmitFixed: "", cmitVar: "" };
+							this.curr = { svgUrl: "", svgDom: this.nbMap, pdfUrl: "", success: true, json: null, verName: "NB", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.nb'), d: '2026-12', l: (Date.now() >= Date.UTC(2026, 11, 27, 22, 30) ? 10 : 9), s: (Date.now() >= Date.UTC(2026, 11, 27, 22, 30) ? 187 : 179)}) + " }" , showCmitInfo: false, cmitFixed: "", cmitVar: "" };
 												} else if (c === 'sx') {
 							this.stations = this.sxStations;
 							this.routes = this.sxRoutes;
@@ -8536,7 +8569,7 @@ function titlePy(py) {
 							this.stations = this.hzStations;
 							this.routes = this.hzRoutes;
 							this.transfers = (window.HZ_TRANSFERS || {});
-							this.curr = { svgUrl: "", svgDom: this.hzMap, pdfUrl: "", success: true, json: null, verName: "HZ", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.hz'), d: '2026-11', l: 12, s: 259}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
+							this.curr = { svgUrl: "", svgDom: this.hzMap, pdfUrl: "", success: true, json: null, verName: "HZ", verInfo: "{ " + this.t('map.verInfo', {c: this.t('city.hz'), d: '2026-11', l: 12, s: (Date.now() >= Date.UTC(2026, 11, 29, 16, 0) ? 272 : 259)}) + " }", showCmitInfo: false, cmitFixed: "", cmitVar: "" };
 						} else if (c === 'zz') {
 							this.stations = this.zzStations;
 							this.routes = this.zzRoutes;
@@ -14919,13 +14952,13 @@ function titlePy(py) {
 					rankLogoFor(r) { var m = { '宁波':'nb','佛山':'fs','贵阳':'gy','南宁':'nn','温州':'wz','厦门':'xm','东莞':'dg','徐州':'xz','绍兴':'sx','南通':'nt','太原':'ty','呼和浩特':'hhht','乌鲁木齐':'wlmq','兰州':'lz' }; var k = r.k || m[r.n] || ''; return k ? this.cityLogoFor(k) : ''; }, // 2026-12-13 user: 排行榜加图标，用新的那一批 (same cityLogoFor assets as switch-city)
 					// City key for an upcoming-line key (bj22->bj, gz12->gz…).
 					upcomingCityKey(key) {
-						var m = { bj22: 'bj', bjjx: 'bj', sh22: 'sh', gz12: 'gz', gz13: 'gz', sy6: 'sy', sy9: 'sy', sz13: 'sz', cq27: 'cq', cdS5: 'cd', tjZ2: 'tj' };
+						var m = { bj22: 'bj', bjjx: 'bj', sh22: 'sh', gz12: 'gz', gz13: 'gz', jn6: 'jn', nb10: 'nb', hz10: 'hz', sy6: 'sy', sy9: 'sy', sz13: 'sz', cq27: 'cq', cdS5: 'cd', tjZ2: 'tj' };
 						return m[key] || '';
 					},
 					currentCityUpcoming() {
 						var out = [];
 						for (var i = 0; i < this.upcomingLines.length; i++) {
-							var uk = this.upcomingLines[i].key; if ((uk === 'gz12' || uk === 'gz13') && Date.now() >= Date.UTC(2026, 11, 30, 4, 0)) continue; if (uk === 'jn6' && Date.now() >= Date.UTC(2026, 11, 27, 2, 0)) continue; if (this.upcomingCityKey(uk) === this.city) out.push(this.upcomingLines[i]);
+							var uk = this.upcomingLines[i].key; if ((uk === 'gz12' || uk === 'gz13') && Date.now() >= Date.UTC(2026, 11, 30, 4, 0)) continue; if (uk === 'jn6' && Date.now() >= Date.UTC(2026, 11, 27, 2, 0)) continue; if (uk === 'nb10' && Date.now() >= Date.UTC(2026, 11, 27, 22, 30)) continue; if (uk === 'hz10' && Date.now() >= Date.UTC(2026, 11, 29, 16, 0)) continue; if (this.upcomingCityKey(uk) === this.city) out.push(this.upcomingLines[i]);
 						}
 						return out;
 					},
