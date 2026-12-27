@@ -1706,8 +1706,52 @@ final class TransferEngine {
     /// Fallback: distance-based (official bj distances /
     /// schematic km elsewhere) at a calibrated min/km,
     /// bounded per stop; last resort 2.5 min/stop.
+    /// Second-precise ride seconds for a segment, only
+    /// where a second-level source exists: 22号线梯形表
+    /// (user-supplied photo 2026-12-27, non-official).
+    /// Other lines have no second-level source — nil,
+    /// keep minute precision, never invent seconds
+    /// (user order 2026-12-27).
+    func segRideSeconds(_ seg: RouteSegment) -> Int? {
+        guard city == "bj", seg.line == "22", !seg.virtual,
+              seg.stops > 0 else { return nil }
+        return BjPlanData.line22RideSeconds(from: seg.from, to: seg.to)
+    }
+
+    /// Route ride seconds when EVERY ride segment has a
+    /// second-level source (pure 22号线 today); nil for
+    /// mixed routes so the total stays minute-precise
+    /// instead of fabricating seconds for other lines.
+    func routeRideSeconds(_ r: RouteOption) -> Int? {
+        let rides = r.segments.filter { !$0.virtual && $0.stops > 0 }
+        guard !rides.isEmpty else { return nil }
+        var total = 0
+        for seg in rides {
+            guard let s = segRideSeconds(seg) else { return nil }
+            total += s
+        }
+        return total
+    }
+
+    /// Approx total seconds (ride + 5-min transfer model)
+    /// for pure second-source routes; nil otherwise.
+    func routeTotalSeconds(_ r: RouteOption) -> Int? {
+        routeRideSeconds(r).map { $0 + r.transfers * 300 }
+    }
+
+    /// 74'29" format (user order 2026-12-27).
+    func fmtRideSeconds(_ s: Int) -> String {
+        String(format: "%d'%02d\"", s / 60, s % 60)
+    }
+
     func segRideMinutes(_ seg: RouteSegment) -> Int {
         if seg.virtual || seg.stops == 0 { return 0 }
+        // 22号线:梯形表 seconds win over timetable-minute
+        // means / distance model (stored in seconds;
+        // minute consumers get the rounded value).
+        if let s = segRideSeconds(seg) {
+            return Int((Double(s) / 60).rounded())
+        }
         let cacheKey = seg.line + "|" + seg.from + "|" + seg.to
         if let hit = rideMinCache[cacheKey] { return hit }
         var result: Int? = nil

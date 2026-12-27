@@ -5326,10 +5326,7 @@ struct RouteCardView: View {
                         Text(timeText)
                             .font(.headline)
                             .foregroundColor(.primary)
-                        Text(timing.rank <= 1
-                             ? store.t("tr.minutes", ["n": String(displayMinutes)])
-                             : (store.engine?.approxMinutesText(displayMinutes)
-                                ?? store.t("tr.minutes", ["n": String(displayMinutes)])))
+                        Text(durationText)
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
@@ -5694,6 +5691,20 @@ struct RouteCardView: View {
 
     private var displayMinutes: Int {
         timing.rank <= 1 ? timing.totalMin : route.minutes
+    }
+
+    /// Pure-22 totals display to the second (74'29") when
+    /// no timetable wait is folded in; mixed routes keep
+    /// minute precision (no second-level source).
+    private var durationText: String {
+        if let e = store.engine, let s = e.routeTotalSeconds(route),
+           timing.rank > 1 || timing.waitMin == 0 {
+            return (timing.rank > 1 ? "约" : "") + e.fmtRideSeconds(s)
+        }
+        return timing.rank <= 1
+            ? store.t("tr.minutes", ["n": String(displayMinutes)])
+            : (store.engine?.approxMinutesText(displayMinutes)
+               ?? store.t("tr.minutes", ["n": String(displayMinutes)]))
     }
 
     private var metaText: String {
@@ -6440,7 +6451,15 @@ struct RouteDetailView: View {
     }
 
     private func summaryMinutesText(_ r: RouteOption, _ e: TransferEngine) -> String {
-        if summaryTiming(r, e).rank <= 1 {
+        let tm = summaryTiming(r, e)
+        // Pure-22 total is second-precise when no timetable
+        // wait is folded in (approx total, or zero wait);
+        // with a wait the clock total stays minute-precise
+        // and the breakdown shows 在途 to the second.
+        if let s = e.routeTotalSeconds(r), tm.rank > 1 || tm.waitMin == 0 {
+            return (tm.rank > 1 ? "约" : "") + e.fmtRideSeconds(s)
+        }
+        if tm.rank <= 1 {
             return store.t("tr.minutes", ["n": String(summaryMinutes(r, e))])
         }
         return e.approxMinutesText(summaryMinutes(r, e))
@@ -6824,7 +6843,7 @@ struct RouteDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 4)
-                    Text(store.t("trd.ride", ["n": String(seg.stops), "min": String(e.segRideMinutes(seg))]))
+                    Text(e.segRideSeconds(seg).map { "\(seg.stops)站 · \(e.fmtRideSeconds($0))" } ?? store.t("trd.ride", ["n": String(seg.stops), "min": String(e.segRideMinutes(seg))]))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .lineLimit(1)
@@ -6838,7 +6857,7 @@ struct RouteDetailView: View {
                             .foregroundColor(.secondary)
                     }
                     Spacer(minLength: 4)
-                    Text(store.t("trd.ride", ["n": String(seg.stops), "min": String(e.segRideMinutes(seg))]))
+                    Text(e.segRideSeconds(seg).map { "\(seg.stops)站 · \(e.fmtRideSeconds($0))" } ?? store.t("trd.ride", ["n": String(seg.stops), "min": String(e.segRideMinutes(seg))]))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .lineLimit(1)

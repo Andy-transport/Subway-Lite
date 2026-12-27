@@ -267,6 +267,28 @@ enum BjPlanData {
         return Double(m) / 1000
     }
 
+    /// 22号线 inter-station running seconds, 红庙→平谷
+    /// order (same order as `line22` / spacing above).
+    /// Source: user-supplied梯形表 photo 2026-12-27
+    /// (Xiaohongshu, NOT official — never call it official
+    /// timetable). Transcribed cell-by-cell; all 190 cells
+    /// equal the sum of adjacent seconds (residual 0),
+    /// full 红庙—平谷 4469 s = 74'29". User order
+    /// 2026-12-27: running time precise to the second,
+    /// stored/displayed in seconds, never rounded.
+    /// Web twin: L22_SEG_SECONDS in template.html.
+    static let line22SegmentSeconds = [117, 169, 230, 226, 225,
+                                       159, 155, 243, 129, 137,
+                                       385, 238, 165, 281, 363,
+                                       422, 442, 238, 145]
+    static func line22RideSeconds(from: String, to: String) -> Int? {
+        guard let a = line22.firstIndex(of: from),
+              let b = line22.firstIndex(of: to), a != b else { return nil }
+        var s = 0
+        for i in min(a, b)..<max(a, b) { s += line22SegmentSeconds[i] }
+        return s
+    }
+
     private static var cachedPlanStations: [TransferStation]?
     /// Insertions into existing operating lines from the plan
     /// data's `ins` field: (station, line name, neighbours on
@@ -1091,10 +1113,29 @@ enum ConstructionMap48 {
         // process across midnight flips too).
         func gated(_ lines: [ConstructionCoordLine])
             -> [ConstructionCoordLine] {
-            guard c == "sjz", SjzLine1Dec26.active else { return lines }
-            return lines.filter {
-                !SjzLine1Dec26.openedConstructionLines.contains($0.line)
+            // Opened segments leave the construction set
+            // (user 2026-12-27: 已开通的在建设中都删掉）.
+            // Already-opened lines are deleted from the
+            // coords files; date-gated openings filter here
+            // so a process across the instant flips too.
+            var out = lines
+            if c == "sjz", SjzLine1Dec26.active {
+                out = out.filter {
+                    !SjzLine1Dec26.openedConstructionLines.contains($0.line)
+                }
             }
+            if c == "jn", JnDec27.active {
+                out = out.filter { $0.line != "6号线西段" }
+            }
+            if c == "gz", GzDec30.active {
+                out = out.filter {
+                    !($0.line == "12号线"
+                      && ($0.segment ?? "").hasPrefix("中段"))
+                        && !($0.line == "13号线"
+                             && ($0.segment ?? "").hasPrefix("二期西段"))
+                }
+            }
+            return out
         }
         if let hit = packedCache[c] { return gated(hit) }
         var out: [ConstructionCoordLine] = []

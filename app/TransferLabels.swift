@@ -1355,6 +1355,15 @@ extension TransferEngine {
     func routeTimingBreakdownText(_ r: RouteOption) -> String {
         let tm = routeTiming(r)
         guard tm.waitMin > 0, tm.rank <= 1 else { return "" }
+        // Pure-22 ride time is second-precise （梯形表）;
+        // wait stays minute-precise (timetable clocks).
+        if let s = routeRideSeconds(r) {
+            return li(["等候{w}分钟 · 在途{n}",
+                       "等候{w}分鐘 · 在途{n}",
+                       "Wait {w} min · ride {n}"])
+                .replacingOccurrences(of: "{w}", with: String(tm.waitMin))
+                .replacingOccurrences(of: "{n}", with: fmtRideSeconds(s))
+        }
         return li(["等候{w}分钟 · 在途{n}分钟",
                    "等候{w}分鐘 · 在途{n}分鐘",
                    "Wait {w} min · ride {n} min"])

@@ -1166,5 +1166,21 @@
   "x": 685.0,
   "y": 315.0,
   "en": "Zishan Lu"
+ },
+ {
+  "n": "天泽大路",
+  "py": "tianzedalu",
+  "ini": "tzdl",
+  "x": 685.0,
+  "y": 415.0,
+  "en": "Tianze Dalu"
+ },
+ {
+  "n": "文远大路",
+  "py": "wenyuandalu",
+  "ini": "wydl",
+  "x": 685.0,
+  "y": 440.0,
+  "en": "Wenyuan Dalu"
  }
 ]
