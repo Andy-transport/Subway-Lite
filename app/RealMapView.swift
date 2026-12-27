@@ -3318,6 +3318,7 @@ final class RealMapStore: ObservableObject {
             if packed.hasPrefix("3号线") { return "3号线" }
             if packed.hasPrefix("12号线") { return "12号线" }
             if packed.hasPrefix("7号线") { return "7号线" }
+            if packed.hasPrefix("8号线") { return "8号线" }
             if packed.hasPrefix("15号线") { return "15号线" }
             if packed.hasPrefix("17号线") { return "17号线" }
             if packed.hasPrefix("28号线") || packed.contains("CBD") { return "28号线" }
@@ -5404,8 +5405,16 @@ final class RealMapStore: ObservableObject {
                         }
                     }
                     if !geoms.isEmpty {
+                        // 2026-12-27 user 「不少站缺结构」:
+                        // construction face now draws the
+                        // packed estimated rings too (hollow
+                        // thin estimated frame + legend),
+                        // reversing the C56 operating-est
+                        // suppression that left ~148
+                        // est-only stations frameless there.
                         for geom in geoms
-                        where !(constructionFace
+                        where !(false
+                                && constructionFace
                                 && geom.kind == .estimated
                                 && !(e.city == "bj" && (k == "7"
                                      || (name == "东四" && k == "6")
@@ -5665,10 +5674,12 @@ final class RealMapStore: ObservableObject {
         if constructionFace, e.city == "bj" {
             if constructionCoordCity == city,
                let coordLines = constructionCoordLines {
+                // S6 included since 2026-12-27 （缺结构
+                // 审计：S6 11站此前无估算框）; 联络线
+                // pair still excluded (no platform).
                 for line in coordLines
                 where line.line
-                    != "亦庄线至5号线、10号线联络线"
-                    && !line.line.hasPrefix("S6") {
+                    != "亦庄线至5号线、10号线联络线" {
                     let colorHex =
                         constructionColorHex(for: line)
                     let centers:
@@ -6101,13 +6112,23 @@ final class RealMapStore: ObservableObject {
             // lines' badges too — extension lines
             // included （东坝北 3东段/12东延， 大望路
             // 28号线）; only exact-name duplicates drop.
-            if out.contains(where: { $0.name == line.line }) {
+            // Badge text is the line name only (user
+            // 2026-12-27 「建设地图搜索卡片标志就写
+            // 线路」): 京雄快线一期（雄安R1线）→京雄快线
+            // (also dedupes 雄安城际's three badges),
+            // 28号线（CBD线）一期→28号线, 13号线二期
+            // （南延）→13号线; 福寿岭/联络线 no badge.
+            guard let badgeName = ConstructionMap48
+                .badgeLineName(city: city, packed: line.line)
+            else { continue }
+            if out.contains(where: { $0.name == badgeName })
+                || operatingNames.contains(badgeName) {
                 continue
             }
             let hex = constructionColorHex(for: line)
             out.append(LineBadgeInfo(
                 key: "CON|\(line.line)",
-                name: line.line,
+                name: badgeName,
                 color: hex,
                 text: engine?.lineTextColor(hex, nil)
                     ?? "#ffffff"))

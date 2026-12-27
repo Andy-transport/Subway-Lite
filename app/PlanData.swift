@@ -187,8 +187,8 @@ enum BjPlanData {
         "定福庄": (39.91491, 116.55805),
         "永顺": (39.91201, 116.6357),
         "芙蓉西路": (39.91183, 116.67765),  // C84: station-body centre, was SE tip
-        "潞源": (39.9089444, 116.7154694),
-        "潞源东": (39.9093028, 116.7325083),
+        "潞源": (39.909114, 116.717962),  // C97: pin was 214m west of the 22 face, now face centre
+        "潞源东": (39.909390, 116.727838),  // C97: pin was 399m east of the 22 face, now face centre
         "燕郊": (39.931977, 116.8098),
         "神威大街": (39.971138, 116.806493),
         "潮白大街": (39.990785, 116.80522),
@@ -1351,6 +1351,7 @@ enum ConstructionMap48 {
         if packed.hasPrefix("11号线") { return "11号线" }
         if packed.hasPrefix("大兴机场线") { return "大兴机场线" }
         if packed.hasPrefix("7号线") { return "7号线" }
+        if packed.hasPrefix("8号线") { return "8号线" }
         if packed.hasPrefix("3号线") { return "3号线" }
         if packed.hasPrefix("亦庄线") { return "亦庄线" }
         if packed.hasPrefix("1号线") { return "1号线" }
@@ -1366,6 +1367,76 @@ enum ConstructionMap48 {
                                 packed: String) -> String {
         guard (city ?? "bj") == "bj" else { return packed }
         return beijingDisplayName(packed: packed) ?? packed
+    }
+
+    /// Badge text for a packed construction line on the
+    /// 建设地图 search/station card (user 2026-12-27
+    /// 「建设地图搜索卡片标志就写线路」): the line name
+    /// only — no phase/segment suffix （一期/东延/剩余段）,
+    /// no parenthetical project alias. Beijing uses the
+    /// 定案名 above (nil = no badge: 福寿岭/联络线）;
+    /// other cities strip to the numbered line where the
+    /// packed name starts with one (13号线二期（南延）→
+    /// 13号线， S4号线南京段→S4号线）, else drop the
+    /// parenthetical and phase/segment suffixes from the
+    /// named line （市域（郊）铁路成眉线（S5）→成眉线，
+    /// 轻轨东线延长线→轻轨东线）. Display only — packed
+    /// keys, matching and the 建设信息 project rows keep
+    /// the full harvested name.
+    static func badgeLineName(city: String?,
+                              packed: String) -> String? {
+        if (city ?? "bj") == "bj" {
+            return beijingDisplayName(packed: packed)
+        }
+        var s = packed
+        // Project-type prefix first, so its own
+        // parenthetical cannot truncate the name:
+        // 市域（郊）铁路成眉线（S5）→成眉线（S5）.
+        for prefix in ["市域（郊）铁路", "市域铁路",
+                       "有轨电车"]
+        where s.hasPrefix(prefix) {
+            s = String(s.dropFirst(prefix.count))
+            break
+        }
+        // Parenthetical alias: 10号线（宁慈线）→10号线,
+        // 南汇支线（两港市域铁路）→南汇支线.
+        for open in ["（", "("] {
+            if let r = s.range(of: open) {
+                s = String(s[..<r.lowerBound])
+            }
+        }
+        // Numbered line at the head wins outright:
+        // 7号线北段及北延伸线→7号线, S2线长浏快线一期→S2线.
+        if let m = s.range(
+            of: "^[A-Za-z]?[0-9]+号线|^[A-Za-z][0-9]+线",
+            options: .regularExpression) {
+            return String(s[m])
+        }
+        if s.hasPrefix("市域") {
+            s = String(s.dropFirst(2))
+        }
+        // Phase/segment suffixes, longest first, repeated
+        // （西延二期未开通站→'', 东延线一期→'').
+        let suffixes = ["未开通站", "及北延伸线", "延长线",
+                        "延伸线", "剩余段", "延伸段",
+                        "东延段", "西延段", "北延段",
+                        "南延段", "东延伸", "西延伸",
+                        "北延伸", "南延伸", "第一期",
+                        "一期", "二期", "三期", "四期",
+                        "五期", "东延线", "西延线",
+                        "北延线", "南延线", "东延",
+                        "西延", "北延", "南延", "后段",
+                        "南京段", "寿县段", "苏虞张段"]
+        var changed = true
+        while changed {
+            changed = false
+            for suffix in suffixes where s.hasSuffix(suffix)
+                && s.count > suffix.count {
+                s = String(s.dropLast(suffix.count))
+                changed = true
+            }
+        }
+        return s.isEmpty ? packed : s
     }
 
     /// How a Beijing packed construction line joins the
@@ -1414,6 +1485,9 @@ enum ConstructionMap48 {
            packed.contains("联络线") { return .drop }
         if packed.hasPrefix("3号线") {
             return .appendAfterAnchor("3")
+        }
+        if packed.hasPrefix("8号线") {
+            return .appendAfterAnchor("8")
         }
         if packed.hasPrefix("12号线") {
             return .appendAfterAnchor("12")

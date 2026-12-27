@@ -226,14 +226,35 @@ final class TransferEngine {
                     continue
                 }
             }
-            let displayName = ((planInactive || decFace)
-                && k == "DAX") ? "大兴机场线" : l.name
+            // User 2026-12-27: 大兴机场以南是京雄快线，
+            // 不是大兴机场线 — south stations （永清临空…
+            // 雄安城际 + 昝岗支线） badge 京雄快线 only,
+            // even on the merged DAX/JXB routing data.
+            let jingxiongSouth = city == "bj"
+                && (BjPlanData.jingxiong.dropFirst().contains(name)
+                    || name == "昝岗")
+            let displayName = jingxiongSouth
+                && (k == "DAX" || k == "JXB" || k == "JX")
+                ? "京雄快线"
+                : (((planInactive || decFace)
+                    && k == "DAX") ? "大兴机场线" : l.name)
             // Merged branch lines share the main line's name
             // (大兴机场线-京雄快线 + 昝岗支线 JXB, user
             // 2026-12-12 合二为一）: one badge, not two.
             if out.contains(where: { $0.name == displayName }) { continue }
             out.append(LineBadgeInfo(key: k, name: displayName, color: l.color,
                                      text: lineTextColor(l.color, k)))
+        }
+        // 大兴机场 itself is the DAX/京雄快线 interchange:
+        // both badges while construction data is live.
+        if city == "bj", name == "大兴机场",
+           !planInactive, !decFace,
+           out.contains(where: { $0.key == "DAX" }),
+           !out.contains(where: { $0.name == "京雄快线" }) {
+            let hex = data.lines["DAX"]?.color ?? "004E9B"
+            out.append(LineBadgeInfo(
+                key: "JX", name: "京雄快线", color: hex,
+                text: lineTextColor(hex, "JX")))
         }
         return out
     }
@@ -322,8 +343,13 @@ final class TransferEngine {
                             ?? ConstructionMap48.searchColorHex(
                                 city: city, packed: packed,
                                 base: data))
-                } else {
-                    add("CON\(i)", packed.line,
+                } else if let display = ConstructionMap48
+                    .badgeLineName(city: city,
+                                   packed: packed.line) {
+                    // Line name only on the badge (user
+                    // 2026-12-27 「标志就写线路」), same
+                    // as the 建设地图 station card.
+                    add("CON\(i)", display,
                         ConstructionMap48.searchColorHex(
                             city: city, packed: packed, base: data))
                 }

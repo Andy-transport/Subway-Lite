@@ -4447,7 +4447,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             config.image = cityPillLogoImage()?.withRenderingMode(.alwaysOriginal)
             config.imagePlacement = .leading
             config.imagePadding = 6
-            config.baseForegroundColor = accentColor()
+            config.baseForegroundColor = effectiveDarkResolved() ? .white : accentColor() // 2026-12-27 user: 顶部城市名字深色改白色（图标不动）
             config.cornerStyle = .capsule
             // Duo icon-only: symmetric insets so the logo
             // centres in the 44pt disc on the column axis;
@@ -4461,7 +4461,7 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             cityPill.setImage(cityPillLogoImage()?.withRenderingMode(.alwaysOriginal), for: .normal)
             cityPill.imageEdgeInsets = UIEdgeInsets(top: 0, left: -6, bottom: 0, right: 6)
             cityPill.titleEdgeInsets = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: -6)
-            cityPill.setTitleColor(accentColor(), for: .normal)
+            cityPill.setTitleColor(effectiveDarkResolved() ? .white : accentColor(), for: .normal)
             cityPill.backgroundColor = solidCardColor() // 26C29 非液态玻璃改老样式：实色卡+阴影
             cityPill.layer.shadowColor = UIColor.black.cgColor
             cityPill.layer.shadowOpacity = 0.12
