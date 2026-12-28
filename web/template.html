@@ -13362,6 +13362,9 @@ function titlePy(py) {
 							// Distance from the map (segKm, per-line
 							// calibration). 绍兴线/杭海城际 are not in the
 							// network (package A口径） and never priced here.
+							// 杭德全程官方票价 ¥10（杭州网转每日商报2026-12-27，预计2026-12-30开通）：示意里程压缩算出 ¥8，全程纯10号线用定值。
+							var hzRide = r.segments.filter(function (s) { return !s.virtual; });
+							if (hzRide.length && hzRide.every(function (s) { return s.line === '10'; }) && ((hzRide[0].from === '黄龙体育中心' && hzRide[hzRide.length - 1].to === '德清高铁站') || (hzRide[0].from === '德清高铁站' && hzRide[hzRide.length - 1].to === '黄龙体育中心'))) return 10;
 							var kmHz = 0;
 							for (var hzi = 0; hzi < r.segments.length; hzi++) {
 								if (r.segments[hzi].virtual) continue;
