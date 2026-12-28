@@ -615,6 +615,25 @@ def main():
                     [s[0], *BJ_CBD_ESTIMATES[s[0]], 1]
                     if s[0] in BJ_CBD_ESTIMATES
                     else s for s in stations]
+                # 金台夕照 is a 28号线 interchange on the
+                # 建设地图 (user 2026-12-28 「切换到建设
+                # 地图该站加28号线」, screenshot showed
+                # only 10/22号线): insert after 京广桥
+                # (its operating 10号线 pin, real coords
+                # from latlng-bj, unflagged) so the
+                # construction-face badge/ride interchange
+                # derive from the packed sequence like
+                # 东大桥's 28号线; ordinary/December faces
+                # never load the packed line.
+                if not any(s[0] == "金台夕照"
+                           for s in stations):
+                    at = next(
+                        (i for i, s in enumerate(stations)
+                         if s[0] == "京广桥"),
+                        len(stations) - 1)
+                    stations.insert(
+                        at + 1,
+                        ["金台夕照", 39.915959, 116.455525])
             if city == "bj" and name == "7号线三期(北延)":
                 stations = [
                     ["航天桥", 39.922593, 116.304219, 1]

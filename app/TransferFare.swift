@@ -547,6 +547,16 @@ extension TransferEngine {
             else { f = 9 + Int(ceil((km - 50) / 20)) }
             return f // 26C29 cap removed (network max, not rule cap) was min(f, 12)
         case "hz":
+            // 杭德全程官方票价 ¥10（杭州网转每日商报
+            // 2026-12-27，预计2026-12-30开通）：示意里程
+            // 压缩算出 ¥8，全程纯10号线用定值，其余仍
+            // 按杭州分段计价估算，不编站间里程。
+            let hzSegs = r.segments.filter { !$0.virtual }
+            if hzSegs.allSatisfy({ $0.line == "10" }),
+               let f = hzSegs.first?.from, let l = hzSegs.last?.to,
+               Set([f, l]) == ["黄龙体育中心", "德清高铁站"] {
+                return 10
+            }
             guard let km = sumKm(r, skipVirtual: true) else { return nil }
             if km <= 4 { return 2 }
             if km <= 12 { return 2 + Int(ceil((km - 4) / 4)) }
