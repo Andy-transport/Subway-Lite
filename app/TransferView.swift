@@ -2205,14 +2205,24 @@ struct LineBadgeGlassPlate: ViewModifier {
             // moves the plate. 查询/主页 scopes keep
             // the shipped 0.68 floor.
             let value = glass.badgeTransparency(scope: scope)
-            let plateAlpha = scope == .map
-                ? 0.85 + 0.15 * Double(value)
-                : 0.68 + 0.32 * Double(value)
+            // 26D04 (user 2026-12-28 前台标识颜色有问题，
+            // 标识都有问题）: foreground .regular glass
+            // darkened/desaturated every badge against
+            // its solid snapshot colour (22 pink sampled
+            // ~#B0909B foreground vs ~#F0C3D2 in the
+            // app-switcher preview). Badge plates now
+            // use .clear glass (below) and a 0.90 alpha
+            // floor in every scope, so the official
+            // line colour reads in the foreground; the
+            // slider still moves opacity only
+            // (0.90 at 0% … 1.0 at 100%), tint/text
+            // unchanged.
+            let plateAlpha = 0.90 + 0.10 * Double(value)
             let shape = RoundedRectangle(
                 cornerRadius: radius, style: .continuous)
             content.background {
                 shape.fill(Color.clear)
-                    .glassEffect(.regular.tint(bg), in: shape)
+                    .glassEffect(.clear.tint(bg), in: shape)
                     .opacity(plateAlpha)
             }
         } else {

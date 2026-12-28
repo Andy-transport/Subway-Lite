@@ -157,7 +157,11 @@ func realMapTapThresholdMeters(spanLatitudeDelta: CLLocationDegrees,
 /// full strength, and the slider still moves the plate
 /// (default 0.45 now reads 0.9175 instead of 0.824).
 func realMapBadgePlateAlpha() -> Double {
-    0.85 + 0.15 * Double(GlassSettings.badgeMapTransparency)
+    // 26D04: 0.90 floor + .clear badge glass (see
+    // LineBadgeGlassPlate) — foreground badges keep
+    // their official line colour instead of the
+    // darkened .regular-glass rendering.
+    0.90 + 0.10 * Double(GlassSettings.badgeMapTransparency)
 }
 
 /// Readable text colour on a solid line-colour badge
@@ -7619,7 +7623,7 @@ struct RealMap16View: UIViewRepresentable {
             view.alpha = 1
             label.alpha = 1
             if useGlass, #available(iOS 26.0, *) {
-                let glass = UIGlassEffect(style: .regular)
+                let glass = UIGlassEffect(style: .clear)
                 // Line-colour tint at full strength (C75:
                 // colour preserved; only the plate alpha
                 // below moves with the slider).
@@ -8093,7 +8097,7 @@ struct MapLineBadgeView: View {
             // the text — never the whole capsule.
             label.background {
                 Capsule().fill(Color.clear)
-                    .glassEffect(.regular.tint(tint), in: Capsule())
+                    .glassEffect(.clear.tint(tint), in: Capsule())
                     .opacity(realMapBadgePlateAlpha())
             }
         } else {
