@@ -2251,29 +2251,29 @@ struct LineBadgeGlassPlate: ViewModifier {
                 ZStack {
                     shape.fill(bg)
                     shape.fill(LinearGradient(
-                        colors: [Color.white.opacity(0.34),
-                                 Color.white.opacity(0.10),
+                        colors: [Color.white.opacity(0.18),
+                                 Color.white.opacity(0.05),
                                  Color.white.opacity(0)],
                         startPoint: .top,
                         endPoint: .center))
                         .padding(1)
                     shape.fill(LinearGradient(
                         colors: [Color.white.opacity(0),
-                                 Color.white.opacity(0.16),
+                                 Color.white.opacity(0.08),
                                  Color.white.opacity(0)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing))
                         .padding(1)
                     shape.fill(LinearGradient(
                         colors: [Color.black.opacity(0),
-                                 Color.black.opacity(0.14)],
+                                 Color.black.opacity(0.07)],
                         startPoint: .center,
                         endPoint: .bottom))
                         .padding(1)
                     shape.strokeBorder(LinearGradient(
-                        colors: [Color.white.opacity(0.55),
-                                 Color.white.opacity(0.08),
-                                 Color.black.opacity(0.18)],
+                        colors: [Color.white.opacity(0.28),
+                                 Color.white.opacity(0.04),
+                                 Color.black.opacity(0.09)],
                         startPoint: .top,
                         endPoint: .bottom), lineWidth: 1)
                         .padding(0.5)

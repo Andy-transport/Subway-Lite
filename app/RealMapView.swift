@@ -7632,7 +7632,7 @@ struct RealMap16View: UIViewRepresentable {
             // gradient layers over the full official
             // plate; removed in the solid state.
             chip.contentView.layer.sublayers?
-                .filter { $0.name == "badgeGlassD07" }
+                .filter { $0.name == "badgeGlassD08" }
                 .forEach { $0.removeFromSuperlayer() }
             if useGlass, #available(iOS 26.0, *) {
                 chip.effect = nil
@@ -7640,21 +7640,21 @@ struct RealMap16View: UIViewRepresentable {
                 chip.alpha = CGFloat(
                     realMapBadgePlateAlpha())
                 let sheen = CAGradientLayer()
-                sheen.name = "badgeGlassD07"
+                sheen.name = "badgeGlassD08"
                 sheen.colors = [
-                    UIColor.white.withAlphaComponent(0.34).cgColor,
-                    UIColor.white.withAlphaComponent(0.10).cgColor,
+                    UIColor.white.withAlphaComponent(0.18).cgColor,
+                    UIColor.white.withAlphaComponent(0.05).cgColor,
                     UIColor.white.withAlphaComponent(0).cgColor,
-                    UIColor.black.withAlphaComponent(0.14).cgColor]
+                    UIColor.black.withAlphaComponent(0.07).cgColor]
                 sheen.locations = [0, 0.35, 0.65, 1]
                 sheen.startPoint = CGPoint(x: 0.2, y: 0)
                 sheen.endPoint = CGPoint(x: 0.8, y: 1)
                 chip.contentView.layer.addSublayer(sheen)
                 let edge = CAShapeLayer()
-                edge.name = "badgeGlassD07"
+                edge.name = "badgeGlassD08"
                 edge.fillColor = UIColor.clear.cgColor
                 edge.strokeColor = UIColor.white
-                    .withAlphaComponent(0.35).cgColor
+                    .withAlphaComponent(0.18).cgColor
                 edge.lineWidth = 1
                 chip.contentView.layer.addSublayer(edge)
             } else {
@@ -7677,7 +7677,7 @@ struct RealMap16View: UIViewRepresentable {
                                 width: w, height: 18)
             chip.frame = view.bounds
             for layer in chip.contentView.layer.sublayers ?? []
-            where layer.name == "badgeGlassD07" {
+            where layer.name == "badgeGlassD08" {
                 layer.frame = chip.bounds.insetBy(dx: 1, dy: 1)
                 if let edge = layer as? CAShapeLayer {
                     edge.path = UIBezierPath(
@@ -8148,29 +8148,29 @@ struct MapLineBadgeView: View {
                 ZStack {
                     Capsule().fill(tint)
                     Capsule().fill(LinearGradient(
-                        colors: [Color.white.opacity(0.34),
-                                 Color.white.opacity(0.10),
+                        colors: [Color.white.opacity(0.18),
+                                 Color.white.opacity(0.05),
                                  Color.white.opacity(0)],
                         startPoint: .top,
                         endPoint: .center))
                         .padding(1)
                     Capsule().fill(LinearGradient(
                         colors: [Color.white.opacity(0),
-                                 Color.white.opacity(0.16),
+                                 Color.white.opacity(0.08),
                                  Color.white.opacity(0)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing))
                         .padding(1)
                     Capsule().fill(LinearGradient(
                         colors: [Color.black.opacity(0),
-                                 Color.black.opacity(0.14)],
+                                 Color.black.opacity(0.07)],
                         startPoint: .center,
                         endPoint: .bottom))
                         .padding(1)
                     Capsule().strokeBorder(LinearGradient(
-                        colors: [Color.white.opacity(0.55),
-                                 Color.white.opacity(0.08),
-                                 Color.black.opacity(0.18)],
+                        colors: [Color.white.opacity(0.28),
+                                 Color.white.opacity(0.04),
+                                 Color.black.opacity(0.09)],
                         startPoint: .top,
                         endPoint: .bottom), lineWidth: 1)
                         .padding(0.5)
