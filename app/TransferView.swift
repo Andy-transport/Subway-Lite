@@ -2220,10 +2220,30 @@ struct LineBadgeGlassPlate: ViewModifier {
             let plateAlpha = 0.90 + 0.10 * Double(value)
             let shape = RoundedRectangle(
                 cornerRadius: radius, style: .continuous)
+            // 26D05 (user 2026-12-29 前台颜色更错 +
+            // 就用玻璃染色 + 标识确实应该用官方颜色）:
+            // D04's full-strength .clear tint rendered
+            // far more saturated than the official
+            // plate (22 sampled ~#D72E4B foreground vs
+            // ~#ECC4CD official/preview; 14 ~#9C5448
+            // vs ~#CEA9A3). Keep native glass tinted
+            // with the official line colour, but at
+            // low strength over the official-colour
+            // plate, so the foreground reads as the
+            // official light plate with glass sheen —
+            // neither oversaturated nor washed out.
+            // Switch OFF (else branch) = solid official
+            // plate, no glass/tint. Slider moves only
+            // plateAlpha; tint strength/text fixed.
             content.background {
-                shape.fill(Color.clear)
-                    .glassEffect(.clear.tint(bg), in: shape)
-                    .opacity(plateAlpha)
+                ZStack {
+                    shape.fill(bg)
+                    shape.fill(Color.clear)
+                        .glassEffect(
+                            .clear.tint(bg.opacity(0.18)),
+                            in: shape)
+                }
+                .opacity(plateAlpha)
             }
         } else {
             content

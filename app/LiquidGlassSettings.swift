@@ -537,7 +537,7 @@ func metroConstructionBadgeGlassEffect(
         // plate only (text opaque), matching
         // LineBadgeGlassPlate's map scope (C75:
         // 0.85 + 0.15 * value).
-        glass.tintColor = tint.withAlphaComponent(1)
+        glass.tintColor = tint.withAlphaComponent(0.18) // 26D05 low-strength official tint over official plate (caller sets plate bg)
         return glass
     }
     return UIBlurEffect(style: .systemThickMaterial)

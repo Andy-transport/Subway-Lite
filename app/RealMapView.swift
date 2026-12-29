@@ -7615,7 +7615,12 @@ struct RealMap16View: UIViewRepresentable {
                 if #available(iOS 26.0, *) {
                     // C75: solid line-colour plate in the
                     // app-switcher snapshot.
+                    // 26D05 switch audit: obey 标识玻璃
+                    // (badgeGlassEffective) + partial-off,
+                    // like LineBadgeGlassPlate.
                     return GlassSettings.enabled
+                        && GlassSettings.badgeGlassEffective
+                        && !GlassSettings.partialOffEffective
                         && !GlassSnapshotState.isInactive
                 }
                 return false
@@ -7624,12 +7629,13 @@ struct RealMap16View: UIViewRepresentable {
             label.alpha = 1
             if useGlass, #available(iOS 26.0, *) {
                 let glass = UIGlassEffect(style: .clear)
-                // Line-colour tint at full strength (C75:
-                // colour preserved; only the plate alpha
-                // below moves with the slider).
-                glass.tintColor = tint
+                // 26D05: official-colour plate under
+                // low-strength glass tint of the same
+                // official colour (see LineBadgeGlassPlate);
+                // full-strength tint oversaturated.
+                glass.tintColor = tint.withAlphaComponent(0.18)
                 chip.effect = glass
-                chip.backgroundColor = nil
+                chip.backgroundColor = tint
                 chip.alpha = CGFloat(
                     realMapBadgePlateAlpha())
             } else {
@@ -8073,7 +8079,13 @@ struct MapLineBadgeView: View {
     var body: some View {
         let tint = transferColor(fromHex: badge.colorHex)
         let useGlass: Bool = {
-            if #available(iOS 26.0, *) { return glass.enabled && !glass.isSnapshotInactive }
+            // 26D05 switch audit: map badges must obey
+            // the 标识玻璃 switch like LineBadgeGlassPlate
+            // (badgeGlassEnabled = stored switch, forced
+            // off on iOS 26) — previously only the master
+            // glass switch gated them, so turning 标识玻璃
+            // off left map badges tinted glass.
+            if #available(iOS 26.0, *) { return glass.enabled && glass.badgeGlassEnabled && !glass.partialOff && !glass.isSnapshotInactive }
             return false
         }()
         // Contrast text pick by line-colour lightness,
@@ -8095,10 +8107,18 @@ struct MapLineBadgeView: View {
             // line-colour tint, opaque text; the 地图标识透明度
             // slider moves only the glass plate behind
             // the text — never the whole capsule.
+            // 26D05: official-colour plate + low-strength
+            // native glass tint of the same official
+            // colour (see LineBadgeGlassPlate) — full-
+            // strength .clear tint oversaturated light
+            // line colours in the foreground.
             label.background {
-                Capsule().fill(Color.clear)
-                    .glassEffect(.clear.tint(tint), in: Capsule())
-                    .opacity(realMapBadgePlateAlpha())
+                ZStack {
+                    Capsule().fill(tint)
+                    Capsule().fill(Color.clear)
+                        .glassEffect(.clear.tint(tint.opacity(0.18)), in: Capsule())
+                }
+                .opacity(realMapBadgePlateAlpha())
             }
         } else {
             // Solid fallback: full line colour, opaque
