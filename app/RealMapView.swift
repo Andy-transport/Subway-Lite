@@ -7627,15 +7627,36 @@ struct RealMap16View: UIViewRepresentable {
             }()
             view.alpha = 1
             label.alpha = 1
+            // 26D07: glass feel without UIGlassEffect
+            // (outer ring + lightening): clipped inner
+            // gradient layers over the full official
+            // plate; removed in the solid state.
+            chip.contentView.layer.sublayers?
+                .filter { $0.name == "badgeGlassD07" }
+                .forEach { $0.removeFromSuperlayer() }
             if useGlass, #available(iOS 26.0, *) {
-                // 26D06 flat glass: no UIGlassEffect
-                // (its specular edge ring + lightening
-                // were the fault); flat official plate,
-                // slider moves only chip alpha.
                 chip.effect = nil
                 chip.backgroundColor = tint
                 chip.alpha = CGFloat(
                     realMapBadgePlateAlpha())
+                let sheen = CAGradientLayer()
+                sheen.name = "badgeGlassD07"
+                sheen.colors = [
+                    UIColor.white.withAlphaComponent(0.34).cgColor,
+                    UIColor.white.withAlphaComponent(0.10).cgColor,
+                    UIColor.white.withAlphaComponent(0).cgColor,
+                    UIColor.black.withAlphaComponent(0.14).cgColor]
+                sheen.locations = [0, 0.35, 0.65, 1]
+                sheen.startPoint = CGPoint(x: 0.2, y: 0)
+                sheen.endPoint = CGPoint(x: 0.8, y: 1)
+                chip.contentView.layer.addSublayer(sheen)
+                let edge = CAShapeLayer()
+                edge.name = "badgeGlassD07"
+                edge.fillColor = UIColor.clear.cgColor
+                edge.strokeColor = UIColor.white
+                    .withAlphaComponent(0.35).cgColor
+                edge.lineWidth = 1
+                chip.contentView.layer.addSublayer(edge)
             } else {
                 chip.effect = nil
                 chip.backgroundColor = tint
@@ -7655,6 +7676,15 @@ struct RealMap16View: UIViewRepresentable {
             view.frame = CGRect(x: 0, y: 0,
                                 width: w, height: 18)
             chip.frame = view.bounds
+            for layer in chip.contentView.layer.sublayers ?? []
+            where layer.name == "badgeGlassD07" {
+                layer.frame = chip.bounds.insetBy(dx: 1, dy: 1)
+                if let edge = layer as? CAShapeLayer {
+                    edge.path = UIBezierPath(
+                        roundedRect: edge.bounds.insetBy(dx: 0.5, dy: 0.5),
+                        cornerRadius: 8).cgPath
+                }
+            }
             label.frame = view.bounds
             view.centerOffset = .zero
         }
@@ -8110,17 +8140,40 @@ struct MapLineBadgeView: View {
             // colour (see LineBadgeGlassPlate) — full-
             // strength .clear tint oversaturated light
             // line colours in the foreground.
-            // 26D06 flat glass (see LineBadgeGlassPlate):
+            // 26D07 glass feel restored (see
+            // LineBadgeGlassPlate): clipped inner light,
+            // sheen, bottom refraction, inset edge —
             // no native glass outer ring / lightening.
             label.background {
                 ZStack {
                     Capsule().fill(tint)
                     Capsule().fill(LinearGradient(
-                        colors: [Color.white.opacity(0.10),
+                        colors: [Color.white.opacity(0.34),
+                                 Color.white.opacity(0.10),
                                  Color.white.opacity(0)],
                         startPoint: .top,
                         endPoint: .center))
                         .padding(1)
+                    Capsule().fill(LinearGradient(
+                        colors: [Color.white.opacity(0),
+                                 Color.white.opacity(0.16),
+                                 Color.white.opacity(0)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing))
+                        .padding(1)
+                    Capsule().fill(LinearGradient(
+                        colors: [Color.black.opacity(0),
+                                 Color.black.opacity(0.14)],
+                        startPoint: .center,
+                        endPoint: .bottom))
+                        .padding(1)
+                    Capsule().strokeBorder(LinearGradient(
+                        colors: [Color.white.opacity(0.55),
+                                 Color.white.opacity(0.08),
+                                 Color.black.opacity(0.18)],
+                        startPoint: .top,
+                        endPoint: .bottom), lineWidth: 1)
+                        .padding(0.5)
                 }
                 .opacity(realMapBadgePlateAlpha())
             }

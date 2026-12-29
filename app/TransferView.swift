@@ -2235,24 +2235,48 @@ struct LineBadgeGlassPlate: ViewModifier {
             // Switch OFF (else branch) = solid official
             // plate, no glass/tint. Slider moves only
             // plateAlpha; tint strength/text fixed.
-            // 26D06 (user 2026-12-29/30 玻璃外圈一圈光 +
-            // 玻璃打开颜色变浅 + 修): native glassEffect
-            // adds a specular outer ring and lightens
-            // the plate. Flat glass instead: official-
-            // colour plate at full strength with only a
-            // faint inner top sheen clipped inside the
-            // shape — no outer ring, official colour
-            // not washed out. Slider still moves only
-            // plateAlpha; text unchanged.
+            // 26D07 (user 2026-12-30 玻璃效果消失 + 是):
+            // D06's flat sheen was too faint. Restore a
+            // clear glass feel WITHOUT native glassEffect
+            // (its specular outer ring + lightening were
+            // the earlier faults): full-strength official
+            // plate, stronger clipped inner top light,
+            // diagonal sheen and bottom refraction, plus
+            // an inset (inside-the-shape) edge gradient.
+            // Nothing is drawn outside the shape, so no
+            // outer ring; overlays are translucent light
+            // only, official colour is not washed out.
+            // Slider still moves only plateAlpha.
             content.background {
                 ZStack {
                     shape.fill(bg)
                     shape.fill(LinearGradient(
-                        colors: [Color.white.opacity(0.10),
+                        colors: [Color.white.opacity(0.34),
+                                 Color.white.opacity(0.10),
                                  Color.white.opacity(0)],
                         startPoint: .top,
                         endPoint: .center))
                         .padding(1)
+                    shape.fill(LinearGradient(
+                        colors: [Color.white.opacity(0),
+                                 Color.white.opacity(0.16),
+                                 Color.white.opacity(0)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing))
+                        .padding(1)
+                    shape.fill(LinearGradient(
+                        colors: [Color.black.opacity(0),
+                                 Color.black.opacity(0.14)],
+                        startPoint: .center,
+                        endPoint: .bottom))
+                        .padding(1)
+                    shape.strokeBorder(LinearGradient(
+                        colors: [Color.white.opacity(0.55),
+                                 Color.white.opacity(0.08),
+                                 Color.black.opacity(0.18)],
+                        startPoint: .top,
+                        endPoint: .bottom), lineWidth: 1)
+                        .padding(0.5)
                 }
                 .opacity(plateAlpha)
             }
