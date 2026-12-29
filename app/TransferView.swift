@@ -2235,13 +2235,24 @@ struct LineBadgeGlassPlate: ViewModifier {
             // Switch OFF (else branch) = solid official
             // plate, no glass/tint. Slider moves only
             // plateAlpha; tint strength/text fixed.
+            // 26D06 (user 2026-12-29/30 玻璃外圈一圈光 +
+            // 玻璃打开颜色变浅 + 修): native glassEffect
+            // adds a specular outer ring and lightens
+            // the plate. Flat glass instead: official-
+            // colour plate at full strength with only a
+            // faint inner top sheen clipped inside the
+            // shape — no outer ring, official colour
+            // not washed out. Slider still moves only
+            // plateAlpha; text unchanged.
             content.background {
                 ZStack {
                     shape.fill(bg)
-                    shape.fill(Color.clear)
-                        .glassEffect(
-                            .clear.tint(bg.opacity(0.18)),
-                            in: shape)
+                    shape.fill(LinearGradient(
+                        colors: [Color.white.opacity(0.10),
+                                 Color.white.opacity(0)],
+                        startPoint: .top,
+                        endPoint: .center))
+                        .padding(1)
                 }
                 .opacity(plateAlpha)
             }

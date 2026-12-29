@@ -7628,13 +7628,11 @@ struct RealMap16View: UIViewRepresentable {
             view.alpha = 1
             label.alpha = 1
             if useGlass, #available(iOS 26.0, *) {
-                let glass = UIGlassEffect(style: .clear)
-                // 26D05: official-colour plate under
-                // low-strength glass tint of the same
-                // official colour (see LineBadgeGlassPlate);
-                // full-strength tint oversaturated.
-                glass.tintColor = tint.withAlphaComponent(0.18)
-                chip.effect = glass
+                // 26D06 flat glass: no UIGlassEffect
+                // (its specular edge ring + lightening
+                // were the fault); flat official plate,
+                // slider moves only chip alpha.
+                chip.effect = nil
                 chip.backgroundColor = tint
                 chip.alpha = CGFloat(
                     realMapBadgePlateAlpha())
@@ -8112,11 +8110,17 @@ struct MapLineBadgeView: View {
             // colour (see LineBadgeGlassPlate) — full-
             // strength .clear tint oversaturated light
             // line colours in the foreground.
+            // 26D06 flat glass (see LineBadgeGlassPlate):
+            // no native glass outer ring / lightening.
             label.background {
                 ZStack {
                     Capsule().fill(tint)
-                    Capsule().fill(Color.clear)
-                        .glassEffect(.clear.tint(tint.opacity(0.18)), in: Capsule())
+                    Capsule().fill(LinearGradient(
+                        colors: [Color.white.opacity(0.10),
+                                 Color.white.opacity(0)],
+                        startPoint: .top,
+                        endPoint: .center))
+                        .padding(1)
                 }
                 .opacity(realMapBadgePlateAlpha())
             }
