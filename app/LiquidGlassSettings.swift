@@ -180,6 +180,14 @@ enum GlassSettings {
     static var badgeGlassEffective: Bool {
         generalEnabled && !isIOS26
     }
+    /// The independent Muse experiment is opt-in, iOS 27+ only.
+    /// A shared AppStorage key lets the TestFlight settings toggle
+    /// update all badge views without restarting the application.
+    static let nativeBadgeGlassTestKey = "metro-native-badge-glass-test"
+    static var supportsNativeBadgeGlassTest: Bool {
+        ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
+    }
+
     static var queryEnabled: Bool {
         get { (UserDefaults.standard.object(forKey: "metro-glass-query-enabled") as? Bool) ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "metro-glass-query-enabled")

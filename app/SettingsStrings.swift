@@ -499,6 +499,8 @@ enum SettingsStrings {
         // (keys kept; 关闭标识比例 entry removed with
         // its switch, user 2026-12-24).
         "more.glass.offBadgeGlass": ["标识玻璃", "標識玻璃", "Badge Glass"],
+        "more.glass.museExperiment": ["原生标识玻璃（实验）", "原生標識玻璃（實驗）", "Native Badge Glass (Experiment)"],
+        "more.glass.museExperiment.desc": ["仅 iOS 27 及以上。关闭为 D08 效果（默认），开启为 Muse 原生玻璃；即时切换，无需重启。需先开启 Liquid Glass 和标识玻璃。", "僅 iOS 27 及以上。關閉為 D08 效果（預設），開啟為 Muse 原生玻璃；即時切換，無需重新啟動。需先開啟 Liquid Glass 和標識玻璃。", "iOS 27 and later only. Off (default) uses D08; on uses experimental Muse native glass. Changes apply immediately. Enable Liquid Glass and Badge Glass first."],
         "more.glass.offTimetableGlass": ["时刻表按钮玻璃", "時刻表按鈕玻璃", "Timetable Button Glass"],
         "more.glass.offHomeRatio": ["打开主页玻璃", "打開主頁玻璃", "Home Glass"],
         "more.glass.partial": ["关闭部分液态玻璃", "關閉部分液態玻璃", "Turn Off Part of Liquid Glass"],

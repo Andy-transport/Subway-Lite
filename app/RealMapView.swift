@@ -8102,6 +8102,8 @@ final class RealMapRingView: UIView {
 /// post, which is when the slider value is re-read.
 struct MapLineBadgeView: View {
     @ObservedObject private var glass = GlassTintModel.shared
+    @AppStorage(GlassSettings.nativeBadgeGlassTestKey)
+    private var nativeBadgeGlassTest = false
     let badge: RealMapStore.MapLineBadge
 
     var body: some View {
@@ -8145,37 +8147,42 @@ struct MapLineBadgeView: View {
             // sheen, bottom refraction, inset edge —
             // no native glass outer ring / lightening.
             label.background {
-                ZStack {
-                    Capsule().fill(tint)
-                    Capsule().fill(LinearGradient(
-                        colors: [Color.white.opacity(0.18),
-                                 Color.white.opacity(0.05),
-                                 Color.white.opacity(0)],
-                        startPoint: .top,
-                        endPoint: .center))
-                        .padding(1)
-                    Capsule().fill(LinearGradient(
-                        colors: [Color.white.opacity(0),
-                                 Color.white.opacity(0.08),
-                                 Color.white.opacity(0)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing))
-                        .padding(1)
-                    Capsule().fill(LinearGradient(
-                        colors: [Color.black.opacity(0),
-                                 Color.black.opacity(0.07)],
-                        startPoint: .center,
-                        endPoint: .bottom))
-                        .padding(1)
-                    Capsule().strokeBorder(LinearGradient(
-                        colors: [Color.white.opacity(0.28),
-                                 Color.white.opacity(0.04),
-                                 Color.black.opacity(0.09)],
-                        startPoint: .top,
-                        endPoint: .bottom), lineWidth: 1)
-                        .padding(0.5)
+                if GlassSettings.supportsNativeBadgeGlassTest && nativeBadgeGlassTest {
+                    MuseNativeBadgeTestPlate(shape: Capsule(), color: tint)
+                        .opacity(realMapBadgePlateAlpha())
+                } else {
+                    ZStack {
+                        Capsule().fill(tint)
+                        Capsule().fill(LinearGradient(
+                            colors: [Color.white.opacity(0.18),
+                                     Color.white.opacity(0.05),
+                                     Color.white.opacity(0)],
+                            startPoint: .top,
+                            endPoint: .center))
+                            .padding(1)
+                        Capsule().fill(LinearGradient(
+                            colors: [Color.white.opacity(0),
+                                     Color.white.opacity(0.08),
+                                     Color.white.opacity(0)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing))
+                            .padding(1)
+                        Capsule().fill(LinearGradient(
+                            colors: [Color.black.opacity(0),
+                                     Color.black.opacity(0.07)],
+                            startPoint: .center,
+                            endPoint: .bottom))
+                            .padding(1)
+                        Capsule().strokeBorder(LinearGradient(
+                            colors: [Color.white.opacity(0.28),
+                                     Color.white.opacity(0.04),
+                                     Color.black.opacity(0.09)],
+                            startPoint: .top,
+                            endPoint: .bottom), lineWidth: 1)
+                            .padding(0.5)
+                    }
+                    .opacity(realMapBadgePlateAlpha())
                 }
-                .opacity(realMapBadgePlateAlpha())
             }
         } else {
             // Solid fallback: full line colour, opaque

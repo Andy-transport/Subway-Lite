@@ -2147,6 +2147,36 @@ struct LineBadgeView: View {
     }
 }
 
+/// Experimental native badge plate for Muse, on iOS 27+ only.
+/// Blend a single system glass layer over the calibrated official plate,
+/// using a stronger inner-rim mask than the centre. Unlike D05 the
+/// native material cannot fully replace the base colour or draw an
+/// outer specular ring. The effect and its mask are purely visual;
+/// the caller retains the D08 opacity curve, label, and selection ring.
+@available(iOS 26.0, *)
+struct MuseNativeBadgeTestPlate<S: InsettableShape>: View {
+    let shape: S
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            shape.fill(color)
+            shape.fill(Color.clear)
+                .glassEffect(.clear.tint(color.opacity(0.16)), in: shape)
+                .mask {
+                    ZStack {
+                        shape.fill(Color.white.opacity(0.22))
+                        shape.inset(by: 0.5)
+                            .strokeBorder(Color.white.opacity(0.62), lineWidth: 1.25)
+                    }
+                }
+                .clipShape(shape)
+                .allowsHitTesting(false)
+        }
+        .clipShape(shape)
+    }
+}
+
 /// Liquid-glass plate for line badges (user 2026-12-21
 /// 线路标识液态玻璃): iOS 26 + glass on = system glass
 /// tinted with the FULL line colour (tint alpha fixed
@@ -2164,6 +2194,8 @@ struct LineBadgeGlassPlate: ViewModifier {
     /// (C44): 查询 / 主页 / 地图， default 查询.
     var scope: LineBadgeScope = .query
     @ObservedObject private var glass = GlassTintModel.shared
+    @AppStorage(GlassSettings.nativeBadgeGlassTestKey)
+    private var nativeBadgeGlassTest = false
     func body(content: Content) -> some View {
         // C72: the 标识玻璃 switch (badgeGlassEnabled)
         // gates THIS plate — on = tinted glass, off =
@@ -2248,37 +2280,42 @@ struct LineBadgeGlassPlate: ViewModifier {
             // only, official colour is not washed out.
             // Slider still moves only plateAlpha.
             content.background {
-                ZStack {
-                    shape.fill(bg)
-                    shape.fill(LinearGradient(
-                        colors: [Color.white.opacity(0.18),
-                                 Color.white.opacity(0.05),
-                                 Color.white.opacity(0)],
-                        startPoint: .top,
-                        endPoint: .center))
-                        .padding(1)
-                    shape.fill(LinearGradient(
-                        colors: [Color.white.opacity(0),
-                                 Color.white.opacity(0.08),
-                                 Color.white.opacity(0)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing))
-                        .padding(1)
-                    shape.fill(LinearGradient(
-                        colors: [Color.black.opacity(0),
-                                 Color.black.opacity(0.07)],
-                        startPoint: .center,
-                        endPoint: .bottom))
-                        .padding(1)
-                    shape.strokeBorder(LinearGradient(
-                        colors: [Color.white.opacity(0.28),
-                                 Color.white.opacity(0.04),
-                                 Color.black.opacity(0.09)],
-                        startPoint: .top,
-                        endPoint: .bottom), lineWidth: 1)
-                        .padding(0.5)
+                if GlassSettings.supportsNativeBadgeGlassTest && nativeBadgeGlassTest {
+                    MuseNativeBadgeTestPlate(shape: shape, color: bg)
+                        .opacity(plateAlpha)
+                } else {
+                    ZStack {
+                        shape.fill(bg)
+                        shape.fill(LinearGradient(
+                            colors: [Color.white.opacity(0.18),
+                                     Color.white.opacity(0.05),
+                                     Color.white.opacity(0)],
+                            startPoint: .top,
+                            endPoint: .center))
+                            .padding(1)
+                        shape.fill(LinearGradient(
+                            colors: [Color.white.opacity(0),
+                                     Color.white.opacity(0.08),
+                                     Color.white.opacity(0)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing))
+                            .padding(1)
+                        shape.fill(LinearGradient(
+                            colors: [Color.black.opacity(0),
+                                     Color.black.opacity(0.07)],
+                            startPoint: .center,
+                            endPoint: .bottom))
+                            .padding(1)
+                        shape.strokeBorder(LinearGradient(
+                            colors: [Color.white.opacity(0.28),
+                                     Color.white.opacity(0.04),
+                                     Color.black.opacity(0.09)],
+                            startPoint: .top,
+                            endPoint: .bottom), lineWidth: 1)
+                            .padding(0.5)
+                    }
+                    .opacity(plateAlpha)
                 }
-                .opacity(plateAlpha)
             }
         } else {
             content

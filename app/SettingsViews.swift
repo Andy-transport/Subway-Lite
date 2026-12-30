@@ -1654,6 +1654,9 @@ struct LiquidGlassToggleView: View {
     // SettingsStore.
     @ObservedObject private var glass = GlassTintModel.shared
 
+    @AppStorage(GlassSettings.nativeBadgeGlassTestKey)
+    private var nativeBadgeGlassTest = false
+
     var body: some View {
         List {
             Section {
@@ -1755,6 +1758,19 @@ struct LiquidGlassToggleView: View {
                 Text(store.t("more.glass.hint"))
             }
             .disabled(!store.liquidGlassEnabled)
+            // Separate A/B experiment, not part of the stock badge
+            // switch; default OFF retains the D08 look in TestFlight.
+            if GlassSettings.supportsNativeBadgeGlassTest {
+                Section {
+                    Toggle(isOn: $nativeBadgeGlassTest) {
+                        Text(store.t("more.glass.museExperiment"))
+                            .foregroundColor(.primary)
+                    }
+                    .disabled(!store.liquidGlassEnabled || !store.glassGeneralOn)
+                } footer: {
+                    Text(store.t("more.glass.museExperiment.desc"))
+                }
+            }
             // B53 (user 2026-12-17): partial glass off is
             // iOS 26 only — iOS 27 and below 26 do not
             // show this section and are unchanged.

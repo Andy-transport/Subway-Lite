@@ -19,14 +19,9 @@ final class GlassTintModel: ObservableObject {
     /// always false on iOS 27 / below 26). Minute circles
     /// observe this via the shared model.
     @Published var partialOff: Bool = GlassSettings.partialOffEffective
-    /// B97: bumped on every glassTintChanged post, including
-    /// the foreground return. Timetable tinted-glass minute
-    /// circles key their glassEffect identity on this: iOS 26
-    /// can restore them from the background snapshot with
-    /// the tint dropped / semi-transparent, and the B52
-    /// "only publish real changes" guard meant the
-    /// foreground post re-rendered nothing, so they stayed
-    /// washed out. A fresh identity rebuilds the glass.
+    /// Refresh native minute-glass identity once after returning from
+    /// background, never on every settings notification. A single slider
+    /// movement used to recreate every minute chip, including on iOS 26.
     @Published var refreshTick: Int = 0
     /// UIKit snapshots an inactive app for the app switcher. Tinted
     /// system glass may lose its colour there; coloured surfaces use
@@ -157,7 +152,6 @@ final class GlassTintModel: ObservableObject {
                 if self.badgeGlassEnabled != bg {
                     self.badgeGlassEnabled = bg
                 }
-                self.refreshTick &+= 1
             }
             .store(in: &bag)
     }
@@ -171,6 +165,7 @@ final class GlassTintModel: ObservableObject {
         transaction.disablesAnimations = true
         withTransaction(transaction) {
             isSnapshotInactive = inactive
+            if !inactive { refreshTick &+= 1 }
         }
     }
 }
