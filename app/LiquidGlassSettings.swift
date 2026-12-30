@@ -32,6 +32,10 @@ enum GlassSnapshotState {
     private static var inactiveStorage = false
     private static var lifecycleTokens: [NSObjectProtocol] = []
     private static let lifecycleBootstrap: Void = {
+        // D11 iOS 26.5 process-exit watchdog (0x8BADF00D):
+        // do not trigger a synchronous tinted-effect tree swap as
+        // the OS deactivates or terminates the app.
+        guard GlassSettings.glassLifecycleRefreshAllowed else { return }
         let center = NotificationCenter.default
         for name in [UIApplication.willResignActiveNotification,
                      UIScene.willDeactivateNotification,
@@ -69,7 +73,8 @@ enum GlassSnapshotState {
 
     static func setInactive(_ inactive: Bool) {
         _ = lifecycleBootstrap
-        guard inactiveStorage != inactive else { return }
+        guard GlassSettings.glassLifecycleRefreshAllowed,
+              inactiveStorage != inactive else { return }
         inactiveStorage = inactive
         NotificationCenter.default.post(
             name: .glassSnapshotInactiveChanged, object: nil)
@@ -221,6 +226,12 @@ enum GlassSettings {
     static var isIOS26: Bool {
         ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26
     }
+
+    /// iOS 26.5 D11 exit watchdog sampled SwiftUICore SDF rendering.
+    /// On 26.x, keep the existing glass tree during lifecycle events;
+    /// do not rebuild it for an app-switcher preview or on activation.
+    /// Normal settings changes and iOS 27 rendering are unaffected.
+    static var glassLifecycleRefreshAllowed: Bool { !isIOS26 }
 
     /// Partial Liquid Glass off (user 2026-12-17, iOS 26
     /// only): the welcome page is followed by a button

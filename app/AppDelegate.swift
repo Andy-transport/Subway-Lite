@@ -2409,8 +2409,12 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         // middle of scene activation / splash setup, and the
         // app crashed on open. Arm only on entering the
         // background, so the first activation never runs it.
-        NotificationCenter.default.addObserver(self, selector: #selector(armGlassRefreshAfterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(refreshGlassAfterBackground), name: UIApplication.didBecomeActiveNotification, object: nil)
+        // iOS 26.5 D11 exit watchdog: skip the global glass refresh
+        // on foreground return; normal user settings still refresh it.
+        if GlassSettings.glassLifecycleRefreshAllowed {
+            NotificationCenter.default.addObserver(self, selector: #selector(armGlassRefreshAfterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(refreshGlassAfterBackground), name: UIApplication.didBecomeActiveNotification, object: nil)
+        }
         // C75: if the WebContent process died in the
         // background, reload proactively on return instead of
         // letting the next tab switch discover a dead page
@@ -7196,11 +7200,13 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
     private var glassRefreshArmed = false
 
     @objc private func armGlassRefreshAfterBackground() {
+        guard GlassSettings.glassLifecycleRefreshAllowed else { return }
         glassRefreshArmed = true
     }
 
     @objc private func refreshGlassAfterBackground() {
-        guard glassRefreshArmed else { return }
+        guard GlassSettings.glassLifecycleRefreshAllowed,
+              glassRefreshArmed else { return }
         glassRefreshArmed = false
         // Next runloop, not synchronously inside the
         // didBecomeActive notification: rebuilding every

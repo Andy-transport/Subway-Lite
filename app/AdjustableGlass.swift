@@ -76,36 +76,41 @@ final class GlassTintModel: ObservableObject {
     private var bag = Set<AnyCancellable>()
 
     private init() {
-        // UIKit scene/application lifecycle notifications arrive on the main
-        // thread. Do not defer resign-active: update before iOS captures
-        // its background preview. Cold activation stays a no-op.
-        NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)
-            .merge(with: NotificationCenter.default.publisher(for: UIScene.willDeactivateNotification))
-            .sink { [weak self] _ in
-                self?.setSnapshotInactive(true)
-            }
-            .store(in: &bag)
-        NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
-            .merge(with: NotificationCenter.default.publisher(for: UIScene.didEnterBackgroundNotification))
-            .sink { [weak self] _ in
-                self?.setSnapshotInactive(true)
-            }
-            .store(in: &bag)
-        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
-            .merge(with: NotificationCenter.default.publisher(for: UIScene.didActivateNotification))
-            .sink { [weak self] _ in
-                guard let self, self.isSnapshotInactive else { return }
-                // Restore after scene activation rather than re-entering
-                // SwiftUI layout synchronously on this notification.
-                DispatchQueue.main.async { [weak self] in
-                    guard UIApplication.shared.applicationState == .active
-                        || UIApplication.shared.connectedScenes.contains(where: {
-                            $0.activationState == .foregroundActive
-                        }) else { return }
-                    self?.setSnapshotInactive(false)
+        // Do not register automatic snapshot tree rebuilds on iOS 26.x.
+        // D11 exit watchdog was sampled in SwiftUI SDF rendering.
+        if GlassSettings.glassLifecycleRefreshAllowed {
+            // UIKit scene/application lifecycle notifications arrive on the main
+            // thread. Do not defer resign-active: update before iOS captures
+            // its background preview. Cold activation stays a no-op.
+            NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)
+                .merge(with: NotificationCenter.default.publisher(for: UIScene.willDeactivateNotification))
+                .sink { [weak self] _ in
+                    self?.setSnapshotInactive(true)
                 }
-            }
-            .store(in: &bag)
+                .store(in: &bag)
+            NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+                .merge(with: NotificationCenter.default.publisher(for: UIScene.didEnterBackgroundNotification))
+                .sink { [weak self] _ in
+                    self?.setSnapshotInactive(true)
+                }
+                .store(in: &bag)
+            NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+                .merge(with: NotificationCenter.default.publisher(for: UIScene.didActivateNotification))
+                .sink { [weak self] _ in
+                    guard let self, self.isSnapshotInactive else { return }
+                    // Restore after scene activation rather than re-entering
+                    // SwiftUI layout synchronously on this notification.
+                    DispatchQueue.main.async { [weak self] in
+                        guard UIApplication.shared.applicationState == .active
+                            || UIApplication.shared.connectedScenes.contains(where: {
+                                $0.activationState == .foregroundActive
+                            }) else { return }
+                        self?.setSnapshotInactive(false)
+                    }
+                }
+                .store(in: &bag)
+
+        }
 
         NotificationCenter.default.publisher(for: .glassTintChanged)
             .receive(on: DispatchQueue.main)
@@ -157,7 +162,8 @@ final class GlassTintModel: ObservableObject {
     }
 
     private func setSnapshotInactive(_ inactive: Bool) {
-        guard isSnapshotInactive != inactive else { return }
+        guard GlassSettings.glassLifecycleRefreshAllowed,
+              isSnapshotInactive != inactive else { return }
         // UIKit tinted surfaces first (synchronous swap
         // before the snapshot), then the SwiftUI publish.
         GlassSnapshotState.setInactive(inactive)
