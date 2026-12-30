@@ -2147,33 +2147,20 @@ struct LineBadgeView: View {
     }
 }
 
-/// Experimental native badge plate for Muse, on iOS 27+ only.
-/// Blend a single system glass layer over the calibrated official plate,
-/// using a stronger inner-rim mask than the centre. Unlike D05 the
-/// native material cannot fully replace the base colour or draw an
-/// outer specular ring. The effect and its mask are purely visual;
-/// the caller retains the D08 opacity curve, label, and selection ring.
+/// Muse A/B experiment: one native tinted glass surface, matching
+/// the original thin-edged plate. No solid underlay, rim mask, gradient,
+/// overlay or additional stroke. The caller alone controls plate opacity;
+/// official colour data, foreground text and selected-line ring are unchanged.
 @available(iOS 26.0, *)
-struct MuseNativeBadgeTestPlate<S: InsettableShape>: View {
+struct MuseNativeBadgeTestPlate<S: Shape>: View {
     let shape: S
     let color: Color
 
     var body: some View {
-        ZStack {
-            shape.fill(color)
-            shape.fill(Color.clear)
-                .glassEffect(.clear.tint(color.opacity(0.16)), in: shape)
-                .mask {
-                    ZStack {
-                        shape.fill(Color.white.opacity(0.22))
-                        shape.inset(by: 0.5)
-                            .strokeBorder(Color.white.opacity(0.62), lineWidth: 1.25)
-                    }
-                }
-                .clipShape(shape)
-                .allowsHitTesting(false)
-        }
-        .clipShape(shape)
+        shape.fill(Color.clear)
+            .glassEffect(.regular.tint(color), in: shape)
+            .clipShape(shape)
+            .allowsHitTesting(false)
     }
 }
 
