@@ -2045,6 +2045,9 @@ struct LineBadgeView: View {
     /// ride-home call sites pass .home, map station
     /// cards pass .map.
     var scope: LineBadgeScope = .query
+    // Used only by the endpoint card as a fallback when three
+    // ordinary numbered plates are a few points too wide.
+    var compact: Bool = false
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var glass = GlassTintModel.shared
 
@@ -2059,7 +2062,7 @@ struct LineBadgeView: View {
         let longLetter = parts.left.count >= 3
             && parts.left.allSatisfy { $0.isLetter }
         let numSize: CGFloat = longLetter
-            ? (large ? 17 : 15) : (large ? 25 : 22)
+            ? (large ? 17 : 15) : (large ? 25 : (compact ? 20 : 22))
         // Official plate corner: one radius for every badge size
         // (web .ln-badge = 2px), never a capsule (2026-12-11
         // user: candidate badges showed mixed square/pill corners).
@@ -2083,7 +2086,7 @@ struct LineBadgeView: View {
                     }
                 }
             } else {
-                HStack(spacing: large ? 5 : 4) {
+                HStack(spacing: large ? 5 : (compact ? 3 : 4)) {
                     if !parts.left.isEmpty {
                         Text(parts.left)
                             .font(.system(size: numSize, weight: .bold))
@@ -2122,7 +2125,7 @@ struct LineBadgeView: View {
                 }
             }
         }
-        .padding(.horizontal, longLetter ? 5 : (large ? 8 : 7))
+        .padding(.horizontal, longLetter ? 5 : (large ? 8 : (compact ? 5 : 7)))
         // Fixed badge height (2026-12-16 user 宋家庄站卡:
         // 5/10号线 vs 亦庄线 badges rendered different
         // heights). Numbered and named plates share one
@@ -2371,6 +2374,9 @@ struct TransferBadgeRows: View {
     /// user: 去掉点击线路标识）; suggestion badges keep
     /// tap-to-pick-line.
     var tappable: Bool = true
+    // Only the departure/arrival card uses the deterministic
+    // one-row candidates. Suggestions keep their previous flow.
+    var preferSingleRow: Bool = false
     let onTap: (String) -> Void
     @State private var columnWidth: CGFloat =
         max(160, DuoLayout.windowWidth - 150)
@@ -2440,7 +2446,78 @@ struct TransferBadgeRows: View {
         return result
     }
 
+    private var canCompactNumberedRow: Bool {
+        (2...3).contains(items.count) && items.allSatisfy {
+            !$0.parts.named && !$0.parts.left.isEmpty
+                && $0.parts.left.allSatisfy { $0.isNumber }
+                && !$0.parts.top.isEmpty
+        }
+    }
+
+    @ViewBuilder
+    private func badgeButton(_ item: Item, compact: Bool = false) -> some View {
+        if tappable {
+            Button {
+                onTap(item.key)
+            } label: {
+                LineBadgeView(parts: item.parts,
+                              colorHex: item.colorHex,
+                              textHex: item.textHex,
+                              locked: item.locked,
+                              scope: scope,
+                              compact: compact)
+            }
+            .buttonStyle(.plain)
+            .modifier(LineBadgeButtonShape())
+        } else {
+            // D14: endpoint badges display-only.
+            LineBadgeView(parts: item.parts,
+                          colorHex: item.colorHex,
+                          textHex: item.textHex,
+                          locked: item.locked,
+                          scope: scope,
+                          compact: compact)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func singleRow(compact: Bool) -> some View {
+        HStack(spacing: 4) {
+            ForEach(items) { item in
+                badgeButton(item, compact: compact)
+            }
+        }
+        // ViewThatFits must compare the real, uncompressed
+        // intrinsic badge widths, not a geometry/state estimate.
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(height: 36)
+        .transition(.identity)
+    }
+
     var body: some View {
+        if preferSingleRow && !items.isEmpty {
+            if canCompactNumberedRow {
+                ViewThatFits(in: .horizontal) {
+                    singleRow(compact: false)
+                    singleRow(compact: true)
+                    packedRows
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                // Wide named lines or genuinely narrow screens still
+                // expand the card. No clipping or sideways scrolling.
+                ViewThatFits(in: .horizontal) {
+                    singleRow(compact: false)
+                    packedRows
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            packedRows
+        }
+    }
+
+    private var packedRows: some View {
         let packed = rows
         // No badges (no station picked yet) reserves no
         // height at all — the fields card stays compact
@@ -2454,26 +2531,7 @@ struct TransferBadgeRows: View {
             ForEach(Array(packed.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 6) {
                     ForEach(row) { item in
-                        if tappable {
-                            Button {
-                                onTap(item.key)
-                            } label: {
-                                LineBadgeView(parts: item.parts,
-                                              colorHex: item.colorHex,
-                                              textHex: item.textHex,
-                                              locked: item.locked,
-                                              scope: scope)
-                            }
-                            .buttonStyle(.plain)
-                            .modifier(LineBadgeButtonShape())
-                        } else {
-                            LineBadgeView(parts: item.parts,
-                                          colorHex: item.colorHex,
-                                          textHex: item.textHex,
-                                          locked: item.locked,
-                                          scope: scope)
-                                .allowsHitTesting(false)
-                        }
+                        badgeButton(item)
                     }
                 }
                 // Pin every row to the full column width,
@@ -3160,22 +3218,16 @@ struct TransferInputCardView: View {
                 // 东直门's 首都机场线 expands the card and
                 // sits inside it, never over the search button.
                 TransferBadgeRows(items: badgeItems, minRows: 1,
-                                  tappable: false) { _ in }
+                                  tappable: false,
+                                  preferSingleRow: true) { _ in }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Fixed reserve for the swap button overlay
-            // (2026-12-31 user screenshot: 望京西 13/15
-            // badges on row one, 17 wrapped to row two
-            // with empty space beside 15). A flexible
-            // Spacer(minLength: 44) shared the leftover
-            // width with the maxWidth column above and
-            // squeezed the badge column below the packed
-            // width, so three numbered badges wrapped
-            // despite fitting. A fixed 44pt reserve gives
-            // the column every remaining point; badges
-            // that truly exceed it (4+ lines, wide named
-            // plates) still wrap to a second row.
-            Color.clear.frame(width: 44, height: 1)
+            .layoutPriority(1)
+            // Actual overlay exclusion: swap 44pt + trailing 12pt
+            // + 4pt safety = 60pt. Row trailing padding (18pt)
+            // and HStack spacing (10pt) already consume 28pt.
+            // Reserve only the remaining 32pt, not another 44pt.
+            Color.clear.frame(width: 32, height: 1)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, foldChrome ? 6 : 14)
