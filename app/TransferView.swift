@@ -2354,6 +2354,93 @@ struct LineBadgeButtonShape: ViewModifier {
 /// second row (2026-12-07 user 「卡片恢复原高，徽章不
 /// 溢出就行」/「能不能改展开卡片」, superseding the
 /// always-reserve-two-rows tall card).
+// iOS 26 layout-isolation test: one set of actual badge subviews,
+// cached intrinsic measurements, one deterministic row-packing rule.
+// No GeometryReader -> @State -> new rows -> new card height cycle.
+private struct TransferStableBadgeLayout: Layout {
+    var spacing: CGFloat
+    var minRows: Int
+    private let rowHeight: CGFloat = 36
+    private let rowSpacing: CGFloat = 6
+
+    init(spacing: CGFloat, minRows: Int) {
+        self.spacing = spacing
+        self.minRows = minRows
+    }
+
+    struct Cache {
+        var sizes: [CGSize]
+    }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        Cache(sizes: subviews.map { $0.sizeThatFits(.unspecified) })
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache = makeCache(subviews: subviews)
+    }
+
+    private struct Plan {
+        var origins: [CGPoint]
+        var width: CGFloat
+        var height: CGFloat
+    }
+
+    private func plan(sizes: [CGSize], proposedWidth: CGFloat?) -> Plan {
+        guard !sizes.isEmpty else {
+            return Plan(origins: [], width: 0, height: 0)
+        }
+        let naturalWidth = sizes.reduce(CGFloat.zero) { $0 + $1.width }
+            + CGFloat(max(0, sizes.count - 1)) * spacing
+        // Never advertise a width smaller than one intrinsic badge.
+        // This gives the enclosing row a useful minimum-width proposal.
+        let widest = sizes.map { $0.width }.max() ?? 0
+        let width = proposedWidth.flatMap { $0.isFinite ? max($0, widest) : nil }
+            ?? naturalWidth
+        var origins: [CGPoint] = []
+        var x: CGFloat = 0
+        var row = 0
+        for size in sizes {
+            if x > 0, x + size.width > width + 0.01 {
+                row += 1
+                x = 0
+            }
+            let y = CGFloat(row) * (rowHeight + rowSpacing)
+                + (rowHeight - size.height) / 2
+            origins.append(CGPoint(x: x, y: y))
+            x += size.width + spacing
+        }
+        let count = max(minRows, row + 1)
+        return Plan(origins: origins, width: width,
+                    height: CGFloat(count) * rowHeight
+                        + CGFloat(count - 1) * rowSpacing)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews,
+                      cache: inout Cache) -> CGSize {
+        if cache.sizes.count != subviews.count {
+            updateCache(&cache, subviews: subviews)
+        }
+        let packed = plan(sizes: cache.sizes, proposedWidth: proposal.width)
+        return CGSize(width: packed.width, height: packed.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize,
+                       subviews: Subviews, cache: inout Cache) {
+        if cache.sizes.count != subviews.count {
+            updateCache(&cache, subviews: subviews)
+        }
+        let packed = plan(sizes: cache.sizes, proposedWidth: bounds.width)
+        for (index, subview) in subviews.enumerated() {
+            let point = packed.origins[index]
+            subview.place(at: CGPoint(x: bounds.minX + point.x,
+                                      y: bounds.minY + point.y),
+                          anchor: .topLeading,
+                          proposal: ProposedViewSize(cache.sizes[index]))
+        }
+    }
+}
+
 struct TransferBadgeRows: View {
     struct Item: Identifiable {
         let key: String
@@ -2495,7 +2582,22 @@ struct TransferBadgeRows: View {
     }
 
     var body: some View {
-        if preferSingleRow && !items.isEmpty {
+        if GlassSettings.isIOS26 {
+            // D14/D15 isolation: one layout subtree per badge, no
+            // ViewThatFits alternatives or measured-width state writes.
+            // Three ordinary numbered plates use the already shipped
+            // compact sizing on a phone; wider windows keep the full size.
+            let compact = preferSingleRow && canCompactNumberedRow
+                && items.count == 3 && DuoLayout.windowWidth < 440
+            TransferStableBadgeLayout(spacing: preferSingleRow ? 4 : 6,
+                                      minRows: minRows) {
+                ForEach(items) { item in
+                    badgeButton(item, compact: compact)
+                        .transition(.identity)
+                }
+            }
+            .clipShape(Rectangle().inset(by: -4))
+        } else if preferSingleRow && !items.isEmpty {
             if canCompactNumberedRow {
                 ViewThatFits(in: .horizontal) {
                     singleRow(compact: false)
@@ -3965,15 +4067,19 @@ struct TransferHomeView: View {
             .padding(.trailing, homeTopTrailingPadding)
             .padding(.top, tightHeight ? 4 : 12)
             .padding(.bottom, suggestions.isEmpty && !tightHeight ? 12 : 8)
-            .background(GeometryReader { g in
-                Color.clear
-                    .onAppear { homeTopBlockHeight = g.size.height }
-                    .onChange(of: g.size.height) {
-                        if abs($0 - homeTopBlockHeight) > 0.5 {
-                            homeTopBlockHeight = $0
-                        }
+            .background {
+                if !GlassSettings.isIOS26 || DuoLayout.isDuoWindow {
+                    GeometryReader { g in
+                        Color.clear
+                            .onAppear { homeTopBlockHeight = g.size.height }
+                            .onChange(of: g.size.height) {
+                                if abs($0 - homeTopBlockHeight) > 0.5 {
+                                    homeTopBlockHeight = $0
+                                }
+                            }
                     }
-            })
+                }
+            }
             .padding(.top, homeTopDrop)
 
             ScrollViewReader { proxy in

@@ -342,6 +342,17 @@ enum SearchRoute: Hashable {
 /// two store fields is the primary signal; the binding setter
 /// also reports, covering system pops. The sink
 /// (setSearchSubPageOpen) early-returns on no-change.
+// iOS 26 phone search always uses push navigation and a full-width
+// column, regardless of viewport width. Keep real measurement for iPad,
+// Duo and every other OS; skip unused geometry-to-state writers on the
+// affected phone OS during this layout-only isolation test.
+@MainActor
+private var stationsSearchNeedsWidthMeasurement: Bool {
+    !GlassSettings.isIOS26
+        || UIDevice.current.userInterfaceIdiom != .phone
+        || DuoLayout.isDuoWindow
+}
+
 struct StationsSearchRootView: View {
     @EnvironmentObject var store: StationsSearchStore
     var onSubPageChanged: (Bool) -> Void = { _ in }
@@ -387,11 +398,15 @@ struct StationsSearchRootView: View {
         } message: {
             Text(store.t("line22.notice.body"))
         }
-        .background(GeometryReader { g in
-            Color.clear
-                .onAppear { pageWidth = g.size.width }
-                .onChange(of: g.size.width) { if abs($0 - pageWidth) > 0.5 { pageWidth = $0 } }
-        })
+        .background {
+            if stationsSearchNeedsWidthMeasurement {
+                GeometryReader { g in
+                    Color.clear
+                        .onAppear { pageWidth = g.size.width }
+                        .onChange(of: g.size.width) { if abs($0 - pageWidth) > 0.5 { pageWidth = $0 } }
+                }
+            }
+        }
         // Re-presenting the page can land straight on a
         // sub-page the store still holds (dismiss resets
         // the shell flag) — report the depth on appear too.
@@ -576,11 +591,15 @@ struct StationsSearchHomeView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: secondaryOpen)
         .duoScreenCentered()
-        .background(GeometryReader { g in
-            Color.clear
-                .onAppear { pageWidth = g.size.width }
-                .onChange(of: g.size.width) { if abs($0 - pageWidth) > 0.5 { pageWidth = $0 } }
-        })
+        .background {
+            if stationsSearchNeedsWidthMeasurement {
+                GeometryReader { g in
+                    Color.clear
+                        .onAppear { pageWidth = g.size.width }
+                        .onChange(of: g.size.width) { if abs($0 - pageWidth) > 0.5 { pageWidth = $0 } }
+                }
+            }
+        }
         .background(pageBackground)
         .overlay(alignment: .top) { duoSearchSideStack }
         .navigationBarTitleDisplayMode(.inline)
@@ -1194,11 +1213,15 @@ struct StationsSearchHomeView: View {
         .duoScreenCentered()
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(GeometryReader { g in
-            Color.clear
-                .onAppear { if !tiled { pageWidth = g.size.width } }
-                .onChange(of: g.size.width) { if !tiled, abs($0 - pageWidth) > 0.5 { pageWidth = $0 } }
-        })
+        .background {
+            if stationsSearchNeedsWidthMeasurement {
+                GeometryReader { g in
+                    Color.clear
+                        .onAppear { if !tiled { pageWidth = g.size.width } }
+                        .onChange(of: g.size.width) { if !tiled, abs($0 - pageWidth) > 0.5 { pageWidth = $0 } }
+                }
+            }
+        }
         .background(pageBackground)
         .ignoresSafeArea(.container, edges: .bottom)
         // System nav bar, same as Settings sub-pages: back
