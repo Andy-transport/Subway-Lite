@@ -2527,7 +2527,7 @@ struct TransferBadgeRows: View {
         let rowCount = packed.isEmpty ? 0 : max(minRows, packed.count)
         let totalHeight = rowCount == 0 ? 0
             : CGFloat(rowCount) * 36 + CGFloat(rowCount - 1) * 6
-        VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(packed.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 6) {
                     ForEach(row) { item in
