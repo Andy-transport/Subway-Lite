@@ -204,7 +204,7 @@ struct NativeGlassSearchFieldBackground: ViewModifier {
         // 系统原生一层（2026-12-17 玻璃审计）：去掉玻璃下
         // tertiarySystemFill 衬底。
         Group {
-            if #available(iOS 26.0, *), glass.enabled {
+            if #available(iOS 27.0, *), glass.enabled {
                 content.glassEffect(.regular, in: shape)
             } else {
                 content.background(Color.metroWhiteCard, in: shape)
@@ -224,7 +224,7 @@ struct NativeGlassCapsuleSurface: ViewModifier {
     func body(content: Content) -> some View {
         // 系统原生一层（2026-12-17 玻璃审计）：无衬底。
         Group {
-            if #available(iOS 26.0, *), glass.enabled {
+            if #available(iOS 27.0, *), glass.enabled {
                 content.glassEffect(.regular, in: Capsule())
             } else {
                 content.background(Color.metroWhiteCard, in: Capsule())
@@ -236,7 +236,7 @@ struct NativeGlassCapsuleSurface: ViewModifier {
 struct NativeGlassCapsuleButtonStyle: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        if #available(iOS 27.0, *), glass.enabled {
             // Native glass (26A17, user 2026-12-05 「走原生的
             // 液态玻璃」): the system's own .glass button style
             // with a capsule border — no slider tint, no
@@ -259,7 +259,7 @@ struct NativeGlassCapsuleButtonStyle: ViewModifier {
 struct NativeGlassCircleButtonStyle: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        if #available(iOS 27.0, *), glass.enabled {
             // Native glass (26A17, user 2026-12-05 「返回键
             // 适配的应用应该也是在侧面的」+「走原生的液态
             // 玻璃」): the system's own .glass button style in

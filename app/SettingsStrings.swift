@@ -501,6 +501,8 @@ enum SettingsStrings {
         "more.glass.offBadgeGlass": ["标识玻璃", "標識玻璃", "Badge Glass"],
         "more.glass.museExperiment": ["原生标识玻璃（实验）", "原生標識玻璃（實驗）", "Native Badge Glass (Experiment)"],
         "more.glass.museExperiment.desc": ["仅 iOS 27 及以上。关闭为 D08 效果（默认），开启为 Muse 原生玻璃；即时切换，无需重启。需先开启 Liquid Glass 和标识玻璃。", "僅 iOS 27 及以上。關閉為 D08 效果（預設），開啟為 Muse 原生玻璃；即時切換，無需重新啟動。需先開啟 Liquid Glass 和標識玻璃。", "iOS 27 and later only. Off (default) uses D08; on uses experimental Muse native glass. Changes apply immediately. Enable Liquid Glass and Badge Glass first."],
+        "more.glass.ios26Compatibility": ["iOS 26 玻璃兼容模式已启用", "iOS 26 玻璃相容模式已啟用", "iOS 26 glass compatibility enabled"],
+        "more.glass.ios26Compatibility.desc": ["为排查退出闪退，App 自定义 SwiftUI 原生液态玻璃暂改普通材质、实色或色盘；UIKit 控件及系统底栏不变。iOS 27 及以上不受影响。原有设置已保留。", "為排查退出閃退，App 自訂 SwiftUI 原生液態玻璃暫改一般材質、實色或色盤；UIKit 控件及系統底欄不變。iOS 27 及以上不受影響。原有設定已保留。", "To isolate the exit watchdog, app-authored SwiftUI Liquid Glass temporarily uses standard materials, fills or tinted discs. UIKit controls and the system tab bar are unchanged. iOS 27 and later are unaffected. Your saved settings are preserved."],
         "more.glass.offTimetableGlass": ["时刻表按钮玻璃", "時刻表按鈕玻璃", "Timetable Button Glass"],
         "more.glass.offHomeRatio": ["打开主页玻璃", "打開主頁玻璃", "Home Glass"],
         "more.glass.partial": ["关闭部分液态玻璃", "關閉部分液態玻璃", "Turn Off Part of Liquid Glass"],

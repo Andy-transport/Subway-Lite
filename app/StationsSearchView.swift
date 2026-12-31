@@ -2427,7 +2427,7 @@ private struct OpStatusGlass: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
         // C75: solid tint in the app-switcher snapshot.
-        if #available(iOS 26.0, *), glass.enabled,
+        if #available(iOS 27.0, *), glass.enabled,
            !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(tint), in: Capsule())
         } else {
@@ -2441,7 +2441,7 @@ private struct DetailEndpointGlass: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
         // C75: solid tint in the app-switcher snapshot.
-        if #available(iOS 26.0, *), glass.enabled,
+        if #available(iOS 27.0, *), glass.enabled,
            !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(tint).interactive(),
                                 in: Capsule())
@@ -2684,19 +2684,11 @@ struct TintedGlassCircle: View {
                 Circle().fill(tint)
             }
         } else if #available(iOS 26.0, *), glass.partialOff {
-            // B53 (user 2026-12-17): iOS 26 only, and only
-            // after the user taps 关闭部分液态玻璃 on the
-            // page after the welcome page (or the same
-            // switch in Settings > Appearance). The
-            // hundreds of minute circles per timetable page
-            // are the heavy part on iOS 26, so they fall
-            // back to same-colour same-alpha tinted discs;
-            // buttons/cards/tab bar keep system glass.
-            // Default is full glass below — B52's
-            // unconditional disc change is reverted
-            // (user: 别动）, and iOS 27 / below 26 never
-            // take this branch (partialOff is effective
-            // only on exactly iOS 26).
+            // D14 exit-watchdog isolation on iOS 26.x:
+            // keep the pre-existing same-colour/same-alpha
+            // minute-disc fallback, including the hollow
+            // origin ring. The stored preference is unchanged;
+            // iOS 27 / below 26 never take this branch.
             let tint = color.opacity(
                 Self.tintAlpha(dark: dark, hollow: hollow))
             if hollow {
@@ -2706,7 +2698,7 @@ struct TintedGlassCircle: View {
             } else {
                 Circle().fill(tint)
             }
-        } else if #available(iOS 26.0, *) {
+        } else if #available(iOS 27.0, *) {
             // System tinted Liquid Glass, single layer:
             // the terminus colour at the glass alpha as
             // the glass tint, no backing fill under it.
@@ -2760,7 +2752,7 @@ struct TintedGlassSquare: View {
             shape.fill(color.opacity(
                 TintedGlassCircle.tintAlpha(dark: dark,
                                             hollow: false)))
-        } else if #available(iOS 26.0, *) {
+        } else if #available(iOS 27.0, *) {
             let tint = color.opacity(
                 TintedGlassCircle.tintAlpha(dark: dark,
                                             hollow: false))
@@ -3043,7 +3035,7 @@ private struct BlueGreyGlassCapsule: ViewModifier {
     }
     func body(content: Content) -> some View {
         // C75: solid blue-grey in the app-switcher snapshot.
-        if #available(iOS 26.0, *), glass.enabled,
+        if #available(iOS 27.0, *), glass.enabled,
            !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(blueGrey).interactive(),
                                 in: Capsule())
@@ -3062,7 +3054,7 @@ private struct BlueGreyGlassCapsule: ViewModifier {
 private struct ClearSegmentGlass: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        if #available(iOS 27.0, *), glass.enabled {
             // System native Liquid Glass, pure transparent
             // (user 2026-12-19 纯透明原生）: .regular glass
             // with no tint and no solid fill underneath, so
@@ -3080,7 +3072,7 @@ private struct DayTypeThumbGlass: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
         // C75: solid blue in the app-switcher snapshot.
-        if #available(iOS 26.0, *), glass.enabled,
+        if #available(iOS 27.0, *), glass.enabled,
            !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(.blue).interactive(),
                                 in: Capsule())

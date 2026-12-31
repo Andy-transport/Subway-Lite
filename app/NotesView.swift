@@ -73,7 +73,7 @@ private struct NotesTallCardGlass: ViewModifier {
         let shape = RoundedRectangle(
             cornerRadius: cornerRadius, style: .continuous)
         Group {
-            if #available(iOS 26.0, *), glass.enabled {
+            if #available(iOS 27.0, *), glass.enabled {
                 content.glassEffect(.regular, in: shape)
             } else {
                 content.background(Color.metroWhiteCard, in: shape)

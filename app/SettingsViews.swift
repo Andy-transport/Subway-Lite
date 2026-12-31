@@ -1771,19 +1771,17 @@ struct LiquidGlassToggleView: View {
                     Text(store.t("more.glass.museExperiment.desc"))
                 }
             }
-            // B53 (user 2026-12-17): partial glass off is
-            // iOS 26 only — iOS 27 and below 26 do not
-            // show this section and are unchanged.
+            // D14 watchdog isolation: the app-authored SwiftUI
+            // native-glass paths are disabled on 26.x only.
+            // This does not change the stored Liquid Glass switches,
+            // UIKit effects, or the system tab bar.
             if GlassSettings.isIOS26 {
                 Section {
-                    Toggle(isOn: Binding(
-                        get: { store.liquidGlassPartialOff },
-                        set: { store.setLiquidGlassPartialOff($0) }
-                    )) {
-                        Text(store.t("more.glass.partial")).foregroundColor(.primary)
-                    }
+                    Label(store.t("more.glass.ios26Compatibility"),
+                          systemImage: "checkmark.shield")
+                        .foregroundColor(.primary)
                 } footer: {
-                    Text(store.t("more.glass.partial.desc"))
+                    Text(store.t("more.glass.ios26Compatibility.desc"))
                 }
             }
         }
@@ -2541,7 +2539,7 @@ private struct CardFaceGlassCircle: ViewModifier {
         // Capsule, not Circle: idle 44x44 renders as the
         // same circle, and the busy percentage text
         // (下载按钮百分比) gets a capsule that fits it.
-        if #available(iOS 26.0, *), glass.enabled {
+        if #available(iOS 27.0, *), glass.enabled {
             content.glassEffect(.regular.interactive(), in: Capsule())
         } else {
             content.background(Color.metroWhiteCard, in: Capsule())
@@ -4024,7 +4022,7 @@ private struct SearchBarGlassBackground<S: Shape>: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        if #available(iOS 27.0, *), glass.enabled {
             content.glassEffect(.regular, in: shape)
         } else {
             content.background(Color.metroWhiteCard, in: shape)

@@ -457,10 +457,12 @@ enum GlassSettings {
         }
     }
 
-    /// Effective partial-off: stored choice AND exactly
-    /// iOS 26. On iOS 27 / below 26 this is always false,
-    /// so those versions render exactly as before.
-    static var partialOffEffective: Bool { isIOS26 && partialOff }
+    /// D14 iOS 26.5 process-exit watchdog sampled in SwiftUI
+    /// GlassEntryView.body even after the lifecycle refresh guard.
+    /// Force the existing minute-disc fallback on iOS 26.x for
+    /// this compatibility build. Do not overwrite the saved user
+    /// choice; iOS 27+ and earlier releases are unaffected.
+    static var partialOffEffective: Bool { isIOS26 }
 
     /// 色调最大不透明度，可按效果调整
     /// 2026-12-04 26A11 真机反馈「改成磨砂的效果有点弱」：

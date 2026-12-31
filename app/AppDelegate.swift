@@ -8958,13 +8958,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
             showEnhancedGlassPage()
             return
         }
-        if wasWelcome, GlassSettings.isIOS26,
-           !UserDefaults.standard.bool(forKey: "metro-glass-partial-asked") {
-            UserDefaults.standard.set(true, forKey: "metro-glass-partial-asked")
-            removeWhatsNewPageView()
-            showPartialGlassPage()
-            return
-        }
+        // D14 watchdog isolation: iOS 26 minute-disc compatibility
+        // is already enforced without changing the saved preference.
         continueWhatsNewFlow()
     }
 
@@ -9043,12 +9038,8 @@ class MapViewController: UIViewController, WKNavigationDelegate, UITabBarControl
         GlassSettings.queryEnabled = on
         GlassSettings.homeEnabled = on
         removeWhatsNewPageView()
-        if GlassSettings.isIOS26,
-           !UserDefaults.standard.bool(forKey: "metro-glass-partial-asked") {
-            UserDefaults.standard.set(true, forKey: "metro-glass-partial-asked")
-            showPartialGlassPage()
-            return
-        }
+        // iOS 26 compatibility is already in effect; no redundant
+        // partial-glass onboarding prompt.
         continueWhatsNewFlow()
     }
 

@@ -59,13 +59,13 @@ struct UpdateNotesView: View {
 
     private static let c35Lines: [String: [String]] = [
         "zh-Hans": [
-            "出发到达线路标识去掉点击。",
+            "iOS 26 玻璃兼容测试。",
         ],
         "zh-Hant": [
-            "出發到達線路標識去掉點擊。",
+            "iOS 26 玻璃兼容測試。",
         ],
         "en": [
-            "Departure and arrival line badges are no longer tappable.",
+            "iOS 26 glass compatibility test.",
         ],
     ]
     private static let c35Confirm: [String: String] = [
@@ -77,7 +77,7 @@ struct UpdateNotesView: View {
     /// Non-nil only on the C35 build in a language the C35
     /// copy covers; nil keeps the web payload copy.
     private var c35Copy: [String]? {
-        guard build == "26D14" else { return nil }
+        guard build == "26D15" else { return nil }
         return Self.c35Lines[language]
     }
 
@@ -243,7 +243,7 @@ private struct UpdateNotesConfirmGlass: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 27,
                                      style: .continuous)
-        if #available(iOS 26.0, *), glass.enabled {
+        if #available(iOS 27.0, *), glass.enabled {
             content.glassEffect(.regular.interactive(), in: shape)
         } else {
             content.background(Color(UIColor.secondarySystemBackground), in: shape)

@@ -8147,7 +8147,7 @@ struct MapLineBadgeView: View {
             // sheen, bottom refraction, inset edge —
             // no native glass outer ring / lightening.
             label.background {
-                if GlassSettings.supportsNativeBadgeGlassTest && nativeBadgeGlassTest {
+                if #available(iOS 27.0, *), GlassSettings.supportsNativeBadgeGlassTest && nativeBadgeGlassTest {
                     MuseNativeBadgeTestPlate(shape: Capsule(), color: tint)
                         .opacity(realMapBadgePlateAlpha())
                 } else {
@@ -8391,7 +8391,7 @@ struct NativeGlassCardBackground: ViewModifier {
         // solid white card in the app-switcher snapshot;
         // the plain untinted station card keeps its
         // native glass.
-        if liquidGlass, #available(iOS 26.0, *), glass.enabled,
+        if liquidGlass, #available(iOS 27.0, *), glass.enabled,
            stationCard || !glass.isSnapshotInactive {
             // Plate-only alpha (C45, same reading as
             // LineBadgeGlassPlate): the station-name label

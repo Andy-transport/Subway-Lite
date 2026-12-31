@@ -1018,7 +1018,7 @@ private struct NotesAIButtonTint: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
         // C75: solid tint wash in the app-switcher snapshot.
-        if #available(iOS 26.0, *), glassOn,
+        if #available(iOS 27.0, *), glassOn,
            !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(tint.opacity(0.35)).interactive(),
                                 in: Circle())

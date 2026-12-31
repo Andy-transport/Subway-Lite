@@ -2154,7 +2154,7 @@ struct LineBadgeView: View {
 /// the original thin-edged plate. No solid underlay, rim mask, gradient,
 /// overlay or additional stroke. The caller alone controls plate opacity;
 /// official colour data, foreground text and selected-line ring are unchanged.
-@available(iOS 26.0, *)
+@available(iOS 27.0, *)
 struct MuseNativeBadgeTestPlate<S: Shape>: View {
     let shape: S
     let color: Color
@@ -2270,7 +2270,7 @@ struct LineBadgeGlassPlate: ViewModifier {
             // only, official colour is not washed out.
             // Slider still moves only plateAlpha.
             content.background {
-                if GlassSettings.supportsNativeBadgeGlassTest && nativeBadgeGlassTest {
+                if #available(iOS 27.0, *), GlassSettings.supportsNativeBadgeGlassTest && nativeBadgeGlassTest {
                     MuseNativeBadgeTestPlate(shape: shape, color: bg)
                         .opacity(plateAlpha)
                 } else {
@@ -2696,7 +2696,7 @@ struct TransferFieldsGlassCard: ViewModifier {
             let value = glass.badgeHomeTransparency
             if !glass.enabled || !glass.homeEnabled || glass.isSnapshotInactive || value >= 0.999 {
                 content.background(Color.metroWhiteCard, in: shape)
-            } else if #available(iOS 26.0, *) {
+            } else if #available(iOS 27.0, *) {
                 content.glassEffect(
                     .regular.tint(
                         Color.metroWhiteCard.opacity(Double(value))),
@@ -2827,7 +2827,7 @@ private struct SearchRowGlassCapsule: ViewModifier {
     var tint: Color = TransferActionButtonStyle.deepBlue
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled, !glass.isSnapshotInactive {
+        if #available(iOS 27.0, *), glass.enabled, !glass.isSnapshotInactive {
             if prominentBlue {
                 // No .interactive(): its press morph made
                 // Search/Cancel jump/misalign on tap
@@ -2855,7 +2855,7 @@ private struct SearchRowGlassCapsule: ViewModifier {
 private struct SearchRowGlassContainer<Content: View>: View {
     @ViewBuilder var content: () -> Content
     var body: some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 27.0, *) {
             GlassEffectContainer(spacing: 4) { content() }
         } else {
             content()
@@ -2900,7 +2900,7 @@ private struct SearchRowGlassID: ViewModifier {
     let id: String
     let namespace: Namespace.ID
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 27.0, *) {
             content.glassEffectID(id, in: namespace)
         } else {
             content
@@ -2919,7 +2919,7 @@ private struct SearchRowGlassID: ViewModifier {
 private struct SortThumbGlass: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled, !glass.isSnapshotInactive {
+        if #available(iOS 27.0, *), glass.enabled, !glass.isSnapshotInactive {
             content.glassEffect(.regular.tint(.blue).interactive(),
                                 in: Capsule())
         } else {
@@ -2938,7 +2938,7 @@ private struct TransferEndpointDot: View {
         let color = isFrom
             ? Color(red: 0x22 / 255, green: 0xA0 / 255, blue: 0x6B / 255)
             : Color(red: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255)
-        if #available(iOS 26.0, *), glass.enabled, !glass.isSnapshotInactive {
+        if #available(iOS 27.0, *), glass.enabled, !glass.isSnapshotInactive {
             Circle().fill(Color.clear)
                 .glassEffect(.regular.tint(color.opacity(0.55)), in: Circle())
         } else {
@@ -2985,7 +2985,7 @@ struct TransferActionButtonStyle: ViewModifier {
         // in the app-switcher snapshot so its colour
         // survives; plain untinted .glass buttons keep
         // system glass.
-        if #available(iOS 26.0, *), glass.enabled,
+        if #available(iOS 27.0, *), glass.enabled,
            !(prominentBlue && glass.isSnapshotInactive) {
             if prominentBlue {
                 content
@@ -3020,7 +3020,7 @@ struct TransferActionButtonStyle: ViewModifier {
 private struct TransferHeaderGlassCapsule: ViewModifier {
     @ObservedObject private var glass = GlassTintModel.shared
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), glass.enabled {
+        if #available(iOS 27.0, *), glass.enabled {
             content
                 .buttonStyle(.glass)
                 .buttonBorderShape(.capsule)

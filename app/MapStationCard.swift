@@ -870,7 +870,7 @@ struct StationEndpointButtons: View {
         // C75: hollow outline only in the app-switcher
         // snapshot (the tinted interior glass washes out
         // there; the coloured outline carries the colour).
-        if #available(iOS 26.0, *), glass.enabled,
+        if #available(iOS 27.0, *), glass.enabled,
            !glass.isSnapshotInactive {
             if square {
                 outline.glassEffect(

@@ -189,7 +189,7 @@ struct AdjustableGlass<S: Shape>: ViewModifier {
 
     func body(content: Content) -> some View {
         Group {
-            if interactive, #available(iOS 26.0, *), model.enabled {
+            if interactive, #available(iOS 27.0, *), model.enabled {
                 // 按钮保留系统原生玻璃（2026-12-18 定案）。
                 content.glassEffect(.regular.interactive(), in: shape)
             } else {
