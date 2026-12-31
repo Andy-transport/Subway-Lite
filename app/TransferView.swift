@@ -2367,6 +2367,10 @@ struct TransferBadgeRows: View {
     /// badges + suggestion badges), so 主页透明度 drives
     /// them (C44).
     var scope: LineBadgeScope = .home
+    /// Fields-card badges are display-only (2026-12-31
+    /// user: 去掉点击线路标识）; suggestion badges keep
+    /// tap-to-pick-line.
+    var tappable: Bool = true
     let onTap: (String) -> Void
     @State private var columnWidth: CGFloat =
         max(160, DuoLayout.windowWidth - 150)
@@ -2450,17 +2454,26 @@ struct TransferBadgeRows: View {
             ForEach(Array(packed.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 6) {
                     ForEach(row) { item in
-                        Button {
-                            onTap(item.key)
-                        } label: {
+                        if tappable {
+                            Button {
+                                onTap(item.key)
+                            } label: {
+                                LineBadgeView(parts: item.parts,
+                                              colorHex: item.colorHex,
+                                              textHex: item.textHex,
+                                              locked: item.locked,
+                                              scope: scope)
+                            }
+                            .buttonStyle(.plain)
+                            .modifier(LineBadgeButtonShape())
+                        } else {
                             LineBadgeView(parts: item.parts,
                                           colorHex: item.colorHex,
                                           textHex: item.textHex,
                                           locked: item.locked,
                                           scope: scope)
+                                .allowsHitTesting(false)
                         }
-                        .buttonStyle(.plain)
-                        .modifier(LineBadgeButtonShape())
                     }
                 }
                 // Pin every row to the full column width,
@@ -3146,9 +3159,8 @@ struct TransferInputCardView: View {
                 // height follows the packed row count, so
                 // 东直门's 首都机场线 expands the card and
                 // sits inside it, never over the search button.
-                TransferBadgeRows(items: badgeItems, minRows: 1) { key in
-                    store.fieldBadgeTapped(which, key: key)
-                }
+                TransferBadgeRows(items: badgeItems, minRows: 1,
+                                  tappable: false) { _ in }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Fixed reserve for the swap button overlay
