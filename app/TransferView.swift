@@ -3151,7 +3151,19 @@ struct TransferInputCardView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Spacer(minLength: 44)
+            // Fixed reserve for the swap button overlay
+            // (2026-12-31 user screenshot: 望京西 13/15
+            // badges on row one, 17 wrapped to row two
+            // with empty space beside 15). A flexible
+            // Spacer(minLength: 44) shared the leftover
+            // width with the maxWidth column above and
+            // squeezed the badge column below the packed
+            // width, so three numbered badges wrapped
+            // despite fitting. A fixed 44pt reserve gives
+            // the column every remaining point; badges
+            // that truly exceed it (4+ lines, wide named
+            // plates) still wrap to a second row.
+            Color.clear.frame(width: 44, height: 1)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, foldChrome ? 6 : 14)
