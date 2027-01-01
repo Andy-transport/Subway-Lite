@@ -2144,6 +2144,10 @@ struct StationsStationDetailView: View {
                 // Shanghai official headway table, verbatim.
                 ShHeadwaySection(engine: engine, station: station,
                                  lineKey: ln.key, now: now)
+                // Beijing peak-hour headways (approx.,
+                // display only; 18/T1 blank, 12 gated).
+                BjPeakHeadwaySection(engine: engine,
+                                     lineKey: ln.key)
             }
         }
         .padding(.horizontal, 16)
@@ -4445,6 +4449,79 @@ struct ShHeadwaySection: View {
             "\(engine.t("tt.to", ["d": engine.dirStationStr(dir, lineKey: lineKey, station: station)])) \(engine.t("tt.headwayEvery", ["n": TransferEngine.jsNum(hw)]))"
         }
         return "\(range) · " + parts.joined(separator: " · ")
+    }
+}
+
+// MARK: Beijing peak-hour headways (user-supplied approx.
+// values, 2027-01-01; display only, never fed into route
+// waiting-time maths, and never labelled official).
+// 18号线 / 亦庄T1 have no supplied value: no row, no
+// invented figure. 12号线 is unopened: its row shows only
+// on a live construction face, never the ordinary face.
+
+struct BjPeakHeadwaySection: View {
+    let engine: TransferEngine
+    let lineKey: String
+
+    /// lineKey -> (zh value, en value). 1号线 key "1" is
+    /// the merged 1/八通 display line and 4号线 key "4"
+    /// the merged 4/大兴 display line, matching the
+    /// supplied combined entries.
+    private static let values: [String: (String, String)] = [
+        "1": ("1分58秒–2分钟", "1 min 58 s–2 min"),
+        "2": ("2分钟", "2 min"),
+        "3": ("3–5分钟", "3–5 min"),
+        "4": ("1分43秒–3分钟", "1 min 43 s–3 min"),
+        "5": ("2分钟", "2 min"),
+        "6": ("1分45秒", "1 min 45 s"),
+        "7": ("2分30秒–4分钟", "2 min 30 s–4 min"),
+        "8": ("2分30秒–4分钟", "2 min 30 s–4 min"),
+        "9": ("2分钟", "2 min"),
+        "10": ("2分钟", "2 min"),
+        "11": ("4–6分钟", "4–6 min"),
+        "12": ("3–5分钟", "3–5 min"),
+        "13": ("2分钟", "2 min"),
+        "14": ("2分30秒–4分钟", "2 min 30 s–4 min"),
+        "15": ("2分30秒–4分钟", "2 min 30 s–4 min"),
+        "16": ("3–4分钟", "3–4 min"),
+        "17": ("3–4分钟", "3–4 min"),
+        "19": ("3–4分钟", "3–4 min"),
+        "22": ("3分钟", "3 min"),
+        "YZ": ("2分30秒–5分钟", "2 min 30 s–5 min"),
+        "FS": ("2分30秒–5分钟", "2 min 30 s–5 min"),
+        "CP": ("2分钟", "2 min"),
+        "S1": ("5–8分钟", "5–8 min"),
+        "YF": ("5–8分钟", "5–8 min"),
+        "AP": ("8–10分钟", "8–10 min"),
+        "DAX": ("8–10分钟", "8–10 min"),
+        "XJ": ("5–10分钟", "5–10 min"),
+    ]
+
+    var body: some View {
+        if engine.data.city == "bj",
+           let pair = Self.values[lineKey],
+           lineKey != "12"
+            || BjPlanData.isActive(city: "bj")
+            || ConstructionMap48.isSearchActive(city: "bj") {
+            let value = engine.lang.usesLatinNames
+                ? pair.1
+                : (engine.lang == .zhHant
+                    ? pair.0.replacingOccurrences(of: "钟", with: "鐘")
+                    : pair.0)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(engine.t("tt.bjPeak"))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(.accentColor)
+                Text(engine.t("tt.bjPeakLine", ["v": value]))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(engine.t("tt.bjPeakNote"))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 

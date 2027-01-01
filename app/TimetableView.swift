@@ -594,6 +594,10 @@ struct TimetableStationView: View {
                 // Shanghai official headway table, verbatim.
                 ShHeadwaySection(engine: engine, station: station,
                                  lineKey: ln.key, now: now)
+                // Beijing peak-hour headways (approx.,
+                // display only; 18/T1 blank, 12 gated).
+                BjPeakHeadwaySection(engine: engine,
+                                     lineKey: ln.key)
             }
         }
         .padding(.horizontal, 16)
