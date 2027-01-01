@@ -3971,7 +3971,7 @@ struct StationsFullDayTimetableView: View {
                 // user screenshot): hour in the normal text
                 // colour — the 22 pink read as unloaded.
                 // Station-page grid keeps the line colour.
-                .foregroundColor(pickEnabled(dayType: viewedDayType(table: table, weekend: weekend)))
+                .foregroundColor(pickEnabled(dayType: viewedDayType(table: table, weekend: weekend))
                     ? .primary
                     : (engine.data.lines[lineKey]
                         .map { transferColor(fromHex: $0.color) }
@@ -4159,7 +4159,7 @@ struct StationsFullDayTimetableView: View {
             || table.origin[key] != nil
             || table.terminus[key] != nil
             || table.short.contains(key)
-        if pickEnabled(dayType: dayType), let onPick = onPickSvcMin {
+        if pickEnabled(dayType: viewedDayType(table: table, weekend: weekend)), let onPick = onPickSvcMin {
             Button {
                 onPick(pickSvcMin)
                 dismiss()
