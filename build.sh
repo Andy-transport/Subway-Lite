@@ -1139,6 +1139,32 @@ for key, name, folder in CITIES:
     # current line's order (WidgetData.lineStationSequence).
     line_stations = {k: (v.get("stations") or []) for k, v in (routes.get("lines") or {}).items()}
     index[key] = {"name": name, "lines": lines, "colors": colors, "stations": [s["n"] for s in stations], "lineStations": line_stations}
+# 26D18 Watch refresh (user 2027-01-01 「Apple Watch的
+# 新的东西还是没有更新」): Beijing 22号线 lives only in
+# the timetable tables (bj.json/bj-full.json) and the
+# main app's plan overlay — web/routes.json+stations.json
+# have no 22, so this index (Watch station list/search +
+# widget station pick) could not reach any 22 station
+# even though its timetable data shipped. Merge the
+# opened 红庙—平谷 sequence (PlanData.line22 order) into
+# the Beijing index entry: line name/colour, station
+# order for prev/next stepping, and the station names
+# the Watch list searches. Construction-only west
+# stations （东大桥/金台夕照 on 22) stay out.
+_bj = index["bj"]
+_line22 = ["红庙", "慈云寺", "甘露园", "定福庄", "管庄",
+           "永顺", "运河商务区", "芙蓉西路", "北运河东",
+           "潞源", "潞源东", "燕郊", "神威大街", "潮白大街",
+           "高楼", "齐心庄", "马坊物流港", "马昌营",
+           "国农港", "平谷"]
+_bj["lines"]["22"] = "22号线"
+_bj["colors"]["22"] = "#F4C1CA"
+_bj["lineStations"]["22"] = _line22
+for _s in _line22:
+    if _s not in _bj["stations"]:
+        _bj["stations"].append(_s)
+print("index: Beijing 22号线 merged, bj stations:",
+      len(_bj["stations"]))
 out = "build/Payload/Subway Tools.app/timetable/index.json"
 with open(out, "w", encoding="utf-8") as f:
     json.dump(index, f, ensure_ascii=False)
@@ -1192,6 +1218,49 @@ test -f "$WATCH_DIR/latlng/latlng-bj.json" || { echo "ERROR: Watch latlng/latlng
 echo "Watch timetable + latlng data copied:"
 ls "$WATCH_DIR/timetable" | wc -l
 ls "$WATCH_DIR/latlng" | wc -l
+# 26D18 Watch refresh: latlng-bj.json (423 stations) has
+# no 22号线 coordinates either, so Watch 附近车站 could
+# never surface a 22 station. Patch ONLY the Watch copy
+# with PlanData.geoCoords (same pins the main app map
+# uses); 管庄/北运河东 keep their bundled coordinates,
+# 运河商务区 takes 通州北关's (same station). Main-app
+# latlng is untouched.
+python3 - <<'PYEOF'
+import json, os
+p = os.path.join(os.environ.get("WATCH_DIR", ""),
+                 "latlng/latlng-bj.json")
+if not os.path.exists(p):
+    p = ("build/Payload/Subway Tools.app/Watch/"
+         "Subway Lite Watch.app/latlng/latlng-bj.json")
+d = json.load(open(p, encoding="utf-8"))
+coords = {
+    "红庙": [39.91420, 116.47184],
+    "慈云寺": [39.91426, 116.48381],
+    "甘露园": [39.91569, 116.51524],
+    "定福庄": [39.91491, 116.55805],
+    "永顺": [39.91201, 116.6357],
+    "芙蓉西路": [39.91183, 116.67765],
+    "潞源": [39.909114, 116.717962],
+    "潞源东": [39.909390, 116.727838],
+    "燕郊": [39.931977, 116.8098],
+    "神威大街": [39.971138, 116.806493],
+    "潮白大街": [39.990785, 116.80522],
+    "高楼": [40.002105, 116.85675],
+    "齐心庄": [39.99319, 116.93807],
+    "马坊物流港": [40.0525, 116.9942],
+    "马昌营": [40.1417, 117.0168],
+    "国农港": [40.149045, 117.063928],
+    "平谷": [40.148698, 117.088754],
+}
+for k, v in coords.items():
+    d.setdefault(k, v)
+if "运河商务区" not in d and "通州北关" in d:
+    d["运河商务区"] = d["通州北关"]
+with open(p, "w", encoding="utf-8") as f:
+    json.dump(d, f, ensure_ascii=False)
+print("Watch latlng-bj patched with 22号线 coords:",
+      len(d), "stations")
+PYEOF
 
 echo "== 3c. Native Transfer page data (26H08 full Swift port) =="
 # The native transfer page's engine (TransferData.swift) loads the
