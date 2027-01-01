@@ -2767,10 +2767,11 @@ struct StationEnglishSubtitle: View {
 
 struct TransferFieldsGlassCard: ViewModifier {
     var cornerRadius: CGFloat = 16
-    /// B87 (user 2026-12-18 圈图「改成液态玻璃」): only the
+    /// B87 (user 2026-12-18 圈图「改成液态玻璃」): the
     /// from/to fields card and the four-entry actions card
-    /// opt in; the suggestion panel (same modifier) and
-    /// every other big card stay solid.
+    /// opt in; 26D18 the suggestion panel opts in too
+    /// (user 「这也换成原生玻璃」). Every other big card
+    /// stays solid.
     var liquidGlass: Bool = false
     @ObservedObject private var glass = GlassTintModel.shared
 
@@ -2778,8 +2779,9 @@ struct TransferFieldsGlassCard: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if liquidGlass {
             // C45 (user 2026-12-21 11:19-11:20): 主页
-            // 透明度 drives ONLY these two cards
-            // （出发/到达卡 + 四入口卡） — C44 wired the
+            // 透明度 drives ONLY these home cards
+            // （出发/到达+四入口融合卡，26D18 起含搜索
+            // 建议卡） — C44 wired the
             // slider to the home badges alone, so at
             // 0% the cards stayed solid white. Search/
             // Cancel do NOT follow (user confirmed).
@@ -2816,6 +2818,23 @@ struct TransferFieldsGlassCard: ViewModifier {
             // 2026-12-18：大卡去玻璃改实色，按钮/分钟圈保留。
             content.background(Color(uiColor: .secondarySystemGroupedBackground),
                                in: shape)
+        }
+    }
+}
+
+/// 26D18 merged home card: a section inside the fused
+/// fields+actions card carries NO surface of its own
+/// (the merged card's single glass layer is the only
+/// one — never glass on glass); standalone sections
+/// keep the liquid-glass card surface as before.
+struct MergedCardSectionSurface: ViewModifier {
+    let embedded: Bool
+    func body(content: Content) -> some View {
+        if embedded {
+            content
+        } else {
+            content.modifier(TransferFieldsGlassCard(
+                cornerRadius: 26, liquidGlass: true))
         }
     }
 }
@@ -3171,6 +3190,12 @@ struct TransferInputCardView: View {
     @FocusState.Binding var focused: TransferField?
     let foldChrome: Bool
     let duoTiledSecondary: Bool
+    /// 26D18 (user 2027-01-01 「这个东西和上面融为
+    /// 一体」): the four-entry row joins this card —
+    /// homeColumn wraps fields + actions in ONE glass
+    /// card, so the fields section drops its own card
+    /// surface/clip and the merged card owns both.
+    var embeddedInMergedCard: Bool = false
 
     var body: some View {
         #if DEBUG
@@ -3188,13 +3213,17 @@ struct TransferInputCardView: View {
                 fieldRow(.to)
             }
             .padding(.vertical, 8)
-            .modifier(TransferFieldsGlassCard(cornerRadius: 26, liquidGlass: true))
+            .modifier(MergedCardSectionSurface(
+                embedded: embeddedInMergedCard))
             // Nothing inside the card may paint outside
             // its rounded rect (2026-12-18 取消 badge
             // residue over Search/Cancel). The swap
             // button is a ZStack sibling, unaffected.
-            .clipShape(RoundedRectangle(cornerRadius: 26,
-                                        style: .continuous))
+            // Embedded (26D18): the merged card clips
+            // the whole fields+actions stack instead.
+            .clipShape(RoundedRectangle(
+                cornerRadius: embeddedInMergedCard ? 0 : 26,
+                style: .continuous))
             Button {
                 store.swapStations()
             } label: {
@@ -3488,9 +3517,18 @@ struct TransferSuggestionPanelView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .modifier(TransferFieldsGlassCard(cornerRadius: 26))
+        // 26D18 (user 2027-01-01 「这也换成原生玻璃」):
+        // suggestion panel joins the fields/actions
+        // cards as single-layer native glass, same
+        // gating (glass/home switch off, snapshot,
+        // iOS 26 compat = solid card colour). Rows,
+        // badges, dividers and taps unchanged; the
+        // old drop shadow goes — native glass carries
+        // its own edge/shadow, a second one reads as
+        // a backing plate.
+        .modifier(TransferFieldsGlassCard(
+            cornerRadius: 26, liquidGlass: true))
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: Color.black.opacity(0.18), radius: 12, y: 4)
     }
 }
 
@@ -4039,13 +4077,36 @@ struct TransferHomeView: View {
                    !foldChrome || store.cityPickerOpen {
                     header
                 }
-                TransferInputCardView(
-                    focused: $focused,
-                    foldChrome: foldChrome,
-                    duoTiledSecondary: duoTiledSecondary)
-                    .navigationDestination(isPresented: gated(\.cityPickerOpen)) {
-                        TransferCityPickerView()
+                // 26D18 (user 2027-01-01): 四入口与出发/
+                // 到达融为一张卡，搜索/取消移到卡下方
+                // （「搜索和取消都放到四入口下面」).
+                // One merged glass card: fields section +
+                // divider + four-entry row, single glass
+                // layer; sections carry no own surface.
+                // Visibility conditions unchanged: actions
+                // hide while suggestions/pending show and
+                // in foldChrome (unless meeting is open);
+                // search row hides the same way. When
+                // actions hide, the card is fields-only.
+                VStack(spacing: 0) {
+                    TransferInputCardView(
+                        focused: $focused,
+                        foldChrome: foldChrome,
+                        duoTiledSecondary: duoTiledSecondary,
+                        embeddedInMergedCard: true)
+                        .navigationDestination(isPresented: gated(\.cityPickerOpen)) {
+                            TransferCityPickerView()
+                        }
+                    if suggestions.isEmpty, !suggestPending,
+                       !foldChrome || store.meetingOpen {
+                        Divider().padding(.horizontal, 18)
+                        actionsRow(embedded: true)
                     }
+                }
+                .modifier(TransferFieldsGlassCard(
+                    cornerRadius: 26, liquidGlass: true))
+                .clipShape(RoundedRectangle(cornerRadius: 26,
+                                            style: .continuous))
                 if suggestions.isEmpty, !suggestPending {
                     if suggestSettled, !suggestionQuery.isEmpty {
                         Text(store.t("tr.noStation"))
@@ -4057,10 +4118,6 @@ struct TransferHomeView: View {
                             .frame(maxWidth: .infinity)
                     }
                     searchButton
-                }
-                if suggestions.isEmpty, !suggestPending,
-                   !foldChrome || store.meetingOpen {
-                    actionsRow
                 }
             }
             .padding(.leading, 16)
@@ -4544,7 +4601,7 @@ struct TransferHomeView: View {
     // .subheadline + minimumScaleFactor so four buttons fit
     // without overflow (long transit-app names / "Meeting
     // Point" shrink instead of truncating).
-    private var actionsRow: some View {
+    private func actionsRow(embedded: Bool = false) -> some View {
         // B27 (user reference layout): the four entries sit
         // in ONE rounded glass card, icon above label, thin
         // vertical dividers between columns. Icon artwork /
@@ -4668,7 +4725,10 @@ struct TransferHomeView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 84)
-        .modifier(TransferFieldsGlassCard(cornerRadius: 26, liquidGlass: true))
+        // 26D18: embedded in the merged fields+actions
+        // card — no surface of its own (single glass
+        // layer on the merged card).
+        .modifier(MergedCardSectionSurface(embedded: embedded))
         .transaction { $0.animation = nil }
     }
 
