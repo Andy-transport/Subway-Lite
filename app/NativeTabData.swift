@@ -267,7 +267,7 @@ extension TransferEngine {
         case .over:
             return OpStatus(running: false, label: t("tr.op.over"))
         case .run:
-            let (_, nowSvc) = fullServiceContext(now: now)
+            let (_, _, nowSvc) = fullServiceContext(now: now)
             if Double(fn.lastSvcMin) - nowSvc <= 30 {
                 return OpStatus(running: true, last: true,
                                 label: t("tr.op.last"))
@@ -472,17 +472,21 @@ extension TransferEngine {
     /// 周一至周四+双休日 (stored in `e`), so for AP the
     /// selector is "not Friday" (B62 residual fix).
     private func fullServiceContext(now: Date, line: String? = nil)
-        -> (weekend: Bool, nowSvc: Double) {
+        -> (weekend: Bool, holiday: Bool, nowSvc: Double) {
         let cal = Calendar.current
         let hour = cal.component(.hour, from: now)
         let nowM = Double(hour * 60 + cal.component(.minute, from: now))
             + Double(cal.component(.second, from: now)) / 60
         let svcDate = hour < 4
             ? (cal.date(byAdding: .day, value: -1, to: now) ?? now) : now
-        let wd = cal.component(.weekday, from: svcDate)   // 1=Sun … 7=Sat
-        let bucket = (data.city == "bj" && line == "AP")
-            ? wd != 6 : (wd == 1 || wd == 7)
-        return (bucket, hour < 4 ? nowM + 1440 : nowM)
+        // 26D19: statutory holiday / 调休 makeup judgement
+        // (22号线 holiday table); other lines keep the
+        // exact pre-D19 bucket (see bjDayBucket).
+        let bucket = TransferEngine.bjDayBucket(
+            city: data.city, line: line, serviceDate: svcDate,
+            calendar: cal)
+        return (bucket.weekend, bucket.holiday,
+                hour < 4 ? nowM + 1440 : nowM)
     }
 
     /// Departures of one direction in service-day minutes
@@ -490,8 +494,19 @@ extension TransferEngine {
     /// short-route subset. Falls back to the other day type
     /// when the requested one has no table (a few directions
     /// were published with a single table).
-    private func fullDepartures(_ ft: FullDirTimes, weekend: Bool)
+    private func fullDepartures(_ ft: FullDirTimes, weekend: Bool,
+                                holiday: Bool = false)
         -> (deps: [Int], short: Set<Int>, terminus: [Int: String]) {
+        // 26D19: holiday table when the line publishes one
+        // (22号线); empty holiday data falls through to
+        // the weekend/weekday rule below.
+        if holiday, !ft.holiday.isEmpty {
+            func svcH(_ m: Int) -> Int { m < 240 ? m + 1440 : m }
+            var termSvc: [Int: String] = [:]
+            for (m, t) in ft.terminusHoliday { termSvc[svcH(m)] = t }
+            return (ft.holiday.map(svcH).sorted(),
+                    Set(ft.shortHoliday.map(svcH)), termSvc)
+        }
         var raw = weekend ? ft.weekend : ft.weekday
         var short = weekend ? ft.shortWeekend : ft.shortWeekday
         var term = weekend ? ft.terminusWeekend : ft.terminusWeekday
@@ -513,8 +528,8 @@ extension TransferEngine {
     func fullNext(station: String, line: String, dir: String,
                   now: Date = Date()) -> FullNext? {
         guard let ft = fullTimes(station: station, line: line, dir: dir) else { return nil }
-        let (weekend, nowSvc) = fullServiceContext(now: now, line: line)
-        let (allDeps, short, term) = fullDepartures(ft, weekend: weekend)
+        let (weekend, holiday, nowSvc) = fullServiceContext(now: now, line: line)
+        let (allDeps, short, term) = fullDepartures(ft, weekend: weekend, holiday: holiday)
         // Harvest sanity check (same rule as anchoredDeps): some
         // bj-full lists are truncated/shifted — e.g. 人民大学
         // 12号线往东坝北 weekday ends 19:03 against an official
@@ -593,7 +608,7 @@ extension TransferEngine {
         } else {
             return nil
         }
-        let (weekend, nowSvc) = fullServiceContext(now: now, line: line)
+        let (weekend, holiday, nowSvc) = fullServiceContext(now: now, line: line)
         var curIdx = idx
         var curTime = depSvcMin
         // Walk upstream matching the same train: at each
@@ -614,8 +629,8 @@ extension TransferEngine {
                   let curFt = fullTimes(station: ln.stations[curIdx],
                                         line: line, dir: dir)
             else { return nil }
-            let deps = fullDepartures(ft, weekend: weekend).deps
-            let curDeps = fullDepartures(curFt, weekend: weekend).deps
+            let deps = fullDepartures(ft, weekend: weekend, holiday: holiday).deps
+            let curDeps = fullDepartures(curFt, weekend: weekend, holiday: holiday).deps
             // Typical inter-station gap from the two tables
             // (median first-departure-after gap). Matching by
             // latest departure before curTime alone would pick
@@ -771,7 +786,7 @@ extension TransferEngine {
     /// the official site, which does not label the groups.
     private func mergeExpress16(_ r: NextTrainsResult, station: String,
                                 dir: String, now: Date) -> NextTrainsResult {
-        let (weekend, nowSvc) = fullServiceContext(now: now)
+        let (weekend, _, nowSvc) = fullServiceContext(now: now)
         guard let times = data.shExpress16[weekend ? "g2" : "g1"]?[dir]?[station],
               !times.isEmpty else { return r }
         func svc(_ m: Int) -> Int { m < 240 ? m + 1440 : m }
@@ -1320,6 +1335,9 @@ extension TransferEngine {
         var byHour: [(hour: Int, minutes: [Int])]
         var short: Set<Int>
         var weekend: Bool
+        /// 26D19: this is the statutory-holiday table
+        /// (22号线 only).
+        var holiday: Bool = false
         /// Short-route terminus by clock minute (hour*60+min).
         var terminus: [Int: String] = [:]
         /// Colour legend (hex, terminus) for display.
@@ -1341,7 +1359,8 @@ extension TransferEngine {
     }
 
     func fullDayTable(station: String, line: String, dir: String,
-                      weekend: Bool) -> FullDayTable? {
+                      weekend: Bool,
+                      holiday: Bool = false) -> FullDayTable? {
         // Closed / deferred: no minute grid (poster data
         // stays in bj-full.json, display hides it); the
         // timetable page shows the prompt instead. This
@@ -1358,12 +1377,22 @@ extension TransferEngine {
         // Derived grid (22号线推算版): same grid display,
         // labelled 预估 like the B34 derived tables.
         let gridEstimated = ft.estimated
-        var raw = weekend ? ft.weekend : ft.weekday
-        var short = weekend ? ft.shortWeekend : ft.shortWeekday
-        var term = weekend ? ft.terminusWeekend : ft.terminusWeekday
-        var express = weekend ? ft.expressWeekend : ft.expressWeekday
-        var origin = weekend ? ft.originWeekend : ft.originWeekday
-        var dwell = weekend ? ft.dwellWeekend : ft.dwellWeekday
+        // 26D19: holiday table (22号线) when requested and
+        // published; express/origin/dwell marks do not
+        // exist on the holiday poster.
+        let useHoliday = holiday && !ft.holiday.isEmpty
+        var raw = useHoliday ? ft.holiday
+            : (weekend ? ft.weekend : ft.weekday)
+        var short = useHoliday ? ft.shortHoliday
+            : (weekend ? ft.shortWeekend : ft.shortWeekday)
+        var term = useHoliday ? ft.terminusHoliday
+            : (weekend ? ft.terminusWeekend : ft.terminusWeekday)
+        var express = useHoliday ? [:]
+            : (weekend ? ft.expressWeekend : ft.expressWeekday)
+        var origin = useHoliday ? [:]
+            : (weekend ? ft.originWeekend : ft.originWeekday)
+        var dwell = useHoliday ? [:]
+            : (weekend ? ft.dwellWeekend : ft.dwellWeekday)
         var effectiveWeekend = weekend
         if raw.isEmpty {
             effectiveWeekend = !weekend
@@ -1386,8 +1415,9 @@ extension TransferEngine {
         // swap between weekday/weekend posters); filter to
         // termini actually used that day so a day with no
         // short workings shows no orphan legend entries.
-        var legend = ((effectiveWeekend
-            ? ft.legendWeekend : ft.legendWeekday) ?? ft.legend)
+        var legend = ((useHoliday ? ft.legendHoliday
+            : (effectiveWeekend
+               ? ft.legendWeekend : ft.legendWeekday)) ?? ft.legend)
             .filter { Set(term.values).contains($0.terminus) }
         let legendTermini = Set(legend.map(\.terminus))
         for t in Set(term.values).subtracting(legendTermini).sorted() {
@@ -1401,6 +1431,7 @@ extension TransferEngine {
             byHour: hours.map { (hour: $0, minutes: byHour[$0]!.sorted()) },
             short: short,
             weekend: weekend,
+            holiday: useHoliday,
             terminus: term,
             legend: legend,
             express: express,
@@ -1408,9 +1439,10 @@ extension TransferEngine {
                 Set(express.values).contains($0.terminus)
             },
             origin: origin,
-            originLegend: ((effectiveWeekend
-                ? ft.originLegendWeekend : ft.originLegendWeekday)
-                ?? ft.originLegend).filter {
+            originLegend: (useHoliday ? []
+                : ((effectiveWeekend
+                    ? ft.originLegendWeekend : ft.originLegendWeekday)
+                   ?? ft.originLegend)).filter {
                 Set(origin.values).contains($0.terminus)
             },
             dwell: dwell,
@@ -1423,6 +1455,22 @@ extension TransferEngine {
     /// Whether "today" (service-day) uses the weekend table.
     func fullIsWeekend(now: Date = Date(), line: String? = nil) -> Bool {
         fullServiceContext(now: now, line: line).weekend
+    }
+
+    /// 26D19: whether "today" (service-day) is a statutory
+    /// holiday for this line's holiday table (22号线 only;
+    /// 调休 makeup workdays answer false).
+    func fullIsHoliday(now: Date = Date(), line: String? = nil) -> Bool {
+        fullServiceContext(now: now, line: line).holiday
+    }
+
+    /// 26D19: whether this station/line/direction has a
+    /// published holiday table (drives the 节日 button —
+    /// 22号线 only, other lines never show it).
+    func fullHasHolidayTable(station: String, line: String,
+                             dir: String) -> Bool {
+        !(fullTimes(station: station, line: line, dir: dir)?
+            .holiday.isEmpty ?? true)
     }
 
     // MARK: Last-train countdown (web ttNextLast)

@@ -3154,6 +3154,9 @@ struct StationsFullDayTimetableView: View {
     // onPickSvcMin nil and stay read-only.
     var pickCurrentSvcMin: Int? = nil
     var pickWeekend: Bool? = nil
+    /// 26D19: the ridden leg's day type is the holiday
+    /// table (22号线 statutory holiday).
+    var pickHoliday: Bool? = nil
     var pickReadySvcMin: Int? = nil
     var pickUsableSvcMins: Set<Int>? = nil
     var onPickSvcMin: ((Int) -> Void)? = nil
@@ -3170,13 +3173,34 @@ struct StationsFullDayTimetableView: View {
     /// 双休日 directly shows the weekend table. The
     /// 日期类型 card menu shares the same state.
     enum DayType: CaseIterable {
-        case weekday, weekend
+        case weekday, weekend, holiday
         var titleKey: String {
             switch self {
             case .weekday: return "tt.weekday"
             case .weekend: return "tt.weekend"
+            case .holiday: return "tt.holiday"
             }
         }
+    }
+
+    /// 26D19: 节日 button only where a holiday table is
+    /// published (22号线); other lines keep two buttons.
+    private var hasHolidayTable: Bool {
+        directions.contains {
+            engine.fullHasHolidayTable(station: station,
+                                       line: lineKey, dir: $0)
+        }
+    }
+
+    /// Today's service-day type for this line: statutory
+    /// holiday -> 节日 (22号线), 调休 makeup -> 工作日.
+    private var todayDayType: DayType {
+        if hasHolidayTable,
+           engine.fullIsHoliday(now: now, line: lineKey) {
+            return .holiday
+        }
+        return engine.fullIsWeekend(now: now, line: lineKey)
+            ? .weekend : .weekday
     }
 
     /// Day-type picker; nil = follow today's service day.
@@ -3193,9 +3217,20 @@ struct StationsFullDayTimetableView: View {
     /// service-day set the route leg actually rides;
     /// switching direction / day type to browse another
     /// table never re-times the trip.
-    private func pickEnabled(weekend: Bool) -> Bool {
-        onPickSvcMin != nil && dir == dirName
-            && (pickWeekend == nil || pickWeekend == weekend)
+    private func pickEnabled(dayType: DayType) -> Bool {
+        guard onPickSvcMin != nil, dir == dirName else {
+            return false
+        }
+        if pickHoliday == true { return dayType == .holiday }
+        if dayType == .holiday { return pickHoliday == nil && pickWeekend == nil }
+        return pickWeekend == nil
+            || pickWeekend == (dayType == .weekend)
+    }
+
+    /// Day type a rendered table belongs to.
+    private func viewedDayType(table: TransferEngine.FullDayTable,
+                               weekend: Bool) -> DayType {
+        table.holiday ? .holiday : (weekend ? .weekend : .weekday)
     }
 
     /// Actual directions of this line at this station.
@@ -3243,14 +3278,13 @@ struct StationsFullDayTimetableView: View {
     }
 
     var body: some View {
-        let dayType = pickedDayType
-            ?? (engine.fullIsWeekend(now: now, line: lineKey)
-                ? .weekend : .weekday)
+        let dayType = pickedDayType ?? todayDayType
         let weekend = dayType == .weekend
         let table = engine.fullDayTable(station: station,
                                         line: lineKey,
                                         dir: dir,
-                                        weekend: weekend)
+                                        weekend: weekend,
+                                        holiday: dayType == .holiday)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
@@ -3266,7 +3300,7 @@ struct StationsFullDayTimetableView: View {
                     station: station, lineKey: lineKey) == nil {
                     dayTypeControl(dayType: dayType)
                 }
-                if pickEnabled(weekend: weekend),
+                if pickEnabled(dayType: dayType),
                    engine.timetableHiddenReason(
                     station: station, lineKey: lineKey) == nil {
                     Text(t("trd.pickTrainHint"))
@@ -3299,7 +3333,7 @@ struct StationsFullDayTimetableView: View {
                     // minutes are grey, with the earliest
                     // catchable time when the route leg
                     // provides one (pickReadySvcMin).
-                    if pickEnabled(weekend: weekend) {
+                    if pickEnabled(dayType: dayType) {
                         Text(pickReadySvcMin.map {
                             t("trd.pickReadyAfter",
                               ["t": fmt($0 % 1440)])
@@ -3386,7 +3420,7 @@ struct StationsFullDayTimetableView: View {
             ToolbarItem(placement: .navigationBarTrailing) {
                 ExportDownloadMenu(
                     fileBaseName: "时刻表-\(station)-\(dir)") {
-                    timetableExportView(weekend: weekend)
+                    timetableExportView(dayType: dayType)
                 }
             }
         }
@@ -3399,15 +3433,17 @@ struct StationsFullDayTimetableView: View {
 
     /// Downloadable timetable (PDF/图片， user 2026-12-19):
     /// departure-time basis + reference-only note on the sheet.
-    @ViewBuilder private func timetableExportView(weekend: Bool) -> some View {
+    @ViewBuilder private func timetableExportView(dayType: DayType) -> some View {
         let table = engine.fullDayTable(station: station,
                                         line: lineKey,
                                         dir: dir,
-                                        weekend: weekend)
+                                        weekend: dayType == .weekend,
+                                        holiday: dayType == .holiday)
         VStack(alignment: .leading, spacing: 10) {
             Text("\(engine.stNameStr(station)) · \(engine.lineNameByKey(lineKey)) · 开往\(dir)")
                 .font(.title2.bold())
-            Text((weekend ? "双休日" : "工作日")
+            Text((dayType == .holiday ? "节日"
+                  : (dayType == .weekend ? "双休日" : "工作日"))
                  + (table?.estimated == true ? " · 预估" : ""))
                 .font(.subheadline).foregroundColor(.secondary)
             Text(t("tt.departureNote"))
@@ -3502,6 +3538,10 @@ struct StationsFullDayTimetableView: View {
                            selected: dayType == .weekday)
             dayTypeSegment(type: .weekend,
                            selected: dayType == .weekend)
+            if hasHolidayTable {
+                dayTypeSegment(type: .holiday,
+                               selected: dayType == .holiday)
+            }
             switchDirectionSegment()
             adjustSegment()
         }
@@ -3603,12 +3643,17 @@ struct StationsFullDayTimetableView: View {
         return weekend ? "tt.weekend" : "tt.weekday"
     }
 
+    private func dayTypeLabelKey(dayType: DayType) -> String {
+        dayType == .holiday ? "tt.holiday"
+            : dayTypeLabelKey(weekend: dayType == .weekend)
+    }
+
     private func dayTypeSegment(type: DayType,
                                 selected: Bool) -> some View {
         Button {
             pickedDayType = type
         } label: {
-            segmentLabel(t(dayTypeLabelKey(weekend: type == .weekend)),
+            segmentLabel(t(dayTypeLabelKey(dayType: type)),
                          selected: selected)
         }
         .buttonStyle(.plain)
@@ -3706,10 +3751,11 @@ struct StationsFullDayTimetableView: View {
     /// type; otherwise the pill just names the set viewed.
     private func statusInfo(table: TransferEngine.FullDayTable,
                             weekend: Bool) -> (label: String, running: Bool, ended: Bool) {
-        let isToday = weekend == engine.fullIsWeekend(now: now, line: lineKey)
+        let viewed = viewedDayType(table: table, weekend: weekend)
+        let isToday = viewed == todayDayType
         let deps = departures(table).map(svc)
         if !isToday {
-            return (t(dayTypeLabelKey(weekend: weekend)), false, false)
+            return (t(dayTypeLabelKey(dayType: viewed)), false, false)
         }
         guard let first = deps.first, let last = deps.last else {
             return (t("tt.nodata"), false, false)
@@ -3925,7 +3971,7 @@ struct StationsFullDayTimetableView: View {
                 // user screenshot): hour in the normal text
                 // colour — the 22 pink read as unloaded.
                 // Station-page grid keeps the line colour.
-                .foregroundColor(pickEnabled(weekend: weekend)
+                .foregroundColor(pickEnabled(dayType: viewedDayType(table: table, weekend: weekend)))
                     ? .primary
                     : (engine.data.lines[lineKey]
                         .map { transferColor(fromHex: $0.color) }
@@ -3971,7 +4017,7 @@ struct StationsFullDayTimetableView: View {
                           ?? true)
             && (pickReadySvcMin == nil
                 || pickSvcMin >= pickReadySvcMin!)
-        let dimmed = pickEnabled(weekend: weekend)
+        let dimmed = pickEnabled(dayType: viewedDayType(table: table, weekend: weekend))
             && !pickUsable && pickCurrentSvcMin != pickSvcMin
         // 2026-12-27 user screenshot (route-detail 22
         // timetable): dimmed short-route circles read as
@@ -4113,7 +4159,7 @@ struct StationsFullDayTimetableView: View {
             || table.origin[key] != nil
             || table.terminus[key] != nil
             || table.short.contains(key)
-        if pickEnabled(weekend: weekend), let onPick = onPickSvcMin {
+        if pickEnabled(dayType: dayType), let onPick = onPickSvcMin {
             Button {
                 onPick(pickSvcMin)
                 dismiss()
@@ -4218,7 +4264,8 @@ struct StationsFullDayTimetableView: View {
     private func nextDeparture(table: TransferEngine.FullDayTable,
                                weekend: Bool)
         -> (clockMin: Int, mins: Int)? {
-        guard weekend == engine.fullIsWeekend(now: now, line: lineKey) else { return nil }
+        guard viewedDayType(table: table, weekend: weekend)
+                == todayDayType else { return nil }
         for clock in departures(table) where Double(svc(clock)) >= nowSvc {
             return (clock, max(0, Int((Double(svc(clock)) - nowSvc).rounded(.up))))
         }
@@ -4242,7 +4289,8 @@ struct StationsFullDayTimetableView: View {
     @ViewBuilder
     private func nextBar(table: TransferEngine.FullDayTable,
                          weekend: Bool) -> some View {
-        let isToday = weekend == engine.fullIsWeekend(now: now, line: lineKey)
+        let viewed = viewedDayType(table: table, weekend: weekend)
+        let isToday = viewed == todayDayType
         HStack(alignment: .center, spacing: 10) {
             Circle().fill(Color.blue).frame(width: 14, height: 14)
             if let next = nextDeparture(table: table, weekend: weekend) {
@@ -4259,7 +4307,7 @@ struct StationsFullDayTimetableView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text(t(dayTypeLabelKey(weekend: weekend)))
+                Text(t(dayTypeLabelKey(dayType: viewed)))
                     .font(.title3.weight(.semibold))
                     .foregroundColor(.secondary)
                     .lineLimit(nil)
@@ -4540,7 +4588,9 @@ struct RunningDiagramView: View {
     let lineKey: String
     let lineName: String
     let colorHex: String
-    @State private var weekend: Bool? = nil
+    /// 0 工作日 / 1 双休日 / 2 节日 (26D19, 22号线 only);
+    /// nil follows today.
+    @State private var pickedDay: Int? = nil
     @State private var scale: CGFloat = 1
     @State private var trainQuery: String = ""
 
@@ -4557,9 +4607,23 @@ struct RunningDiagramView: View {
     private var stations: [String] {
         engine.data.lines[lineKey]?.stations ?? []
     }
-    private var isWeekend: Bool {
-        weekend ?? engine.fullIsWeekend(line: lineKey)
+    private var hasHolidayTable: Bool {
+        stations.contains { st in
+            directions.contains {
+                engine.fullHasHolidayTable(station: st,
+                                           line: lineKey, dir: $0)
+            }
+        }
     }
+    private var dayIndex: Int {
+        if let pickedDay { return pickedDay }
+        if hasHolidayTable, engine.fullIsHoliday(line: lineKey) {
+            return 2
+        }
+        return engine.fullIsWeekend(line: lineKey) ? 1 : 0
+    }
+    private var isWeekend: Bool { dayIndex == 1 }
+    private var isHoliday: Bool { dayIndex == 2 }
 
     private func svc(_ clock: Int) -> Int {
         clock < 240 ? clock + 1440 : clock
@@ -4602,7 +4666,7 @@ struct RunningDiagramView: View {
             for st in order {
                 if let table = engine.fullDayTable(
                     station: st, line: lineKey, dir: dir,
-                    weekend: isWeekend) {
+                    weekend: isWeekend, holiday: isHoliday) {
                     if table.estimated { estimated = true }
                     let all = table.byHour.flatMap {
                         row in row.minutes.map { svc(row.hour * 60 + $0) }
@@ -4836,10 +4900,14 @@ struct RunningDiagramView: View {
                         .foregroundColor(.orange)
                 }
                 Spacer()
-                Button(t("tt.weekday")) { weekend = false }
-                    .font(.subheadline.weight(isWeekend ? .regular : .semibold))
-                Button(t("tt.weekend")) { weekend = true }
-                    .font(.subheadline.weight(isWeekend ? .semibold : .regular))
+                Button(t("tt.weekday")) { pickedDay = 0 }
+                    .font(.subheadline.weight(dayIndex == 0 ? .semibold : .regular))
+                Button(t("tt.weekend")) { pickedDay = 1 }
+                    .font(.subheadline.weight(dayIndex == 1 ? .semibold : .regular))
+                if hasHolidayTable {
+                    Button(t("tt.holiday")) { pickedDay = 2 }
+                        .font(.subheadline.weight(dayIndex == 2 ? .semibold : .regular))
+                }
             }
             .padding(.horizontal, 16)
             Text(t("tt.departureNote"))

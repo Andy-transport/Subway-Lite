@@ -128,17 +128,21 @@ extension TransferEngine {
     /// 周一至周四+双休日 (`e`), so for AP it is "not
     /// Friday" (B62, mirrors NativeTabData).
     func svcContext(for date: Date, line: String? = nil)
-        -> (weekend: Bool, svcMin: Double) {
+        -> (weekend: Bool, holiday: Bool, svcMin: Double) {
         let cal = Calendar.current
         let hour = cal.component(.hour, from: date)
         let nowM = Double(hour * 60 + cal.component(.minute, from: date))
             + Double(cal.component(.second, from: date)) / 60
         let svcDate = hour < 4
             ? (cal.date(byAdding: .day, value: -1, to: date) ?? date) : date
-        let wd = cal.component(.weekday, from: svcDate)   // 1=Sun … 7=Sat
-        let bucket = (city == "bj" && line == "AP")
-            ? wd != 6 : (wd == 1 || wd == 7)
-        return (bucket, hour < 4 ? nowM + 1440 : nowM)
+        // 26D19: statutory holiday / 调休 makeup judgement
+        // (22号线 holiday table); other lines keep the
+        // exact pre-D19 bucket (see bjDayBucket).
+        let bucket = TransferEngine.bjDayBucket(
+            city: city, line: line, serviceDate: svcDate,
+            calendar: cal)
+        return (bucket.weekend, bucket.holiday,
+                hour < 4 ? nowM + 1440 : nowM)
     }
 
     func fmtSvcMin(_ m: Int) -> String {
@@ -207,13 +211,19 @@ extension TransferEngine {
         guard let entry0 = segDirEntry(seg, nextStation: nextStation) else { return nil }
         let ttKey = timetableLineKey(seg.line)
         let d = effectiveDir(entry0, line: ttKey, station: seg.from, now: now)
-        let (weekend, _) = svcContext(for: now, line: ttKey)
+        let (weekend, holiday, _) = svcContext(for: now, line: ttKey)
         func svc(_ m: Int) -> Int { m < 240 ? m + 1440 : m }
 
         if let ft = fullTimes(station: seg.from, line: ttKey, dir: d.dir) {
-            var raw = weekend ? ft.weekend : ft.weekday
-            var short = weekend ? ft.shortWeekend : ft.shortWeekday
-            var term = weekend ? ft.terminusWeekend : ft.terminusWeekday
+            // 26D19: holiday table (22号线) on statutory
+            // holidays; empty holiday data falls through.
+            let useHoliday = holiday && !ft.holiday.isEmpty
+            var raw = useHoliday ? ft.holiday
+                : (weekend ? ft.weekend : ft.weekday)
+            var short = useHoliday ? ft.shortHoliday
+                : (weekend ? ft.shortWeekend : ft.shortWeekday)
+            var term = useHoliday ? ft.terminusHoliday
+                : (weekend ? ft.terminusWeekend : ft.terminusWeekday)
             if raw.isEmpty {
                 raw = weekend ? ft.weekday : ft.weekend
                 short = weekend ? ft.shortWeekday : ft.shortWeekend
@@ -411,9 +421,16 @@ extension TransferEngine {
         let svcWeekday = cal0.component(.weekday, from: svcDate0)
         let segKey = r.segments.map { $0.line + ":" + $0.from + "-" + $0.to }.joined(separator: "|")
         let pickKey = picks.keys.sorted().map { "\($0)=\(picks[$0]!)" }.joined(separator: ",")
+        // 26D19: service date in the key — a holiday Monday
+        // (22号线 holiday table) must not reuse an ordinary
+        // Monday's anchored legs from a long-lived engine.
+        let svcDayKey = String(format: "%04d-%02d-%02d",
+            cal0.component(.year, from: svcDate0),
+            cal0.component(.month, from: svcDate0),
+            cal0.component(.day, from: svcDate0))
         let memoKey = city + "#" + segKey + "#" + (forward0 ? "D" : "A")
             + String(Int(ctx0.svcMin)) + (ctx0.weekend ? "e" : "w")
-            + "wd\(svcWeekday)" + "#" + pickKey
+            + "wd\(svcWeekday)" + svcDayKey + "#" + pickKey
         if let hit = anchoredLegsMemo[memoKey] { return hit }
         let result = anchoredLegsUncached(route: r, anchor: anchor, picks: picks)
         if anchoredLegsMemo.count > 96 { anchoredLegsMemo.removeAll() }
@@ -443,7 +460,7 @@ extension TransferEngine {
         case .depart(let d): anchorDate = d; forward = true
         case .arrive(let d): anchorDate = d; forward = false
         }
-        let (weekend, anchorSvc) = svcContext(for: anchorDate)
+        let (weekend, _, anchorSvc) = svcContext(for: anchorDate)
 
         func nextStation(_ k: Int) -> String? {
             guard let si = stIdxOf[k], si + 1 < r.stations.count else { return nil }

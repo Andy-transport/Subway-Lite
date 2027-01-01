@@ -104,7 +104,8 @@ struct TrafficFunctionView: View {
     @State private var lineKey: String = ""
     @State private var station: String = ""
     @State private var dir: String = ""
-    @State private var weekend: Bool = false
+    /// 0 工作日 / 1 双休日 / 2 节日 (26D19, 22号线 only).
+    @State private var dayIndex: Int = 0
     // Cached departure-derived series (2026-12-19 滑杆卡顿):
     // recomputed only when line/station/dir/weekend changes,
     // never on slider drags.
@@ -159,7 +160,9 @@ struct TrafficFunctionView: View {
     private func refreshCache() {
         guard let engine, let line, !station.isEmpty, !dir.isEmpty,
               let table = engine.fullDayTable(station: station, line: line.key,
-                                              dir: dir, weekend: weekend)
+                                              dir: dir,
+                                              weekend: dayIndex == 1,
+                                              holiday: dayIndex == 2)
         else {
             cachedDeps = ([], false); cachedHeadways = []
             cachedPerHour = []; cachedMedian = 5
@@ -275,9 +278,15 @@ struct TrafficFunctionView: View {
                     Picker("方向", selection: $dir) {
                         ForEach(dirs, id: \.dir) { d in Text("开往" + d.dir).tag(d.dir) }
                     }
-                    Picker("日型", selection: $weekend) {
-                        Text("工作日").tag(false)
-                        Text("双休日").tag(true)
+                    Picker("日型", selection: $dayIndex) {
+                        Text("工作日").tag(0)
+                        Text("双休日").tag(1)
+                        if let engine, !station.isEmpty, !dir.isEmpty,
+                           engine.fullHasHolidayTable(
+                               station: station,
+                               line: lineKey, dir: dir) {
+                            Text("节日").tag(2)
+                        }
                     }
                     .pickerStyle(.segmented)
                 }
@@ -477,7 +486,7 @@ struct TrafficFunctionView: View {
             refreshCache()
         }
         .onChange(of: dir) { _ in refreshCache() }
-        .onChange(of: weekend) { _ in refreshCache() }
+        .onChange(of: dayIndex) { _ in refreshCache() }
         .padContentColumn()
     }
 
@@ -489,7 +498,7 @@ struct TrafficFunctionView: View {
             let e = TransferEngine(data: data,
                                    lang: store.effectiveLanguage)
             engine = e
-            weekend = e.fullIsWeekend()
+            dayIndex = e.fullIsWeekend() ? 1 : 0
             let ls = e.ttLineList().filter { $0.stations.count >= 2 }
             if let first = ls.first(where: { $0.name.contains("1号线") }) ?? ls.first {
                 lineKey = first.key

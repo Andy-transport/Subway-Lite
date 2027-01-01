@@ -271,6 +271,51 @@ enum WidgetData {
         ].contains(key)
     }
 
+
+    /// 26D19: Beijing 22号线 statutory-holiday table
+    /// bucket. Complete 2026/2027 holiday ranges +
+    /// 调休 makeup workdays (国办发明电〔2025〕7号 /
+    /// 〔2026〕10号, checked 2027-01-01); mirror of
+    /// TransferEngine.bjHolidayDays/bjMakeupWorkDays —
+    /// keep in sync. Other lines keep the pre-D19 rule.
+    static func bjDayBucket(line: String, serviceDate: Date,
+                            calendar: Calendar = .current)
+        -> (weekend: Bool, holiday: Bool) {
+        let wd = calendar.component(.weekday, from: serviceDate)
+        if line == "AP" { return (wd != 6, false) }
+        let weekend = wd == 1 || wd == 7
+        guard line == "22" else { return (weekend, false) }
+        let c = calendar.dateComponents([.year, .month, .day],
+                                        from: serviceDate)
+        let key = String(format: "%04d-%02d-%02d",
+                         c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        let makeup: Set<String> = [
+            "2026-01-04", "2026-02-14", "2026-02-28", "2026-05-09",
+            "2026-09-20", "2026-10-10", "2027-01-31", "2027-02-14",
+            "2027-05-08", "2027-09-26", "2027-10-09",
+        ]
+        if makeup.contains(key) { return (false, false) }
+        let holidays: Set<String> = [
+            "2026-01-01", "2026-01-02", "2026-01-03", "2026-02-15",
+            "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19",
+            "2026-02-20", "2026-02-21", "2026-02-22", "2026-02-23",
+            "2026-04-04", "2026-04-05", "2026-04-06", "2026-05-01",
+            "2026-05-02", "2026-05-03", "2026-05-04", "2026-05-05",
+            "2026-06-19", "2026-06-20", "2026-06-21", "2026-09-25",
+            "2026-09-26", "2026-09-27", "2026-10-01", "2026-10-02",
+            "2026-10-03", "2026-10-04", "2026-10-05", "2026-10-06",
+            "2026-10-07", "2027-01-01", "2027-01-02", "2027-01-03",
+            "2027-02-05", "2027-02-06", "2027-02-07", "2027-02-08",
+            "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12",
+            "2027-02-13", "2027-04-03", "2027-04-04", "2027-04-05",
+            "2027-05-01", "2027-05-02", "2027-05-03", "2027-05-04",
+            "2027-05-05", "2027-06-09", "2027-09-15", "2027-10-01",
+            "2027-10-02", "2027-10-03", "2027-10-04", "2027-10-05",
+            "2027-10-06", "2027-10-07",
+        ]
+        return (weekend, holidays.contains(key))
+    }
+
     static let sjzLine1Stations = [
         "槐安西路", "上庄", "西王", "时光街", "长城桥",
         "和平医院", "烈士陵园", "新百广场", "解放广场",
@@ -590,11 +635,16 @@ enum WidgetData {
             + Double(cal.component(.second, from: date)) / 60
         let svcDate = hour < 4
             ? (cal.date(byAdding: .day, value: -1, to: date) ?? date) : date
-        let wd = cal.component(.weekday, from: svcDate)   // 1=Sun … 7=Sat
         // B62: 首都机场线 w=周五表, e=周一至周四+双休日表.
-        let weekend = line == "AP" ? wd != 6 : (wd == 1 || wd == 7)
-        var raw = buckets[weekend ? "e" : "w"] ?? []
-        var short = Set(buckets[weekend ? "se" : "sw"] ?? [])
+        // 26D19: 22号线 statutory holiday -> "h"/"sh"
+        // bucket, 调休 makeup -> weekday table.
+        let bucket = bjDayBucket(line: line, serviceDate: svcDate,
+                                 calendar: cal)
+        let weekend = bucket.weekend
+        var raw = bucket.holiday ? (buckets["h"] ?? [])
+            : (buckets[weekend ? "e" : "w"] ?? [])
+        var short = Set(bucket.holiday ? (buckets["sh"] ?? [])
+            : (buckets[weekend ? "se" : "sw"] ?? []))
         if raw.isEmpty {
             raw = buckets[weekend ? "w" : "e"] ?? []
             short = Set(buckets[weekend ? "sw" : "se"] ?? [])

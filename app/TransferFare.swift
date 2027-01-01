@@ -40,6 +40,74 @@ extension TransferEngine {
         "2027-10-06", "2027-10-07",
     ]
 
+
+    /// 26D19: complete statutory-holiday days 2026/2027,
+    /// including holiday days falling on Sat/Sun — the
+    /// full holiday ranges, not only Mon-Fri rest days
+    /// (bjHolidayRestDays above stays as the fare
+    /// half-price set). Sources, checked 2027-01-01:
+    /// 国办发明电〔2025〕7号 (2026安排, 2025-11-04,
+    /// gov.cn/zhengce/content/202511/content_7047090.htm)
+    /// and 国办发明电〔2026〕10号 (2027安排, 2026-11-05,
+    /// gov.cn/zhengce/content/202611/content_7085101.htm).
+    /// Years beyond the table fall back to the plain
+    /// weekday/weekend rule; update yearly.
+    static let bjHolidayDays: Set<String> = [
+        "2026-01-01", "2026-01-02", "2026-01-03", "2026-02-15",
+        "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19",
+        "2026-02-20", "2026-02-21", "2026-02-22", "2026-02-23",
+        "2026-04-04", "2026-04-05", "2026-04-06", "2026-05-01",
+        "2026-05-02", "2026-05-03", "2026-05-04", "2026-05-05",
+        "2026-06-19", "2026-06-20", "2026-06-21", "2026-09-25",
+        "2026-09-26", "2026-09-27", "2026-10-01", "2026-10-02",
+        "2026-10-03", "2026-10-04", "2026-10-05", "2026-10-06",
+        "2026-10-07", "2027-01-01", "2027-01-02", "2027-01-03",
+        "2027-02-05", "2027-02-06", "2027-02-07", "2027-02-08",
+        "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12",
+        "2027-02-13", "2027-04-03", "2027-04-04", "2027-04-05",
+        "2027-05-01", "2027-05-02", "2027-05-03", "2027-05-04",
+        "2027-05-05", "2027-06-09", "2027-09-15", "2027-10-01",
+        "2027-10-02", "2027-10-03", "2027-10-04", "2027-10-05",
+        "2027-10-06", "2027-10-07",
+    ]
+    /// 26D19: 调休 makeup workdays (Sat/Sun worked for a
+    /// holiday bridge), same two State Council notices.
+    /// Beijing 22号线 runs its weekday table on these.
+    static let bjMakeupWorkDays: Set<String> = [
+        "2026-01-04", "2026-02-14", "2026-02-28", "2026-05-09",
+        "2026-09-20", "2026-10-10", "2027-01-31", "2027-02-14",
+        "2027-05-08", "2027-09-26", "2027-10-09",
+    ]
+
+    /// 26D19 service-day type for one Beijing line on a
+    /// service date (04:00 rule applied by the caller):
+    /// statutory holiday -> holiday table, 调休 makeup
+    /// workday -> weekday table, else Sat/Sun weekend /
+    /// Mon-Fri weekday. Only 22号线 publishes a holiday
+    /// table, so `holiday` is true only for it; every
+    /// other line keeps the exact pre-D19 bucket rule
+    /// (AP: 周五 `w` vs 周一至周四+双休日 `e`).
+    static func bjDayBucket(city: String, line: String?,
+                            serviceDate: Date,
+                            calendar: Calendar = .current)
+        -> (weekend: Bool, holiday: Bool) {
+        let wd = calendar.component(.weekday, from: serviceDate)
+        if city == "bj", line == "AP" {
+            return (wd != 6, false)
+        }
+        let weekend = wd == 1 || wd == 7
+        guard city == "bj", line == "22" else {
+            return (weekend, false)
+        }
+        let c = calendar.dateComponents([.year, .month, .day],
+                                        from: serviceDate)
+        let key = String(format: "%04d-%02d-%02d",
+                         c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        if bjMakeupWorkDays.contains(key) { return (false, false) }
+        if bjHolidayDays.contains(key) { return (weekend, true) }
+        return (weekend, false)
+    }
+
     /// Beijing distance bands (web fareForKm).
     func fareForKm(_ km: Double) -> Int {
         if km <= 6 { return 3 }

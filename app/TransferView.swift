@@ -7304,11 +7304,13 @@ struct RouteDetailView: View {
             // B63 AP-1: pass the segment line so AP picks
             // its 周五 / 周一至周四·双休日 bucket, not the
             // generic weekday/weekend one.
-            let bucket = e.svcContext(for: base, line: seg.line).weekend
+            let ctx = e.svcContext(for: base, line: seg.line)
+            let bucket = ctx.weekend
             let table = e.fullDayTable(station: seg.from,
                                        line: seg.line,
                                        dir: tr.direction,
-                                       weekend: bucket)
+                                       weekend: bucket,
+                                       holiday: ctx.holiday)
             let usable: Set<Int>? = table.map { table in
                 var s: Set<Int> = []
                 for row in table.byHour {
@@ -7338,6 +7340,7 @@ struct RouteDetailView: View {
                     now: base,
                     pickCurrentSvcMin: tr.departMin,
                     pickWeekend: bucket,
+                    pickHoliday: ctx.holiday,
                     pickReadySvcMin: ready,
                     pickUsableSvcMins: usable,
                     onPickSvcMin: { departMin in

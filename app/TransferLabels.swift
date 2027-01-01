@@ -1322,10 +1322,12 @@ extension TransferEngine {
         if city == "bj",
            let seg = r.segments.first(where: { !$0.virtual }),
            let dirs = data.fullTimetable[seg.from]?[seg.line] {
-            let weekend = svcContext(for: departBase()).weekend
+            let ctx = svcContext(for: departBase(), line: seg.line)
             var best: Int? = nil
             for ft in dirs.values {
-                let deps = (weekend ? ft.weekend : ft.weekday)
+                let deps = (ctx.holiday && !ft.holiday.isEmpty
+                    ? ft.holiday
+                    : (ctx.weekend ? ft.weekend : ft.weekday))
                     .map { $0 < 240 ? $0 + 1440 : $0 }
                     .sorted()
                 for i in deps.indices where deps[i] >= tm.baseSvc {

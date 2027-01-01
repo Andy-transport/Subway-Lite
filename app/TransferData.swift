@@ -312,13 +312,20 @@ struct TimetableDir {
 struct FullDirTimes {
     var weekday: [Int] = []
     var weekend: [Int] = []
+    /// 26D19: statutory-holiday table (bj-full "h"), only
+    /// Beijing 22号线 publishes one (京投官网节日表
+    /// 2027-01-01). Empty elsewhere — holiday judgement
+    /// falls back to the weekday/weekend rule.
+    var holiday: [Int] = []
     var shortWeekday: Set<Int> = []
     var shortWeekend: Set<Int> = []
+    var shortHoliday: Set<Int> = []
     /// Short-route terminus per departure minute (from the
     /// source images' colour legend); only where read
     /// confidently, otherwise the minute is absent.
     var terminusWeekday: [Int: String] = [:]
     var terminusWeekend: [Int: String] = [:]
+    var terminusHoliday: [Int: String] = [:]
     /// Colour legend for display: (hex "#RRGGBB", terminus).
     var legend: [(color: String, terminus: String)] = []
     /// B62: per-day legends (bj-full lgw/lge). nil = field
@@ -327,6 +334,7 @@ struct FullDirTimes {
     /// weekend posters, so one shared legend cannot be right.
     var legendWeekday: [(color: String, terminus: String)]? = nil
     var legendWeekend: [(color: String, terminus: String)]? = nil
+    var legendHoliday: [(color: String, terminus: String)]? = nil
     /// Express （快车/通过不停车） pattern text per departure
     /// minute (bj-full xw/xe; Beijing 6号线 hollow rings,
     /// 2026-12-17). Empty where the source has no express.
@@ -667,13 +675,17 @@ enum TransferDataLoader {
                         let expressLegend = legendOf("xl")
                         byDir[dir] = FullDirTimes(
                             weekday: mins("w"), weekend: mins("e"),
+                            holiday: mins("h"),
                             shortWeekday: Set(mins("sw")),
                             shortWeekend: Set(mins("se")),
+                            shortHoliday: Set(mins("sh")),
                             terminusWeekday: terms("tw"),
                             terminusWeekend: terms("te"),
+                            terminusHoliday: terms("th"),
                             legend: legend,
                             legendWeekday: legendOpt("lgw"),
                             legendWeekend: legendOpt("lge"),
+                            legendHoliday: legendOpt("lgh"),
                             expressWeekday: terms("xw"),
                             expressWeekend: terms("xe"),
                             expressLegend: expressLegend,
