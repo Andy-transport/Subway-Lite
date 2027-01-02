@@ -1,5 +1,5 @@
 diff --git a/jinsb.xcodeproj/project.pbxproj b/jinsb.xcodeproj/project.pbxproj
-index 237ac61..3bf08b6 100644
+index 237ac61..499dee7 100644
 --- a/jinsb.xcodeproj/project.pbxproj
 +++ b/jinsb.xcodeproj/project.pbxproj
 @@ -144,9 +144,10 @@
@@ -19,7 +19,7 @@ index 237ac61..3bf08b6 100644
  					"@executable_path/Frameworks",
  				);
 -				MARKETING_VERSION = 2.6.0;
-+				MARKETING_VERSION = 1.0;
++				MARKETING_VERSION = 3.0;
  				HEADER_SEARCH_PATHS = (
  					"$(SRCROOT)/jinsb",
  					"$(SRCROOT)/jinsb/terminus/krw",
@@ -40,7 +40,7 @@ index 237ac61..3bf08b6 100644
  					"@executable_path/Frameworks",
  				);
 -				MARKETING_VERSION = 2.6.0;
-+				MARKETING_VERSION = 1.0;
++				MARKETING_VERSION = 3.0;
  				HEADER_SEARCH_PATHS = (
  					"$(SRCROOT)/jinsb",
  					"$(SRCROOT)/jinsb/terminus/krw",
