@@ -1,13 +1,9 @@
 {
   "cities": {
     "bj": {
-      "dailyWan": 1236.57,
-      "date": "2026-12-31",
+      "dailyWan": 687.78,
+      "date": "2027-01-01",
       "history": [
-        {
-          "dailyWan": 1046.14,
-          "date": "2026-12-02"
-        },
         {
           "dailyWan": 1044.76,
           "date": "2026-12-03"
@@ -3339,123 +3335,245 @@
               "line": "大兴机场线"
             }
           ]
+        },
+        {
+          "dailyWan": 687.78,
+          "date": "2027-01-01",
+          "lines": [
+            {
+              "dailyWan": 60.8,
+              "line": "1-八通线"
+            },
+            {
+              "dailyWan": 36.48,
+              "line": "2号线"
+            },
+            {
+              "dailyWan": 10.91,
+              "line": "3号线"
+            },
+            {
+              "dailyWan": 64.02,
+              "line": "4-大兴线"
+            },
+            {
+              "dailyWan": 41.17,
+              "line": "5号线"
+            },
+            {
+              "dailyWan": 50.78,
+              "line": "6号线"
+            },
+            {
+              "dailyWan": 35.13,
+              "line": "7号线"
+            },
+            {
+              "dailyWan": 58.74,
+              "line": "8号线"
+            },
+            {
+              "dailyWan": 20.35,
+              "line": "9号线"
+            },
+            {
+              "dailyWan": 83.57,
+              "line": "10号线"
+            },
+            {
+              "dailyWan": 0.46,
+              "line": "11号线"
+            },
+            {
+              "dailyWan": 11.66,
+              "line": "12号线"
+            },
+            {
+              "dailyWan": 18.78,
+              "line": "13号线"
+            },
+            {
+              "dailyWan": 51.53,
+              "line": "14号线"
+            },
+            {
+              "dailyWan": 17.61,
+              "line": "15号线"
+            },
+            {
+              "dailyWan": 17.55,
+              "line": "16号线"
+            },
+            {
+              "dailyWan": 21.99,
+              "line": "17号线"
+            },
+            {
+              "dailyWan": 4.4,
+              "line": "18号线"
+            },
+            {
+              "dailyWan": 9.76,
+              "line": "19号线"
+            },
+            {
+              "dailyWan": 15.03,
+              "line": "22号线"
+            },
+            {
+              "dailyWan": 21.6,
+              "line": "昌平线"
+            },
+            {
+              "dailyWan": 13.61,
+              "line": "房山线"
+            },
+            {
+              "dailyWan": 9.02,
+              "line": "亦庄线"
+            },
+            {
+              "dailyWan": 1.75,
+              "line": "燕房线"
+            },
+            {
+              "dailyWan": 2.97,
+              "line": "S1线"
+            },
+            {
+              "dailyWan": 0.07,
+              "line": "亦庄T1线"
+            },
+            {
+              "dailyWan": 1.69,
+              "line": "西郊线"
+            },
+            {
+              "dailyWan": 2.1,
+              "line": "首都机场线"
+            },
+            {
+              "dailyWan": 4.24,
+              "line": "大兴机场线"
+            }
+          ]
         }
       ],
       "lines": [
         {
-          "dailyWan": 99.48,
+          "dailyWan": 60.8,
           "line": "1-八通线"
         },
         {
-          "dailyWan": 65.27,
+          "dailyWan": 36.48,
           "line": "2号线"
         },
         {
-          "dailyWan": 19.02,
+          "dailyWan": 10.91,
           "line": "3号线"
         },
         {
-          "dailyWan": 108.68,
+          "dailyWan": 64.02,
           "line": "4-大兴线"
         },
         {
-          "dailyWan": 69.73,
+          "dailyWan": 41.17,
           "line": "5号线"
         },
         {
-          "dailyWan": 94.24,
+          "dailyWan": 50.78,
           "line": "6号线"
         },
         {
-          "dailyWan": 56.83,
+          "dailyWan": 35.13,
           "line": "7号线"
         },
         {
-          "dailyWan": 67.98,
+          "dailyWan": 58.74,
           "line": "8号线"
         },
         {
-          "dailyWan": 45.08,
+          "dailyWan": 20.35,
           "line": "9号线"
         },
         {
-          "dailyWan": 167.02,
+          "dailyWan": 83.57,
           "line": "10号线"
         },
         {
-          "dailyWan": 0.73,
+          "dailyWan": 0.46,
           "line": "11号线"
         },
         {
-          "dailyWan": 27.96,
+          "dailyWan": 11.66,
           "line": "12号线"
         },
         {
-          "dailyWan": 42.22,
+          "dailyWan": 18.78,
           "line": "13号线"
         },
         {
-          "dailyWan": 92.86,
+          "dailyWan": 51.53,
           "line": "14号线"
         },
         {
-          "dailyWan": 37.18,
+          "dailyWan": 17.61,
           "line": "15号线"
         },
         {
-          "dailyWan": 39.14,
+          "dailyWan": 17.55,
           "line": "16号线"
         },
         {
-          "dailyWan": 39.51,
+          "dailyWan": 21.99,
           "line": "17号线"
         },
         {
-          "dailyWan": 11.14,
+          "dailyWan": 4.4,
           "line": "18号线"
         },
         {
-          "dailyWan": 24.39,
+          "dailyWan": 9.76,
           "line": "19号线"
         },
         {
-          "dailyWan": 17.18,
+          "dailyWan": 15.03,
           "line": "22号线"
         },
         {
-          "dailyWan": 44.47,
+          "dailyWan": 21.6,
           "line": "昌平线"
         },
         {
-          "dailyWan": 27.59,
+          "dailyWan": 13.61,
           "line": "房山线"
         },
         {
-          "dailyWan": 19.82,
+          "dailyWan": 9.02,
           "line": "亦庄线"
         },
         {
-          "dailyWan": 3.17,
+          "dailyWan": 1.75,
           "line": "燕房线"
         },
         {
-          "dailyWan": 5.64,
+          "dailyWan": 2.97,
           "line": "S1线"
         },
         {
-          "dailyWan": 0.15,
+          "dailyWan": 0.07,
           "line": "亦庄T1线"
         },
         {
-          "dailyWan": 1.03,
+          "dailyWan": 1.69,
           "line": "西郊线"
         },
         {
-          "dailyWan": 3.0,
+          "dailyWan": 2.1,
           "line": "首都机场线"
         },
         {
-          "dailyWan": 6.04,
+          "dailyWan": 4.24,
           "line": "大兴机场线"
         }
       ],
