@@ -1,6 +1,6 @@
 workflows:
   duopro-ipa:
-    name: Duo pro 2.6.4 IPA
+    name: Duo Pro 1.0 IPA
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
@@ -13,7 +13,7 @@ workflows:
           include: true
           source: true
     scripts:
-      - name: Build Duo pro unsigned IPA
+      - name: Build Duo Pro unsigned IPA
         script: |
           bash duopro-build.sh
     artifacts:

@@ -18,7 +18,7 @@ echo "APP=$APP"; test -n "$APP"; file "$APP/jinsb"
 mkdir -p ../build/Payload
 cp -R "$APP" ../build/Payload/
 cd ../build
-zip -r -y Duo-pro-2.6.4.ipa Payload >/dev/null
-ls -l Duo-pro-2.6.4.ipa
-shasum -a 256 Duo-pro-2.6.4.ipa
-echo "OK Duo pro 2.6.4 IPA built"
+zip -r -y Duo-Pro-1.0.ipa Payload >/dev/null
+ls -l Duo-Pro-1.0.ipa
+shasum -a 256 Duo-Pro-1.0.ipa
+echo "OK Duo Pro 1.0 IPA built"
