@@ -36340,7 +36340,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/jinsb/Hook.m b/jinsb/Hook.m
-index 9bcdcdd..a2f05fb 100644
+index 9bcdcdd..f9a67ca 100644
 --- a/jinsb/Hook.m
 +++ b/jinsb/Hook.m
 @@ -587,14 +587,14 @@ static void *deadman_main(void *unused) {
@@ -36348,7 +36348,7 @@ index 9bcdcdd..a2f05fb 100644
          if (g_frozen) { usleep(100000); up_prev = 0; continue; }
          double up0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9;
 -        pb("dispatch_source_set_timer", g_dm_timer, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), ~0ull, 0);
-+        pb("dispatch_source_set_timer", g_dm_timer, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC), ~0ull, 0);   // 20 s: Low Power Mode throttles this app; a late beat must not open the gate under live hooks
++        pb("dispatch_source_set_timer", g_dm_timer, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 24 * NSEC_PER_SEC), ~0ull, 0);   // 20 s: Low Power Mode throttles this app; a late beat must not open the gate under live hooks
          double up1 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9, all1 = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1e9;
          if (g_armed && *(volatile uint8_t *)(g_pumpB.L + DM_MARK)) {
              if (up_prev) rl_log(@"[HOOK] SpringBoard had opened the gate while this app was not answering - closing it again (this beat %.1f s after the last one, %.1f s of them waiting for the pump; the device slept %.1f s in between)", up1 - up_prev, up1 - up0, (all1 - all_prev) - (up1 - up_prev));
@@ -36356,7 +36356,7 @@ index 9bcdcdd..a2f05fb 100644
              rearm_all(); }
          up_prev = up1; all_prev = all1;
 -        sleep(1);
-+        sleep(5);   // battery: heartbeat every 5 s against the 20 s dead-man deadline   // heat/stutter: heartbeat every 3 s (deadline 20 s) cuts pump wakeups; the gate opens a little later if this app hangs
++        sleep(6);   // battery lowest: heartbeat every 6 s against the 24 s dead-man deadline   // heat/stutter: heartbeat every 3 s (deadline 20 s) cuts pump wakeups; the gate opens a little later if this app hangs
      }
      return NULL;
  }
@@ -36365,7 +36365,7 @@ index 9bcdcdd..a2f05fb 100644
          rl_c("dispatch_set_context", 2, src, master);
          rl_c("dispatch_source_set_event_handler_f", 2, src, g_pump_sign(inj_there((uint64_t)class_getMethodImplementation(NSInvocation.class, @selector(invoke)) & USTRIP)));
 -        rl_c("dispatch_source_set_timer", 4, src, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), ~0ull, 0ull); rl_c("dispatch_resume", 1, src);
-+        rl_c("dispatch_source_set_timer", 4, src, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC), ~0ull, 0ull); rl_c("dispatch_resume", 1, src);
++        rl_c("dispatch_source_set_timer", 4, src, (uint64_t)dispatch_time(DISPATCH_TIME_NOW, 24 * NSEC_PER_SEC), ~0ull, 0ull); rl_c("dispatch_resume", 1, src);
          // The end of this app is noticed at once: a process source runs the same list, then answers the exception this app
          // was working on (which the timer must not do: this app may only be slow, and its own answer still come).
          uint64_t gone = rl_m_retained(rl_class("NSMutableArray"), "array", 0), ps = gone ? rl_c("dispatch_source_create", 4, pump_sym("_dispatch_source_type_proc"), (uint64_t)getpid(), 0x80000000ull /* DISPATCH_PROC_EXIT */, q) : 0;
@@ -36379,7 +36379,7 @@ index 9bcdcdd..a2f05fb 100644
      pthread_mutex_unlock(&g_dmlock); return e;
  }
 diff --git a/jinsb/KeepRunning.m b/jinsb/KeepRunning.m
-index 1db89f7..9a3758a 100644
+index 1db89f7..572fb96 100644
 --- a/jinsb/KeepRunning.m
 +++ b/jinsb/KeepRunning.m
 @@ -175,7 +175,7 @@ static void watch(void) {
@@ -36387,7 +36387,7 @@ index 1db89f7..9a3758a 100644
          if (!inj_target_alive()) { record(NULL); if (g_kept && g_rec.wanted) dispatch_async(dispatch_get_main_queue(), ^{ springboard_ended(); }); return; }
          if (!quiet && clock_gettime_nsec_np(CLOCK_MONOTONIC) - since > KEEP_QUIET * NSEC_PER_SEC) { quiet = YES; if (g_kept) record(^(keep_record *r) { keep_fresh(r); }); } } };
 -    tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q); dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 3); dispatch_source_set_event_handler(tick, look); dispatch_resume(tick);
-+    tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q); dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), 10 * NSEC_PER_SEC, 5 * NSEC_PER_SEC)   // battery: 10 s tick, proc-exit source still immediate;   // heat: 5 s tick (proc-exit source still fires at once) dispatch_source_set_event_handler(tick, look); dispatch_resume(tick);
++    tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q); dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC), 15 * NSEC_PER_SEC, 5 * NSEC_PER_SEC)   // battery: 10 s tick, proc-exit source still immediate;   // heat: 5 s tick (proc-exit source still fires at once) dispatch_source_set_event_handler(tick, look); dispatch_resume(tick);
      end = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, (uintptr_t)g_inj_sbpid, DISPATCH_PROC_EXIT, q); if (end) { dispatch_source_set_event_handler(end, look); dispatch_resume(end); }      // (at once, where iOS allows it)
  }
  static NSMutableDictionary<NSString *, id> *g_guards;      // SpringBoard's assertions on apps with tweaks; tweak queue only
@@ -36588,7 +36588,7 @@ index 14457a0..db4c7c7 100644
      __weak typeof(self) me = self;
      [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { BOOL on = ((UISwitch *)a.sender).on; rl_tweak_set(name, on); [me showAllButton];
 diff --git a/jinsb/Resident.m b/jinsb/Resident.m
-index 5425d8e..1dd23b9 100644
+index 5425d8e..f8abc3a 100644
 --- a/jinsb/Resident.m
 +++ b/jinsb/Resident.m
 @@ -51,7 +51,7 @@ static void drain(void) { NSString *l = js(@"__jinsb.log()"); if (l.length) for
@@ -36596,7 +36596,7 @@ index 5425d8e..1dd23b9 100644
  #ifndef RL_APP_ENGINE                        // (not from an app: it may sleep, and the queue would stand still until it wakes)
      static dispatch_source_t t; if (t) return; t = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, rl_tweak_queue());
 -    dispatch_source_set_timer(t, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), 10 * NSEC_PER_SEC, 2 * NSEC_PER_SEC); dispatch_block_t turn = ^{ @autoreleasepool { if (g_ctx && g_rl_ready && inj_target_alive()) drain(); } };
-+    dispatch_source_set_timer(t, dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_SEC), 30 * NSEC_PER_SEC, 5 * NSEC_PER_SEC)   // battery: tweak logs fetched every 30 s, not 10; dispatch_block_t turn = ^{ @autoreleasepool { if (g_ctx && g_rl_ready && inj_target_alive()) drain(); } };
++    dispatch_source_set_timer(t, dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), 60 * NSEC_PER_SEC, 10 * NSEC_PER_SEC)   // battery: tweak logs fetched every 30 s, not 10; dispatch_block_t turn = ^{ @autoreleasepool { if (g_ctx && g_rl_ready && inj_target_alive()) drain(); } };
      extern dispatch_block_t jinsb_resting(dispatch_source_t source, dispatch_block_t block); turn = jinsb_resting(t, turn);        // (rests while the display is off)
      dispatch_source_set_event_handler(t, turn); dispatch_resume(t);
  #endif
