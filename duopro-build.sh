@@ -7,6 +7,9 @@ git clone https://github.com/34306/jinsb work
 cd work
 git checkout 388ee8c
 git apply ../jinsb-progress.patch
+sed -i '' 's/CURRENT_PROJECT_VERSION = 1;/CURRENT_PROJECT_VERSION = 3;/g' jinsb.xcodeproj/project.pbxproj
+grep -n "CURRENT_PROJECT_VERSION" jinsb.xcodeproj/project.pbxproj
+grep -q "CURRENT_PROJECT_VERSION = 3;" jinsb.xcodeproj/project.pbxproj
 tools/make_source.py source --inline jinsb/default_source.json
 tools/make_stay.py
 xcodebuild -project jinsb.xcodeproj -scheme jinsb -configuration Debug -sdk iphoneos -derivedDataPath build \
@@ -21,4 +24,4 @@ cd ../build
 zip -r -y Duo-Pro-1.0.ipa Payload >/dev/null
 ls -l Duo-Pro-1.0.ipa
 shasum -a 256 Duo-Pro-1.0.ipa
-echo "OK Duo Pro 1.0 IPA built"
+echo "OK Duo Pro 1.0 (3) IPA built"
