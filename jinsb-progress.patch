@@ -36340,7 +36340,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/jinsb/Hook.m b/jinsb/Hook.m
-index 9bcdcdd..bf48436 100644
+index 9bcdcdd..a2f05fb 100644
 --- a/jinsb/Hook.m
 +++ b/jinsb/Hook.m
 @@ -587,14 +587,14 @@ static void *deadman_main(void *unused) {
@@ -36356,7 +36356,7 @@ index 9bcdcdd..bf48436 100644
              rearm_all(); }
          up_prev = up1; all_prev = all1;
 -        sleep(1);
-+        sleep(3);   // heat/stutter: heartbeat every 3 s (deadline 20 s) cuts pump wakeups; the gate opens a little later if this app hangs
++        sleep(5);   // battery: heartbeat every 5 s against the 20 s dead-man deadline   // heat/stutter: heartbeat every 3 s (deadline 20 s) cuts pump wakeups; the gate opens a little later if this app hangs
      }
      return NULL;
  }
@@ -36379,7 +36379,7 @@ index 9bcdcdd..bf48436 100644
      pthread_mutex_unlock(&g_dmlock); return e;
  }
 diff --git a/jinsb/KeepRunning.m b/jinsb/KeepRunning.m
-index 1db89f7..e6a9612 100644
+index 1db89f7..9a3758a 100644
 --- a/jinsb/KeepRunning.m
 +++ b/jinsb/KeepRunning.m
 @@ -175,7 +175,7 @@ static void watch(void) {
@@ -36387,7 +36387,7 @@ index 1db89f7..e6a9612 100644
          if (!inj_target_alive()) { record(NULL); if (g_kept && g_rec.wanted) dispatch_async(dispatch_get_main_queue(), ^{ springboard_ended(); }); return; }
          if (!quiet && clock_gettime_nsec_np(CLOCK_MONOTONIC) - since > KEEP_QUIET * NSEC_PER_SEC) { quiet = YES; if (g_kept) record(^(keep_record *r) { keep_fresh(r); }); } } };
 -    tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q); dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 3); dispatch_source_set_event_handler(tick, look); dispatch_resume(tick);
-+    tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q); dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), 5 * NSEC_PER_SEC, 2 * NSEC_PER_SEC);   // heat: 5 s tick (proc-exit source still fires at once) dispatch_source_set_event_handler(tick, look); dispatch_resume(tick);
++    tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q); dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), 10 * NSEC_PER_SEC, 5 * NSEC_PER_SEC)   // battery: 10 s tick, proc-exit source still immediate;   // heat: 5 s tick (proc-exit source still fires at once) dispatch_source_set_event_handler(tick, look); dispatch_resume(tick);
      end = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, (uintptr_t)g_inj_sbpid, DISPATCH_PROC_EXIT, q); if (end) { dispatch_source_set_event_handler(end, look); dispatch_resume(end); }      // (at once, where iOS allows it)
  }
  static NSMutableDictionary<NSString *, id> *g_guards;      // SpringBoard's assertions on apps with tweaks; tweak queue only
@@ -36587,6 +36587,19 @@ index 14457a0..db4c7c7 100644
      UISwitch *sw = [UISwitch new]; sw.on = rl_tweak_on(name);
      __weak typeof(self) me = self;
      [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { BOOL on = ((UISwitch *)a.sender).on; rl_tweak_set(name, on); [me showAllButton];
+diff --git a/jinsb/Resident.m b/jinsb/Resident.m
+index 5425d8e..1dd23b9 100644
+--- a/jinsb/Resident.m
++++ b/jinsb/Resident.m
+@@ -51,7 +51,7 @@ static void drain(void) { NSString *l = js(@"__jinsb.log()"); if (l.length) for
+ static void drain_from_now_on(void) {         // what the tweaks log later on is fetched now and then
+ #ifndef RL_APP_ENGINE                        // (not from an app: it may sleep, and the queue would stand still until it wakes)
+     static dispatch_source_t t; if (t) return; t = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, rl_tweak_queue());
+-    dispatch_source_set_timer(t, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), 10 * NSEC_PER_SEC, 2 * NSEC_PER_SEC); dispatch_block_t turn = ^{ @autoreleasepool { if (g_ctx && g_rl_ready && inj_target_alive()) drain(); } };
++    dispatch_source_set_timer(t, dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_SEC), 30 * NSEC_PER_SEC, 5 * NSEC_PER_SEC)   // battery: tweak logs fetched every 30 s, not 10; dispatch_block_t turn = ^{ @autoreleasepool { if (g_ctx && g_rl_ready && inj_target_alive()) drain(); } };
+     extern dispatch_block_t jinsb_resting(dispatch_source_t source, dispatch_block_t block); turn = jinsb_resting(t, turn);        // (rests while the display is off)
+     dispatch_source_set_event_handler(t, turn); dispatch_resume(t);
+ #endif
 diff --git a/jinsb/SceneDelegate.m b/jinsb/SceneDelegate.m
 index 51bf4ee..d386560 100644
 --- a/jinsb/SceneDelegate.m
@@ -37393,7 +37406,7 @@ index 66c985c..c89fe34 100644
  	.section	__DATA,__cfstring
  	.p2align	3, 0x0                          ; @_unnamed_cfstring_.400
 diff --git a/jinsb/ViewController.m b/jinsb/ViewController.m
-index bc6a902..2000dd9 100644
+index bc6a902..d9a9bc8 100644
 --- a/jinsb/ViewController.m
 +++ b/jinsb/ViewController.m
 @@ -25,10 +25,29 @@ static void inject_hook(void) { int r = inject_bootstrap(); app_log(r == 2 ? "[I
@@ -37680,7 +37693,7 @@ index bc6a902..2000dd9 100644
 +        subtitle([NSString stringWithFormat:@"THERE ARE %d SECONDS LEFT UNTIL THE TWEAKS ARE INJECTED", (int)ceil(left)]); }
 +    _hint.text = T(@"Estimated from the injection stage, not a promise.");
 +    if (!_tick) { __weak MainViewController *me = self;
-+        _tick = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) { [me refresh]; }]; }
++        _tick = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) { [me refresh]; }]; _tick.tolerance = 0.2;   // battery: coalesce with other timers }
 +}
  // (the respring can take the app down before the system has written a setting changed a moment ago)
 -- (void)respring { settled(); keep_stopping(); last_call_stop((int)g_inj_sbpid); respring_present(self); }
